@@ -2,7 +2,7 @@ module app
 
 import app.shapes
 
-// Conforming impls of the module's own interfaces.
+// Conforming types of the module's own interfaces.
 interface Conv<T> {
   fn conv(self) -> T
 
@@ -11,15 +11,15 @@ interface Conv<T> {
 
 type Box = { size: Int }
 
-impl Conv<Int> for Box {
-  fn conv(self) -> Int {
-    self.size
-  }
-
-  fn make(seed: Int) -> Box {
-    Box(seed)
-  }
+fn Box.conv(self) -> Int {
+  self.size
 }
+
+fn Box.make(seed: Int) -> Box {
+  Box(seed)
+}
+
+impl Conv<Int> for Box
 
 interface Rank {
   fn rank(self, other: Self; strict: Bool) -> Int
@@ -30,15 +30,15 @@ interface Rank {
 }
 
 // `Self` or the type's own name; positional names are free.
-impl Rank for Box {
-  fn rank(self, that: Self; strict: Bool) -> Int {
-    if strict {
-      self.size - that.size
-    } else {
-      0
-    }
+fn Box.rank(self, that: Self; strict: Bool) -> Int {
+  if strict {
+    self.size - that.size
+  } else {
+    0
   }
 }
+
+impl Rank for Box
 
 interface Bump {
   fn bump(mut self)
@@ -46,47 +46,46 @@ interface Bump {
 
 type Counter = { n: Int }
 
-impl Bump for Counter {
-  fn bump(mut self) {
-    self.n = self.n + 1
-  }
+fn Counter.bump(mut self) {
+  self.n = self.n + 1
 }
+
+impl Bump for Counter
 
 // Prelude interfaces for this module's types.
-impl Ord for Box {
-  fn cmp(self, other: Box) -> Ordering { Equal }
+fn Box.cmp(self, other: Box) -> Ordering { Equal }
+
+impl Ord for Box
+
+fn Box.show(self) -> String { "box" }
+
+impl Show for Box
+
+fn Box.add(self, other: Self) -> Self {
+  Box(self.size + other.size)
 }
 
-impl Show for Box {
-  fn show(self) -> String { "box" }
-}
+impl Add for Box
 
-impl Add for Box {
-  fn add(self, other: Self) -> Self {
-    Box(self.size + other.size)
-  }
-}
-
-// This module's interface for prelude and blanket targets.
+// This module's interfaces for library types and for every type with a
+// bound.
 interface Describe {
   fn describe(self) -> String
 }
 
-impl Describe for Int {
-  fn describe(self) -> String { "int" }
+interface Length {
+  fn len(self) -> Natural
 }
 
-impl Describe for List<Box> {
-  fn describe(self) -> String { "boxes" }
-}
+impl Length for String
+
+impl Length for List<Box>
 
 interface Tag {
-  fn tag(self) -> Int
+  fn describe(self) -> String
 }
 
-impl<T> Tag for T {
-  fn tag(self) -> Int { 0 }
-}
+impl<T: Describe> Tag for T
 
 // One generic type, two instantiations, two interfaces.
 type Holder<T> = { item: T }
@@ -99,29 +98,25 @@ interface Stride {
   fn step(self) -> Int
 }
 
-impl Step for Holder<Int> {
-  fn step(self) -> Int {
-    self.item
-  }
-}
+fn Holder<T>.step(self) -> Int { 0 }
 
-impl Stride for Holder<String> {
-  fn step(self) -> Int { 0 }
-}
+impl Step for Holder<Int>
+
+impl Stride for Holder<String>
 
 // A conditional impl of this module's interface.
-impl<T: Show> Describe for Holder<T> {
-  fn describe(self) -> String {
-    self.item.show()
-  }
+fn Holder<T: Show>.describe(self) -> String {
+  self.item.show()
 }
 
+impl<T: Show> Describe for Holder<T>
+
 // Another module's interface for this module's type.
-impl shapes.Sized for Box {
-  fn area(self) -> Int {
-    self.size * self.size
-  }
+fn Box.area(self) -> Int {
+  self.size * self.size
 }
+
+impl shapes.Sized for Box
 
 // A type parameter named unlike every type here.
 type Tree = { size: Int }
@@ -132,7 +127,7 @@ fn uses(b: Box, c: Counter, s: shapes.Square, t: Tree) -> Int {
   let n: Int = b.conv()
   let made: Box = Box.make(3)
   let r = b.rank(made, strict: true)
-  let shown = f"{b.show()} {s.show()} {1.describe()}"
+  let shown = f"{b.show()} {s.show()} {Holder(1).describe()}"
   return first([t.size], 0) + n + r + shown.len() + c.n + s.side + b.area()
 }
 
@@ -140,15 +135,11 @@ fn uses(b: Box, c: Counter, s: shapes.Square, t: Tree) -> Int {
 // (decision IM-9).
 type Slot<T> = { item: T }
 
-impl Show for Slot<Int> {
-  fn show(self) -> String { "int slot" }
-}
+fn Slot<T>.show(self) -> String { "slot" }
 
-impl Show for Slot<String> {
-  fn show(self) -> String {
-    self.item
-  }
-}
+impl Show for Slot<Int>
+
+impl Show for Slot<String>
 
 // `ensures` and `noalloc` add guarantees a caller does not rely on
 // (decision IM-10).
@@ -156,12 +147,12 @@ interface Measure {
   fn measure(self) -> Int
 }
 
-impl Measure for Tree {
-  @noalloc
-  fn measure(self) -> Int
-    ensures result >= 0
-  { 0 }
-}
+@noalloc
+fn Tree.measure(self) -> Int
+  ensures result >= 0
+{ 0 }
+
+impl Measure for Tree
 
 fn slots(a: Slot<Int>, b: Slot<String>, t: Tree) -> Int {
   a.show().len() + b.show().len() + t.measure()

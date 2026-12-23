@@ -10,14 +10,14 @@ type Rect = { w: Int, h: Int }
 
 type Blob = { n: Int }
 
-impl Shape for Square {
-  fn area(self) -> Int {
-    self.side * self.side
-  }
+fn Square.area(self) -> Int {
+  self.side * self.side
 }
 
-impl Shape for Rect {
-  fn area(self) -> Int {
-    self.w * self.h
-  }
+impl Shape for Square
+
+fn Rect.area(self) -> Int {
+  self.w * self.h
 }
+
+impl Shape for Rect

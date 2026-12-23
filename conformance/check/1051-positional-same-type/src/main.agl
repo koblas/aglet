@@ -6,11 +6,11 @@ interface Mix {
 
 type Blend = { level: Int }
 
-impl Mix for Blend {
-  fn mix(self, a: Int, b: Int) -> Int {
-    self.level + a + b
-  }
+fn Blend.mix(self, a: Int, b: Int) -> Int {
+  self.level + a + b
 }
+
+impl Mix for Blend
 
 foreign fn c_max(a: Int, b: Int) -> Int = "max"
 

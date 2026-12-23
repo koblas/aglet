@@ -6,18 +6,18 @@ import std.stream
 // reading task of `g.chunks`, reaches the group's opener.
 pub resource type Broken = { n: Int }
 
-impl stream.Source for Broken {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    buffer = "xy".to_bytes()
-    if self.n > 1 {
-      return Ok(Positive.of(self.n + 9223372036854775806))
-    }
-    return Ok(Positive.of(buffer.len()))
+pub fn Broken.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  buffer = "xy".to_bytes()
+  if self.n > 1 {
+    return Ok(Positive.of(self.n + 9223372036854775806))
   }
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Broken
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {

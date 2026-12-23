@@ -34,13 +34,11 @@ pub fn even_small(n: Int) -> Int
 
 pub type Gauge = { reading: Int }
 
-impl Gauge {
-  // A method with arguments prints them as a tuple, the receiver first.
-  pub fn lower(self, by: Int) -> Gauge
-    requires by >= 0 && by < 1_000_000
-    requires self.reading > -1_000_000 && self.reading < 1_000_000
-    ensures result.reading >= self.reading
-  {
-    Gauge(self.reading - by)
-  }
+// A method with arguments prints them as a tuple, the receiver first.
+pub fn Gauge.lower(self, by: Int) -> Gauge
+  requires by >= 0 && by < 1_000_000
+  requires self.reading > -1_000_000 && self.reading < 1_000_000
+  ensures result.reading >= self.reading
+{
+  Gauge(self.reading - by)
 }

@@ -6,15 +6,15 @@ module app
 // value first, so the trap is on `other`.
 pub type Hot = new Int
 
-impl Ord for Hot {
-  fn cmp(self, other: Hot) -> Ordering {
-    if other.value == -1 {
-      (other.value * 9223372036854775807 * 2).cmp(self.value)
-    } else {
-      self.value.cmp(other.value)
-    }
+pub fn Hot.cmp(self, other: Hot) -> Ordering {
+  if other.value == -1 {
+    (other.value * 9223372036854775807 * 2).cmp(self.value)
+  } else {
+    self.value.cmp(other.value)
   }
 }
+
+impl Ord for Hot
 
 /// `Hot(0)..=Hot(n - 1)`, each mapped to its number.
 pub fn hot_map(n: Int) -> Map<Hot, Int> {

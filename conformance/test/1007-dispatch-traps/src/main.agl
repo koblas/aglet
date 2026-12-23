@@ -3,26 +3,26 @@ module app
 /// A `cmp` that overflows on any call but `Hot(1)`'s.
 pub type Hot = new Int
 
-impl Ord for Hot {
-  fn cmp(self, other: Hot) -> Ordering {
-    (self.value * 9223372036854775807).cmp(other.value)
-  }
+pub fn Hot.cmp(self, other: Hot) -> Ordering {
+  (self.value * 9223372036854775807).cmp(other.value)
 }
+
+impl Ord for Hot
 
 pub type Big = new Int
 
-impl Add for Big {
-  fn add(self, other: Big) -> Big {
-    Big(self.value + other.value)
-  }
+pub fn Big.add(self, other: Big) -> Big {
+  Big(self.value + other.value)
 }
+
+impl Add for Big
 
 /// A `cmp` that is not a total order: every pair is `Less`.
 pub type Chaos = new Int
 
-impl Ord for Chaos {
-  fn cmp(self, other: Chaos) -> Ordering { Less }
-}
+pub fn Chaos.cmp(self, other: Chaos) -> Ordering { Less }
+
+impl Ord for Chaos
 
 pub fn sum<T: Add>(a: T; b: T) -> T {
   a + b

@@ -13,17 +13,15 @@ pub type Narrow = { n: Int }
 
 fn hidden(n: Int) -> Int { n }
 
-impl Money {
-  @deprecated
-  @noalloc
-  pub fn double(self) -> Money {
-    self.twice()
-  }
+@deprecated
+@noalloc
+pub fn Money.double(self) -> Money {
+  self.twice()
+}
 
-  @noalloc
-  pub fn twice(self) -> Money {
-    Money(self.cents * 2)
-  }
+@noalloc
+pub fn Money.twice(self) -> Money {
+  Money(self.cents * 2)
 }
 
 pub fn price_of(sku: String) -> Int {

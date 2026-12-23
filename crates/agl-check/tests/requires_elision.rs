@@ -105,12 +105,10 @@ fn pick<T>(xs: List<T>, at: Int) -> Int
 
 type Score = Int in 0..=100
 
-impl Score {
-  fn above(self, floor: Int) -> Bool
-    requires self >= 0
-  {
-    self > floor
-  }
+fn Score.above(self, floor: Int) -> Bool
+  requires self >= 0
+{
+  self > floor
 }
 
 fn score_above(s: Score) -> Bool {

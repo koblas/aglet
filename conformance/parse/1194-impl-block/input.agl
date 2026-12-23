@@ -1,0 +1,19 @@
+module app
+
+impl Money {
+  fn a(self) -> Int { 1 }
+
+  let b: Int = 2
+}
+
+impl Named for Money {
+  // A comment.
+  fn name(self) -> String { "x" }
+}
+
+impl Money
+
+impl<T> Pack<T> {
+  fn open(self) -> Int { 1 }
+
+fn after() -> Int { 2 }

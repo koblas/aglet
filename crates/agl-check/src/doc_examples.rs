@@ -73,7 +73,11 @@ fn item_name(ast: &Ast<'_>, parent: &[u32], n: u32) -> String {
                 .last();
             text(ty.and_then(|p| ast.upper(p)))
         }
-        _ => text(ast.lower(m).or_else(|| ast.upper(m))),
+        // A method's name holds its type's.
+        _ => match (ast.owner_name(m), text(ast.lower(m))) {
+            (Some(ty), Some(name)) => Some(format!("{ty}.{name}")),
+            (_, name) => name.or_else(|| text(ast.upper(m))),
+        },
     };
     let own = own_name(n).unwrap_or_else(|| "item".into());
     let mut at = parent.get(n as usize).copied();
@@ -85,7 +89,7 @@ fn item_name(ast: &Ast<'_>, parent: &[u32], n: u32) -> String {
     .find(|&m| {
         matches!(
             ast.kind(m),
-            Some(SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl | SyntaxKind::ImplDecl)
+            Some(SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl)
         )
     });
     match owner.and_then(own_name) {

@@ -64,9 +64,7 @@ type Within = Pct in 0..=lim()
 // bound is typed, and `m.min(3)` is an `Int` (decision SR-G2b).
 type Meter = { v: Int }
 
-impl Meter {
-  fn min(self, other: Int) -> Int { other }
-}
+fn Meter.min(self, other: Int) -> Int { other }
 
 let m: Meter = Meter(3)
 

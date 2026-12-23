@@ -2,9 +2,7 @@ module app
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
-}
+fn Handle.size(self) -> Int { 0 }
 
 // A resource may be a parameter, a `let` binding, a function's result
 // (alone or inside `Option` or `Result`), or a field of another resource

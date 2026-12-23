@@ -11,10 +11,11 @@ import std.string
 
 type Point = { x: Int, y: Int }
 
-// `Show` is the interface behind `{…}`. A type gets it from an `impl`.
-impl Show for Point {
-  fn show(self) -> String { f"({self.x}, {self.y})" }
-}
+// `Show` is the interface behind `{…}`. A type gets it from a `show` method
+// and an `impl` line.
+fn Point.show(self) -> String { f"({self.x}, {self.y})" }
+
+impl Show for Point
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let point = Point(x: 1, y: 2)

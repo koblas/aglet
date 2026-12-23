@@ -10,33 +10,33 @@ interface Walk {
 
 type Box = { size: Int }
 
-impl Walk for Box {
-  fn walk(self) -> Int {
-    self.size
-  }
-
-  fn named(n: Int) -> Box {
-    Box(n)
-  }
+fn Box.walk(self) -> Int {
+  self.size
 }
 
-impl Walk for (Int, Int) {
-  fn walk(self) -> Int { 0 }
-
-  fn named(n: Int) -> (Int, Int) {
-    (n, n)
-  }
+fn Box.named(n: Int) -> Box {
+  Box(n)
 }
+
+impl Walk for Box
+
+type Span = new (Int, Int)
+
+fn Span.walk(self) -> Int { 0 }
+
+fn Span.named(n: Int) -> Span {
+  Span((n, n))
+}
+
+impl Walk for Span
 
 type Wrap<T> = { item: T }
 
-impl Walk for Wrap<String> {
-  fn walk(self) -> Int { 0 }
+fn Wrap<T>.walk(self) -> Int { 0 }
 
-  fn named(n: Int) -> Wrap<String> {
-    Wrap("")
-  }
-}
+fn Wrap<T>.named(n: Int) -> Wrap<T> { todo }
+
+impl Walk for Wrap<String>
 
 interface Rank {
   fn cmp(self, other: Self) -> Ordering
@@ -44,21 +44,19 @@ interface Rank {
   fn zero() -> Self
 }
 
-impl Rank for Box {
-  fn cmp(self, other: Box) -> Ordering { Equal }
+fn Box.cmp(self, other: Box) -> Ordering { Equal }
 
-  fn zero() -> Box {
-    Box(0)
-  }
+fn Box.zero() -> Box {
+  Box(0)
 }
+
+impl Rank for Box
 
 interface Dup {
   fn copied(x: Self) -> Self
 }
 
-impl Dup for money.Coin {
-  fn copied(x: money.Coin) -> money.Coin { x }
-}
+impl Dup for money.Coin
 
 fn make_coin() -> money.Coin {
   money.Coin(1)
@@ -70,65 +68,51 @@ fn id(b: Box) -> Box { b }
 // comment, or would not reach the same function.
 fn withheld(b: Box) -> Int {
   Tick.tick(b)
-  // `Wrap.named` cannot reach the impl for `Wrap<String>`: accepted.
-  let wrapped: Wrap<String> = Walk.named(1)
+
   let commented = Walk.walk(
     b, // the receiver
   )
-  let labeled = Walk.walk(x: (1, 2))
-  return wrapped.item.len() + commented + labeled
+  let labeled = Walk.walk(x: Span((1, 2)))
+  return commented + labeled
 }
 
-// Fixes that check: a tuple, a nested path, a closure, and a `Self` that
+// Fixes that check: a generic type, a constructor, a nested path, a closure, and a `Self` that
 // a later argument decides.
 fn more(b: Box) -> Int {
-  let pair = Walk.walk((1, 2))
+  let wrapped: Wrap<String> = Walk.named(1)
+  let pair = Walk.walk(Span((1, 2)))
   let nested = Walk.walk(id(Walk.named(2)))
   let f = fn(x: Box) { Walk.walk(x) }
   let o = Rank.cmp(Rank.zero(), b)
   return match o {
-    _ => pair + nested + f(b),
+    _ => wrapped.item.len() + pair + nested + f(b),
   }
 }
 
-impl Walk for Int {
-  fn walk(self) -> Int { self }
-
-  fn named(n: Int) -> Int { n }
+fn Box.add(self, other: Box) -> Box {
+  Box(self.size + other.size)
 }
 
-impl Add for Box {
-  fn add(self, other: Box) -> Box {
-    Box(self.size + other.size)
-  }
-}
+impl Add for Box
 
 interface Tick {
   fn tick(mut self)
 }
 
-impl Tick for Box {
-  fn tick(mut self) {
-    self.size = self.size + 1
-  }
+fn Box.tick(mut self) {
+  self.size = self.size + 1
 }
+
+impl Tick for Box
 
 type Money = { cents: Int }
 
-impl Money {
-  fn percent(self, pct: Int) -> Money {
-    Money(self.cents * pct / 100)
-  }
-
-  fn cmp(self, other: Money) -> Ordering { Equal }
-
-  fn scaled(self, by: Int) -> Money {
-    Money(self.cents * by)
-  }
+fn Money.percent(self, pct: Int) -> Money {
+  Money(self.cents * pct / 100)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering { Less }
+fn Money.scaled(self, by: Int) -> Money {
+  Money(self.cents * by)
 }
 
 fn through_interface(b: Box; flag: Bool) -> Int {
@@ -144,9 +128,9 @@ fn through_interface(b: Box; flag: Bool) -> Int {
 
 type Version = { major: Int }
 
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering { Equal }
-}
+fn Version.cmp(self, other: Version) -> Ordering { Equal }
+
+impl Ord for Version
 
 fn prelude_interface(v: Version; w: Version) -> Ordering {
   Ord.cmp(v, w)
@@ -160,4 +144,26 @@ fn through_type(b: Box, m: Money, coin: money.Coin) -> Int {
   let labeled = money.Coin.half(other: coin)
   let mistyped = Money.scaled(m, "x")
   return walked + pm.cents + half.cents + wrong.cents + labeled.cents + mistyped.cents
+}
+
+// An associated function whose `Self` is inside a value's type: the list
+// holds `LongWord` values and `Word.many` takes a `List<Word>`, so writing
+// the type path would not check. The advice is to convert, with no fix; a
+// list built at the call has one.
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+fn Word.many(xs: List<Word>) -> Int {
+  xs.len()
+}
+
+impl Many for Word
+
+fn carried(xs: List<LongWord>, w: LongWord) -> Int {
+  Many.many(xs) + Many.many([w])
 }

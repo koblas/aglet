@@ -2,9 +2,9 @@ module app
 
 type Tag = { n: Int }
 
-impl Show for Tag {
-  fn show(self) -> String { shown }
-}
+fn Tag.show(self) -> String { shown }
+
+impl Show for Tag
 
 // An `f` literal's dispatch to `Show` is not followed by the static check
 // (decision TL-6), so compile-time evaluation meets this cycle and reports

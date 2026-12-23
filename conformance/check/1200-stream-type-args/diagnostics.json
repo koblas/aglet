@@ -104,13 +104,13 @@
         "message": "`extra` is given away here",
         "span": {
           "end": {
-            "col": 18,
-            "line": 56
+            "col": 16,
+            "line": 55
           },
           "file": "src/main.agl",
           "start": {
-            "col": 13,
-            "line": 56
+            "col": 11,
+            "line": 55
           }
         }
       }
@@ -118,13 +118,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 25,
-        "line": 56
+        "col": 23,
+        "line": 55
       },
       "file": "src/main.agl",
       "start": {
-        "col": 20,
-        "line": 56
+        "col": 18,
+        "line": 55
       }
     }
   },
@@ -138,12 +138,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 60
+        "line": 58
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 60
+        "line": 58
       }
     }
   },
@@ -157,12 +157,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 75
+        "line": 73
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 75
+        "line": 73
       }
     }
   }

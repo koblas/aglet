@@ -24,9 +24,9 @@ pub interface Stable {
 
 pub type Crate<T> = { item: T }
 
-impl<T: Data> Stable for Crate<T> {
-  fn stable(self) -> Int { 0 }
-}
+pub fn Crate<T: Data>.stable(self) -> Int { 0 }
+
+impl<T: Data> Stable for Crate<T>
 
 pub fn double(n: Int) -> Int {
   n * 2

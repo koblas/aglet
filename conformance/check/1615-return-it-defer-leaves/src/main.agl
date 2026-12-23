@@ -6,9 +6,7 @@ module app
 // RS-26, RS-28). The fix is offered for review instead.
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 

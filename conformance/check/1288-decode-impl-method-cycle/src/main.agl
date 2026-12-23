@@ -19,14 +19,14 @@ type Box = { c: Capped }
 
 type Plain = { n: Int }
 
-impl Loader for Plain {
-  fn load(self) -> Int {
-    match json.decode<Box>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Plain.load(self) -> Int {
+  match json.decode<Box>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl Loader for Plain
 
 fn via<H: Loader>(h: H) -> Int {
   h.load()
@@ -37,14 +37,14 @@ let cap: Int = via(Plain(1))
 // A generic call on a `Holder<U>`.
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Loader for Holder<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Loader for Holder<T>
 
 type GenCapped = Int in 0..=gen_cap
 

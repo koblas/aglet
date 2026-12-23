@@ -4,6 +4,7 @@
 
 use super::Walk;
 use crate::items::Item;
+use crate::types::Served;
 use crate::types::ty::{Bound, Def, Tri, Ty};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Punct, Span, SyntaxKind, TokenKind, WalkEvent};
@@ -71,9 +72,8 @@ impl Walk<'_, '_> {
         (self.env.ast(it.unit)).is_some_and(|a| a.attribute(it.node, attr).is_some())
     }
 
-    /// What `iface.member` runs for a value of type `t`. The `impl` is
-    /// looked up as lowering does: at `t` as written, then at each base of
-    /// its refinement chain, before a built-in one.
+    /// What `iface.member` runs for a value of type `t`, as lowering finds
+    /// it.
     pub(super) fn runs(&self, t: &Ty, iface: &'static str, member: &str, attr: &str) -> Runs {
         let t = self.tab.settle(t);
         if let Ty::Union(_) = &t {
@@ -81,12 +81,13 @@ impl Walk<'_, '_> {
             return Runs::Unmarked(format!("`{iface}.{member}` through the union `{tn}`"));
         }
         let def = Def::Prelude(iface);
-        if let Some(imp) = self.env.impl_for(&t, &def) {
-            return match imp.methods.get(member) {
-                Some(it) if self.marked(it, attr) => Runs::Clean,
-                Some(_) => Runs::Unmarked(format!("`{}.{member}`", self.name_of(&t))),
-                None => Runs::Unknown,
-            };
+        match self.env.served(&t, &def, member) {
+            Some(Served::Own(it, _)) if self.marked(&it, attr) => return Runs::Clean,
+            Some(Served::Own(..)) => {
+                return Runs::Unmarked(format!("`{}.{member}`", self.name_of(&t)));
+            }
+            Some(Served::Stray) => return Runs::Unknown,
+            _ => {}
         }
         if self.env.implements(&t, &Bound::bare(def)) == Tri::No {
             return Runs::Unknown;

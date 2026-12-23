@@ -4,8 +4,8 @@ pub type Name = String matching "[a-z]+"
 
 pub type ShortName = Name len 1..=4
 
-impl Name {
-  fn secret() -> Int { 1 }
+pub fn Name.tag(x: Name) -> Int { 2 }
 
-  let hidden: Int = 2
-}
+fn Name.secret() -> Int { 1 }
+
+let Name.hidden: Int = 2

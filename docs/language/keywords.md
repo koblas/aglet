@@ -139,7 +139,7 @@ In full: [Modules and packages](modules.md#aliases).
 ### `pub` { #kw-pub }
 
 `pub` exports an item from its module. It stands before `type`, `fn`,
-`interface`, a constant, and a method or constant in an `impl` of a type.
+`interface` and a constant, a type's methods and constants included.
 Everything else is private to the module.
 
 ```rust title="AGL"
@@ -181,14 +181,12 @@ module app
 
 pub opaque type Size = { width: Int, height: Int }
 
-impl Size {
-  pub fn square(side: Int) -> Size {
-    Size(width: side, height: side)
-  }
+pub fn Size.square(side: Int) -> Size {
+  Size(width: side, height: side)
+}
 
-  pub fn area(self) -> Int {
-    self.width * self.height
-  }
+pub fn Size.area(self) -> Int {
+  self.width * self.height
 }
 ```
 
@@ -238,7 +236,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 Rust, TypeScript and Go (`type UserId = int`), is
 [`syntax-type-alias-forbidden`](../toolchain/diagnostics/syntax.md#syntax-type-alias-forbidden): write [`new`](#kw-new) for a distinct type.
 There is no `struct`, `enum` or `class` keyword: [`foreign-class-inheritance`](../toolchain/diagnostics/foreign.md#foreign-class-inheritance)
-names `type` and `impl`.
+names `type` and `fn Type.name(self)`.
 
 In full: [Types](types.md).
 
@@ -273,8 +271,8 @@ In full: [Types](types.md#newtypes).
 ### `interface` { #kw-interface }
 
 `interface` declares a set of method signatures, and optionally
-[laws](#kw-law), at the top level of a file. A type conforms only through an
-`impl Interface for Type`.
+[laws](#kw-law), at the top level of a file. A type conforms only through a
+line `impl Interface for Type`.
 
 ```rust title="AGL"
 module app
@@ -285,11 +283,11 @@ interface Named {
 
 type Planet = { index: Int }
 
-impl Named for Planet {
-  fn name(self) -> String {
-    f"planet {self.index}"
-  }
+fn Planet.name(self) -> String {
+  f"planet {self.index}"
 }
+
+impl Named for Planet
 
 fn greet<T: Named>(item: T) -> String {
   f"hello, {item.name()}"
@@ -314,26 +312,25 @@ In full: [Interfaces and generics](interfaces.md).
 
 ### `impl` { #kw-impl }
 
-`impl` opens a block of methods at the top level of a file. `impl Type` holds
-a type's own methods, associated functions and constants. `impl Interface for
-Type` gives the type the methods that the interface declares.
+`impl Interface for Type` states that a type has an interface. It is one line
+at the top level of a file, with no body: the type's own methods, such as
+`fn Celsius.show(self)`, are what the interface asks for, and the compiler
+checks each one.
 
 ```rust title="AGL"
 module app
 
 type Celsius = new Int
 
-impl Celsius {
-  pub fn warmer(self; by: Int) -> Celsius {
-    Celsius(self.value + by)
-  }
+pub fn Celsius.warmer(self; by: Int) -> Celsius {
+  Celsius(self.value + by)
 }
 
-impl Show for Celsius {
-  fn show(self) -> String {
-    f"{self.value} C"
-  }
+fn Celsius.show(self) -> String {
+  f"{self.value} C"
 }
+
+impl Show for Celsius
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"{Celsius(20).warmer(by: 2)}")?
@@ -347,17 +344,23 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 An `impl` sits in the module that defines the type or the interface, so a
 program cannot write `impl Show for Int`: that is [`type-impl-misplaced`](../toolchain/diagnostics/type.md#type-impl-misplaced).
-A method the interface declares and the `impl` leaves out is
-[`type-impl-member-missing`](../toolchain/diagnostics/type.md#type-impl-member-missing). Methods are never declared inside the type,
-as they are in a Java or Python class.
+A method the interface declares and the type lacks is
+[`type-impl-member-missing`](../toolchain/diagnostics/type.md#type-impl-member-missing).
+
+It opens no block. Rust's `impl Celsius { … }` and
+`impl Show for Celsius { … }` are
+[`syntax-impl-block-forbidden`](../toolchain/diagnostics/syntax.md#syntax-impl-block-forbidden): each method is a top-level function that names
+its type. Methods are never declared inside the type either, as they are in a
+Java or Python class.
 
 In full: [Functions](functions.md#methods-and-associated-items) and
 [Interfaces and generics](interfaces.md#interfaces-and-impl).
 
 ### `fn` { #kw-fn }
 
-`fn` declares a function at the top level, a method in an `impl` or a
-signature in an `interface`. In an expression, `fn(n) { … }` is a function
+`fn` declares a function at the top level, a method when a type's name stands
+before the function's, as in `fn Planet.name(self)`, or a signature in an
+`interface`. In an expression, `fn(n) { … }` is a function
 value, and in a type, `fn(Int) -> Int` is a function type.
 
 ```rust title="AGL"
@@ -441,7 +444,8 @@ In full: [Capabilities](capabilities.md#foreign-functions).
 ### `let` { #kw-let }
 
 `let` binds a name that never changes. It appears as a statement in a block,
-and at the top level or in an `impl` as a constant, which states its type.
+and at the top level as a constant, which states its type. A constant of a
+type names it, as in `let Money.zero: Money`.
 The left side may be a pattern that always matches.
 
 ```rust title="AGL"
@@ -996,11 +1000,9 @@ import std.stream
 
 resource type Journal requires close = { out: stream.Writer<fs.File> }
 
-impl Journal {
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    self.out.finish()?
-    return Ok(())
-  }
+fn Journal.close(take self) -> Result<(), stream.Error | Cancelled> {
+  self.out.finish()?
+  return Ok(())
 }
 
 pub fn write_end(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
@@ -1161,8 +1163,9 @@ It is not a test: it holds for every call, not for the inputs a test chose.
 An `ensures` clause that is false when the function returns is a `Contract`
 trap. After the fields of a record type, `ensures` states what every value of
 the type satisfies ([A record's `ensures`](contracts.md#a-records-ensures)).
-A method in an `impl` does not add a `requires` to the one its
-interface states: [`contract-impl-requires-forbidden`](../toolchain/diagnostics/contract.md#contract-impl-requires-forbidden).
+A method that an `impl` line relies on has no `requires`: a caller through
+the interface could not see it. One that has it is
+[`contract-impl-requires-forbidden`](../toolchain/diagnostics/contract.md#contract-impl-requires-forbidden).
 
 In full: [Contracts and refinements](contracts.md#requires-and-ensures).
 
@@ -1265,7 +1268,7 @@ In full: [Errors and traps](errors.md#todo).
 
 `law` declares a property inside an `interface`: a named block that yields
 `Bool`. Its parameters are generated, never passed, and `agl test` checks the
-law against every `impl` of the interface.
+law against every type that an `impl` line gives the interface.
 
 ```rust title="AGL"
 module app
@@ -1280,11 +1283,11 @@ pub interface Scaled {
 
 pub type Money = { cents: Int }
 
-impl Scaled for Money {
-  fn scale(self; by: Int) -> Money {
-    Money(self.cents * by)
-  }
+pub fn Money.scale(self; by: Int) -> Money {
+  Money(self.cents * by)
 }
+
+impl Scaled for Money
 ```
 
 ```text title="agl test"
@@ -1293,10 +1296,10 @@ ok    app.Money.Scaled.scaling_by_one_changes_nothing.law
 1 test: 1 passed, 0 failed
 ```
 
-A law is not a default method, as a Rust trait or a Java interface may
-carry: nothing calls it, and an `impl` cannot restate or override it
-([`type-impl-law-forbidden`](../toolchain/diagnostics/type.md#type-impl-law-forbidden)). It is not a comment that states an
-expectation, as the laws of Haskell's type classes are: it runs.
+A law is not a default method, as a Rust trait or a Java interface may carry:
+nothing calls it, and a type cannot restate or override it. It is not a
+comment that states an expectation, as the laws of Haskell's type classes are:
+it runs.
 
 In full: [Interfaces and generics](interfaces.md#laws).
 
@@ -1411,23 +1414,21 @@ In full: [Types](types.md#bool) and [Match and patterns](match.md#exhaustiveness
 
 ### `self` { #kw-self }
 
-`self` is the receiver of a method: the first parameter of a function in an
-`impl` or an `interface`, written `self`, `mut self` or `take self`. In the
-body it is the value the method was called on.
+`self` is the receiver of a method: the first parameter of a function that
+names its type or stands in an `interface`, written `self`, `mut self` or
+`take self`. In the body it is the value the method was called on.
 
 ```rust title="AGL"
 module app
 
 type Counter = { count: Int }
 
-impl Counter {
-  fn doubled(self) -> Int {
-    self.count * 2
-  }
+fn Counter.doubled(self) -> Int {
+  self.count * 2
+}
 
-  fn bump(mut self) {
-    self.count = self.count + 1
-  }
+fn Counter.bump(mut self) {
+  self.count = self.count + 1
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -1445,17 +1446,18 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 `self` takes no type and no `&`: Rust's `&self` and `&mut self` are `self`
 and `mut self`. It is always written, never implied, and `this` is
 [`foreign-class-inheritance`](../toolchain/diagnostics/foreign.md#foreign-class-inheritance). In a free function, or after another
-parameter, `self` is [`name-self-misplaced`](../toolchain/diagnostics/name.md#name-self-misplaced). A function in an `impl` with
-no `self` is an associated function, called through the type.
+parameter, `self` is [`name-self-misplaced`](../toolchain/diagnostics/name.md#name-self-misplaced). A function that names its
+type and has no `self` is an associated function, called through the type.
 
 In full: [Functions](functions.md#methods-and-associated-items).
 
 ### `Self` { #kw-Self }
 
 `Self` is a type: inside an `interface` it stands for the implementing type,
-and inside an `impl` for the type the block belongs to. It appears wherever a
-type does, in those two places only. In a free function, a type declaration,
-a module constant, an `impl`'s target or the interface it names, it names no type, and is
+and in a method, an associated function or a constant of a type, for that
+type. It appears wherever a type does, in those places only. In a free
+function, a type declaration, a module constant or an `impl` line, it names
+no type, and is
 [`name-type-unknown`](../toolchain/diagnostics/name.md#name-type-unknown).
 
 ```rust title="AGL"
@@ -1463,14 +1465,12 @@ module app
 
 type Money = { cents: Int }
 
-impl Money {
-  fn zero() -> Self {
-    Money(0)
-  }
+fn Money.zero() -> Self {
+  Money(0)
+}
 
-  fn plus(self, other: Self) -> Self {
-    Money(self.cents + other.cents)
-  }
+fn Money.plus(self, other: Self) -> Self {
+  Money(self.cents + other.cents)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

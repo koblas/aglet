@@ -37,17 +37,15 @@ type Canvas = { width: Int, height: Int, rows: List<List<String>> }
 
 fn new_canvas(width: Int; height: Int, fill: String) -> Canvas
 
-impl Canvas {
-  fn set(mut self, x: Int; y: Int, ch: String)
+fn Canvas.set(mut self, x: Int; y: Int, ch: String)
 
-  fn hline(mut self, x: Int; y: Int, length: Int, ch: String)
+fn Canvas.hline(mut self, x: Int; y: Int, length: Int, ch: String)
 
-  fn vline(mut self, x: Int; y: Int, length: Int, ch: String)
+fn Canvas.vline(mut self, x: Int; y: Int, length: Int, ch: String)
 
-  fn rect(mut self, x: Int; y: Int, width: Int, height: Int, filled: Bool, ch: String)
+fn Canvas.rect(mut self, x: Int; y: Int, width: Int, height: Int, filled: Bool, ch: String)
 
-  fn render(self) -> List<String>
-}
+fn Canvas.render(self) -> List<String>
 ```
 
 ## Go

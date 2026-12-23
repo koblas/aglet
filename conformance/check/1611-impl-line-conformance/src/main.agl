@@ -1,0 +1,66 @@
+module app
+
+import app.shapes
+
+pub interface Named {
+  fn name(self) -> String
+
+  fn rank(self; by: Int) -> Int
+}
+
+pub interface Made {
+  fn make() -> Self
+}
+
+type Bare = { n: Int }
+
+impl Named for Bare
+
+type Off = { n: Int }
+
+fn Off.name(self) -> Int { 1 }
+
+fn Off.rank(self, by: Int) -> Int { by }
+
+impl Named for Off
+
+// A constant is no function.
+let Off.make: Int = 1
+
+impl Made for Off
+
+// Only a function with no parameters of its own fits.
+type Wide = { n: Int }
+
+fn Wide.name(self) -> String { "x" }
+
+fn Wide.rank<T>(self; by: Int) -> Int { by }
+
+impl Named for Wide
+
+// A tuple, a function type and a library type without the method lack it.
+impl Named for (Int, Int)
+
+impl Made for fn(Int) -> Int
+
+impl Made for String
+
+// The method fits, but nothing states it.
+type Quiet = { n: Int }
+
+fn Quiet.make() -> Quiet {
+  Quiet(1)
+}
+
+fn made<T: Made>() -> T {
+  T.make()
+}
+
+// Its base has the line and the newtype does not.
+type Loud = new Quiet
+
+fn main() -> Int {
+  let q: Quiet = made()
+  let l = Loud(q)
+  return l.make().n + shapes.Dot(1).n
+}

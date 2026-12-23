@@ -494,6 +494,24 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             .iter()
             .map(|(n, t)| (*n, w.tab.settle(t)))
             .collect();
+        Self::over(w, parents, binds, tys)
+    }
+
+    /// Whether literal `leaf` is proved to fit refinement `t`: what a proof
+    /// at the end of the file finds, asked while the file is typed.
+    pub(super) fn literal_fits(w: &'w Walk<'e, 'a>, leaf: u32, t: &Ty) -> bool {
+        // A literal is judged by its own text, so nothing around it counts.
+        let tys = HashMap::from([(leaf, w.env.root(t))]);
+        let mut p = Self::over(w, Vec::new(), HashMap::new(), tys);
+        p.judge(leaf, &w.refinement_chain(t)).is_none()
+    }
+
+    fn over(
+        w: &'w Walk<'e, 'a>,
+        parents: Vec<u32>,
+        binds: HashMap<usize, u32>,
+        tys: HashMap<u32, Ty>,
+    ) -> Self {
         Prover {
             w,
             parents,
@@ -3105,7 +3123,7 @@ fn apply(base: Iv, facts: &[Fact]) -> Iv {
 impl Walk<'_, '_> {
     /// Records callee `n`, package function `it`, when it has a `requires`
     /// clause, so its call is judged for E0701 (design 286); `receiver`
-    /// when the call passes `self`. An impl function of an interface has
+    /// when the call passes `self`. A method an `impl` line relies on has
     /// its E0230 for any clause (IM-10).
     pub(super) fn note_requires(&mut self, n: u32, it: &Item, receiver: bool) {
         if it.kind != ItemKind::Fn || !self.is_callee(n) {
@@ -3114,9 +3132,7 @@ impl Walk<'_, '_> {
         let Some(ast) = self.env.ast(it.unit) else {
             return;
         };
-        if ast.kind(it.owner) == Some(SyntaxKind::ImplDecl)
-            && ast.has_keyword(it.owner, Keyword::For)
-        {
+        if !self.env.relied.lines(it.unit, it.node).is_empty() {
             return;
         }
         let has = ast.nodes(it.node).any(|c| {

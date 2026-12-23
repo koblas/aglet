@@ -8,44 +8,44 @@ import std.stream
 // flushed or finished would end the program.
 pub resource type Broken = { n: Int }
 
-impl stream.Sink for Broken {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.n = self.n + 9223372036854775807
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    let _ = self.n + 9223372036854775807
-    return Ok(())
-  }
+pub fn Broken.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.n = self.n + 9223372036854775807
+  return Ok(())
 }
+
+pub fn Broken.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  let _ = self.n + 9223372036854775807
+  return Ok(())
+}
+
+impl stream.Sink for Broken
 
 // Refuses every drain; traps if finished.
 pub resource type Refuses = { n: Int }
 
-impl stream.Sink for Refuses {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Err(stream.Failed("refused"))
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    let _ = self.n + 9223372036854775807
-    return Ok(())
-  }
+pub fn Refuses.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed("refused"))
 }
+
+pub fn Refuses.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  let _ = self.n + 9223372036854775807
+  return Ok(())
+}
+
+impl stream.Sink for Refuses
 
 // A package sink holding a boxed writer.
 pub resource type Relay requires finish = { out: stream.Writer<stream.Boxed> }
 
-impl stream.Sink for Relay {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return self.out.write(data)
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return self.out.finish()
-  }
+pub fn Relay.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return self.out.write(data)
 }
+
+pub fn Relay.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return self.out.finish()
+}
+
+impl stream.Sink for Relay
 
 fn fails(why: String) -> Result<(), stream.Error | Cancelled> {
   return Err(stream.Failed(why))

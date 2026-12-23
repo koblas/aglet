@@ -39,11 +39,11 @@ pub type Stamp = { at: time.Instant, took: time.Duration, raw: Bytes }
 /// An order the other way round from `Int`'s.
 pub type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.n.cmp(self.n)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.n.cmp(self.n)
 }
+
+impl Ord for Rank
 
 fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
   io.console.print(f"{label}: {text}")?

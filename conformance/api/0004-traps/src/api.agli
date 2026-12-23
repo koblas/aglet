@@ -4,10 +4,10 @@ pub type Ops = { run: fn(Int) -> Int }
 
 pub type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering
-    traps Assertion
-}
+fn cmp(self, other: Rank) -> Ordering
+  traps Assertion
+
+impl Ord for Rank
 
 pub fn apply(f: fn(Int) -> Int; x: Int) -> Int
   traps Assertion, Contract, Todo

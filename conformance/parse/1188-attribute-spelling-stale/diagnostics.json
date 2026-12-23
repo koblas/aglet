@@ -280,27 +280,27 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 27,
-                "line": 34
+                "col": 25,
+                "line": 33
               },
               "file": "input.agl",
               "start": {
-                "col": 20,
-                "line": 33
+                "col": 24,
+                "line": 32
               }
             }
           },
           {
-            "replace": "@deprecated(\"use Money.g\")\n  ",
+            "replace": "@deprecated(\"use Money.g\")\n",
             "span": {
               "end": {
-                "col": 3,
-                "line": 33
+                "col": 1,
+                "line": 32
               },
               "file": "input.agl",
               "start": {
-                "col": 3,
-                "line": 33
+                "col": 1,
+                "line": 32
               }
             }
           }
@@ -313,13 +313,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
-        "line": 34
+        "col": 25,
+        "line": 33
       },
       "file": "input.agl",
       "start": {
-        "col": 5,
-        "line": 34
+        "col": 3,
+        "line": 33
       }
     }
   }

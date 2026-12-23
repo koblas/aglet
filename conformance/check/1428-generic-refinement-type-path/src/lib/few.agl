@@ -2,4 +2,6 @@ module app.lib
 
 pub type Few<T> = List<T> len 1..=9
 
+pub fn Few<T>.tag(x: Few<T>) -> Int { 0 }
+
 pub type Two<T> = Few<T> len 2..=2

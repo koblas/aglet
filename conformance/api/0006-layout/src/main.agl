@@ -41,9 +41,9 @@ pub type AnotherRatherLongTypeArgument = { n: Int }
 
 pub type YetAnotherRatherLongTypeArgument = { n: Int }
 
+pub fn PairOfThingsWithLongName<A, B>.describe(self) -> String { "pair" }
+
 impl DescribeWithAnUnusuallyLongInterfaceName for PairOfThingsWithLongName<
   AnotherRatherLongTypeArgument,
   YetAnotherRatherLongTypeArgument,
-> {
-  fn describe(self) -> String { "pair" }
-}
+>

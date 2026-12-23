@@ -2,10 +2,8 @@ module app
 
 type Counter = { count: Int, step: Int }
 
-impl Counter {
-  pub fn bump(mut self) {
-    self.count = self.count + self.step
-  }
+pub fn Counter.bump(mut self) {
+  self.count = self.count + self.step
 }
 
 fn reset(c: mut Counter) {

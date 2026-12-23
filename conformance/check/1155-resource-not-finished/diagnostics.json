@@ -9,13 +9,13 @@
         "message": "`self.handle` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
-            "line": 18
+            "col": 2,
+            "line": 15
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 18
+            "col": 1,
+            "line": 15
           }
         }
       }
@@ -23,13 +23,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 20,
-        "line": 16
+        "col": 25,
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
-        "col": 11,
-        "line": 16
+        "col": 16,
+        "line": 13
       }
     }
   },
@@ -44,12 +44,12 @@
         "span": {
           "end": {
             "col": 2,
-            "line": 36
+            "line": 32
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 36
+            "line": 32
           }
         }
       }
@@ -58,12 +58,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 34
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 34
+        "line": 30
       }
     }
   },
@@ -78,12 +78,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 43
+            "line": 39
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 43
+            "line": 39
           }
         }
       }
@@ -92,12 +92,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 39
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 39
+        "line": 35
       }
     }
   },
@@ -112,12 +112,12 @@
         "span": {
           "end": {
             "col": 2,
-            "line": 49
+            "line": 45
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 49
+            "line": 45
           }
         }
       }
@@ -126,12 +126,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 47
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 47
+        "line": 43
       }
     }
   },
@@ -146,12 +146,12 @@
         "span": {
           "end": {
             "col": 12,
-            "line": 57
+            "line": 53
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 57
+            "line": 53
           }
         }
       }
@@ -160,12 +160,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 55
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 55
+        "line": 51
       }
     }
   },
@@ -180,12 +180,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 72
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 72
+            "line": 68
           }
         }
       }
@@ -194,12 +194,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 66
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 66
+        "line": 62
       }
     }
   },
@@ -213,12 +213,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 77
+        "line": 73
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 77
+        "line": 73
       }
     }
   },
@@ -232,12 +232,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 83
+        "line": 79
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 83
+        "line": 79
       }
     }
   },
@@ -251,13 +251,13 @@
         "message": "`self` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 36,
-            "line": 98
+            "col": 39,
+            "line": 93
           },
           "file": "src/main.agl",
           "start": {
-            "col": 35,
-            "line": 98
+            "col": 38,
+            "line": 93
           }
         }
       }
@@ -265,13 +265,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 22,
-        "line": 98
+        "col": 25,
+        "line": 93
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 98
+        "col": 16,
+        "line": 93
       }
     }
   },
@@ -285,13 +285,13 @@
         "message": "`self.b` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
-            "line": 107
+            "col": 2,
+            "line": 100
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 107
+            "col": 1,
+            "line": 100
           }
         }
       }
@@ -299,13 +299,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 105
+        "col": 23,
+        "line": 98
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 105
+        "col": 14,
+        "line": 98
       }
     }
   },
@@ -320,12 +320,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 117
+            "line": 109
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 117
+            "line": 109
           }
         }
       }
@@ -334,12 +334,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 111
+        "line": 103
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 111
+        "line": 103
       }
     }
   },
@@ -354,12 +354,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 125
+            "line": 117
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 125
+            "line": 117
           }
         }
       }
@@ -368,12 +368,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 122
+        "line": 114
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 122
+        "line": 114
       }
     }
   },
@@ -388,12 +388,12 @@
         "span": {
           "end": {
             "col": 20,
-            "line": 131
+            "line": 123
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 131
+            "line": 123
           }
         }
       }
@@ -402,12 +402,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 130
+        "line": 122
       },
       "file": "src/main.agl",
       "start": {
         "col": 36,
-        "line": 130
+        "line": 122
       }
     }
   },
@@ -421,12 +421,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 137
+        "line": 129
       },
       "file": "src/main.agl",
       "start": {
         "col": 36,
-        "line": 137
+        "line": 129
       }
     }
   },
@@ -441,12 +441,12 @@
         "span": {
           "end": {
             "col": 15,
-            "line": 148
+            "line": 140
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 148
+            "line": 140
           }
         }
       }
@@ -455,12 +455,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 146
+        "line": 138
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 146
+        "line": 138
       }
     }
   },
@@ -474,13 +474,13 @@
         "message": "`self.a`, `self.b`, `self.c` are still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
-            "line": 165
+            "col": 2,
+            "line": 156
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 165
+            "col": 1,
+            "line": 156
           }
         }
       }
@@ -488,13 +488,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 163
+        "col": 25,
+        "line": 154
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 163
+        "col": 16,
+        "line": 154
       }
     }
   },
@@ -507,13 +507,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 171
-      },
-      "file": "src/main.agl",
-      "start": {
         "col": 19,
-        "line": 171
+        "line": 160
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 160
       }
     }
   },
@@ -526,13 +526,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 20,
-        "line": 179
+        "col": 18,
+        "line": 166
       },
       "file": "src/main.agl",
       "start": {
-        "col": 18,
-        "line": 179
+        "col": 16,
+        "line": 166
       }
     }
   },
@@ -545,13 +545,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
-        "line": 189
+        "col": 11,
+        "line": 174
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 189
+        "col": 10,
+        "line": 174
       }
     }
   }

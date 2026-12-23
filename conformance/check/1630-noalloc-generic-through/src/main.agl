@@ -14,11 +14,9 @@ pub type Box = { value: Int, tree: Tree<Box> }
 
 pub type Cell<T> = { item: T }
 
-impl<T> Cell<T> {
-  @noalloc
-  pub fn peek(self) -> Option<T> {
-    Some(self.item)
-  }
+@noalloc
+pub fn Cell<T>.peek(self) -> Option<T> {
+  Some(self.item)
 }
 
 @noalloc

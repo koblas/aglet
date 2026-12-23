@@ -6,20 +6,16 @@ type Mode = | Slow | Fast
 
 type Sized = { len: Int, apply: fn(Int) -> Int }
 
-impl Sized {
-  let zero: Int = 0
+let Sized.zero: Int = 0
 
-  fn len(self) -> String { "method" }
+fn Sized.len(self) -> String { "method" }
 
-  fn make() -> Sized {
-    Sized(len: 0, apply: fn(x) { x })
-  }
+fn Sized.make() -> Sized {
+  Sized(len: 0, apply: fn(x) { x })
 }
 
-impl Crate {
-  fn size(self) -> Int {
-    self.depth
-  }
+fn Crate.size(self) -> Int {
+  self.depth
 }
 
 fn unknown(c: Crate, m: Mode) -> Int {

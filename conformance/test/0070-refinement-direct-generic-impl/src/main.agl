@@ -1,15 +1,17 @@
 module app
 
-// A direct call into a generic impl of a refinement's base binds the
-// impl's parameter against the level that has the impl: `List<Int>`.
+// A direct call of a method of a refinement's generic base binds the
+// owner's parameter against the level that has the method: `Any<Int>`.
 interface Named {
   fn name(self) -> String
 }
 
-impl<T> Named for List<T> {
-  fn name(self) -> String { f"list {self.len()}" }
-}
+type Any<T> = List<T> len 0..=9
 
-type Few = List<Int> len 0..=3
+fn Any<T>.name(self) -> String { f"list {self.len()}" }
+
+impl<T> Named for Any<T>
+
+type Few = Any<Int> len 0..=3
 
 type Fewer = Few len 0..=2

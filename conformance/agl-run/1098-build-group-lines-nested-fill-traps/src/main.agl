@@ -7,30 +7,30 @@ import std.stream
 // reaches the group's opener.
 pub resource type Inner = { n: Int }
 
-impl stream.Source for Inner {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.n = self.n + 1
-    buffer = "xy\n".to_bytes()
-    if self.n > 1 {
-      return Ok(Positive.of(self.n + 9223372036854775806))
-    }
-    return Ok(Positive.of(buffer.len()))
+pub fn Inner.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.n = self.n + 1
+  buffer = "xy\n".to_bytes()
+  if self.n > 1 {
+    return Ok(Positive.of(self.n + 9223372036854775806))
   }
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Inner
 
 pub resource type Outer = { inner: stream.Reader<Inner> }
 
-impl stream.Source for Outer {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    let line = self.inner.read_line()?.or("")
-    buffer = f"{line}\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
-  }
+pub fn Outer.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  let line = self.inner.read_line()?.or("")
+  buffer = f"{line}\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Outer
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {

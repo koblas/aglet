@@ -4,9 +4,9 @@ pub type Plain = | Plain
 
 pub type Fancy = | Fancy
 
-impl Show for Fancy {
-  fn show(self) -> String { "fancy" }
-}
+pub fn Fancy.show(self) -> String { "fancy" }
+
+impl Show for Fancy
 
 // One member of the union lacks `Show`.
 pub fn main(io: Io, args: List<String>) -> Result<(), Fancy | Plain> {

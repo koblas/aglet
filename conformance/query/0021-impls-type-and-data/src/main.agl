@@ -10,12 +10,12 @@ interface Named {
 
 type Point = { x: Int, y: Int }
 
-impl Shape for Point {
-  fn area(self) -> Int {
-    self.x * self.y
-  }
+fn Point.area(self) -> Int {
+  self.x * self.y
 }
 
-impl Named for Point {
-  fn name(self) -> String { "point" }
-}
+impl Shape for Point
+
+fn Point.name(self) -> String { "point" }
+
+impl Named for Point

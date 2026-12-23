@@ -1,10 +1,10 @@
 module app
 
-// A refinement's type path reaches the items of its own impls, inherent or
-// interface (DOC-SPEC 12, decisions SB-6, SB-6b). `Word.tag(lw)` takes a
-// `LongWord`, a subtype. `LongWord`'s own `impl Mk` serves `LongWord.make()`,
-// though a deeper level, `Word`, has an inherent `make`: the own level is
-// the one the path reaches, so the call is typed `LongWord`.
+// A refinement's type path reaches the items of its own level
+// (DOC-SPEC 12, decisions SB-6, SB-6b). `Word.tag(lw)` takes a
+// `LongWord`, a subtype. `LongWord` and `Word` each have a
+// `make`: a function without `self` is not a method, so the two do not
+// clash, and `LongWord.make()` is typed `LongWord`.
 interface Tag {
   fn tag(x: Self) -> Int
 }
@@ -17,19 +17,17 @@ type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Tag for Word {
-  fn tag(x: Word) -> Int { 1 }
-}
+fn Word.tag(x: Word) -> Int { 1 }
 
-impl Word {
-  fn make() -> Word { todo }
+impl Tag for Word
 
-  let k: Int = 1
-}
+fn Word.make() -> Word { todo }
 
-impl Mk for LongWord {
-  fn make() -> LongWord { todo }
-}
+let Word.k: Int = 1
+
+fn LongWord.make() -> LongWord { todo }
+
+impl Mk for LongWord
 
 fn own(w: Word) -> Int {
   Word.tag(w)

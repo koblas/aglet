@@ -485,13 +485,13 @@
         "message": "`up` is marked `@notrap` here",
         "span": {
           "end": {
-            "col": 10,
-            "line": 83
+            "col": 8,
+            "line": 82
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 83
+            "col": 1,
+            "line": 82
           }
         }
       }
@@ -499,13 +499,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 85
+        "col": 9,
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 85
+        "col": 8,
+        "line": 84
       }
     }
   },
@@ -516,12 +516,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 91
+            "line": 89
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 91
+            "line": 89
           }
         }
       }
@@ -537,12 +537,12 @@
             "span": {
               "end": {
                 "col": 34,
-                "line": 91
+                "line": 89
               },
               "file": "src/main.agl",
               "start": {
                 "col": 33,
-                "line": 91
+                "line": 89
               }
             }
           }
@@ -557,12 +557,12 @@
             "span": {
               "end": {
                 "col": 34,
-                "line": 91
+                "line": 89
               },
               "file": "src/main.agl",
               "start": {
                 "col": 33,
-                "line": 91
+                "line": 89
               }
             }
           }
@@ -586,12 +586,12 @@
     "span": {
       "end": {
         "col": 34,
-        "line": 91
+        "line": 89
       },
       "file": "src/main.agl",
       "start": {
         "col": 33,
-        "line": 91
+        "line": 89
       }
     }
   },
@@ -605,12 +605,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 96
+        "line": 94
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 96
+        "line": 94
       }
     }
   },
@@ -624,12 +624,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 101
+        "line": 99
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 101
+        "line": 99
       }
     }
   },
@@ -644,12 +644,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 105
+            "line": 103
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 105
+            "line": 103
           }
         }
       }
@@ -658,12 +658,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 107
+        "line": 105
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 107
+        "line": 105
       }
     }
   },
@@ -678,12 +678,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 105
+            "line": 103
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 105
+            "line": 103
           }
         }
       }
@@ -692,12 +692,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 108
+        "line": 106
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 108
+        "line": 106
       }
     }
   },

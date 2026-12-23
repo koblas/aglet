@@ -6,18 +6,18 @@ fn usd(cents: Int) -> Money {
 
 fn test_calls_through_a_bound(t: Test) {
   t.equal(tell(usd(5)), want: "money 5")
-  t.equal(tell(3), want: "int 3")
+  t.equal(tell(Num(3)), want: "num 3")
   t.equal(grown(usd(1)), want: usd(2))
 }
 
-fn test_interface_paths_pick_the_interface(t: Test) {
-  t.equal(Ord.cmp(usd(1), usd(2)), want: Less)
-  t.equal(Rank.cmp(usd(1), usd(2)), want: Greater)
+fn test_two_bounds_order_apart(t: Test) {
+  t.equal(usd(1).cmp(usd(2)), want: Less)
+  t.equal(usd(1).rank(usd(2)), want: Greater)
   t.equal(rank_both(usd(1), b: usd(2)), want: (Less, Greater))
 }
 
 fn test_conditional_impls(t: Test) {
-  t.equal(tell(Pair(left: 1, right: 2)), want: "(int 1, int 2)")
+  t.equal(tell(Pair(left: Num(1), right: Num(2))), want: "(num 1, num 2)")
   t.equal(tell(Pair(left: usd(1), right: usd(2))), want: "(money 1, money 2)")
 }
 

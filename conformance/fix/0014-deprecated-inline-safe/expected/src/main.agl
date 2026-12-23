@@ -10,15 +10,13 @@ import app.pricing
 
 type Box = { w: Int }
 
-impl Box {
-  @deprecated
-  fn size(self) -> Int {
-    self.area()
-  }
+@deprecated
+fn Box.size(self) -> Int {
+  self.area()
+}
 
-  fn area(self) -> Int {
-    self.w
-  }
+fn Box.area(self) -> Int {
+  self.w
 }
 
 fn tally(x: Int; y: Int) -> Int {

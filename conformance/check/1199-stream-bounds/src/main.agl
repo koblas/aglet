@@ -17,11 +17,11 @@ fn count_int(n: Int) -> Int {
   count(n)
 }
 
-// A package's own stream implements the interface's whole listing.
+// A package's own stream has every method of the interface's listing.
 resource type Empty = { n: Int }
 
-impl stream.Source for Empty {
-  fn other(self) -> Int {
-    self.n
-  }
+fn Empty.other(self) -> Int {
+  self.n
 }
+
+impl stream.Source for Empty

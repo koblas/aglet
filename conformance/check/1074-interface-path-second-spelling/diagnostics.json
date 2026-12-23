@@ -87,12 +87,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 72
+        "line": 70
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 72
+        "line": 70
       }
     }
   },
@@ -106,12 +106,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 75
+        "line": 72
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 75
+        "line": 72
       }
     }
   },
@@ -119,18 +119,18 @@
     "code": "call-method-receiver-missing",
     "docs": "agl explain call-method-receiver-missing",
     "fixes": [],
-    "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
+    "message": "`walk` is a method of `Span`: call it on its receiver, `x.walk(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 26,
-        "line": 78
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 78
+        "line": 75
       }
     }
   },
@@ -143,13 +143,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 37,
-        "line": 78
+        "col": 43,
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 78
+        "line": 75
       }
     }
   },
@@ -161,16 +161,56 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "(1, 2).walk",
+            "replace": "Wrap.named",
+            "span": {
+              "end": {
+                "col": 41,
+                "line": 82
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 82
+              }
+            }
+          }
+        ],
+        "title": "write `Wrap.named`"
+      }
+    ],
+    "message": "`Walk.named` here is `Wrap.named`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Span((1, 2)).walk",
             "span": {
               "end": {
                 "col": 23,
-                "line": 85
+                "line": 83
               },
               "file": "src/main.agl",
               "start": {
                 "col": 14,
-                "line": 85
+                "line": 83
               }
             }
           },
@@ -178,13 +218,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 30,
-                "line": 85
+                "col": 36,
+                "line": 83
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 85
+                "line": 83
               }
             }
           }
@@ -192,18 +232,18 @@
         "title": "call `walk` on its receiver"
       }
     ],
-    "message": "`walk` is a method of `(Int, Int)`: call it on its receiver, `x.walk(…)`",
+    "message": "`walk` is a method of `Span`: call it on its receiver, `x.walk(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 23,
-        "line": 85
+        "line": 83
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 85
+        "line": 83
       }
     }
   },
@@ -219,12 +259,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 86
+                "line": 84
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 86
+                "line": 84
               }
             }
           },
@@ -233,12 +273,12 @@
             "span": {
               "end": {
                 "col": 43,
-                "line": 86
+                "line": 84
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 86
+                "line": 84
               }
             }
           }
@@ -252,12 +292,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 86
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 86
+        "line": 84
       }
     }
   },
@@ -273,12 +313,12 @@
             "span": {
               "end": {
                 "col": 39,
-                "line": 86
+                "line": 84
               },
               "file": "src/main.agl",
               "start": {
                 "col": 29,
-                "line": 86
+                "line": 84
               }
             }
           }
@@ -292,12 +332,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 86
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
         "col": 34,
-        "line": 86
+        "line": 84
       }
     }
   },
@@ -313,12 +353,12 @@
             "span": {
               "end": {
                 "col": 33,
-                "line": 87
+                "line": 85
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 87
+                "line": 85
               }
             }
           },
@@ -327,12 +367,12 @@
             "span": {
               "end": {
                 "col": 35,
-                "line": 87
+                "line": 85
               },
               "file": "src/main.agl",
               "start": {
                 "col": 34,
-                "line": 87
+                "line": 85
               }
             }
           }
@@ -346,12 +386,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 87
+        "line": 85
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 87
+        "line": 85
       }
     }
   },
@@ -365,12 +405,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 88
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 88
+        "line": 86
       }
     }
   },
@@ -386,12 +426,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 88
+                "line": 86
               },
               "file": "src/main.agl",
               "start": {
                 "col": 20,
-                "line": 88
+                "line": 86
               }
             }
           }
@@ -405,12 +445,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 88
+        "line": 86
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 88
+        "line": 86
       }
     }
   },
@@ -426,12 +466,12 @@
             "span": {
               "end": {
                 "col": 24,
-                "line": 135
+                "line": 119
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 135
+                "line": 119
               }
             }
           },
@@ -440,12 +480,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 135
+                "line": 119
               },
               "file": "src/main.agl",
               "start": {
                 "col": 25,
-                "line": 135
+                "line": 119
               }
             }
           }
@@ -459,12 +499,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 135
+        "line": 119
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 135
+        "line": 119
       }
     }
   },
@@ -480,12 +520,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 136
+                "line": 120
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 136
+                "line": 120
               }
             }
           },
@@ -494,12 +534,12 @@
             "span": {
               "end": {
                 "col": 27,
-                "line": 136
+                "line": 120
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 136
+                "line": 120
               }
             }
           }
@@ -513,12 +553,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 136
+        "line": 120
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 136
+        "line": 120
       }
     }
   },
@@ -534,12 +574,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 137
+                "line": 121
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 137
+                "line": 121
               }
             }
           },
@@ -548,12 +588,12 @@
             "span": {
               "end": {
                 "col": 50,
-                "line": 137
+                "line": 121
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 137
+                "line": 121
               }
             }
           }
@@ -567,12 +607,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 137
+        "line": 121
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 137
+        "line": 121
       }
     }
   },
@@ -588,12 +628,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 138
+                "line": 122
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 138
+                "line": 122
               }
             }
           },
@@ -602,12 +642,12 @@
             "span": {
               "end": {
                 "col": 31,
-                "line": 138
+                "line": 122
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 138
+                "line": 122
               }
             }
           }
@@ -621,12 +661,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 138
+        "line": 122
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 138
+        "line": 122
       }
     }
   },
@@ -642,12 +682,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 139
+                "line": 123
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 139
+                "line": 123
               }
             }
           }
@@ -661,12 +701,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 139
+        "line": 123
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 139
+        "line": 123
       }
     }
   },
@@ -682,12 +722,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 141
+                "line": 125
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 141
+                "line": 125
               }
             }
           },
@@ -696,12 +736,12 @@
             "span": {
               "end": {
                 "col": 18,
-                "line": 141
+                "line": 125
               },
               "file": "src/main.agl",
               "start": {
                 "col": 13,
-                "line": 141
+                "line": 125
               }
             }
           }
@@ -715,12 +755,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 141
+        "line": 125
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 141
+        "line": 125
       }
     }
   },
@@ -736,12 +776,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 152
+                "line": 136
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 152
+                "line": 136
               }
             }
           },
@@ -750,12 +790,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 152
+                "line": 136
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 152
+                "line": 136
               }
             }
           }
@@ -769,12 +809,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 152
+        "line": 136
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 152
+        "line": 136
       }
     }
   },
@@ -790,12 +830,12 @@
             "span": {
               "end": {
                 "col": 24,
-                "line": 156
+                "line": 140
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 156
+                "line": 140
               }
             }
           },
@@ -804,12 +844,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 156
+                "line": 140
               },
               "file": "src/main.agl",
               "start": {
                 "col": 25,
-                "line": 156
+                "line": 140
               }
             }
           }
@@ -823,12 +863,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 156
+        "line": 140
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 156
+        "line": 140
       }
     }
   },
@@ -844,12 +884,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 157
+                "line": 141
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 157
+                "line": 141
               }
             }
           },
@@ -858,12 +898,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 157
+                "line": 141
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 157
+                "line": 141
               }
             }
           }
@@ -877,12 +917,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 157
+        "line": 141
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 157
+        "line": 141
       }
     }
   },
@@ -898,12 +938,12 @@
             "span": {
               "end": {
                 "col": 29,
-                "line": 158
+                "line": 142
               },
               "file": "src/main.agl",
               "start": {
                 "col": 14,
-                "line": 158
+                "line": 142
               }
             }
           },
@@ -912,12 +952,12 @@
             "span": {
               "end": {
                 "col": 34,
-                "line": 158
+                "line": 142
               },
               "file": "src/main.agl",
               "start": {
                 "col": 30,
-                "line": 158
+                "line": 142
               }
             }
           }
@@ -931,12 +971,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 158
+        "line": 142
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 158
+        "line": 142
       }
     }
   },
@@ -950,12 +990,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 159
+        "line": 143
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 159
+        "line": 143
       }
     }
   },
@@ -969,12 +1009,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 160
+        "line": 144
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 160
+        "line": 144
       }
     }
   },
@@ -988,12 +1028,71 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 161
+        "line": 145
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 161
+        "line": 145
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`Many.many` here is `Word.many`, and an associated function is called through its type; the argument holds `LongWord` values, so convert it first",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 168
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 168
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Word.many",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 168
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 168
+              }
+            }
+          }
+        ],
+        "title": "write `Word.many`"
+      }
+    ],
+    "message": "`Many.many` here is `Word.many`: write it through the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 168
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 168
       }
     }
   }

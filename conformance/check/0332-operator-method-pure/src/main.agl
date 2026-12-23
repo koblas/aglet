@@ -6,49 +6,49 @@ module app
 
 pub type Money = { cents: Int }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(self.cents + other.cents)
-  }
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.cents + other.cents)
 }
 
-impl Sub for Money {
-  fn sub(self, other: Money) -> Money {
-    Money(self.cents - other.cents)
-  }
+impl Add for Money
+
+pub fn Money.sub(self, other: Money) -> Money {
+  Money(self.cents - other.cents)
 }
 
-impl Mul for Money {
-  fn mul(self, other: Money) -> Money {
-    Money(self.cents * other.cents)
-  }
+impl Sub for Money
+
+pub fn Money.mul(self, other: Money) -> Money {
+  Money(self.cents * other.cents)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    self.cents.cmp(other.cents)
-  }
+impl Mul for Money
+
+pub fn Money.cmp(self, other: Money) -> Ordering {
+  self.cents.cmp(other.cents)
 }
+
+impl Ord for Money
 
 // A handle is a plain value, not a resource: an operator on a type that
 // holds one is pure.
 pub type Line = { out: Sender<Int>, n: Int }
 
-impl Add for Line {
-  fn add(self, other: Line) -> Line {
-    Line(out: self.out, n: self.n + other.n)
-  }
+pub fn Line.add(self, other: Line) -> Line {
+  Line(out: self.out, n: self.n + other.n)
 }
+
+impl Add for Line
 
 // A type parameter alone cannot hold a resource (DOC-SPEC 10 rule 6), so
 // a generic impl is judged pure (decision CP-10).
 pub type Pair<T> = { a: T, b: T }
 
-impl<T: Add> Add for Pair<T> {
-  fn add(self, other: Pair<T>) -> Pair<T> {
-    Pair(a: self.a + other.a, b: self.b + other.b)
-  }
+pub fn Pair<T: Add>.add(self, other: Pair<T>) -> Pair<T> {
+  Pair(a: self.a + other.a, b: self.b + other.b)
 }
+
+impl<T: Add> Add for Pair<T>
 
 pub fn total(a: Money; b: Money) -> Money {
   a + b - b * b

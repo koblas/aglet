@@ -2,15 +2,15 @@ module app
 
 pub type Money = { cents: Int }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering
-    traps Assertion
-}
+fn cmp(self, other: Money) -> Ordering
+  traps Assertion
 
-impl Show for Money {
-  fn show(self) -> String
-    foreign
-}
+fn show(self) -> String
+  foreign
+
+impl Ord for Money
+
+impl Show for Money
 
 pub fn hand(m: Money) -> Int
   traps Assertion, Contract, Todo

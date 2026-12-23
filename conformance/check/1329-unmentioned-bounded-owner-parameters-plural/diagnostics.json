@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 16
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 16
+        "line": 14
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 21
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 21
+        "line": 19
       }
     }
   }

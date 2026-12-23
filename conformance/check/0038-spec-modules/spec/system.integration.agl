@@ -13,8 +13,6 @@ fn test_reaches_the_real_world(t: Test) {
 
 type Live = { n: Int }
 
-impl Live {
-  fn io(self, t: Test) -> Io {
-    t.system()
-  }
+fn Live.io(self, t: Test) -> Io {
+  t.system()
 }

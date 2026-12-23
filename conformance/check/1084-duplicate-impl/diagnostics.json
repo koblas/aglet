@@ -9,13 +9,13 @@
         "message": "`Show` is implemented here",
         "span": {
           "end": {
-            "col": 2,
+            "col": 19,
             "line": 7
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 5
+            "line": 7
           }
         }
       }
@@ -43,13 +43,13 @@
         "message": "`Tag` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 20
+            "col": 24,
+            "line": 16
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 18
+            "line": 16
           }
         }
       }
@@ -58,12 +58,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 23
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 23
+        "line": 20
       }
     }
   },
@@ -77,13 +77,13 @@
         "message": "`Step` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 35
+            "col": 27,
+            "line": 30
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 33
+            "line": 30
           }
         }
       }
@@ -92,12 +92,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 37
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 37
+        "line": 32
       }
     }
   },
@@ -111,13 +111,13 @@
         "message": "`Conv` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 52
+            "col": 24,
+            "line": 43
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 48
+            "line": 43
           }
         }
       }
@@ -126,46 +126,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 54
+        "line": 45
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 54
-      }
-    }
-  },
-  {
-    "code": "type-associated-function-ambiguous",
-    "docs": "agl explain type-associated-function-ambiguous",
-    "fixes": [],
-    "message": "`make` is an associated function of both `Make` and `Build` here, and no call could choose between them: rename one",
-    "related": [
-      {
-        "message": "`Make` is implemented here",
-        "span": {
-          "end": {
-            "col": 2,
-            "line": 71
-          },
-          "file": "src/main.agl",
-          "start": {
-            "col": 1,
-            "line": 67
-          }
-        }
-      }
-    ],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 11,
-        "line": 73
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 73
+        "line": 45
       }
     }
   },
@@ -179,31 +145,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 86
+        "line": 58
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 86
-      }
-    }
-  },
-  {
-    "code": "type-impl-parameter-unused",
-    "docs": "agl explain type-impl-parameter-unused",
-    "fixes": [],
-    "message": "`T` does not appear in the type this `impl` is for, so nothing decides what `T` is: declare it on the functions that need it",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 7,
-        "line": 91
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 6,
-        "line": 91
+        "line": 58
       }
     }
   },
@@ -217,13 +164,13 @@
         "message": "`Mark` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 102
+            "col": 19,
+            "line": 73
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 100
+            "line": 73
           }
         }
       }
@@ -231,13 +178,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
-        "line": 104
+        "col": 21,
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
-        "line": 104
+        "col": 17,
+        "line": 75
       }
     }
   },
@@ -251,12 +198,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 109
+        "line": 78
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 109
+        "line": 78
       }
     }
   }

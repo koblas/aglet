@@ -36,9 +36,7 @@ fn takes4<T, U>(a: Option<W<T>>, b: T, c: U) -> W<U> {
 
 type Tool = { n: Int }
 
-impl Tool {
-  fn wrap<U>(self, u: U) -> W<U> { u }
-}
+fn Tool.wrap<U>(self, u: U) -> W<U> { u }
 
 fn unw<T>(x: W<T>) -> W<T> { x }
 
@@ -57,9 +55,7 @@ fn mkcell<T>() -> Cell<T> {
   Cell(0)
 }
 
-impl<T> Cell<W<T>> {
-  fn put(self, x: T) -> Int { 0 }
-}
+fn Cell<T>.put(self, x: T) -> Int { 0 }
 
 // 128 calls.
 fn calls(a0: Int) -> Int {
@@ -1023,7 +1019,7 @@ fn parents(a0: Int) -> Int {
   let q = b.v
   let r = unw(wrap(a127))
   let s = unw(unw(wrap(a127)))
-  let c = mkcell().put(a127)
+  let c = mkcell().put(wrap(a127))
   let d = boxed(a127)
   let e = d.v
   let f = d.v

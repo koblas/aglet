@@ -47,15 +47,13 @@ pub type Light =
   | Red
   | Green(seconds: Int)
 
-impl Pair {
-  /// The sum of both counts.
-  ///
-  /// ```
-  /// t.equal(Pair(a: 1, b: 2).total(), want: 3)
-  /// ```
-  pub fn total(self) -> Int {
-    self.a + self.b
-  }
+/// The sum of both counts.
+///
+/// ```
+/// t.equal(Pair(a: 1, b: 2).total(), want: 3)
+/// ```
+pub fn Pair.total(self) -> Int {
+  self.a + self.b
 }
 
 pub interface Describe {
@@ -67,14 +65,14 @@ pub interface Describe {
   fn describe(self) -> String
 }
 
-impl Describe for Pair {
-  /// Joins the counts with a plus.
-  ///
-  /// ```
-  /// t.equal(Pair(a: 5, b: 6).describe(), want: "5+6")
-  /// ```
-  fn describe(self) -> String { f"{self.a}+{self.b}" }
-}
+/// Joins the counts with a plus.
+///
+/// ```
+/// t.equal(Pair(a: 5, b: 6).describe(), want: "5+6")
+/// ```
+pub fn Pair.describe(self) -> String { f"{self.a}+{self.b}" }
+
+impl Describe for Pair
 
 /// Fences with an info string are prose and never run; the closing fence
 /// pairs with the tagged opener.

@@ -9,22 +9,20 @@ import std.json
 
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Holder<T> {
-  fn load(hint: Option<T>) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(hint: Option<T>) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
+}
 
-  fn count(self) -> Int {
-    self.peek()
-  }
+fn Holder<T: Json>.count(self) -> Int {
+  self.peek()
+}
 
-  fn peek(self) -> Int {
-    let none: Option<T> = None
-    return Holder.load(none)
-  }
+fn Holder<T: Json>.peek(self) -> Int {
+  let none: Option<T> = None
+  return Holder.load(none)
 }
 
 // Through an associated function.

@@ -25,5 +25,4 @@ pub fn fetch(net: Net, request: Request) -> Result<(ResponseHead, stream.Reader<
 pub fn upload<S: stream.Source>(net: Net, request: Request, body: stream.Reader<S>) -> Result<Response, Error | Cancelled>
 pub fn serve_streams(io: Io; host: String, port: net.Port, handler: fn(Io, Request, stream.Reader<Body>, take Responder) -> ()) -> Result<(), Error | Cancelled>
 
-impl Responder
-fn start(take self, head: ResponseHead) -> stream.Writer<net.Outgoing>
+fn Responder.start(take self, head: ResponseHead) -> stream.Writer<net.Outgoing>

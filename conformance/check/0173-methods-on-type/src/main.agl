@@ -1,0 +1,72 @@
+module app
+
+// A method, an associated function and a constant name their type before the
+// dot. They may sit in any file of the type's module.
+pub type Currency = | Usd | Eur
+
+pub type Money = { cents: Int, currency: Currency }
+
+pub let Money.zero: Money = Money(cents: 0, currency: Usd)
+
+pub fn Money.usd(amount: Int) -> Money {
+  Money(cents: amount * 100, currency: Usd)
+}
+
+pub fn Money.percent(self, pct: Int) -> Self {
+  Money(cents: self.cents * pct / 100, currency: self.currency)
+}
+
+fn Money.empty(self) -> Bool {
+  self == Money.zero
+}
+
+// A free function and a method may share a name, and so may the methods of
+// two types.
+fn percent(n: Int) -> Int { n }
+
+type Pair<T, U> = { left: T, right: U }
+
+// The owner names the parameters as it likes, in the type's order.
+fn Pair<A, B>.swap(self) -> Pair<B, A> {
+  Pair(left: self.right, right: self.left)
+}
+
+fn Pair<A, B>.keep<C>(self, extra: C) -> (Self, C) {
+  (self, extra)
+}
+
+// The bound is this method's alone.
+fn Pair<T: Ord, U>.least(self, other: T) -> T {
+  if self.left < other {
+    self.left
+  } else {
+    other
+  }
+}
+
+fn Pair<T, U>.of(left: T, right: U) -> Pair<T, U> {
+  Pair(left: left, right: right)
+}
+
+let Pair.arity: Int = 2
+
+// Only methods meet along a refinement chain: `Port.parse` and `Int.parse`
+// are reached through their own types.
+type Port = Int in 1..=65535
+
+fn Port.parse(text: String) -> Option<Port> {
+  match Int.parse(text) {
+    Some(n) => Port.of(n),
+    None => None,
+  }
+}
+
+fn main() -> Int {
+  let p = Pair.of(1, "x").swap().swap()
+  let (q, _) = p.keep(true)
+  let m = Money.usd(2).percent(25)
+  if m.empty() || m.late() {
+    return Pair.arity
+  }
+  return percent(q.least(3)) + Port.parse("80").or(1)
+}

@@ -8,14 +8,12 @@ import std.time
 // `group`, `within`, `shielded` or `spawn` may use a surrounding resource.
 resource type Tx requires commit | rollback = { id: Int }
 
-impl Tx {
-  fn commit(take self) -> Result<(), stream.Error | Cancelled> {
-    Ok(())
-  }
+fn Tx.commit(take self) -> Result<(), stream.Error | Cancelled> {
+  Ok(())
+}
 
-  fn rollback(take self) -> Result<(), stream.Error | Cancelled> {
-    Ok(())
-  }
+fn Tx.rollback(take self) -> Result<(), stream.Error | Cancelled> {
+  Ok(())
 }
 
 fn apply_changes(tx: Tx) -> Result<Int, stream.Error | Cancelled> {

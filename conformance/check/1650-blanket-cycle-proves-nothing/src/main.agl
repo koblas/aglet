@@ -1,0 +1,133 @@
+module app
+
+// `impl` lines for every type, bounded by each other, prove nothing: a type
+// meets a bound only by a chain of lines that ends (DOC-SPEC 6, IL-17).
+
+interface I0 {
+  fn m(self) -> Int
+}
+
+interface I1 {
+  fn m(self) -> Int
+}
+
+interface I2 {
+  fn m(self) -> Int
+}
+
+interface I3 {
+  fn m(self) -> Int
+}
+
+impl<T: I1 + I2 + I3> I0 for T
+
+impl<T: I0 + I2 + I3> I1 for T
+
+impl<T: I0 + I1 + I3> I2 for T
+
+impl<T: I0 + I1 + I2> I3 for T
+
+type Box = { n: Int }
+
+fn Box.m(self) -> Int {
+  self.n
+}
+
+type Empty = { n: Int }
+
+fn need<T: I0>(x: T) -> Int {
+  x.m()
+}
+
+fn at_box(x: Box) -> Int {
+  need(x)
+}
+
+fn at_empty(x: Empty) -> Int {
+  need(x)
+}
+
+fn at_int(x: Int) -> Int {
+  need(x)
+}
+
+// No line relies on `Narrow.p`, so none checked that `P` allows its clause.
+interface P {
+  fn p(self) -> Int
+}
+
+interface Q {
+  fn p(self) -> Int
+}
+
+impl<T: Q> P for T
+
+impl<T: P> Q for T
+
+type Narrow = { n: Int }
+
+fn Narrow.p(self) -> Int
+  requires self.n > 5
+{
+  self.n
+}
+
+fn use_p<T: P>(x: T) -> Int {
+  x.p()
+}
+
+fn at_narrow(x: Narrow) -> Int {
+  use_p(x)
+}
+
+// A refinement is no way out: its base is on the cycle too.
+type Few = List<Int> len 0..=3
+
+fn at_few(x: Few) -> Int {
+  use_p(x)
+}
+
+// A line that repeats a blanket one has the one report. Its type leaves the
+// cycle there, so a call that needs any interface of it says nothing more,
+// in whatever order the cycle is walked.
+interface A {
+  fn a(self) -> Int
+}
+
+interface B {
+  fn a(self) -> Int
+}
+
+interface Both {
+  fn a(self) -> Int
+}
+
+impl<T: B> A for T
+
+impl<T: A> B for T
+
+impl<T: B + A> Both for T
+
+type Dog = { n: Int }
+
+fn Dog.a(self) -> Int {
+  self.n
+}
+
+impl B for Dog
+
+fn use_a<T: A>(x: T) -> Int {
+  x.a()
+}
+
+fn use_b<T: B>(x: T) -> Int {
+  x.a()
+}
+
+fn use_both<T: Both>(x: T) -> Int {
+  x.a()
+}
+
+fn at_dog(x: Dog) -> Int {
+  use_a(x) + use_b(x) + use_both(x)
+}

@@ -7,66 +7,66 @@ pub type Small = Int in -1000..=1000
 // Commutative, not associative: fails `Add.associative` only.
 pub type Avg = { n: Small }
 
-impl Add for Avg {
-  fn add(self, other: Avg) -> Avg {
-    Avg((self.n + other.n) / 2)
-  }
+pub fn Avg.add(self, other: Avg) -> Avg {
+  Avg((self.n + other.n) / 2)
 }
+
+impl Add for Avg
 
 // Associative, not commutative: fails `Add.commutative` only.
 pub type Left = { n: Small }
 
-impl Add for Left {
-  fn add(self, other: Left) -> Left { self }
-}
+pub fn Left.add(self, other: Left) -> Left { self }
+
+impl Add for Left
 
 // Not associative: fails `Mul.associative`.
 pub type Diff = { n: Small }
 
-impl Mul for Diff {
-  fn mul(self, other: Diff) -> Diff {
-    Diff((self.n - other.n).clamp(low: -1000, high: 1000))
-  }
+pub fn Diff.mul(self, other: Diff) -> Diff {
+  Diff((self.n - other.n).clamp(low: -1000, high: 1000))
 }
+
+impl Mul for Diff
 
 // Always `Less`: transitive, not antisymmetric.
 pub type Liar = { n: Small }
 
-impl Ord for Liar {
-  fn cmp(self, other: Liar) -> Ordering { Less }
-}
+pub fn Liar.cmp(self, other: Liar) -> Ordering { Less }
+
+impl Ord for Liar
 
 // Rock, paper, scissors: antisymmetric, not transitive.
 pub type Rps = { n: Small }
 
-impl Ord for Rps {
-  fn cmp(self, other: Rps) -> Ordering {
-    let x = ((self.n - other.n) % 3 + 3) % 3
-    return if x == 0 { Equal } else if x == 1 { Greater } else { Less }
-  }
+pub fn Rps.cmp(self, other: Rps) -> Ordering {
+  let x = ((self.n - other.n) % 3 + 3) % 3
+  return if x == 0 { Equal } else if x == 1 { Greater } else { Less }
 }
+
+impl Ord for Rps
 
 // `Add` is exclusive or and lawful; `Sub` is and-not, so
 // `a.add(b).sub(b) == a` fails: `Sub.inverse`.
 pub type Mask = { on: Bool }
 
-impl Add for Mask {
-  fn add(self, other: Mask) -> Mask {
-    Mask(self.on != other.on)
-  }
+pub fn Mask.add(self, other: Mask) -> Mask {
+  Mask(self.on != other.on)
 }
 
-impl Sub for Mask {
-  fn sub(self, other: Mask) -> Mask {
-    Mask(self.on && !other.on)
-  }
+impl Add for Mask
+
+pub fn Mask.sub(self, other: Mask) -> Mask {
+  Mask(self.on && !other.on)
 }
+
+impl Sub for Mask
 
 // The same `Sub` with no `Add`: no law runs for it.
 pub type Drop = { on: Bool }
 
-impl Sub for Drop {
-  fn sub(self, other: Drop) -> Drop {
-    Drop(self.on && !other.on)
-  }
+pub fn Drop.sub(self, other: Drop) -> Drop {
+  Drop(self.on && !other.on)
 }
+
+impl Sub for Drop

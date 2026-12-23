@@ -11,9 +11,7 @@ let pair: (Int, R) = (1, R(2))
 
 pub type Box = { n: Int }
 
-impl Box {
-  let held: Option<R> = None
-}
+let Box.held: Option<R> = None
 
 pub fn use_them() -> Int {
   match maybe {
@@ -24,11 +22,3 @@ pub fn use_them() -> Int {
 
 // A collection of resources is reported once, where its type is written.
 let many: List<R> = []
-
-// A resource type's `impl` parameter may be a resource, so a constant
-// holding one is rejected too.
-pub resource type Hold<S> = { s: S }
-
-impl<S> Hold<S> {
-  let none: Option<S> = None
-}

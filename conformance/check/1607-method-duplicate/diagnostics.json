@@ -1,0 +1,123 @@
+[
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Box` already has an item named `get`: a type has one method, associated function or constant of a name",
+    "related": [
+      {
+        "message": "the first is here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Box` already has an item named `make`: a type has one method, associated function or constant of a name",
+    "related": [
+      {
+        "message": "the first is here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Pair` already has an item named `top`: a type has one method, associated function or constant of a name",
+    "related": [
+      {
+        "message": "the first is here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Box` already has an item named `get`: a type has one method, associated function or constant of a name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 5
+      },
+      "file": "src/more.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  }
+]

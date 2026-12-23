@@ -10,9 +10,9 @@ module define_error_type
 
 type DoubleError = | DoubleError
 
-impl Show for DoubleError {
-  fn show(self) -> String { "invalid first item to double" }
-}
+fn DoubleError.show(self) -> String { "invalid first item to double" }
+
+impl Show for DoubleError
 
 fn double_first(items: List<String>) -> Result<Int, DoubleError> {
   items.first()

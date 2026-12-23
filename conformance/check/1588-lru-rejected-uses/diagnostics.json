@@ -649,7 +649,7 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fs.File` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "message": "`fs.File` does not implement `Data`, which `collections.Lru<K, V>.sized` needs of `K`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
@@ -687,7 +687,7 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "message": "`fn() -> Int` does not implement `Data`, which `collections.Lru<K, V>.sized` needs of `K`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
@@ -706,7 +706,7 @@
     "code": "type-data-not-satisfied",
     "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "message": "`fn() -> Int` does not implement `Data`, which `collections.Lru<K, V>.sized` needs of `K`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {

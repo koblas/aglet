@@ -141,12 +141,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 15,
+        "col": 28,
         "line": 142
       },
       "file": "src/differs/differs.agl",
       "start": {
-        "col": 11,
+        "col": 24,
         "line": 142
       }
     }
@@ -167,25 +167,6 @@
       "start": {
         "col": 17,
         "line": 152
-      }
-    }
-  },
-  {
-    "code": "call-union-signature-mismatch",
-    "docs": "agl explain call-union-signature-mismatch",
-    "fixes": [],
-    "message": "`Into.into` returns `String` for `Tag` but `Int` for `Coin`, so it cannot be called on a union holding both: `match` on the union and call it on each member",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 26,
-        "line": 41
-      },
-      "file": "src/forced/forced.agl",
-      "start": {
-        "col": 25,
-        "line": 41
       }
     }
   },
@@ -199,12 +180,12 @@
     "span": {
       "end": {
         "col": 40,
-        "line": 25
+        "line": 23
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 25
+        "line": 23
       }
     }
   },
@@ -218,12 +199,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 36
+        "line": 34
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 36
+        "line": 34
       }
     }
   },
@@ -237,12 +218,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 44
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 44
+        "line": 42
       }
     }
   },
@@ -256,12 +237,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -275,12 +256,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 86
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 86
+        "line": 84
       }
     }
   },
@@ -288,37 +269,72 @@
     "code": "call-union-method-missing",
     "docs": "agl explain call-union-method-missing",
     "fixes": [],
-    "message": "`StockError` does not implement `Number`, so `code_of` cannot be called on a union holding it: write `impl Number for StockError`, or `match` on the union",
+    "message": "`PriceError` does not implement `Code`, so `code_of` cannot be called on a union holding it: write `impl Code for PriceError`, or `match` on the union",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 36,
-        "line": 112
+        "line": 110
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 112
+        "line": 110
       }
     }
   },
   {
-    "code": "call-union-method-missing",
-    "docs": "agl explain call-union-method-missing",
-    "fixes": [],
-    "message": "`PriceError` does not implement `Second`, so `code_both` cannot be called on a union holding it: write `impl Second for PriceError`, or `match` on the union",
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "e.code_both",
+            "span": {
+              "end": {
+                "col": 47,
+                "line": 137
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 137
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 49,
+                "line": 137
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 48,
+                "line": 137
+              }
+            }
+          }
+        ],
+        "title": "call `code_both` on its receiver"
+      }
+    ],
+    "message": "`code_both` is a method of `PriceError | StockError`: call it on its receiver, `x.code_both(…)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 49,
-        "line": 141
+        "col": 47,
+        "line": 137
       },
       "file": "src/main.agl",
       "start": {
-        "col": 48,
-        "line": 141
+        "col": 38,
+        "line": 137
       }
     }
   },
@@ -332,31 +348,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 149
+        "line": 145
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 149
-      }
-    }
-  },
-  {
-    "code": "call-method-ambiguous",
-    "docs": "agl explain call-method-ambiguous",
-    "fixes": [],
-    "message": "`side` is a method of both `Left` and `Right`: call it as `Left.side(…)` to choose",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 21,
-        "line": 181
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 17,
-        "line": 181
+        "line": 145
       }
     }
   },
@@ -372,12 +369,12 @@
             "span": {
               "end": {
                 "col": 28,
-                "line": 202
+                "line": 166
               },
               "file": "src/main.agl",
               "start": {
                 "col": 15,
-                "line": 202
+                "line": 166
               }
             }
           },
@@ -386,12 +383,12 @@
             "span": {
               "end": {
                 "col": 30,
-                "line": 202
+                "line": 166
               },
               "file": "src/main.agl",
               "start": {
                 "col": 29,
-                "line": 202
+                "line": 166
               }
             }
           }
@@ -405,12 +402,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 202
+        "line": 166
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 202
+        "line": 166
       }
     }
   }

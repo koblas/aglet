@@ -73,10 +73,8 @@ fn explain(n: Int) -> String {
 
 type Tally = { n: Int }
 
-impl Tally {
-  fn add(mut self, by: Int) {
-    self.n = self.n + by
-  }
+fn Tally.add(mut self, by: Int) {
+  self.n = self.n + by
 }
 
 fn bump(tally: mut Tally) -> Int {

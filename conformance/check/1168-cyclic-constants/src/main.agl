@@ -44,11 +44,9 @@ pub let near: Int = far + 1
 // A cycle through `impl` constants.
 type Grid = { w: Int }
 
-impl Grid {
-  let width: Int = Grid.height
+let Grid.width: Int = Grid.height
 
-  let height: Int = Grid.width
-}
+let Grid.height: Int = Grid.width
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let n = selfish + pong + hub + near + Grid.width + reader + gated + r1

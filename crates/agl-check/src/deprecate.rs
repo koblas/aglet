@@ -5,8 +5,9 @@
 use crate::Unit;
 use crate::imports::FileImports;
 use crate::inline::{self, BodyCx, Generic, Migration};
-use crate::items::{ItemTable, inherent_type};
+use crate::items::ItemTable;
 use crate::modules::Package;
+use crate::relied::{Relied, iface_span, takes_self};
 use crate::syntax::Ast;
 use crate::types::std_sigs::StdSigs;
 use agl_syntax::{Diagnostic, Keyword, SyntaxKind, TokenKind};
@@ -30,9 +31,9 @@ pub(crate) struct Deprecation {
 pub(crate) struct Deprecations {
     pub(crate) map: HashMap<FnKey, Deprecation>,
     /// Every deprecated function by its declaration (unit, `FnDecl`),
-    /// functions of `impl I for T` included, for the type pass's method
-    /// calls (design 012). `None` for one of `impl I for T`, whose
-    /// attribute is rejected (MD-1), so its uses are not reported.
+    /// methods included, for the type pass's method calls (design 012).
+    /// `None` for one that an `impl` line relies on, whose attribute is
+    /// rejected (MD-1), so its uses are not reported.
     pub(crate) by_decl: HashMap<(usize, u32), Option<Deprecation>>,
     /// The keyed functions that take `self`: a `T.m` path to one is the
     /// type pass's E0199 (MB-8), not an E0170 (decision MD-4).
@@ -46,13 +47,14 @@ pub(crate) struct Deprecations {
 }
 
 /// Collects every `@deprecated` function, and reports
-/// `name-impl-deprecation-forbidden` for one in `impl I for T`.
+/// `name-impl-deprecation-forbidden` for one that an `impl` line relies on.
 pub(crate) fn build(
     pkg: &Package,
     units: &[Unit],
     tables: &[ItemTable],
     imports: &[FileImports],
     std: &StdSigs,
+    relied: &Relied,
     out: &mut [Vec<Diagnostic>],
 ) -> Deprecations {
     let mut deps = Deprecations::default();
@@ -97,10 +99,24 @@ pub(crate) fn build(
         for n in ast.nodes(root) {
             match ast.kind(n) {
                 Some(SyntaxKind::FnDecl) => {
-                    if let Some((key, dep)) = deprecated(&ast, m, n, None) {
-                        deps.by_decl.insert((unit, n), Some(dep.clone()));
-                        deps.map.insert(key, dep);
+                    let ty = ast.owner_name(n).map(str::to_string);
+                    let Some((key, dep)) = deprecated(&ast, m, n, ty) else {
+                        continue;
+                    };
+                    // Callers reach a function that an `impl` line relies on
+                    // through the interface too (operators, bounds,
+                    // interpolation), where no migration applies (decision
+                    // MD-1).
+                    if !relied.lines(unit, n).is_empty() {
+                        impl_deprecation(units, relied, (unit, n), &key, out);
+                        deps.by_decl.insert((unit, n), None);
+                        continue;
                     }
+                    if takes_self(&ast, n) {
+                        deps.methods.insert(key.clone());
+                    }
+                    deps.by_decl.insert((unit, n), Some(dep.clone()));
+                    deps.map.insert(key, dep);
                 }
                 Some(SyntaxKind::TypeDecl) => {
                     if let (Some(t), Some(attr)) = (ast.upper(n), ast.attribute(n, "deprecated")) {
@@ -111,49 +127,53 @@ pub(crate) fn build(
                         deps.types.insert((m, ast.text(t).to_string()), dep);
                     }
                 }
-                Some(SyntaxKind::ImplDecl) => {
-                    let ty = inherent_type(&ast, n);
-                    let for_iface = ast.has_keyword(n, Keyword::For);
-                    for f in ast.nodes(n) {
-                        if ast.kind(f) != Some(SyntaxKind::FnDecl) {
-                            continue;
-                        }
-                        let key_ty = Some(ty.clone().unwrap_or_default());
-                        let Some((key, dep)) = deprecated(&ast, m, f, key_ty) else {
-                            continue;
-                        };
-                        // Callers reach a function of `impl I for T` through
-                        // the interface too (operators, bounds,
-                        // interpolation), where no migration applies, and
-                        // the impl must keep it (decision MD-1).
-                        if for_iface || ty.is_none() {
-                            if let (Some(o), Some(a)) =
-                                (out.get_mut(unit), ast.attribute(f, "deprecated"))
-                            {
-                                o.push(Diagnostic::error(
-                                    "name-impl-deprecation-forbidden",
-                                    ast.span(a),
-                                    "a function of `impl I for T` cannot be deprecated: callers \
-                                     also reach it through the interface, where no migration \
-                                     applies",
-                                ));
-                            }
-                            deps.by_decl.insert((unit, f), None);
-                            continue;
-                        }
-                        if takes_self(&ast, f) {
-                            deps.methods.insert(key.clone());
-                        }
-                        deps.by_decl.insert((unit, f), Some(dep.clone()));
-                        deps.map.insert(key, dep);
-                    }
-                }
                 _ => {}
             }
         }
     }
     deps.generic = generic;
     deps
+}
+
+/// `name-impl-deprecation-forbidden` for deprecated function `it`, which
+/// `impl` lines rely on: once at its attribute, and at each line of another
+/// package.
+fn impl_deprecation(
+    units: &[Unit],
+    relied: &Relied,
+    it: (usize, u32),
+    key: &FnKey,
+    out: &mut [Vec<Diagnostic>],
+) {
+    let name = match &key.1 {
+        Some(ty) => format!("{ty}.{}", key.2),
+        None => key.2.clone(),
+    };
+    let mut push = |unit: usize, span, fix: &str| {
+        if let Some(o) = out.get_mut(unit) {
+            o.push(Diagnostic::error(
+                "name-impl-deprecation-forbidden",
+                span,
+                format!(
+                    "an `impl` relies on `{name}`, so it cannot be deprecated: callers also reach \
+                     it through the interface, where no migration applies; {fix}"
+                ),
+            ));
+        }
+    };
+    let (here, lines) = relied.sites(units, it);
+    if here
+        && let Some(ast) = units.get(it.0).and_then(Unit::ast)
+        && let Some(a) = ast.attribute(it.1, "deprecated")
+    {
+        push(it.0, ast.span(a), "remove the attribute");
+    }
+    for l in lines {
+        if let Some(ast) = units.get(l.unit).and_then(Unit::ast) {
+            let fix = "remove this `impl`, or wrap the type in a newtype with a method of its own";
+            push(l.unit, iface_span(&ast, l.node), fix);
+        }
+    }
 }
 
 /// The key and message of `decl` when it carries `@deprecated`.
@@ -209,8 +229,8 @@ fn generic_variants(units: &[Unit]) -> HashSet<String> {
 /// The functions of the build's packages that declare a type parameter
 /// their parameter list does not fix, by name alone, as
 /// `generic_variants` (AT-11b): the free ones, then the associated ones
-/// (no `self`) of each inherent `impl`, by type name, counting the
-/// `impl`'s type parameters (`impl<T> Box<T> { fn make() -> Box<T> }`).
+/// (no `self`), by type name, counting the owner's type parameters
+/// (`fn Box<T>.make() -> Box<T>`).
 fn generic_fns(units: &[Unit]) -> (HashSet<String>, HashMap<String, HashSet<String>>) {
     let mut free = HashSet::new();
     let mut assoc: HashMap<String, HashSet<String>> = HashMap::new();
@@ -220,32 +240,22 @@ fn generic_fns(units: &[Unit]) -> (HashSet<String>, HashMap<String, HashSet<Stri
             continue;
         };
         for n in ast.nodes(root) {
-            match ast.kind(n) {
-                Some(SyntaxKind::FnDecl) => {
-                    if inline::unfixed_type_param(&ast, n, None)
-                        && let Some(t) = ast.lower(n)
-                    {
-                        free.insert(ast.text(t).to_string());
-                    }
+            if ast.kind(n) != Some(SyntaxKind::FnDecl)
+                || !inline::unfixed_type_param(&ast, n, ast.owner(n))
+            {
+                continue;
+            }
+            let Some(name) = ast.lower(n).map(|t| ast.text(t).to_string()) else {
+                continue;
+            };
+            match ast.owner_name(n) {
+                None => {
+                    free.insert(name);
                 }
-                Some(SyntaxKind::ImplDecl) => {
-                    let Some(ty) = inherent_type(&ast, n) else {
-                        continue;
-                    };
-                    for f in ast.nodes(n) {
-                        if ast.kind(f) == Some(SyntaxKind::FnDecl)
-                            && !takes_self(&ast, f)
-                            && inline::unfixed_type_param(&ast, f, Some(n))
-                            && let Some(t) = ast.lower(f)
-                        {
-                            assoc
-                                .entry(ty.clone())
-                                .or_default()
-                                .insert(ast.text(t).to_string());
-                        }
-                    }
+                Some(ty) if !takes_self(&ast, n) => {
+                    assoc.entry(ty.to_string()).or_default().insert(name);
                 }
-                _ => {}
+                Some(_) => {}
             }
         }
     }
@@ -310,12 +320,4 @@ fn message(ast: &Ast<'_>, attr: u32) -> Option<String> {
                 })
                 .collect::<String>()
         })
-}
-
-/// Whether function `f` takes `self`.
-fn takes_self(ast: &Ast<'_>, f: u32) -> bool {
-    ast.node_of(f, SyntaxKind::ParamList).is_some_and(|ps| {
-        ast.nodes(ps)
-            .any(|p| ast.has_keyword(p, Keyword::SelfValue))
-    })
 }

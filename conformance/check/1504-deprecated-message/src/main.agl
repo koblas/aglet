@@ -25,16 +25,14 @@ pub fn wrapper(n: Int) -> Int {
 
 pub type Box = { w: Int }
 
-impl Box {
-  @deprecated("use Box.area, w is private soon")
-  pub fn size(self) -> Int {
-    let a = self.w
-    return a
-  }
+@deprecated("use Box.area, w is private soon")
+pub fn Box.size(self) -> Int {
+  let a = self.w
+  return a
+}
 
-  pub fn area(self) -> Int {
-    self.w
-  }
+pub fn Box.area(self) -> Int {
+  self.w
 }
 
 pub fn measure(b: Box) -> Int {

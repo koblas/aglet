@@ -10,11 +10,11 @@ pub interface Sized {
 
 pub type Cell<T> = { item: T, count: Natural }
 
-impl<T: Data> Sized for Cell<T> {
-  fn size(self) -> Int {
-    self.count
-  }
+pub fn Cell<T: Data>.size(self) -> Int {
+  self.count
 }
+
+impl<T: Data> Sized for Cell<T>
 
 // Only the clause makes a `Cell<String>`, so its law runs for that instance
 // (DOC-SPEC 6).

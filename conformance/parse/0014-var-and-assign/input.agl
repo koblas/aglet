@@ -1,10 +1,8 @@
 module counter
 
-impl Counter {
-  fn bump(mut self, by: Int) {
-    self.n = self.n + by
-    self.stats.bumps = self.stats.bumps + 1
-  }
+fn Counter.bump(mut self, by: Int) {
+  self.n = self.n + by
+  self.stats.bumps = self.stats.bumps + 1
 }
 
 fn count(xs: List<Int>) -> Int {

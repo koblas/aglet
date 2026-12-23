@@ -11,10 +11,8 @@ pub resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
 
 pub resource type Sink requires finish = { name: String }
 
-impl Sink {
-  pub fn finish(take self) -> String {
-    self.name
-  }
+pub fn Sink.finish(take self) -> String {
+  self.name
 }
 
 pub fn lent(c: Result<Config, Conn>) -> Result<Config, Conn> {

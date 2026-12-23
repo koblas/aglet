@@ -45,10 +45,8 @@ fn early(x: Int) -> Pct {
 
 fn takes(p: Pct) -> Int { p }
 
-impl Gauge {
-  fn plus(self, p: Pct) -> Int {
-    self.level + p
-  }
+fn Gauge.plus(self, p: Pct) -> Int {
+  self.level + p
 }
 
 fn sites(x: Int; g: Gauge) -> Int {
@@ -274,17 +272,19 @@ interface Twice {
   fn twice(self) -> Self
 }
 
-impl Twice for Int {
-  fn twice(self) -> Int {
-    self * 2
-  }
-}
+type Volume = Int in 0..=100
+
+fn Volume.twice(self) -> Volume { self }
+
+impl Twice for Volume
+
+type Quiet = Volume in 0..=10
 
 fn doubled<T: Twice>(x: T) -> T {
   x.twice()
 }
 
-fn through_twice(p: Pct) -> Pct {
+fn through_twice(p: Quiet) -> Quiet {
   doubled(p)
 }
 

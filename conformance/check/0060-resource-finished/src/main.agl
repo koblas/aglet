@@ -7,11 +7,9 @@ type Fault = | Fault
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) -> Int { 1 }
-}
+fn Handle.close(take self) -> Int { 1 }
 
 fn make() -> Handle { todo }
 
@@ -125,12 +123,10 @@ resource type Slot =
   | Empty
 
 // A sum is finished by matching it.
-impl Slot {
-  fn finish(take self) -> Int {
-    match self {
-      Full(h) => h.close(),
-      Empty => 0,
-    }
+fn Slot.finish(take self) -> Int {
+  match self {
+    Full(h) => h.close(),
+    Empty => 0,
   }
 }
 
@@ -221,9 +217,7 @@ fn trapped(h: take Handle; c: Bool) -> Int {
 resource type Named = { name: String }
 
 // A record with no resource field has nothing to finish.
-impl Named {
-  fn done(take self) -> Int { 0 }
-}
+fn Named.done(take self) -> Int { 0 }
 
 // A value chosen from lent ones, read where it is chosen.
 fn pick(a: Handle; b: Handle, first: Bool) -> Int {

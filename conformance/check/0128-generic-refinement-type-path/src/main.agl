@@ -1,0 +1,65 @@
+module app
+
+import app.lib
+
+// A type path naming a generic type without its arguments reaches the
+// functions of that type, its arguments settled by the call's (decision
+// IV-22m): for a plain, built or carried `Self`, at a deeper refinement
+// level, here or in another module.
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Make {
+  fn make(n: Int) -> Option<Self>
+}
+
+interface Mk {
+  fn mk() -> Int
+}
+
+type Few<T> = List<T> len 1..=9
+
+type Two<T> = Few<T> len 2..=2
+
+fn Few<T>.tag(x: Few<T>) -> Int { 0 }
+
+impl<T> Tag for Few<T>
+
+impl<T> Tag for lib.Few<T>
+
+fn Few<T>.many(xs: List<Few<T>>) -> Int { 0 }
+
+impl<T> Many for Few<T>
+
+fn Few<T>.make(n: Int) -> Option<Few<T>> { None }
+
+impl<T> Make for Few<T>
+
+fn Few<T>.mk() -> Int { 0 }
+
+impl<T> Mk for Few<T>
+
+fn plain(w: Two<Int>, lw: lib.Two<Int>) -> Int {
+  Few.tag(w) + lib.Few.tag(lw)
+}
+
+fn many<T: Many>(xs: List<T>) -> Int {
+  T.many(xs)
+}
+
+fn nested(w: Two<Int>, ws: List<Two<Int>>) -> Int {
+  let f: Few<Int> = w
+  return Few.many([f]) + many(ws)
+}
+
+// The expected type settles `T`; `mk` does not mention it.
+fn made() -> Option<Few<Int>> {
+  let _ = Few.mk()
+  return Few.make(1)
+}

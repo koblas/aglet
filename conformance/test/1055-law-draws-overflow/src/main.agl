@@ -7,12 +7,12 @@ pub type Huge = Int in 4611686018427387904..=9223372036854775807
 
 pub type Mass = { n: Huge }
 
-impl Add for Mass {
-  fn add(self, other: Mass) -> Mass {
-    if self.n + other.n > 0 {
-      self
-    } else {
-      other
-    }
+pub fn Mass.add(self, other: Mass) -> Mass {
+  if self.n + other.n > 0 {
+    self
+  } else {
+    other
   }
 }
+
+impl Add for Mass

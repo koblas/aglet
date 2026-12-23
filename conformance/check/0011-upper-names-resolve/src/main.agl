@@ -14,14 +14,12 @@ interface Priced<T> {
   fn price(self) -> T
 }
 
-impl Priced<Money> for Money {
-  fn price(self) -> Money { self }
-}
+fn Money.price(self) -> Money { self }
 
-impl<T: Ord> Pair<T> {
-  fn first(self) -> T {
-    self.left
-  }
+impl Priced<Money> for Money
+
+fn Pair<T: Ord>.first(self) -> T {
+  self.left
 }
 
 fn largest<T: Ord + Show>(items: List<T>) -> Option<T> {
@@ -43,7 +41,7 @@ fn parsed(text: String) -> Option<Int> {
 }
 
 fn order(a: Int; b: Int) -> Ordering {
-  Ord.cmp(a, b)
+  a.cmp(b)
 }
 
 fn kind(m: Money) -> Int {

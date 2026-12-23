@@ -213,13 +213,13 @@
         "message": "the reference that closes the cycle",
         "span": {
           "end": {
-            "col": 31,
-            "line": 50
+            "col": 34,
+            "line": 49
           },
           "file": "src/main.agl",
           "start": {
-            "col": 21,
-            "line": 50
+            "col": 24,
+            "line": 49
           }
         }
       }
@@ -227,13 +227,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
-        "line": 50
+        "col": 16,
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
-        "col": 7,
-        "line": 50
+        "col": 10,
+        "line": 49
       }
     }
   }

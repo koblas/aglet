@@ -19,15 +19,13 @@ type Narrow = { n: Int }
 @deprecated
 type Plain = { n: Int }
 
-impl Narrow {
-  /// A method.
-  @deprecated
-  @noalloc
-  pub fn get(self) -> Int { self.n }
+/// A method.
+@deprecated
+@noalloc
+pub fn Narrow.get(self) -> Int { self.n }
 
-  @noalloc
-  fn peek(self) -> Int { self.n }
-}
+@noalloc
+fn Narrow.peek(self) -> Int { self.n }
 
 @budget(time: time.ms(5), allocs: 0)
 bench "adds" {

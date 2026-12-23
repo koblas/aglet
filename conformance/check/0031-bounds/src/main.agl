@@ -45,17 +45,19 @@ fn made<T: Bump>() -> T {
   T.fresh()
 }
 
-// A blanket impl's method on an unbounded `T`.
+// An `impl` line for every `T` with a bound, used on such a `T`.
 interface Describe {
-  fn describe(self) -> String
+  fn show(self) -> String
 }
 
-impl<T> Describe for T {
-  fn describe(self) -> String { "a value" }
+impl<T: Show> Describe for T
+
+fn describe<T: Describe>(x: T) -> String {
+  x.show()
 }
 
-fn described<T>(x: T) -> String {
-  x.describe()
+fn described<T: Show>(x: T) -> String {
+  describe(x)
 }
 
 // `==` where `Data` holds.
@@ -76,56 +78,56 @@ fn equal(p: Point, l: Light, ps: List<Point>; q: Point, m: Light, qs: List<Point
 // A conditional impl used where its bound holds.
 type Pair<T> = { left: T, right: T }
 
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> String { f"{self.left.show()}{self.right.show()}" }
-}
+fn Pair<T: Show>.show(self) -> String { f"{self.left.show()}{self.right.show()}" }
+
+impl<T: Show> Show for Pair<T>
 
 fn pair_text(p: Pair<Int>) -> String { f"{p.show()}{shown(p)}" }
 
 // `+` and `<` on a package type that implements them.
 type Money = { cents: Int }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(self.cents + other.cents)
-  }
+fn Money.add(self, other: Money) -> Money {
+  Money(self.cents + other.cents)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    self.cents.cmp(other.cents)
-  }
+impl Add for Money
+
+fn Money.cmp(self, other: Money) -> Ordering {
+  self.cents.cmp(other.cents)
 }
+
+impl Ord for Money
 
 fn total(a: Money; b: Money) -> Bool {
   a + b < a
 }
 
-impl Bump for Money {
-  fn bump(mut self) {
-    self.cents = self.cents + 1
-  }
-
-  fn level(self) -> Int {
-    self.cents
-  }
-
-  fn fresh() -> Money {
-    Money(0)
-  }
+fn Money.bump(mut self) {
+  self.cents = self.cents + 1
 }
 
-fn uses(a: Money, p: Point) -> Int {
+fn Money.level(self) -> Int {
+  self.cents
+}
+
+fn Money.fresh() -> Money {
+  Money(0)
+}
+
+impl Bump for Money
+
+fn uses(a: Money) -> Int {
   var n = a
   let m: Money = made()
   return raise(mut n) +
     largest(1, b: 2) +
     both("a", b: "b").len() +
     again(m, b: a).cents +
-    described(p).len()
+    described(1).len()
 }
 
-// An interface path where E0220 forces it.
+// Two bounds that declare one name with one signature are one method.
 interface Grow {
   fn grow(self) -> Int
 }
@@ -134,8 +136,8 @@ interface Rise {
   fn grow(self) -> Int
 }
 
-fn forced<T: Grow + Rise>(x: T) -> Int {
-  Grow.grow(x) + Rise.grow(x)
+fn grown<T: Grow + Rise>(x: T) -> Int {
+  x.grow()
 }
 
 // Interpolation under `Show`; a law comparing `Self` (decision GN-10).
@@ -157,17 +159,17 @@ fn tags(a: Tag<fn() -> ()>; b: Tag<fn() -> ()>) -> Bool {
 }
 
 // `-` and `*` through `Sub` and `Mul`; `+` on a bounded `T`.
-impl Sub for Money {
-  fn sub(self, other: Money) -> Money {
-    Money(self.cents - other.cents)
-  }
+fn Money.sub(self, other: Money) -> Money {
+  Money(self.cents - other.cents)
 }
 
-impl Mul for Money {
-  fn mul(self, other: Money) -> Money {
-    Money(self.cents * other.cents)
-  }
+impl Sub for Money
+
+fn Money.mul(self, other: Money) -> Money {
+  Money(self.cents * other.cents)
 }
+
+impl Mul for Money
 
 fn arith(a: Money; b: Money) -> Money {
   a - b * a

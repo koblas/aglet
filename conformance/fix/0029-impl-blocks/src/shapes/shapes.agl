@@ -1,0 +1,6 @@
+module app.shapes
+
+pub interface Shape {
+  fn area(self) -> Int
+  fn sides(self) -> Int
+}

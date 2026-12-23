@@ -25,9 +25,7 @@ pub fn few() -> Few {
   []
 }
 
-impl Few {
-  // The type's own `mut self` method keeps its values its own.
-  pub fn drop_all(mut self) {
-    self = []
-  }
+// The type's own `mut self` method keeps its values its own.
+pub fn Few.drop_all(mut self) {
+  self = []
 }

@@ -144,7 +144,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "`let` bindings never change; a variable that changes is declared with `var`.\n\nExample: `let mut x = 0`.\n\nFix: `var x = 0`.";
     "foreign-class-inheritance", false,
         "class or inheritance",
-        "There are no classes, no `this` and no inheritance.\n\nExample: `class Point extends Shape { … }`.\n\nFix: declare data with `type`, methods with `impl`, and refer to the receiver as `self`.";
+        "There are no classes, no `this` and no inheritance.\n\nExample: `class Point extends Shape { … }`.\n\nFix: declare data with `type` and each method as a function that names the type, `fn Point.area(self)`, and refer to the receiver as `self`.";
     "foreign-ternary-operator", false,
         "ternary operator",
         "There is no `c ? a : b`; `if` is an expression.\n\nExample: `let m = a > b ? a : b`.\n\nFix: `let m = if a > b { a } else { b }`.";
@@ -244,6 +244,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "syntax-guard-error-forbidden", true,
         "`guard let Some(...)` names an error after `else`",
         "A `guard let Some(...)` has no error to name, so its `else` takes a block only.\n\nExample: `guard let Some(v) = find(k) else miss { return }`.\n\nFix: write `else { ... }`. The fix is a review fix, since the block may use the name.";
+    "syntax-impl-block-forbidden", true,
+        "`impl` with a block, or with no interface",
+        "An `impl` is one line, `impl Interface for Type`: it says that the type has the interface, and holds no code. A method, an associated function or a constant of a type is a top-level item that names the type before the dot, `fn Money.usd(self)` or `let Money.zero: Money`. On a generic type the owner lists the parameters, `fn Pair<T: Show>.show(self)`.\n\nExample: `impl Show for Money { fn show(self) -> String { ... } }`, or `impl Money { ... }`.\n\nFix: `fn Money.show(self) -> String { ... }`, then `impl Show for Money` on its own line. The safe fix rewrites a block whose meaning stays the same; for any other the message says why it is left.";
     "syntax-delimiter-not-closed", true,
         "unclosed delimiter",
         "Every `(`, `[`, `{` and type-argument `<` is closed by its partner. The diagnostic points at the opener that is never closed: the input ended, an enclosing bracket closed first, or a line starting with an item or statement keyword began inside it.\n\nExample: `g(a` followed by a line `let b = 1`.\n\nFix: add the closer where the bracketed text ends: `g(a)`.";
@@ -404,20 +407,20 @@ Fix: join the delimiter onto the last content line (safe).";
         "use of a deprecated type",
         "A type marked `@deprecated` may not be used outside its own declaration and its own `impl`, in its own package or in one that depends on it; test files are exempt. There is no automatic fix: the language has no type aliases, so the old type and the new one cannot stand for each other.\n\nExample: `fn area(s: Shape) -> Int` where `Shape` is `@deprecated(\"use Figure\")`.\n\nFix: use the type the message names, `fn area(s: Figure) -> Int`.";
     "name-impl-deprecation-forbidden", false,
-        "function of an `impl I for T` cannot be deprecated",
-        "A function of `impl I for T` cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies, and the impl must keep it.\n\nExample: `impl Show for Money { @deprecated fn show(self) -> String { … } }`.\n\nFix: remove the attribute, or deprecate a function that is not part of an interface impl.";
+        "`@deprecated` on a method an `impl` line relies on",
+        "A method or an associated function that an `impl Interface for Type` line relies on cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies. The error is at the attribute, or at the `impl` line when the method is another package's.\n\nExample: `@deprecated` on `fn Money.show(self) -> String` beside `impl Show for Money`.\n\nFix: remove the attribute, or deprecate a function that no `impl` relies on.";
     "name-attribute-unknown", false,
         "unknown attribute",
         "The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget` and `@notrap`. A program or a library cannot add one, so a misspelled attribute is an error rather than ignored.\n\nExample: `@deprecate` or `@inline` above a function.\n\nFix: correct the name (the message names the nearest attribute when there is one), or remove the line.";
     "name-self-misplaced", false,
         "`self` outside a method's receiver",
-        "A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function in an `impl` or an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports `type-main-signature-invalid` instead.\n\nExample: `pub fn area(self) -> Int` at the top of a module; `fn scaled(by: Int, self) -> Point` in an `impl`.\n\nFix: give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or move the function into the type's `impl` with `self` first, `fn scaled(self, by: Int) -> Point`.";
+        "A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function that names its type, `fn Shape.area(self)`, or of a function in an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports `type-main-signature-invalid` instead.\n\nExample: `pub fn area(self) -> Int` at the top of a module; `fn Point.scaled(by: Int, self) -> Point`.\n\nFix: give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or name the type before the function and put `self` first, `fn Point.scaled(self, by: Int) -> Point`.";
     "type-main-signature-invalid", false,
         "entry point has the wrong shape",
         "The root module's `pub fn main` is the program's entry point, and the runtime calls it one way: `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` implements `Show`. It takes no type parameters and no `self`; both parameters are positional, take no mode, and have exactly these types (their names are free); the result is a `Result` whose success type is `()`. Reported once, at the first part that differs.\n\nExample: `pub fn main(io: Io) -> Result<(), String>`, which lacks `args`.\n\nFix: `pub fn main(io: Io, args: List<String>) -> Result<(), String>`. A module that is a library has no `pub fn main`.";
     "name-item-duplicate", false,
         "item declared twice in a module",
-        "Within one module, two functions or constants, two types or interfaces, or two functions of one type's `impl` blocks cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`.\n\nExample: `fn total()` in `a.agl` and again in `b.agl` of the same module.\n\nFix: rename one of them.";
+        "Within one module, two functions or constants, or two types or interfaces, cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`.\n\nExample: `fn total()` in `a.agl` and again in `b.agl` of the same module.\n\nFix: rename one of them.";
     "name-prelude-redefinition-forbidden", false,
         "item is named after a prelude name",
         "A prelude name (`Option`, `Some`, `Show`, …) cannot be redefined by an item of a module.\n\nExample: `type Option = | Nothing`.\n\nFix: choose another name.";
@@ -429,13 +432,10 @@ Fix: join the delimiter onto the last content line (safe).";
         "A union type lists each member once. A member that counts as the base of another member (a refinement and its base) is a repeat too.\n\nExample: `Int | String | Int`.\n\nFix: write each member once.";
     "name-member-private", false,
         "member of another module that it does not export",
-        "An item is private to its module unless marked `pub`. A method is private unless marked `pub`; a method of `impl I for T` is visible wherever the interface `I` is.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
+        "An item is private to its module unless marked `pub`. A method is private unless marked `pub`, whatever interface it serves.\n\nExample: `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.\n\nFix: mark the item `pub` in its module, or use a function that module exports.";
     "name-constructor-private", false,
         "constructor that another module does not export",
         "A constructor is exported only with its type. A `pub opaque type` exports its name but not its constructor or variants, a private type exports nothing, and a type of the standard library that lists no constructor cannot be built by hand. Other modules can name the type and call its functions, but cannot build or match its values.\n\nExample: `quotes.Quote(amount: 1)` where `Quote` is a `pub opaque type` of `app.quotes`.\n\nFix: use a function that module exports to make the value, or make the type `pub` without `opaque` in its module.";
-    "name-interface-private", false,
-        "method reached through an interface private to its module",
-        "A method that comes from an interface is visible only where the interface is. An interface that is not marked `pub` is private to its module, so another module cannot call its methods through it.\n\nExample: `x.render()` in a module other than the one that declares `interface Render`, which is not `pub`.\n\nFix: mark the interface `pub` in its module, or use a function that module exports.";
     "name-private-type-exposed", false,
         "private type shown by a `pub` signature",
         "A `pub` item shows its signature to modules that cannot name a private type. A private type must not appear in the parameters, the result or the fields of a `pub` item.\n\nExample: `pub fn open() -> Handle` where `Handle` is declared without `pub`.\n\nFix: mark the type `pub`, or make the item that shows it private.";
@@ -459,7 +459,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A lower-case name must resolve to a local, a parameter, an item of this module, or an imported module. A name from another module is written through that module, as `quotes.total`, and the module is imported in the same file.\n\nExample: `string.join(xs, separator: \",\")` in a file with no `import std.string`.\n\nFix: correct the spelling, declare the name, or add the import.";
     "name-type-unknown", false,
         "unknown type, variant or interface name",
-        "An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. `Self` names a type only in an `impl` or an interface; anywhere else, in a free function, a type declaration, a module constant, or an `impl`'s target or the interface it names, it is reported once per item, at its first `Self`.\n\nExample: `fn cost(p: Priced) -> Int` where `Priced` is declared in `app.quotes` and used without `quotes.`; `fn pick(a: Self; b: Self) -> Self` at the top of a module.\n\nFix: correct the spelling, declare the name, add the import, or write `quotes.Priced`. For `Self`, name the type, or move the function into the type's `impl`.";
+        "An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. `Self` names a type only in a function or a constant that names its type, or in an interface; anywhere else, in a free function, a type declaration, a module constant or an `impl`, it is reported once per item, at its first `Self`.\n\nExample: `fn cost(p: Priced) -> Int` where `Priced` is declared in `app.quotes` and used without `quotes.`; `fn pick(a: Self; b: Self) -> Self` at the top of a module.\n\nFix: correct the spelling, declare the name, add the import, or write `quotes.Priced`. For `Self`, name the type, or make the function one of the type's, `fn Point.pick(…)`.";
     "name-member-unknown", false,
         "no such member of a module, type, interface or type parameter",
         "A member written after a dot must exist: `m.x` names an item that module `m` declares, and `v.f` names a field or a method of the type of `v`. A type parameter has only what its bounds declare, and a union has only the methods all its members share. On a type, the message lists the members with the closest names, and the nearest is offered as a review fix.\n\nExample: `quotes.totl` where `app.quotes` declares `total`, or `price.cents` where `Price` has no `cents` field.\n\nFix: correct the spelling, or declare the member.";
@@ -474,13 +474,13 @@ Fix: join the delimiter onto the last content line (safe).";
         "A method is not a value: it is called on its receiver. Naming it without a call, to pass it or to store it, is not allowed.\n\nExample: `let f = items.len`, where `len` is a method of the type of `items`.\n\nFix: call it, `items.len()`, or wrap the call in a lambda, `fn() { items.len() }`.";
     "call-method-receiver-missing", false,
         "method reached through a type or interface instead of a value",
-        "A method is called on a value, `x.method(…)`. Written through a type or an interface name, as `Money.add(…)`, it has no receiver.\n\nExample: `Money.add(a, b)` where `add` is a method of `Money`.\n\nFix: call it on a value, `a.add(b)`.";
+        "A method is called on a value, `x.method(…)`. Written through a type or an interface name, as `Money.add(…)`, it has no receiver. An associated function is called through its type, `Money.zero()`, not through an interface.\n\nExample: `Money.add(a, b)` where `add` is a method of `Money`, or `Show.show(m)`.\n\nFix: call it on a value, `a.add(b)`. The safe fix does so.";
     "call-function-receiver-forbidden", false,
         "associated function or constant reached through a value",
         "An associated function or constant belongs to its type, not to one of its values, and has no receiver. It is written through the type, `T.name`, and not through a value, `x.name`.\n\nExample: `price.zero()` where `zero` is an associated function of `Money`.\n\nFix: write it through the type, `Money.zero()`.";
     "type-interface-mismatch", false,
         "bound or `impl` names something that is not an interface",
-        "A bound after a type parameter, and the first name of an `impl I for T` header, name an interface. A type, a variant or any other name there is not one.\n\nExample: `fn show_all<T: Money>(xs: List<T>)` where `Money` is a type, or `impl Money for Quote { … }`.\n\nFix: name an interface; to give a type methods of its own, write `impl Money { … }`.";
+        "A bound after a type parameter, and the first name of an `impl I for T` header, name an interface. A type, a variant or any other name there is not one.\n\nExample: `fn show_all<T: Money>(xs: List<T>)` where `Money` is a type, or `impl Money for Quote`.\n\nFix: name an interface; to give a type a method of its own, write `fn Money.half(self)`.";
     "type-interface-value-forbidden", false,
         "interface used as the type of a value",
         "An interface is not a type: no value has an interface's type. A parameter, a field or a result cannot be declared with one.\n\nExample: `fn show_it(x: Show) -> String`.\n\nFix: take a type parameter bounded by the interface, `fn show_it<T: Show>(x: T) -> String`.";
@@ -545,47 +545,44 @@ Fix: join the delimiter onto the last content line (safe).";
         "union member a value belongs to cannot be inferred",
         "A value that fits more than one member of a union, such as an integer literal bound where two members are number types, does not say which member it is. Neither the value nor a written type decides it, so it is not guessed.\n\nExample: a value that fits two members of `A | B` bound with `let v = …` and no annotation.\n\nFix: write the member's type, as in `let v: A = …`.";
     "call-method-ambiguous", false,
-        "method supplied by two interfaces",
-        "Method lookup tries the type's own methods first, then the methods of the interfaces implemented for it. When two of those interfaces declare the method, the call does not say which one it means.\n\nExample: `a.cmp(b)` where the type implements both `Ord` and `Rank`, each with `cmp`.\n\nFix: call the method through the interface, `Ord.cmp(a, b)`, or rename one of the methods.";
-    "type-associated-function-ambiguous", false,
-        "associated functions of two interfaces clash",
-        "Two interfaces implemented for one type must not both declare an associated function (one without `self`) of the same name: no call could choose between them, so the second `impl` is the error.\n\nExample: `impl Named for Sheep` and `impl Titled for Sheep`, each with `fn named(name: String) -> Self`.\n\nFix: rename one of the associated functions.";
+        "method declared by two bounds with different signatures",
+        "A type parameter has the methods of its bounds. Two bounds that declare a method with one signature declare one method; when their signatures differ, the call does not say which one it means.\n\nExample: `x.name()` where `T: Named + Coded`, and `name` returns `String` in one and `Int` in the other.\n\nFix: rename one of the methods, or drop a bound.";
     "type-impl-member-missing", false,
-        "`impl` lacks members its interface declares",
-        "An `impl Interface for Type` gives every function the interface declares. One that leaves a function out would leave a call through the interface with nothing to run.\n\nExample: `impl Ord for Version {}`.\n\nFix: add the missing functions, each with the interface's signature.";
+        "type lacks a function that the interface of an `impl` declares",
+        "An `impl Interface for Type` says that the type has each function the interface declares, as a method or an associated function of its own. A type that lacks one would leave a call through the interface with nothing to run. A function that is there only under a bound the `impl` does not state, or only in a test file, is missing too.\n\nExample: `impl Ord for Version` where no `fn Version.cmp` is declared, or `impl<T> Show for Pair<T>` beside `fn Pair<T: Show>.show(self)`.\n\nFix: add the function to the type, or the bound to the `impl`.";
     "type-impl-signature-mismatch", false,
-        "`impl` member does not match the interface's signature",
-        "Each function in an `impl Interface for Type` has the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. A function is not replaced by a constant of the same name.\n\nExample: `fn cmp(self, other: Int) -> Ordering` where `Ord` declares `other: Self`.\n\nFix: give the function the interface's signature, as the message shows it.";
-    "type-impl-law-forbidden", false,
-        "`impl` gives a law of its interface",
-        "A law is part of an interface, and the test runner checks it for each implementing type. An `impl` gives only the functions the interface declares, so it does not restate or override a law.\n\nExample: an `impl Ord for Version` that includes the law `total`.\n\nFix: remove the law from the `impl`.";
-    "type-impl-member-unknown", false,
-        "`impl` gives a function its interface does not declare",
-        "An `impl Interface for Type` holds only the functions the interface declares. An extra function is not reachable through the interface.\n\nExample: `impl Show for Version` with an added `fn bump(self) -> Version`.\n\nFix: move the function to an inherent `impl Version`.";
+        "type's method does not match the signature the interface declares",
+        "The function that an `impl Interface for Type` relies on has the interface's signature: the same receiver and mode, the same parameters in number, side of `;`, mode and type (a label keeps its name; positional names are free), and the same result, with `Self` read as the type. A constant of the same name is not a function.\n\nExample: `impl Ord for Version` beside `fn Version.cmp(self, other: Int) -> Ordering`, where `Ord` declares `other: Self`.\n\nFix: give the function the interface's signature, as the message shows it, or remove the `impl`.";
     "type-json-impl-forbidden", false,
         "hand-written `impl Json` or `impl Data`",
-        "`Json` and `Data` cannot be implemented by hand: the compiler implements `Data` for every type whose values hold no function, handle or resource, and `Json` for every `Data` type with a JSON codec.\n\nExample: `impl Json for Version {}`.\n\nFix: remove the `impl`; the compiler supplies it where the type allows.";
+        "`Json` and `Data` cannot be implemented by hand: the compiler implements `Data` for every type whose values hold no function, handle or resource, and `Json` for every `Data` type with a JSON codec.\n\nExample: `impl Json for Version`.\n\nFix: remove the `impl`; the compiler supplies it where the type allows.";
     "contract-impl-requires-forbidden", false,
-        "`impl` member adds a `requires` its interface lacks",
-        "A caller through an interface sees only the interface's own `requires` clauses. An `impl` function that adds a `requires` clause of its own would tighten the contract in a way a caller through the interface cannot see.\n\nExample: `fn get(self, i: Int) -> T requires i >= 0` in an `impl` whose interface declares `get` with no `requires`.\n\nFix: check the condition in the function's body, or add the `requires` to the interface's declaration.";
+        "`requires` on a method an `impl` line relies on",
+        "A caller through an interface sees only what the interface declares. A method that an `impl Interface for Type` relies on and that has a `requires` clause would tighten the contract in a way such a caller cannot see. The error is at the clause, or at the `impl` line when the method is another package's.\n\nExample: `fn Row.get(self, i: Int) -> Int requires i >= 0` beside `impl Table for Row`, whose interface declares `get`.\n\nFix: check the condition in the function's body, or remove the `impl`.";
+    "type-impl-member-private", false,
+        "`impl` relies on a method that is not `pub`",
+        "When an interface and a type are both `pub`, the methods that `impl Interface for Type` relies on are `pub` too: a caller that sees the type and the interface may call them. Where either is private, a private method is enough, but only in the module that defines the type.\n\nExample: `impl Show for Money` beside `fn Money.show(self) -> String`, where `Money` is `pub`.\n\nFix: mark the method `pub`. The safe fix does so when the method is in the same file.";
+    "type-method-misplaced", false,
+        "method on a type of another module",
+        "A method, an associated function or a constant of a type, `fn Order.total(self)`, is declared in the module that defines the type. No other module adds to a type, and none adds to a type the language or the library defines.\n\nExample: `fn Int.double(self) -> Int`, or `fn shapes.Square.area(self) -> Int` outside `app.shapes`.\n\nFix: write a plain function, `fn double(n: Int) -> Int`, or wrap the value in a newtype of your own.";
+    "type-method-duplicate", false,
+        "second item of one name on a type",
+        "A type has one method, associated function or constant of each name, in all the files of its module, whatever the bounds or the parameters. A refinement also has every method of its base, so it does not declare one of the same name, and it does not declare `of`, which every refinement has.\n\nExample: two `fn Box.get`, or `fn Low.clamp(self)` where `type Low = Int in 0..=9`.\n\nFix: give one of them another name; for behaviour of its own, declare a newtype, as in `type Low = new Int`.";
     "type-impl-misplaced", false,
         "`impl` outside the interface's or the type's module",
-        "An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). An `impl` that covers every type must be in the interface's module. An inherent `impl Type` must be in the module that defines the type.\n\nExample: `impl Show for Int` in a package module, or an inherent `impl List<Int>`.\n\nFix: move the `impl` to the interface's or the type's module, or define a type or an interface of your own.";
+        "An `impl Interface for Type` lives in the module that defines the interface or the one that defines the type (the type's head: `List<Money>` is `List`'s). An `impl` that covers every type must be in the interface's module.\n\nExample: `impl Show for Int` in a package module.\n\nFix: move the `impl` to the interface's or the type's module, or define a type or an interface of your own.";
     "type-impl-duplicate", false,
         "second `impl` of one interface for one type",
         "A type implements an interface at most once, whatever the interface's arguments, so a second `impl` that covers the same type, a blanket one included, is an error. A refinement is its base with a constraint: an `impl` for a refinement of a type that already implements the interface is a second implementation, and so is one for an operator the base lacks, since an operand is read at its base type.\n\nExample: `impl Conv<Int> for Box` beside `impl Conv<String> for Box`, or `impl Add for Even` where `Even` refines `Int`.\n\nFix: remove the second `impl`; for behaviour of its own, declare a newtype, as in `type Even = new Int`.";
     "type-impl-parameter-unused", false,
         "`impl` type parameter that does not appear in the target type",
-        "Every type parameter of an `impl` appears in the type the `impl` is for. One that does not would implement the interface once for every type, and in an inherent `impl` nothing decides what it is.\n\nExample: `impl<T> Show for Box`.\n\nFix: remove the parameter, or use it in the target type; declare it on the functions that need it.";
-    "type-impl-pub-forbidden", false,
-        "`pub` on a member of an `impl Interface for Type`",
-        "The interface decides the visibility of the members of `impl Interface for Type`: they are visible wherever the interface and the type both are. A `pub` there would be a second spelling of that.\n\nExample: `impl Show for Money { pub fn show(self) -> String { … } }`.\n\nFix: remove `pub`. To make the method visible, make the interface `pub`.";
+        "Every type parameter of an `impl` appears in the type the `impl` is for. One that does not would implement the interface once for every type.\n\nExample: `impl<T> Show for Box`.\n\nFix: remove the parameter, or use it in the target type.";
     "type-operator-not-pure", true,
         "operator method on a resource type",
-        "The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be pure, and a function is pure only when none of its parameters, the receiver included, is a resource. An `impl` of one of them for a resource type gives a method whose receiver is that resource, so it cannot be pure.\n\nExample: `impl Add for Tally { fn add(self, other: Tally) -> Tally { … } }` where `Tally` is a `resource type`.\n\nFix: remove the `impl` and give the type a plain method instead, as in `impl Tally { fn plus(self, other: Tally) -> Tally { … } }`, called as `a.plus(b)`.";
+        "The methods of the operator interfaces, `Ord`, `Add`, `Sub` and `Mul`, must be pure, and a function is pure only when none of its parameters, the receiver included, is a resource. An `impl` of one of them for a resource type gives a method whose receiver is that resource, so it cannot be pure.\n\nExample: `impl Add for Tally` where `Tally` is a `resource type`.\n\nFix: remove the `impl` and give the type a plain method instead, as in `fn Tally.plus(self, other: Tally) -> Tally`, called as `a.plus(b)`.";
     "type-bound-not-satisfied", false,
         "type does not implement the interface",
-        "A type argument must implement every interface its bound names. Through an interface path, `I.m(a)`, the type of `Self` (the receiver's, or the one the arguments and the expected type decide) must implement `I`.\n\nExample: `Walk.walk(\"s\")` where nothing implements `Walk` for `String`.\n\nFix: write `impl Walk for String` in the interface's module, or pass a value of a type that implements it.";
+        "A type argument must implement every interface its bound names.\n\nExample: `stroll(3)` where `fn stroll<T: Walk>(x: T)` and nothing implements `Walk` for `Int`.\n\nFix: write `impl Walk for T` where the type has the interface's methods, or pass a value of a type that implements it.";
     "type-data-not-satisfied", false,
         "type is not `Data`",
         "`==` and `!=`, and anything that needs `Data` (a `T: Data` bound, `string.debug`), take a type that implements `Data`. The compiler implements it for a type whose fields and payloads all do: not for a function type, a `Seq`, a resource, a task, a capability or a handle. A type parameter is `Data` only under the bound `T: Data`.\n\nExample: `a == b` where `a: Holder` and `Holder = { run: fn(Int) -> Int }`.\n\nFix: compare the fields that are `Data`, or add the bound `T: Data`.";
@@ -651,7 +648,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "`e.find_cause<T>()` returns the first value of type `T` inside `e`: `e` itself, then the fields of the variant or record it holds, depth first, through `Option` fields but not into collections. When no value of type `T` can occur inside `e`'s declared type, the search could never succeed.\n\nExample: `failure.find_cause<inventory.Error>()` where no variant of `failure`'s type holds an `inventory.Error`.\n\nFix: search for a type the error can carry, or carry the cause in a field of the error type.";
     "call-union-method-missing", false,
         "a union member lacks the interface of the called method",
-        "A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's inherent method of the same name does not count.\n\nExample: `failure.retry_after()` where `failure: StockError | PriceError` and only `StockError` implements `Retryable`.\n\nFix: write `impl Retryable for PriceError`, or `match` on the union and handle each member yourself.";
+        "A method of an interface may be called on a union value only when every member of the union implements that interface: the call is a `match` the compiler writes. A member's own method of the same name does not count without an `impl`.\n\nExample: `failure.retry_after()` where `failure: StockError | PriceError` and only `StockError` implements `Retryable`.\n\nFix: write `impl Retryable for PriceError`, or `match` on the union and handle each member yourself.";
     "call-union-signature-mismatch", false,
         "interface method's signature differs by union member",
         "A method called on a union must read the same for every member: it may take `Self` only as its receiver, and its signature must not change with the interface's type arguments each member implements it with.\n\nExample: `e.into()` where `e: Coin | Tag`, `Coin` implements `Into<Int>` and `Tag` implements `Into<String>`: it would return `Int` for one member and `String` for the other.\n\nFix: `match` on the union and call the method on each member yourself.";
@@ -690,7 +687,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "Passing a resource with `take`, calling a `take self` method on it, returning it, binding it or storing it gives it away: the old name is dead, and a resource has one owner.\n\nExample: `close(take h)` followed by `h.size()`.\n\nFix: use the value before giving it away, or keep it and pass it by read.";
     "resource-take-target-invalid", false,
         "`take self` on a type that is not a resource or task",
-        "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `impl Counter { fn finish(take self) -> Int { … } }`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
+        "A receiver written `take self` consumes the value, which only a resource type or a task needs. Any other value is read with `self` or changed with `mut self`.\n\nExample: `fn Counter.finish(take self) -> Int`, where `Counter` is a plain record.\n\nFix: write `self`. A type implementing an interface whose method takes `take self` must itself be a resource or a task.";
     "resource-loan-consumed", false,
         "lent resource finished or given away",
         "A resource passed by read is lent: the caller still owns it, and finishes it. The callee may use it, but must not finish it (a `take self` method), give it away with `take`, bind it with `let` or return it. This holds for a read or `mut` parameter, a read or `mut` `self`, a part a pattern binds of one, and any resource field reached through one.\n\nExample: `fn shut(h: Handle) { h.close() }`, or `self.file.close()` in a method that takes `self`.\n\nFix: take the parameter with `take` (`h: take Handle`, `take self`), and pass it with `take` at each call.";
@@ -702,7 +699,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "`requires` lists the methods that finish a resource type, and each name is listed once.\n\nExample: `resource type Tx requires commit | commit`.\n\nFix: remove the second name.";
     "resource-requires-method-unknown", false,
         "`requires` names a method the type does not have",
-        "Each name after `requires` is a method of the type, declared in its methods or given by an `impl` for it.\n\nExample: `resource type Tx requires commit | close` where `Tx` has no `close`.\n\nFix: declare the method on the type, or remove the name from `requires`.";
+        "Each name after `requires` is a method of the type.\n\nExample: `resource type Tx requires commit | close` where `Tx` has no `close`.\n\nFix: declare the method on the type, or remove the name from `requires`.";
     "resource-requires-method-invalid", false,
         "`requires` names a method that does not take `take self`",
         "Each name after `requires` is a method that finishes the type, so it takes `take self`. A method that takes plain `self`, or an associated function with no `self`, does not finish the type.\n\nExample: `resource type Tx requires commit` where `commit` takes `self`.\n\nFix: give the method a `take self` receiver, or name a different method.";
@@ -777,7 +774,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A function whose name starts with `test_` is a test. A test is private, takes no type parameters, has exactly one parameter, of type `Test`, and returns nothing or a `Result<(), E>`. A `test_` function of any other shape is an error, so a test cannot be skipped by a signature slip.\n\nExample: `fn test_totals(t: Test, cart: Cart)`, or a `pub fn test_totals(t: Test)`.\n\nFix: give the test the signature `fn test_totals(t: Test)`. For other shapes, rename the function without the `test_` prefix.";
     "test-method-prefix-forbidden", false,
         "method named with the `test_` prefix",
-        "A test is a top-level function. A method, inherent or in an interface, must not have a name that starts with `test_`, since it would read as a test that the runner cannot run.\n\nExample: `fn test_total(self)` inside `impl Cart`.\n\nFix: rename the method without the `test_` prefix, or make it a top-level `fn test_total(t: Test)`.";
+        "A test is a top-level function. A method, a type's own or an interface's, must not have a name that starts with `test_`, since it would read as a test that the runner cannot run.\n\nExample: `fn Cart.test_total(self)`.\n\nFix: rename the method without the `test_` prefix, or make it a top-level `fn test_total(t: Test)`.";
     "test-helper-unused", false,
         "helper in a test file that nothing calls",
         "In a test file, every function whose name does not start with `test_` is a helper, and the runner never runs a helper. A helper that nothing calls is an error, so a test whose `test_` prefix was forgotten cannot go unrun in silence. A call from the helper's own body does not count.\n\nExample: `fn totals_match(t: Test) { … }` in `cart_test.agl`, called from nowhere.\n\nFix: if it is a test, name it `test_totals_match`; otherwise call it from a test, or remove it.";
@@ -871,7 +868,6 @@ pub const TYPE_MISMATCH: &[&str] = &[
 pub const NOT_VISIBLE: &[&str] = &[
     "name-member-private",
     "name-constructor-private",
-    "name-interface-private",
     "name-private-type-exposed",
     "name-opaque-fields-private",
     "type-opaque-construction-forbidden",
@@ -909,14 +905,14 @@ pub const UNEXPECTED_TOKEN: &[&str] = &[
     "syntax-string-prefix-detached",
     "syntax-guard-error-missing",
     "syntax-guard-error-forbidden",
+    "syntax-impl-block-forbidden",
 ];
 
 /// The names of an `impl` that does not match its interface.
 pub const IMPL_MISMATCH: &[&str] = &[
     "type-impl-member-missing",
     "type-impl-signature-mismatch",
-    "type-impl-law-forbidden",
-    "type-impl-member-unknown",
+    "type-impl-member-private",
     "type-json-impl-forbidden",
     "contract-impl-requires-forbidden",
 ];
@@ -963,7 +959,6 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "type-union-member-duplicate",
     "name-member-private",
     "name-constructor-private",
-    "name-interface-private",
     "name-private-type-exposed",
     "name-opaque-fields-private",
     "type-opaque-construction-forbidden",
@@ -1008,17 +1003,16 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "closure-parameter-type-missing",
     "type-union-member-ambiguous",
     "call-method-ambiguous",
-    "type-associated-function-ambiguous",
     "type-impl-member-missing",
     "type-impl-signature-mismatch",
-    "type-impl-law-forbidden",
-    "type-impl-member-unknown",
+    "type-impl-member-private",
+    "type-method-misplaced",
+    "type-method-duplicate",
     "type-json-impl-forbidden",
     "contract-impl-requires-forbidden",
     "type-impl-misplaced",
     "type-impl-duplicate",
     "type-impl-parameter-unused",
-    "type-impl-pub-forbidden",
     "type-operator-not-pure",
     "type-bound-not-satisfied",
     "type-data-not-satisfied",

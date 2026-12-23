@@ -1,6 +1,6 @@
 module app
 
-// `Self` inside a type argument and a function type, outside any `impl`.
+// `Self` inside a type argument and a function type, outside any method.
 pub fn count(xs: List<Self>; f: fn(Self) -> Int) -> Int { 0 }
 
 pub fn used() -> Int {

@@ -8,11 +8,11 @@ interface Walk {
 
 pub type Box = { size: Int }
 
-impl Walk for Box {
-  fn bump(self) -> Box {
-    Box(self.size + 1)
-  }
+fn Box.bump(self) -> Box {
+  Box(self.size + 1)
 }
+
+impl Walk for Box
 
 pub fn deep(b: Box) -> Box {
   b.bump().bump().bump().bump().bump().bump().bump().bump().bump().bump().bump().bump()

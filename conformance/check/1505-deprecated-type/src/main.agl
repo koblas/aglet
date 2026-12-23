@@ -7,9 +7,7 @@ module app
 @deprecated("use Wide")
 pub type Narrow = { n: Int }
 
-impl Narrow {
-  pub fn first(self) -> Narrow { self }
-}
+pub fn Narrow.first(self) -> Narrow { self }
 
 pub type Wide = { n: Int }
 
@@ -31,9 +29,9 @@ pub fn args(xs: List<Narrow>) -> Int { // error: name-type-deprecated (type argu
 }
 
 // Exempt: an `impl` of the type itself, whatever the interface.
-impl Show for Narrow {
-  fn show(self) -> String { "narrow" }
-}
+pub fn Narrow.show(self) -> String { "narrow" }
+
+impl Show for Narrow
 
 @deprecated
 pub type Bare = { n: Int }

@@ -1,4 +1,4 @@
-src/main.agl:32:5: trap Assertion: unlucky
-  src/main.agl:32:5
+src/main.agl:31:3: trap Assertion: unlucky
+  src/main.agl:31:3
   src/main.agl:102:11
   src/main.agl:42:1

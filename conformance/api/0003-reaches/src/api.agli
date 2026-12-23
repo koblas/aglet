@@ -1,13 +1,15 @@
 module app
 
 pub interface Fetch {
-  fn get(self) -> Int
+  fn fetch(self, net: Net) -> Int
 }
 
-impl Fetch for Net {
-  fn get(self) -> Int
-    reaches Net
-}
+pub type Page = { size: Int }
+
+fn fetch(self, net: Net) -> Int
+  reaches Net
+
+impl Fetch for Page
 
 pub fn group(g: Group) -> Int
   reaches Group

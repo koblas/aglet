@@ -1,0 +1,227 @@
+module app
+
+import app.shapes
+
+pub interface Named {
+  fn name(self) -> String
+}
+
+pub interface Titled {
+  fn name(self) -> String
+}
+
+interface Made {
+  fn make() -> Self
+}
+
+pub type Dog = { tag: String }
+
+// One method serves two interfaces.
+pub fn Dog.name(self) -> String {
+  self.tag
+}
+
+impl Named for Dog
+
+impl Titled for Dog
+
+// `Made` is private, so a private function is enough.
+fn Dog.make() -> Dog {
+  Dog("rex")
+}
+
+impl Made for Dog
+
+// The type is private, so a private method is enough.
+type Cat = { tag: String }
+
+fn Cat.name(self) -> String {
+  self.tag
+}
+
+impl Named for Cat
+
+// Two bounds that ask for one name with one signature are one method.
+fn greet<T: Named + Titled>(x: T) -> String {
+  x.name()
+}
+
+// The line's bound covers the method's, and may ask for more.
+type Pack<T> = { item: T }
+
+fn Pack<X: Named>.name(self) -> String {
+  self.item.name()
+}
+
+impl<T: Named> Named for Pack<T>
+
+impl<T: Titled + Named> Titled for Pack<T>
+
+// A method of the base serves an `impl` line on the refinement.
+type Word = String len 1..=8
+
+type Level = Int in 0..=9
+
+fn Level.rank(self) -> Int {
+  self + 0
+}
+
+type Low = Level in 0..=4
+
+interface Ranked {
+  fn rank(self) -> Int
+}
+
+impl Ranked for Low
+
+// The interface's module may state that a type of a lower layer conforms.
+impl Named for shapes.Square
+
+// A type of the library conforms where its own methods fit.
+interface HasLen {
+  fn len(self) -> Natural
+}
+
+impl HasLen for String
+
+impl<T> HasLen for List<T>
+
+interface Shown {
+  fn show(self) -> String
+}
+
+impl Shown for Int
+
+fn size<T: HasLen>(x: T) -> Int {
+  x.len()
+}
+
+fn made<T: Made>() -> T {
+  T.make()
+}
+
+fn shown<T: Shown>(x: T) -> String {
+  x.show()
+}
+
+fn ranked<T: Ranked>(x: T) -> Int {
+  x.rank()
+}
+
+// A line for every type with a bound relies on the bound's functions.
+interface Loud {
+  fn name(self) -> String
+}
+
+impl<T: Named> Loud for T
+
+fn loud<T: Loud>(x: T) -> String {
+  x.name()
+}
+
+// A chain of lines for every type counts when it ends, here at the line of
+// `Named` for the type.
+interface Louder {
+  fn name(self) -> String
+}
+
+interface Loudest {
+  fn name(self) -> String
+}
+
+impl<T: Loud> Louder for T
+
+impl<T: Louder + Loud> Loudest for T
+
+fn loudest<T: Loudest>(x: T) -> String {
+  x.name()
+}
+
+// `Here` and `There` are each other's bound, which proves neither. A type
+// parameter with one of them has it from its bound, so the chain ends there
+// and it has the other too, and what needs both.
+interface Here {
+  fn name(self) -> String
+}
+
+interface There {
+  fn name(self) -> String
+}
+
+interface Around {
+  fn name(self) -> String
+}
+
+impl<T: There> Here for T
+
+impl<T: Here> There for T
+
+impl<T: Here + There + Named> Around for T
+
+fn here<T: Here>(x: T) -> String {
+  x.name()
+}
+
+fn around<T: Around>(x: T) -> String {
+  x.name()
+}
+
+fn there<T: There + Named>(x: T) -> String { f"{here(x)}{around(x)}" }
+
+// Lines whose bounds name each other's interface end where each step is on a
+// smaller type.
+interface Odd {
+  fn deep(self) -> Int
+}
+
+interface Even {
+  fn deep(self) -> Int
+}
+
+type Nest<T> = { inner: T }
+
+fn Nest<T: Odd>.deep(self) -> Int {
+  self.inner.deep() + 1
+}
+
+type Nook<T> = { inner: T }
+
+fn Nook<T: Even>.deep(self) -> Int {
+  self.inner.deep() + 1
+}
+
+impl<T: Odd> Even for Nest<T>
+
+impl<T: Even> Odd for Nook<T>
+
+fn Dog.deep(self) -> Int { 0 }
+
+impl Odd for Dog
+
+fn evens<T: Even>(x: T) -> Int {
+  x.deep()
+}
+
+// A newtype reaches its base's methods through `.value`.
+type Best = new Dog
+
+fn Best.name(self) -> String { f"best {self.value.name()}" }
+
+impl Named for Best
+
+fn main() -> Int {
+  let d: Dog = made()
+  let text = [
+    greet(d),
+    greet(Pack(d)),
+    loud(Best(d)),
+    loud(Cat("tom")),
+    loud(shapes.Square(2)),
+    shown(3),
+    loudest(d),
+    loudest(Pack(d)),
+  ]
+  let w: Word = "abc"
+  let nested = evens(Nest(Nook(Nest(d))))
+  return size(text) + size(w) + ranked(Low.of(3).or(1)) + nested
+}

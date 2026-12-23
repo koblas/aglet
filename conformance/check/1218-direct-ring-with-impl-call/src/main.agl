@@ -29,8 +29,8 @@ pub fn h<T>(x: T) -> Int {
   )
 }
 
-impl<T> Tick for W<T> {
-  fn tick(self) -> Int {
-    h(self.v)
-  }
+pub fn W<T>.tick(self) -> Int {
+  h(self.v)
 }
+
+impl<T> Tick for W<T>

@@ -13,10 +13,8 @@ import std.string
 
 type Stack<T> = { items: List<T> }
 
-impl<T> Stack<T> {
-  fn all(self) -> Seq<T> {
-    self.items.seq()
-  }
+fn Stack<T>.all(self) -> Seq<T> {
+  self.items.seq()
 }
 
 fn gen_fib() -> Seq<Int> {

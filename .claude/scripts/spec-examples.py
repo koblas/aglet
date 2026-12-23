@@ -16,7 +16,8 @@ import sys
 from pathlib import Path
 
 ITEM_START = re.compile(
-    r"^(pub\b|type\b|interface\b|impl\b|fn\s+[a-z_]\w*|let\s+[a-z_]\w*\s*:|"
+    r"^(pub\b|type\b|interface\b|impl\b|fn\s+(?:[A-Z]\w*(?:<[^()]*>)?\.)?[a-z_]\w*|"
+    r"let\s+(?:[A-Z]\w*\.)?[a-z_]\w*\s*:|"
     r"bench\b|foreign\b|opaque\b|resource\b)"
 )
 # Sections whose blocks are signature listings, not source (gap 4).
@@ -41,7 +42,7 @@ def skip_reason(block: str, section: str) -> str | None:
     first = lines[0]
     if section.startswith(LISTING_SECTIONS):
         return "signature listing (gap 4)"
-    if re.match(r"^error(\[E\d+\])?[: ]", first):
+    if re.match(r"^error(\[(E\d+|[a-z]+(-[a-z]+)+)\])?[: ]", first):
         return "diagnostic output"
     if first.startswith("// Every ") and section.startswith("4."):
         return "signature listing (gap 4)"

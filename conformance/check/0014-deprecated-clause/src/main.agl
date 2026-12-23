@@ -29,33 +29,31 @@ fn verify(code: Int) -> Result<(), Late | Missing> {
 
 type Counter = { count: Int }
 
-impl Counter {
-  fn bump(self, by: Int) -> Counter {
-    Counter(self.count + by)
-  }
+fn Counter.bump(self, by: Int) -> Counter {
+  Counter(self.count + by)
+}
 
-  @deprecated("use Counter.bump")
-  fn add(self, by: Int) -> Counter {
-    self.bump(by)
-  }
+@deprecated("use Counter.bump")
+fn Counter.add(self, by: Int) -> Counter {
+  self.bump(by)
+}
 
-  @deprecated("use Counter.join")
-  fn merged(self, other: Self) -> Self {
-    self.join(other)
-  }
+@deprecated("use Counter.join")
+fn Counter.merged(self, other: Self) -> Self {
+  self.join(other)
+}
 
-  fn join(self, other: Counter) -> Counter {
-    Counter(self.count + other.count)
-  }
+fn Counter.join(self, other: Counter) -> Counter {
+  Counter(self.count + other.count)
+}
 
-  fn zero() -> Counter {
-    Counter(0)
-  }
+fn Counter.zero() -> Counter {
+  Counter(0)
+}
 
-  @deprecated("use Counter.zero")
-  fn empty() -> Counter {
-    Counter.zero()
-  }
+@deprecated("use Counter.zero")
+fn Counter.empty() -> Counter {
+  Counter.zero()
 }
 
 @deprecated("use string.join")

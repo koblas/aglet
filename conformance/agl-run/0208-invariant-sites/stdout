@@ -3,25 +3,25 @@ outer: Outer(name: "renamed", span: Span(low: 0, high: 113), limit: 1000)
 bag: Bag(items: ["a", "b1"], cap: 2)
 evens: [Even(2), Even(4)]
 lease: 1 t
-constructor: src/main.agl:110:37: `ensures low <= high` of `Span` is false; low = 2, high = 1
-update: src/main.agl:111:32: `ensures low <= high` of `Span` is false; low = 2, high = -4
-assignment: src/main.agl:114:5: `ensures low <= high` of `Span` is false; low = 1001, high = 113
-mut argument: src/main.agl:119:5: `ensures low <= high` of `Span` is false; low = 1002, high = 113
-second place: src/main.agl:125:5: `ensures low <= high` of `Span` is false; low = 1002, high = 113
-function value: src/main.agl:131:5: `ensures low <= high` of `Span` is false; low = 2001, high = 113
-method: src/main.agl:30:5: `ensures low <= high` of `Span` is false; low = 2, high = -887
-through a bound: src/main.agl:30:5: `ensures low <= high` of `Span` is false; low = 2, high = -887
-library method: src/main.agl:146:5: `ensures items.len() <= cap` of `Bag` is false; items = ["a", "b1", "c"], cap = 2
-constructor as a value: src/main.agl:149:48: `ensures n % 2 == 0` of `Even` is false; n = 1
+constructor: src/main.agl:108:37: `ensures low <= high` of `Span` is false; low = 2, high = 1
+update: src/main.agl:109:32: `ensures low <= high` of `Span` is false; low = 2, high = -4
+assignment: src/main.agl:112:5: `ensures low <= high` of `Span` is false; low = 1001, high = 113
+mut argument: src/main.agl:117:5: `ensures low <= high` of `Span` is false; low = 1002, high = 113
+second place: src/main.agl:123:5: `ensures low <= high` of `Span` is false; low = 1002, high = 113
+function value: src/main.agl:129:5: `ensures low <= high` of `Span` is false; low = 2001, high = 113
+method: src/main.agl:29:3: `ensures low <= high` of `Span` is false; low = 2, high = -887
+through a bound: src/main.agl:29:3: `ensures low <= high` of `Span` is false; low = 2, high = -887
+library method: src/main.agl:144:5: `ensures items.len() <= cap` of `Bag` is false; items = ["a", "b1", "c"], cap = 2
+constructor as a value: src/main.agl:147:48: `ensures n % 2 == 0` of `Even` is false; n = 1
 deferred: 0
-deferred: src/main.agl:61:9: `ensures low <= high` of `Span` is false; low = 2, high = 1
-resource: src/main.agl:152:34: `ensures count >= 0` of `Lease` is false; count = -1, tag = "t"
-generic argument: src/main.agl:157:5: `ensures low <= high` of `Span` is false; low = 1000, high = 113
-half way: src/main.agl:164:5: `ensures low <= high` of `Span` is false; low = 1001, high = 113
+deferred: src/main.agl:59:9: `ensures low <= high` of `Span` is false; low = 2, high = 1
+resource: src/main.agl:150:34: `ensures count >= 0` of `Lease` is false; count = -1, tag = "t"
+generic argument: src/main.agl:155:5: `ensures low <= high` of `Span` is false; low = 1000, high = 113
+half way: src/main.agl:162:5: `ensures low <= high` of `Span` is false; low = 1001, high = 113
 together: no trap
-inner: src/main.agl:173:5: `ensures low <= high` of `Span` is false; low = 0, high = -8
-outer: src/main.agl:178:5: `ensures span.high <= limit` of `Outer` is false; name = "renamed", span = Span(low: 0, high: 5001), limit = 1000
-outer field: src/main.agl:183:5: `ensures span.high <= limit` of `Outer` is false; name = "renamed", span = Span(low: 0, high: 113), limit = 1
+inner: src/main.agl:171:5: `ensures low <= high` of `Span` is false; low = 0, high = -8
+outer: src/main.agl:176:5: `ensures span.high <= limit` of `Outer` is false; name = "renamed", span = Span(low: 0, high: 5001), limit = 1000
+outer field: src/main.agl:181:5: `ensures span.high <= limit` of `Outer` is false; name = "renamed", span = Span(low: 0, high: 113), limit = 1
 shapes: Ring(inner: 1, outer: 2)
-ring: src/main.agl:189:30: `ensures thicker(inner, than: outer)` of `Ring` is false; inner = 1, outer = 1
+ring: src/main.agl:187:30: `ensures thicker(inner, than: outer)` of `Ring` is false; inner = 1, outer = 1
 clause: src/shapes/shapes.agl:14:3: a ratio has a bottom

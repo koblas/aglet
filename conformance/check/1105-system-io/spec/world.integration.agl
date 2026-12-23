@@ -3,8 +3,8 @@ module app.spec
 // An `impl` in an integration file for a type and an interface that plain
 // tests can name would hand them the real `Io`, by a call or a bound:
 // E0821 at the impl.
-impl World for W {
-  fn world(self, t: Test) -> Io {
-    t.system()
-  }
+fn W.world(self, t: Test) -> Io {
+  t.system()
 }
+
+impl World for W

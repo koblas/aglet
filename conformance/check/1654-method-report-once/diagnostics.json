@@ -1,0 +1,226 @@
+[
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`N` lacks `up`, which `Up` declares: a type implements an interface with its own methods, so add `fn N.up`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Few<T>` lacks `up`, which `Up` declares: a type implements an interface with its own methods, so add `fn Few<T>.up`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `N` has no field or method `down`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "`Pack<T>` lacks `up`, which `Up` declares: a type implements an interface with its own methods, so add `fn Pack<T>.up`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-missing",
+    "docs": "agl explain type-impl-member-missing",
+    "fixes": [],
+    "message": "no bound of `T` has `loud`, which `Loud` declares: add a bound whose interface declares it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `N` has no field or method `loud`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Mony`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 61
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 61
+      }
+    }
+  },
+  {
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
+    "fixes": [],
+    "message": "the bases of `Loop` lead back to it, so it has no root: it refines `Ring`, which refines `Loop`; a chain of refinement bases must end at a type that is not a refinement",
+    "related": [
+      {
+        "message": "`Ring` refines `Loop` here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "type-refinement-cycle-forbidden",
+    "docs": "agl explain type-refinement-cycle-forbidden",
+    "fixes": [],
+    "message": "`Own` is its own base, so it has no root: a chain of refinement bases must end at a type that is not a refinement",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "test-item-use-forbidden",
+    "docs": "agl explain test-item-use-forbidden",
+    "fixes": [],
+    "message": "`only` is declared in a test file, which builds leave out: only the module's test files may use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Low` already has the method `dup` of its base `Level`: a refinement has every method of its base, and a method cannot be replaced; give this another name, or declare a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 3
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 8,
+        "line": 3
+      }
+    }
+  }
+]

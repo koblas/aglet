@@ -1,0 +1,21 @@
+[
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "`Test` is not a type of this module, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 5
+      }
+    }
+  }
+]

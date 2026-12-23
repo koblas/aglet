@@ -29,13 +29,13 @@ pub type NotANumber = { text: String }
 
 pub type TooLarge = { limit: Int }
 
-impl Show for NotANumber {
-  fn show(self) -> String { f"'{self.text}' is not a number" }
-}
+pub fn NotANumber.show(self) -> String { f"'{self.text}' is not a number" }
 
-impl Show for TooLarge {
-  fn show(self) -> String { f"over the limit of {self.limit}" }
-}
+impl Show for NotANumber
+
+pub fn TooLarge.show(self) -> String { f"over the limit of {self.limit}" }
+
+impl Show for TooLarge
 
 fn quantity(text: String) -> Result<Int, NotANumber> {
   Int.parse(text).ok_or(NotANumber(text))

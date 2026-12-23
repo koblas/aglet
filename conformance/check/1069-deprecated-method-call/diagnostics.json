@@ -3,18 +3,18 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
+    "message": "an `impl` relies on `Box.walk`, so it cannot be deprecated: callers also reach it through the interface, where no migration applies; remove the attribute",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
-        "line": 54
+        "col": 30,
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
-        "line": 54
+        "col": 1,
+        "line": 51
       }
     }
   },
@@ -30,12 +30,12 @@
             "span": {
               "end": {
                 "col": 21,
-                "line": 64
+                "line": 62
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 64
+                "line": 62
               }
             }
           }
@@ -49,12 +49,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 64
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 64
+        "line": 62
       }
     }
   },
@@ -68,12 +68,12 @@
     "span": {
       "end": {
         "col": 21,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 17,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -87,12 +87,12 @@
     "span": {
       "end": {
         "col": 45,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 39,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -106,12 +106,12 @@
     "span": {
       "end": {
         "col": 57,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 52,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -125,12 +125,12 @@
     "span": {
       "end": {
         "col": 70,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 64,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -144,12 +144,12 @@
     "span": {
       "end": {
         "col": 83,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 77,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -163,12 +163,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 66
+        "line": 64
       },
       "file": "src/main.agl",
       "start": {
         "col": 42,
-        "line": 66
+        "line": 64
       }
     }
   },
@@ -184,12 +184,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -203,12 +203,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 70
+        "line": 68
       }
     }
   }

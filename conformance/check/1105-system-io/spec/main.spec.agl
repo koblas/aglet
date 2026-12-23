@@ -23,6 +23,6 @@ fn test_picks_a_mode(t: Test) {
   t.check(that: true, reason: "never runs")
 }
 
-fn test_reaches_through_an_int(t: Test) {
-  let _ = 1.reach(t)
+fn test_reaches_through_a_plain_type(t: Test) {
+  let _ = Plain(1).reach(t)
 }

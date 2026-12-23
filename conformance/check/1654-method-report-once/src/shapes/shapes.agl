@@ -1,0 +1,3 @@
+module app.shapes
+
+pub fn side() -> Int { 1 }

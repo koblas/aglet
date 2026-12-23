@@ -2,7 +2,7 @@
 
 The tour covered packages, values, functions, records, sum types, `Option`
 and `Result`, loops, capabilities, tests, contracts, tasks and `select`,
-each in one program. It left out methods and `impl` blocks, interfaces,
+each in one program. It left out methods, interfaces and `impl`,
 generics, imports, `Map` and `Set`, closures, resources, and deadlines and
 shared state between tasks. Each has a page below.
 

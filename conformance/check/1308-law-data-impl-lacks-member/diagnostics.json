@@ -3,18 +3,18 @@
     "code": "type-impl-member-missing",
     "docs": "agl explain type-impl-member-missing",
     "fixes": [],
-    "message": "`impl Keep for Thunk` lacks `keep` that `Keep` declares",
+    "message": "`Thunk` lacks `keep`, which `Keep` declares: a type implements an interface with its own methods, so add `fn Thunk.keep`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 18
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 18
+        "line": 20
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 18
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 18
+        "line": 20
       }
     }
   }

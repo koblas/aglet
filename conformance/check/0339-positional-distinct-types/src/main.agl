@@ -2,10 +2,8 @@ module app
 
 type Meter = { base: Int }
 
-impl Meter {
-  fn scale(self, by: Int; offset: Int) -> Int {
-    self.base * by + offset
-  }
+fn Meter.scale(self, by: Int; offset: Int) -> Int {
+  self.base * by + offset
 }
 
 // Two positional parameters of different types: no diagnostic.

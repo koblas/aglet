@@ -105,9 +105,7 @@ impl<'a> Bodies<'a> {
                         removed += to - from;
                     }
                 }
-                Some(SyntaxKind::File | SyntaxKind::ImplDecl) => {
-                    open.extend(kids.into_iter().rev())
-                }
+                Some(SyntaxKind::File) => open.extend(kids.into_iter().rev()),
                 _ => {}
             }
         }
@@ -227,13 +225,12 @@ pub(super) fn header(manifest: &str, env: &Env<'_>, places: &Places<'_>) -> u128
         }
     }
     let deep_uses = env.deep_uses.borrow();
-    let found: [&HashSet<(usize, u32)>; 6] = [
+    let found: [&HashSet<(usize, u32)>; 5] = [
         &env.bad_bounds,
         &env.cyclic,
         &env.endless,
         &env.too_large,
         &deep_uses,
-        &env.mismatched,
     ];
     for set in found {
         // A deep use inside a body has no rank, and its error keeps its
@@ -255,7 +252,7 @@ mod tests {
     use super::*;
     use agl_syntax::{SourceFile, parse_file};
 
-    const TEXT: &str = "module m\n\nfn a() -> Int {\n  1 + 2\n}\n\n@deprecated(\"b\")\nfn b() -> Int {\n  a()\n}\n\ntype T = { x: Int }\n\nimpl T {\n  fn c(self) -> Int {\n    self.x\n  }\n\n  fn d(self) -> Int {\n    2\n  }\n}\n\nlet e: Int = 3\n";
+    const TEXT: &str = "module m\n\nfn a() -> Int {\n  1 + 2\n}\n\n@deprecated(\"b\")\nfn b() -> Int {\n  a()\n}\n\ntype T = { x: Int }\n\nfn T.c(self) -> Int {\n  self.x\n}\n\nfn T.d(self) -> Int {\n  2\n}\n\nlet e: Int = 3\n";
 
     fn bodies<R>(text: &str, f: impl FnOnce(Bodies<'_>) -> R) -> R {
         let file = SourceFile::new("m.agl", text);

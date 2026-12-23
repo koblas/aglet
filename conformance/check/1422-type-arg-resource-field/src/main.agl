@@ -5,19 +5,17 @@ import std.stream
 // A source whose own type requires `close`.
 resource type Src requires close = { left: Int }
 
-impl Src {
-  fn close(take self) -> Int {
-    self.left
-  }
+fn Src.close(take self) -> Int {
+  self.left
 }
 
-impl stream.Source for Src {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    Ok(None)
-  }
+fn Src.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  Ok(None)
 }
+
+impl stream.Source for Src
 
 // A type argument is treated as a field (DOC-SPEC 10, rule 6): one that
 // must be finished needs a resource type that declares `requires` (E0506,
@@ -45,29 +43,25 @@ fn celled(s: take Src) -> Int {
 // (E0503), or put in a collection (E0422).
 resource type Hold<T> = { x: T }
 
-impl<T> Hold<T> {
-  fn twice(self, y: take T) -> (T, T) {
-    (y, y)
-  }
+fn Hold<T>.twice(self, y: take T) -> (T, T) {
+  (y, y)
+}
 
-  fn lent(self, y: T) -> T { y }
+fn Hold<T>.lent(self, y: T) -> T { y }
 
-  fn listed(self, y: take T) -> Int {
-    let l = [y]
-    return l.len()
-  }
+fn Hold<T>.listed(self, y: take T) -> Int {
+  let l = [y]
+  return l.len()
 }
 
 // One that declares `requires` treats it as one to finish (E0500).
 resource type Carry<T> requires done = { x: T }
 
-impl<T> Carry<T> {
-  fn done(take self) -> T {
-    self.x
-  }
-
-  fn dropped(self, y: take T) -> Int { 0 }
+fn Carry<T>.done(take self) -> T {
+  self.x
 }
+
+fn Carry<T>.dropped(self, y: take T) -> Int { 0 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   assert args.len() >= 0, "used"

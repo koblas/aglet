@@ -452,8 +452,7 @@ import with braces, such as `import std.time.{ms, minutes}`, is
   `package-dependency-invalid`, `package-cycle-forbidden`,
   `package-revision-duplicate`, `package-interface-stale`,
   `package-interface-missing` and `package-interface-misplaced`. Visibility:
-  `name-constructor-private`, `name-opaque-fields-private` and
-  `name-interface-private`.
+  `name-constructor-private` and `name-opaque-fields-private`.
   [`import` diagnostics](../toolchain/diagnostics/import.md),
   [`package` diagnostics](../toolchain/diagnostics/package.md) and
   [`name` diagnostics](../toolchain/diagnostics/name.md) list each area.

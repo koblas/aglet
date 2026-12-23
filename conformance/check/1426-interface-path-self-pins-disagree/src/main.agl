@@ -47,33 +47,31 @@ type ShortWord = Word len 1..=2
 
 type Tiny = Int in 0..=10
 
-impl Pair for Word {
-  fn pair(a: List<Word>; b: List<Word>) -> Int { 0 }
-}
+fn Word.pair(a: List<Word>; b: List<Word>) -> Int { 0 }
 
-impl Two for Word {
-  fn two(a: Word, b: Word) -> Int { 0 }
-}
+impl Pair for Word
 
-impl Low for LongWord {
-  fn low(a: LongWord, b: LongWord) -> Int { 0 }
-}
+fn Word.two(a: Word, b: Word) -> Int { 0 }
 
-impl Lt for Tiny {
-  fn lt(a: Tiny, b: Tiny) -> Int { 0 }
-}
+impl Two for Word
 
-impl Sx for String {
-  fn sx(a: String, b: String) -> Int { 0 }
-}
+fn LongWord.low(a: LongWord, b: LongWord) -> Int { 0 }
 
-impl Mix for Word {
-  fn mix(x: Word, xs: List<Word>) -> Int { 0 }
-}
+impl Low for LongWord
 
-impl Mx for LongWord {
-  fn mx(x: LongWord, xs: List<LongWord>) -> Int { 0 }
-}
+fn Tiny.lt(a: Tiny, b: Tiny) -> Int { 0 }
+
+impl Lt for Tiny
+
+impl Sx for lib.Text
+
+fn Word.mix(x: Word, xs: List<Word>) -> Int { 0 }
+
+impl Mix for Word
+
+fn LongWord.mx(x: LongWord, xs: List<LongWord>) -> Int { 0 }
+
+impl Mx for LongWord
 
 fn pins_differ(ys: List<LongWord>, zs: List<Word>) -> Int {
   Pair.pair(ys, b: zs) + Pair.pair(zs, b: ys)
@@ -143,11 +141,16 @@ fn on_a_cycle(w: Word, a: CyA) -> Int {
 }
 
 // Another module's opaque refinement beside its base (RC-12).
-fn opaque_beside_base(c: lib.Code, s: String) -> Int {
+fn opaque_beside_base(c: lib.Code, s: lib.Text) -> Int {
   Sx.sx(c, s) + Sx.sx(s, c)
 }
 
-// `ys` pins `LongWord`, whose impl takes `w` only once proved.
+// `ys` pins `LongWord`. The path is the one report: that `w` is not proved to
+// fit is for the call through the type.
 fn plain_at_the_impl(w: Word, ys: List<LongWord>) -> Int {
   Mx.mx(w, ys)
+}
+
+fn through_the_type(w: Word, ys: List<LongWord>) -> Int {
+  LongWord.mx(w, ys)
 }

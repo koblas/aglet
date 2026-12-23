@@ -1,0 +1,31 @@
+module app
+
+// An owner lists the parameters of its type, so a method is for every
+// instance: a type where a parameter goes is one report, and nothing that
+// follows from it, here or at a call.
+type Box<T> = { item: T }
+
+type Pair<A, B> = { a: A, b: B }
+
+type Coin = { cents: Int }
+
+fn Box<Int>.count(self) -> Int {
+  self.item
+}
+
+fn Pair<Coin, B>.first(self) -> Coin {
+  self.a
+}
+
+fn uses(b: Box<Int>, p: Pair<Coin, Int>) -> Int {
+  b.count() + p.first().cents
+}
+
+// A parameter of its own name is a method for every instance.
+fn Box<T>.get(self) -> T {
+  self.item
+}
+
+fn got(b: Box<Int>) -> Int {
+  b.get()
+}

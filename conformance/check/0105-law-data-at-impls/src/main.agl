@@ -5,20 +5,20 @@ module app
 // interface's type parameters, is `Data`.
 pub type Point = { x: Int, y: Int }
 
-impl Ord for Point {
-  fn cmp(self, other: Point) -> Ordering {
-    self.x.cmp(other.x)
-  }
+pub fn Point.cmp(self, other: Point) -> Ordering {
+  self.x.cmp(other.x)
 }
+
+impl Ord for Point
 
 // A generic impl whose bound makes `Self` `Data` at every instance.
 pub type W<T> = { v: T }
 
-impl<T: Ord + Data> Ord for W<T> {
-  fn cmp(self, other: W<T>) -> Ordering {
-    self.v.cmp(other.v)
-  }
+pub fn W<T: Ord + Data>.cmp(self, other: W<T>) -> Ordering {
+  self.v.cmp(other.v)
 }
+
+impl<T: Ord + Data> Ord for W<T>
 
 pub interface Keep {
   fn keep(self) -> Self
@@ -28,9 +28,9 @@ pub interface Keep {
   }
 }
 
-impl<T: Data> Keep for W<T> {
-  fn keep(self) -> W<T> { self }
-}
+pub fn W<T: Data>.keep(self) -> W<T> { self }
+
+impl<T: Data> Keep for W<T>
 
 // Only substituted parameters count: `Conv`'s law takes no `Self`, so a type
 // holding a function may implement it at a `Data` argument.
@@ -45,17 +45,17 @@ pub interface Conv<X> {
 
 pub type Thunk = { f: fn() -> Int }
 
-impl Conv<Int> for Thunk {
-  fn conv(self, x: Int) -> Int { x }
-}
+pub fn Thunk.conv(self, x: Int) -> Int { x }
+
+impl Conv<Int> for Thunk
 
 // An interface without laws asks nothing of its implementing types.
 pub interface Run {
   fn run(self) -> Int
 }
 
-impl Run for Thunk {
-  fn run(self) -> Int {
-    (self.f)()
-  }
+pub fn Thunk.run(self) -> Int {
+  (self.f)()
 }
+
+impl Run for Thunk

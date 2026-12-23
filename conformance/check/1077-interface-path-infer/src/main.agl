@@ -6,11 +6,11 @@ interface Named {
 
 type Score = { points: Int }
 
-impl Named for Score {
-  fn named(name: String) -> Score {
-    Score(0)
-  }
+fn Score.named(name: String) -> Score {
+  Score(0)
 }
+
+impl Named for Score
 
 fn undecided() -> Int {
   let x = Named.named("x")
@@ -33,15 +33,13 @@ interface Turn {
 
 type Box = { size: Int }
 
-impl Conv<Int> for Box {
-  fn conv(self) -> Int {
-    self.size
-  }
+fn Box.conv(self) -> Int {
+  self.size
 }
 
-impl Turn for Box {
-  fn conv(self) -> Int { 0 }
-}
+impl Conv<Int> for Box
+
+impl Turn for Box
 
 fn fixed_by_impl(b: Box) -> String {
   let s: String = Conv.conv(b)
@@ -58,17 +56,13 @@ interface Grow {
 
 type Counter = { n: Int }
 
-impl Bump for Counter {
-  fn bump(mut self) {
-    self.n = self.n + 1
-  }
+fn Counter.bump(mut self) {
+  self.n = self.n + 1
 }
 
-impl Grow for Counter {
-  fn bump(mut self) {
-    self.n = self.n + 2
-  }
-}
+impl Bump for Counter
+
+impl Grow for Counter
 
 fn receivers() -> Int {
   var c = Counter(0)

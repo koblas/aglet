@@ -9,13 +9,11 @@ import std.stream
 // through type arguments (decision SL-30).
 pub resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
-impl Upload {
-  pub fn done(take self) -> Result<(), stream.Error | Cancelled> {
-    self.out.finish()
-  }
-
-  pub fn name_of(name: String) -> String { name }
+pub fn Upload.done(take self) -> Result<(), stream.Error | Cancelled> {
+  self.out.finish()
 }
+
+pub fn Upload.name_of(name: String) -> String { name }
 
 pub fn read_from(r: stream.Reader<fs.File>) -> Int { 0 }
 

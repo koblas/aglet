@@ -22,11 +22,11 @@ pub interface Sized {
 
 pub type Box = { n: Int }
 
-impl Sized for Box {
-  fn size(self) -> Int {
-    self.n
-  }
+pub fn Box.size(self) -> Int {
+  self.n
 }
+
+impl Sized for Box
 
 fn measure<T: Sized>(x: T) -> Int {
   x.size()

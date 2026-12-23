@@ -5,10 +5,8 @@ module app
 // group raises the trap in its opener.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 fn grow(n: Int) -> Int {

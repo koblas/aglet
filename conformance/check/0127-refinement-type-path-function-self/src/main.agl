@@ -1,0 +1,25 @@
+module app
+
+// `Self` inside a function type of a parameter, at the type itself
+// (decision IV-22m): written through the type, and through a bound.
+interface Each {
+  fn each(f: fn(Self) -> Int) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+fn Word.each(f: fn(Word) -> Int) -> Int { 0 }
+
+impl Each for Word
+
+fn each<T: Each>(f: fn(T) -> Int) -> Int {
+  T.each(f)
+}
+
+fn base_each() -> Int {
+  Word.each(fn(x: Word) -> Int { 1 })
+}
+
+fn bound_each() -> Int {
+  each(fn(x: Word) -> Int { 1 })
+}

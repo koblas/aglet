@@ -11,14 +11,14 @@ pub type UsageError =
   | NoCommand
   | UnknownCommand(name: String)
 
-impl Show for UsageError {
-  fn show(self) -> String {
-    match self {
-      NoCommand => "usage: app <start|stop>",
-      UnknownCommand(name) => f"unknown command `{name}`",
-    }
+pub fn UsageError.show(self) -> String {
+  match self {
+    NoCommand => "usage: app <start|stop>",
+    UnknownCommand(name) => f"unknown command `{name}`",
   }
 }
+
+impl Show for UsageError
 
 fn command(args: List<String>) -> Result<String, UsageError> {
   let name = args.first().ok_or(NoCommand)?

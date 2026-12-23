@@ -2,13 +2,11 @@ module app.kit
 
 pub type Kit = { n: Int }
 
-impl Kit {
-  @deprecated("use Kit.fresh")
-  pub fn old(self) -> Int {
-    self.n
-  }
+@deprecated("use Kit.fresh")
+pub fn Kit.old(self) -> Int {
+  self.n
+}
 
-  pub fn fresh(self) -> Int {
-    self.n
-  }
+pub fn Kit.fresh(self) -> Int {
+  self.n
 }

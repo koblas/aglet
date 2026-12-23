@@ -1,0 +1,276 @@
+[
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 10
+              }
+            }
+          },
+          {
+            "replace": "Money.",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 11
+              }
+            }
+          },
+          {
+            "replace": "Money.",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 13
+              }
+            }
+          },
+          {
+            "replace": "Money.",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 11
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 11
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 13
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "write its members as top-level items"
+      }
+    ],
+    "message": "there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 18
+              }
+            }
+          },
+          {
+            "replace": "pub ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": "Money.",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 6,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 19
+              }
+            }
+          },
+          {
+            "replace": "\nimpl Named for Money",
+            "span": {
+              "end": {
+                "col": 2,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "write its methods as top-level items, then the `impl` line"
+      }
+    ],
+    "message": "an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "syntax-impl-block-forbidden",
+    "docs": "agl explain syntax-impl-block-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "impl Named for Int",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "write the `impl` on one line"
+      }
+    ],
+    "message": "an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 22
+      }
+    }
+  }
+]

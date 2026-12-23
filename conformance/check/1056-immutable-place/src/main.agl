@@ -4,10 +4,8 @@ type Counter = { count: Int }
 
 let limit: Int = 10
 
-impl Counter {
-  pub fn bump(self) {
-    self.count = self.count + 1
-  }
+pub fn Counter.bump(self) {
+  self.count = self.count + 1
 }
 
 fn grow(n: mut Int) {

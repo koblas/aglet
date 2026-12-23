@@ -8,16 +8,16 @@ import std.stream
 // `?` with the same report and status under both builds.
 pub resource type Stubborn = { n: Int }
 
-impl stream.Sink for Stubborn {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.n = self.n + data.len()
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Err(stream.Failed(f"would not finish after {self.n} bytes"))
-  }
+pub fn Stubborn.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.n = self.n + data.len()
+  return Ok(())
 }
+
+pub fn Stubborn.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed(f"would not finish after {self.n} bytes"))
+}
+
+impl stream.Sink for Stubborn
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let w = stream.Writer.over(take stream.Writer.over(take Stubborn(0)))

@@ -178,22 +178,22 @@
     }
   },
   {
-    "code": "name-item-duplicate",
-    "docs": "agl explain name-item-duplicate",
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
     "fixes": [],
-    "message": "`Crate.depth` is already declared in module `app`; rename one of them",
+    "message": "`Crate` already has an item named `depth`: a type has one method, associated function or constant of a name",
     "related": [
       {
-        "message": "`Crate.depth` is first declared here",
+        "message": "the first is here",
         "span": {
           "end": {
-            "col": 11,
-            "line": 32
+            "col": 15,
+            "line": 31
           },
           "file": "src/b.agl",
           "start": {
-            "col": 6,
-            "line": 32
+            "col": 10,
+            "line": 31
           }
         }
       }
@@ -201,13 +201,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 38
+        "col": 15,
+        "line": 35
       },
       "file": "src/b.agl",
       "start": {
-        "col": 6,
-        "line": 38
+        "col": 10,
+        "line": 35
       }
     }
   },
@@ -221,12 +221,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 41
+        "line": 37
       },
       "file": "src/b.agl",
       "start": {
         "col": 6,
-        "line": 41
+        "line": 37
       }
     }
   },
@@ -240,12 +240,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 43
+        "line": 39
       },
       "file": "src/b.agl",
       "start": {
         "col": 6,
-        "line": 43
+        "line": 39
       }
     }
   },
@@ -259,12 +259,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 45
+        "line": 41
       },
       "file": "src/b.agl",
       "start": {
         "col": 6,
-        "line": 45
+        "line": 41
       }
     }
   }

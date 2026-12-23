@@ -21,7 +21,9 @@ mod items;
 mod lower;
 mod manifest;
 mod modules;
+mod old_impl;
 pub mod query;
+mod relied;
 mod scope;
 mod std_lib;
 mod syntax;
@@ -407,6 +409,7 @@ pub(crate) fn run_program(
             u
         }));
     }
+    old_impl::rewrite(&mut units, &members);
     let mut named = Named::default();
     if let Some(manifest) = &manifest {
         report.limits = manifest.limits.apply(agl_interp::Limits::DEFAULT);
@@ -534,7 +537,16 @@ fn names(
     let item_tables = items::build(&pkg, units, &mut extra);
     let mut file_imports = imports::resolve(manifest, &pkg, &item_tables, units, &mut extra);
     let std = types::std_sigs::StdSigs::load();
-    let deps = deprecate::build(&pkg, units, &item_tables, &file_imports, &std, &mut extra);
+    let relied = relied::build(&pkg, units, &item_tables, &file_imports, &std);
+    let deps = deprecate::build(
+        &pkg,
+        units,
+        &item_tables,
+        &file_imports,
+        &std,
+        &relied,
+        &mut extra,
+    );
     let cx = scope::Context {
         pkg: &pkg,
         tables: &item_tables,
@@ -563,11 +575,11 @@ fn names(
         units,
         imports: &file_imports,
         deps: &deps,
+        relied: &relied,
         impls: Vec::new(),
         impls_by_key: Default::default(),
-        fn_impls_by_target: Default::default(),
+        strays: Default::default(),
         inert_ops: Default::default(),
-        mismatched: Default::default(),
         bound_memo: Default::default(),
         wraps_memo: Default::default(),
         holds_memo: Default::default(),
@@ -600,7 +612,6 @@ fn names(
     if !env.deep_uses.borrow().is_empty() {
         env.bound_memo.borrow_mut().clear();
     }
-    env.mismatched = types::mismatched(&env);
     types::type_bounds(&mut env, &resolved, &refined.untyped, &mut extra);
     let mut manifest_diags = Vec::new();
     foreign::check(&env, manifest, grants, &mut extra, &mut manifest_diags);
@@ -663,11 +674,12 @@ fn names(
     });
     types::law_data(&env, &laws, &mut extra);
     imports::finish(&pkg, &item_tables, units, &file_imports, &mut extra);
-    test_fns::check(&pkg, &item_tables, units, &resolved, &mut extra);
+    test_fns::check(&pkg, &item_tables, units, &relied, &resolved, &mut extra);
     test_fns::benches(&pkg, units, &mut extra);
     if !pkg.members.iter().any(|m| m.path_unloaded) {
         types::notrap_unknowns(units, &facts, &mut extra);
     }
+    types::methods::settle(&env, &mut extra);
     let index = (want == Want::Query).then(|| {
         query::build(&query::Input {
             resolved: &resolved,
@@ -946,7 +958,7 @@ mod tests {
     /// for the constant evaluation of `agl check`.
     #[test]
     fn only_a_test_run_lowers_law_tests() {
-        let src = b"module app\n\npub interface Sized {\n  fn size(self) -> Int\n\n  law never_negative(a: Self) {\n    a.size() >= 0\n  }\n}\n\npub type Up = { n: Int }\n\nimpl Sized for Up {\n  fn size(self) -> Int { 0 }\n}\n";
+        let src = b"module app\n\npub interface Sized {\n  fn size(self) -> Int\n\n  law never_negative(a: Self) {\n    a.size() >= 0\n  }\n}\n\npub type Up = { n: Int }\n\npub fn Up.size(self) -> Int { 0 }\n\nimpl Sized for Up\n";
         let source = || PackageSource {
             manifest: MANIFEST.to_vec(),
             files: vec![("src/main.agl".to_string(), src.to_vec())],
@@ -992,7 +1004,7 @@ mod tests {
     /// the formatter prints it (F-3), and any other keeps its lines.
     #[test]
     fn the_return_fix_alone_leaves_canonical_layout() {
-        let src = "module app\n\ntype User = { n: Int }\n\nimpl User {\n  fn kind(self) -> String {\n    return \"user\"\n  }\n}\n\nfn zero() -> Int {\n  return 0\n}\n\nfn one() -> Int {\n  return ((1))\n}\n\nfn double(n: Int) -> Int {\n  return n * 2\n}\n\nfn kept() -> Int {\n  // why\n  return 0\n}\n\nfn main() {\n  let _ = User(1).kind()\n  let _ = zero() + one() + double(1) + kept()\n}\n";
+        let src = "module app\n\ntype User = { n: Int }\n\nfn User.kind(self) -> String {\n  return \"user\"\n}\n\nfn zero() -> Int {\n  return 0\n}\n\nfn one() -> Int {\n  return ((1))\n}\n\nfn double(n: Int) -> Int {\n  return n * 2\n}\n\nfn kept() -> Int {\n  // why\n  return 0\n}\n\nfn main() {\n  let _ = User(1).kind()\n  let _ = zero() + one() + double(1) + kept()\n}\n";
         let report = check_package(PackageSource {
             manifest: MANIFEST.to_vec(),
             files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
@@ -1070,7 +1082,7 @@ mod tests {
     #[test]
     fn only_api_records_api_reach() {
         let manifest = b"[package]\nname = \"app\"\n\n[dependencies]\nplain = { path = \"../plain\" }\n\n[grants]\nforeign = [\"app\"]\n";
-        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\nimpl Ord for Money {\n  fn cmp(self, other: Money) -> Ordering {\n    self.cents.cmp(other.cents)\n  }\n}\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn roll_low(r: Rand) -> Int {\n  rand.Secure.from(r).int(low: 1, high: 2)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
+        let src = b"module app\n\nimport std.rand\nimport std.stream\nimport plain.text\n\npub foreign resource type Stream = \"free_stream\"\n\npub type Money = { cents: Int }\n\npub fn Money.cmp(self, other: Money) -> Ordering {\n  self.cents.cmp(other.cents)\n}\n\nimpl Ord for Money\n\npub fn less(a: Money; b: Money) -> Bool {\n  a < b\n}\n\npub fn ranked(xs: List<Money>) -> List<Money> {\n  xs.sort()\n}\n\npub fn least<T: Ord>(a: T; b: T) -> Bool {\n  a < b\n}\n\npub fn roll(r: Rand; low: Int, high: Int) -> Int {\n  rand.Secure.from(r).int(low: low, high: high)\n}\n\npub fn roll_low(r: Rand) -> Int {\n  rand.Secure.from(r).int(low: 1, high: 2)\n}\n\npub fn drop_it(s: take Stream) {}\n\npub fn eat(r: take stream.Reader<stream.Boxed>) {}\n\npub fn trimmed(s: String) -> String {\n  text.trim(s)\n}\n\npub fn trimmer() -> fn(String) -> String {\n  text.trim\n}\n";
         let source = || PackageSource {
             manifest: manifest.to_vec(),
             files: vec![("src/main.agl".to_string(), src.to_vec())],
@@ -1127,6 +1139,53 @@ mod tests {
         })
     }
 
+    /// `agl fix` leaves an old block whose method would repeat one of a
+    /// base, so its view of the std and built-in methods is the check's.
+    #[test]
+    fn the_rewrite_and_the_check_agree_on_the_methods_of_a_base() {
+        let std = types::StdSigs::load();
+        let bases = [
+            ("Int", "Int in 0..=9"),
+            ("Natural", "Natural in 0..=9"),
+            ("Byte", "Byte in 0..=9"),
+            ("Float", "Float in 0.0..=9.0"),
+            ("String", "String len 1..=9"),
+            ("Bytes", "Bytes len 1..=9"),
+            ("List", "List<Int> len 1..=9"),
+        ];
+        let names = [
+            "cmp",
+            "show",
+            "add",
+            "sub",
+            "mul",
+            "abs",
+            "min",
+            "len",
+            "sort",
+            "parse",
+            "sqrt",
+            "upper",
+            "get",
+            "from",
+            "fresh",
+            "to_json",
+            "bit_or",
+            "checked_div",
+        ];
+        for (base, refined) in bases {
+            for name in names {
+                let src = format!(
+                    "module app\n\ntype R = {refined}\n\nfn R.{name}(self) -> Int {{ 0 }}\n"
+                );
+                let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
+                let reported = got.iter().any(|(_, c)| *c == "type-method-duplicate");
+                let known = types::std_method_level(&std, None, base, name).is_some();
+                assert_eq!(reported, known, "{base}.{name}: {got:?}");
+            }
+        }
+    }
+
     fn pair(file: &str, code: &'static str) -> (String, &'static str) {
         (file.to_string(), code)
     }
@@ -1138,7 +1197,7 @@ mod tests {
     fn a_bound_names_a_too_deep_type_as_unknown() {
         let deep = format!("{}Int{}", "W<".repeat(130), ">".repeat(130));
         let src = format!(
-            "module app\n\ntype W<T> = T in ..\n\ninterface Describe {{\n  fn describe(self) -> String\n}}\n\ninterface Box<U> {{\n  fn get(self) -> U\n}}\n\nimpl<T: Box<{deep}>> Describe for W<T> {{\n  fn describe(self) -> String {{ \"x\" }}\n}}\n\nfn use_it(w: W<Int>) -> String {{\n  w.describe()\n}}\n"
+            "module app\n\ntype W<T> = T in ..\n\ninterface Box<U> {{\n  fn get(self) -> U\n}}\n\nfn W<T: Box<{deep}>>.describe(self) -> String {{ \"x\" }}\n\nfn use_it(w: W<Int>) -> String {{\n  w.describe()\n}}\n"
         );
         let report = check_package(PackageSource {
             manifest: MANIFEST.to_vec(),
@@ -1166,7 +1225,7 @@ mod tests {
     /// removes them, so no conformance case can hold them; E0010 says so.
     #[test]
     fn parenthesised_places_are_transparent() {
-        let src = b"module app\n\ntype C = { n: Int }\n\nimpl C {\n  fn bump(mut self) {\n    self.n = self.n + 1\n  }\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  return grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  return grow(mut (k))\n}\n";
+        let src = b"module app\n\ntype C = { n: Int }\n\nfn C.bump(mut self) {\n  self.n = self.n + 1\n}\n\nfn grow(c: mut C) -> Int { c.n }\n\nfn ok() -> Int {\n  var v = C(0)\n  (v).bump()\n  return grow(mut (v))\n}\n\nfn bad() -> Int {\n  let k = C(0)\n  (k).bump()\n  return grow(mut (k))\n}\n";
         let got = one(MANIFEST, &[("src/main.agl", &src[..])]);
         let e0400 = got
             .iter()
@@ -1329,7 +1388,7 @@ mod tests {
             format!("g({acc}, b: bump(mut a{i}))")
         });
         let src = format!(
-            "module app\n\ntype T = {{ n: Int }}\n\nimpl T {{\n  fn f(self, k: Int) -> T {{\n    T(self.n + k)\n  }}\n}}\n\nfn bump(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn g(a: Int; b: Int) -> Int {{\n  a + b\n}}\n\nfn h() -> Int {{\n  let t = T(0)\n{vars}  let u = t{distinct}\n  let w = t{same}\n  return u.n + w.n + {nest}\n}}\n"
+            "module app\n\ntype T = {{ n: Int }}\n\nfn T.f(self, k: Int) -> T {{\n  T(self.n + k)\n}}\n\nfn bump(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn g(a: Int; b: Int) -> Int {{\n  a + b\n}}\n\nfn h() -> Int {{\n  let t = T(0)\n{vars}  let u = t{distinct}\n  let w = t{same}\n  return u.n + w.n + {nest}\n}}\n"
         );
         let got = one(MANIFEST, &[("src/main.agl", src.as_bytes())]);
         let overlaps = got
@@ -1358,7 +1417,7 @@ mod tests {
             let read = ".f(bump(a))".repeat(n);
             let same = ".f(grow(mut c))".repeat(n);
             format!(
-                "module app\n\ntype T = {{ n: Int }}\n\nimpl T {{\n  fn f(self, k: Int) -> T {{\n    T(self.n + k)\n  }}\n}}\n\nfn bump(t: T) -> Int {{\n  t.n\n}}\n\nfn grow(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn h() -> Int {{\n  let a = T(0)\n  var c = T(0)\n  let u = a{read}\n  let w = c{same}\n  return u.n + w.n\n}}\n"
+                "module app\n\ntype T = {{ n: Int }}\n\nfn T.f(self, k: Int) -> T {{\n  T(self.n + k)\n}}\n\nfn bump(t: T) -> Int {{\n  t.n\n}}\n\nfn grow(t: mut T) -> Int {{\n  t.n = t.n + 1\n  return t.n\n}}\n\nfn h() -> Int {{\n  let a = T(0)\n  var c = T(0)\n  let u = a{read}\n  let w = c{same}\n  return u.n + w.n\n}}\n"
             )
         };
         let time = |n: usize| {
@@ -1638,7 +1697,7 @@ mod tests {
             let mut s = String::from("module app\n\ninterface Size {\n  fn size(self) -> Int\n}\n");
             for i in 0..k {
                 s += &format!(
-                    "\ntype T{i} = {{ n: Int }}\n\nimpl Size for T{i} {{\n  fn size(self) -> Int {{\n    self.n\n  }}\n}}\n"
+                    "\ntype T{i} = {{ n: Int }}\n\nfn T{i}.size(self) -> Int {{\n  self.n\n}}\n\nimpl Size for T{i}\n"
                 );
             }
             for i in 0..k {

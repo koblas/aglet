@@ -18,13 +18,11 @@ pub fn double(n: Int) -> Int {
 
 pub type Pair = { a: Int, b: Int }
 
-impl Pair {
-  /// ```
-  /// t.equal(Pair(a: 1, b: 2).total(), want: 3)
-  /// ```
-  pub fn total(self) -> Int {
-    self.a + self.b
-  }
+/// ```
+/// t.equal(Pair(a: 1, b: 2).total(), want: 3)
+/// ```
+pub fn Pair.total(self) -> Int {
+  self.a + self.b
 }
 
 /// A prose fence is not formatted, so its layout is free.

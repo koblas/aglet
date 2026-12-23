@@ -10,40 +10,36 @@ pub type Cents = new Int
 
 pub type Fault = { code: Int }
 
-impl Money {
-  pub let zero: Money = Money(0)
+pub let Money.zero: Money = Money(0)
 
-  pub fn usd(amount: Int) -> Money {
-    Money(amount * 100)
-  }
-
-  pub fn percent(self, pct: Int) -> Money {
-    Money(self.cents * pct / 100)
-  }
-
-  pub fn cents(self) -> Int {
-    self.cents
-  }
+pub fn Money.usd(amount: Int) -> Money {
+  Money(amount * 100)
 }
 
-impl show.Fmt for Money {
-  fn fmt(self) -> String { f"{self.cents} cents" }
+pub fn Money.percent(self, pct: Int) -> Money {
+  Money(self.cents * pct / 100)
 }
 
-impl show.Make for Money {
-  fn build(cents: Int) -> Money {
-    Money(cents)
-  }
+pub fn Money.cents(self) -> Int {
+  self.cents
 }
 
-impl Token {
-  pub fn reveal(self) -> Int {
-    self.secret
-  }
+pub fn Money.fmt(self) -> String { f"{self.cents} cents" }
 
-  fn hidden(self) -> Int {
-    self.secret + 1
-  }
+impl show.Fmt for Money
+
+pub fn Money.build(cents: Int) -> Money {
+  Money(cents)
+}
+
+impl show.Make for Money
+
+pub fn Token.reveal(self) -> Int {
+  self.secret
+}
+
+fn Token.hidden(self) -> Int {
+  self.secret + 1
 }
 
 pub fn token() -> Token {

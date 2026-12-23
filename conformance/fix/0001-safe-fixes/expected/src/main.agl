@@ -8,15 +8,15 @@ interface Walk {
 
 type Box = { size: Int }
 
-impl Walk for Box {
-  fn walk(self) -> Int {
-    self.size
-  }
-
-  fn named(n: Int) -> Box {
-    Box(n)
-  }
+fn Box.walk(self) -> Int {
+  self.size
 }
+
+fn Box.named(n: Int) -> Box {
+  Box(n)
+}
+
+impl Walk for Box
 
 fn id(b: Box) -> Box { b }
 

@@ -28,17 +28,17 @@ type Dog = { name: String }
 
 type Cat = { lives: List<String> }
 
-impl Ord for Dog {
-  fn cmp(self, other: Dog) -> Ordering {
-    self.name.len().cmp(other.name.len())
-  }
+fn Dog.cmp(self, other: Dog) -> Ordering {
+  self.name.len().cmp(other.name.len())
 }
 
-impl Ord for Cat {
-  fn cmp(self, other: Cat) -> Ordering {
-    collections.SortedSet.from(self.lives).len().cmp(other.lives.len())
-  }
+impl Ord for Dog
+
+fn Cat.cmp(self, other: Cat) -> Ordering {
+  collections.SortedSet.from(self.lives).len().cmp(other.lives.len())
 }
+
+impl Ord for Cat
 
 fn pets(r: Result<(), collections.SortedSet<Dog> | collections.SortedSet<Cat>>) -> String {
   match r {

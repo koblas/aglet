@@ -63,11 +63,9 @@ pub fn word(s: String) -> String {
   }
 }
 
-impl Bag {
-  @deprecated
-  pub fn grow(self; k: Int) -> List<Int> {
-    [k].map(fn(receiver) { receiver + self.n })
-  }
+@deprecated
+pub fn Bag.grow(self; k: Int) -> List<Int> {
+  [k].map(fn(receiver) { receiver + self.n })
 }
 
 let cap: Int = base()

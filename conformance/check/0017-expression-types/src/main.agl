@@ -17,14 +17,12 @@ type Missing = | Missing
 
 type Invalid = | Invalid
 
-impl Money {
-  pub fn usd(amount: Int) -> Money {
-    Money(cents: amount * 100, currency: "USD")
-  }
+pub fn Money.usd(amount: Int) -> Money {
+  Money(cents: amount * 100, currency: "USD")
+}
 
-  pub fn times(self, n: Int) -> Money {
-    Money(cents: self.cents * n, currency: self.currency)
-  }
+pub fn Money.times(self, n: Int) -> Money {
+  Money(cents: self.cents * n, currency: self.currency)
 }
 
 fn sized() -> Int {

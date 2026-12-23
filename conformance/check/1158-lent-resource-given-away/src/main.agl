@@ -2,27 +2,23 @@ module app
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) -> Int { 1 }
-}
+fn Handle.close(take self) -> Int { 1 }
 
 resource type Upload = { file: Handle, name: String }
 
-impl Upload {
-  // A read `self`: its resource field is lent too.
-  fn shut(self) -> Int {
-    self.file.close()
-  }
+// A read `self`: its resource field is lent too.
+fn Upload.shut(self) -> Int {
+  self.file.close()
+}
 
-  fn grow(mut self) -> Int {
-    self.file.close()
-  }
+fn Upload.grow(mut self) -> Int {
+  self.file.close()
+}
 
-  fn peek(self) -> Int {
-    self.file.size()
-  }
+fn Upload.peek(self) -> Int {
+  self.file.size()
 }
 
 fn consume(h: take Handle) -> Int {
@@ -100,11 +96,9 @@ fn put(u: mut Upload, h: Handle) -> Int {
   return 0
 }
 
-impl Upload {
-  fn replace(mut self, h: Handle) -> Int {
-    self.file = h
-    return 0
-  }
+fn Upload.replace(mut self, h: Handle) -> Int {
+  self.file = h
+  return 0
 }
 
 // A receiver in parentheses is the same place.

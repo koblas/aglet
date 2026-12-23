@@ -8,13 +8,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 9,
-        "line": 7
+        "col": 7,
+        "line": 6
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 7
+        "col": 3,
+        "line": 6
       }
     }
   },
@@ -29,12 +29,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 11
+            "line": 9
           },
           "file": "src/main.agl",
           "start": {
             "col": 14,
-            "line": 11
+            "line": 9
           }
         }
       }
@@ -43,12 +43,12 @@
     "span": {
       "end": {
         "col": 5,
-        "line": 12
+        "line": 10
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 12
+        "line": 10
       }
     }
   },
@@ -63,12 +63,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 16
+            "line": 14
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 16
+            "line": 14
           }
         }
       }
@@ -77,12 +77,12 @@
     "span": {
       "end": {
         "col": 4,
-        "line": 17
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 17
+        "line": 15
       }
     }
   },
@@ -97,12 +97,12 @@
         "span": {
           "end": {
             "col": 5,
-            "line": 22
+            "line": 20
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 22
+            "line": 20
           }
         }
       }
@@ -111,12 +111,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 22
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 22
+        "line": 20
       }
     }
   }

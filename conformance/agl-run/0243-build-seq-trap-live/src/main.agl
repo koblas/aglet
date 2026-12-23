@@ -9,17 +9,17 @@ import std.string
 // and in the function a member calls with an item.
 type Key = { n: Int, name: String }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    if other.n < 0 {
-      return (other.n - 9223372036854775807).cmp(0)
-    }
-    if self.n < 0 {
-      return (self.n - 9223372036854775807).cmp(0)
-    }
-    return self.n.cmp(other.n)
+fn Key.cmp(self, other: Key) -> Ordering {
+  if other.n < 0 {
+    return (other.n - 9223372036854775807).cmp(0)
   }
+  if self.n < 0 {
+    return (self.n - 9223372036854775807).cmp(0)
+  }
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Key
 
 fn key(n: Int) -> Key {
   Key(n: n, name: f"k{n}")

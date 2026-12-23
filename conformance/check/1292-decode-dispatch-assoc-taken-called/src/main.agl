@@ -13,14 +13,14 @@ interface Maker {
 
 type Holder<T> = { item: Option<T> }
 
-impl<T: Json> Maker for Holder<T> {
-  fn make() -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.make() -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Maker for Holder<T>
 
 type Capped = Int in 0..=cap
 

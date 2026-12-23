@@ -2,7 +2,7 @@
 
 `sort` returns a sorted copy of a list. It works for any item type that
 has `Ord`: the built-in `Int`, `Float` and `String`, and a program's own
-type once it has an `impl Ord`.
+type once it has a `cmp` method and an `impl Ord` line.
 
 ```rust title="AGL"
 module app
@@ -13,14 +13,14 @@ type Version = { major: Int, minor: Int }
 
 // `sort` works on any item type that has `Ord`. `cmp` answers `Less`,
 // `Equal` or `Greater`. This one compares `major`, then `minor`.
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering {
-    match self.major.cmp(other.major) {
-      Equal => self.minor.cmp(other.minor),
-      order => order,
-    }
+fn Version.cmp(self, other: Version) -> Ordering {
+  match self.major.cmp(other.major) {
+    Equal => self.minor.cmp(other.minor),
+    order => order,
   }
 }
+
+impl Ord for Version
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // `sort` returns a new, sorted list. `Int` and `String` have `Ord`.

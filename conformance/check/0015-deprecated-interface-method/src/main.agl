@@ -6,20 +6,14 @@ interface Sized {
 
 type Box = { width: Int }
 
-impl Box {
-  fn size(self) -> Int {
-    self.width
-  }
-
-  fn area(self) -> Int {
-    self.width * self.width
-  }
+fn Box.size(self) -> Int {
+  self.width
 }
 
-impl Sized for Box {
-  fn size(self) -> Int {
-    self.width
-  }
+impl Sized for Box
+
+fn Box.area(self) -> Int {
+  self.width * self.width
 }
 
 fn measure(b: Box) -> Int {

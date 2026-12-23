@@ -1,27 +1,37 @@
 module app
 
-import std.env
+import std.net
+import std.rand
 
-// A package's own interface may be implemented for a std type, and gives
-// it that method (decision SL-24): STB-2 answers only for the prelude's.
-interface Named {
-  fn name(self) -> String
+// A package's own interface may name a std type whose listed methods fit it
+// (decision SL-24), and a bound is met by that line: STB-2 answers only for
+// the prelude's interfaces.
+interface Coin {
+  fn bool(mut self) -> Bool
 }
 
-impl Named for env.Os {
-  fn name(self) -> String {
-    match self {
-      env.Linux => "linux",
-      env.MacOs => "macos",
-      env.Windows => "windows",
-    }
-  }
+impl Coin for rand.Seeded
+
+fn flip<T: Coin>(from: mut T) -> Bool {
+  from.bool()
 }
 
-fn label<T: Named>(x: T) -> String {
-  x.name()
+fn flipped(seed: Int) -> Bool {
+  var r = rand.Seeded.from(seed)
+  return flip(mut r)
 }
 
-fn named(o: env.Os) -> String {
-  label(o)
+// A std refinement has its base's methods.
+interface Size {
+  fn abs(self) -> Natural
+}
+
+impl Size for net.Port
+
+fn size<T: Size>(x: T) -> Int {
+  x.abs()
+}
+
+fn sized(p: net.Port) -> Int {
+  size(p)
 }

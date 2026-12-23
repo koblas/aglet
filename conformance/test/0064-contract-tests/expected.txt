@@ -5,8 +5,7 @@ ok    app.bump.contract
 ok    app.clamp_low.contract
 ok    app.answer.contract
 ok    app.Meter.reset.contract
-ok    app.Meter.Named.label.contract
-ok    app.Meter.Tagged.label.contract
+ok    app.Meter.label.contract
 ok    app.Meter.Sized.never_negative.law
 
-10 tests: 10 passed, 0 failed
+9 tests: 9 passed, 0 failed

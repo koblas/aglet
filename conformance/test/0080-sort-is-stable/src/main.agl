@@ -5,11 +5,11 @@ module app
 // order. `Entry` orders by `key` alone, so entries with one key tie.
 pub type Entry = { key: Int, name: String }
 
-impl Ord for Entry {
-  fn cmp(self, other: Entry) -> Ordering {
-    self.key.cmp(other.key)
-  }
+pub fn Entry.cmp(self, other: Entry) -> Ordering {
+  self.key.cmp(other.key)
 }
+
+impl Ord for Entry
 
 pub fn names(xs: List<Entry>) -> List<String> {
   xs.seq()

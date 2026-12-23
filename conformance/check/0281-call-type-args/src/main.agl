@@ -2,16 +2,14 @@ module app
 
 type Box<T> = { item: T }
 
-impl<T> Box<T> {
-  fn get(self) -> T {
-    self.item
-  }
+fn Box<T>.get(self) -> T {
+  self.item
+}
 
-  fn pick<U>(self, u: U) -> U { u }
+fn Box<T>.pick<U>(self, u: U) -> U { u }
 
-  fn make(t: T) -> Box<T> {
-    Box(t)
-  }
+fn Box<T>.make(t: T) -> Box<T> {
+  Box(t)
 }
 
 fn id<T>(x: T) -> T { x }

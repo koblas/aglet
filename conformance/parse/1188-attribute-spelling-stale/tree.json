@@ -166,39 +166,33 @@
   ],
   "newline \n",
   "newline \n",
-  ["ImplDecl",
-    "keyword impl",
-    ["PathType", "upper Money"],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower f",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Int"],
-      "newline \n",
-      ["Clause",
-        "lower deprecated",
-        "lower use",
-        ["FnPath", "upper Money", "punct .", "lower g"]
-      ],
-      "comment // error: syntax-attribute-spelling-stale (method)",
-      "newline \n",
-      ["Block",
-        "punct {",
-        ["ExprStmt",
-          ["Literal", "int 1"]
-        ],
-        "punct }"
-      ]
+  ["FnDecl",
+    "keyword fn",
+    ["Owner", "upper Money"],
+    "punct .",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct )"
     ],
+    "punct ->",
+    ["PathType", "upper Int"],
     "newline \n",
-    "punct }"
+    ["Clause",
+      "lower deprecated",
+      "lower use",
+      ["FnPath", "upper Money", "punct .", "lower g"]
+    ],
+    "comment // error: syntax-attribute-spelling-stale (method)",
+    "newline \n",
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
   ],
   "newline \n"
 ]

@@ -8,15 +8,15 @@ import std.stream
 
 pub resource type Broken = { n: Int }
 
-impl stream.Sink for Broken {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    return Ok(())
-  }
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    let _ = self.n + 9223372036854775807
-    return Ok(())
-  }
+pub fn Broken.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  return Ok(())
 }
+pub fn Broken.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  let _ = self.n + 9223372036854775807
+  return Ok(())
+}
+
+impl stream.Sink for Broken
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let w = stream.Writer.over(take Broken(args.len() + 1))

@@ -10,9 +10,9 @@ module question_mark
 
 type ParseIntError = { input: String }
 
-impl Show for ParseIntError {
-  fn show(self) -> String { "invalid digit found in string" }
-}
+fn ParseIntError.show(self) -> String { "invalid digit found in string" }
+
+impl Show for ParseIntError
 
 fn multiply(first: String; second: String) -> Result<Int, ParseIntError> {
   let first_number = Int.parse(first).ok_or(ParseIntError(first))?

@@ -6,10 +6,8 @@ module app
 // accepting side is any `spawn` of plain data (`agl-run/0055`).
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len()
 }
 
 fn make(name: String) -> Upload {

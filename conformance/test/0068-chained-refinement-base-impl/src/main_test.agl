@@ -16,9 +16,9 @@ fn test_direct(t: Test) {
   t.equal(w.name(), want: "word abcde")
 }
 
-fn test_forced_middle(t: Test) {
+fn test_middle_level(t: Test) {
   let w: T3 = "abcde"
-  t.equal(Named.name(w), want: "mid abcde")
-  t.equal(Titled.name(w), want: "title abcde")
+  t.equal(w.name(), want: "mid abcde")
+  t.equal(w.title(), want: "title abcde")
   t.equal(g(w), want: "mid abcde")
 }

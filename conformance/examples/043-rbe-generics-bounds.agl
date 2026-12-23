@@ -19,11 +19,11 @@ type Rectangle = { length: Float, height: Float }
 
 type Triangle = { length: Float, height: Float }
 
-impl HasArea for Rectangle {
-  fn area(self) -> Float {
-    self.length * self.height
-  }
+fn Rectangle.area(self) -> Float {
+  self.length * self.height
 }
+
+impl HasArea for Rectangle
 
 fn print_debug<T: Data>(console: Console, value: T) -> Result<(), Cancelled> {
   console.print(string.debug(value))

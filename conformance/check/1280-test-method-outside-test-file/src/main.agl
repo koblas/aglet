@@ -1,0 +1,5 @@
+module app
+
+// A module cannot add a method to the prelude's `Test`. That report stands
+// alone: `Test` outside a test file adds nothing.
+fn Test.twice(self) -> Int { 2 }

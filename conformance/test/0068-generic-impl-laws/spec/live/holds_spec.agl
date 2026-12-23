@@ -6,6 +6,6 @@ import app
 // `agl test`; this one's law holds.
 type Steady = { n: app.Small }
 
-impl app.Counted for Steady {
-  fn count(self) -> Int { 0 }
-}
+fn Steady.count(self) -> Int { 0 }
+
+impl app.Counted for Steady

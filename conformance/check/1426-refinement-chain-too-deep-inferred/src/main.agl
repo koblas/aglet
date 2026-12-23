@@ -37,9 +37,7 @@ fn takes4<T, U>(a: Option<W<T>>, b: T, c: U) -> W<U> {
 
 type Tool = { n: Int }
 
-impl Tool {
-  fn wrap<U>(self, u: U) -> W<U> { u }
-}
+fn Tool.wrap<U>(self, u: U) -> W<U> { u }
 
 fn unw<T>(x: W<T>) -> W<T> { x }
 
@@ -60,9 +58,7 @@ fn mkcell<T>() -> Cell<T> {
   Cell(0)
 }
 
-impl<T> Cell<W<T>> {
-  fn put(self, x: T) -> Int { 0 }
-}
+fn put<T>(c: Cell<W<T>>, x: T) -> Int { 0 }
 
 // The 129th call: E0254 there; the binding, a call built on it and the
 // `return` are silent.
@@ -1556,7 +1552,7 @@ fn boundary(a0: Int) -> String {
 // A call with a reported argument is `Unknown` without a report, though
 // its parameter's expected type decided its variables from the argument:
 // E0254 at each `wrap(a128)` only, not at `v`, `b.v`, `unw` or the outer
-// `unw`. A receiver the call made too deep is reported at the receiver,
+// `unw`. An argument the call made too deep is reported at that argument,
 // `mkcell()`. Two reads of one binding's field are one cause: E0254 at the
 // first `d.v` only. A type argument the reported argument does not feed
 // keeps its E0210: `U` of `two`.
@@ -1586,7 +1582,7 @@ fn parents(a0: Int) -> Int {
   let q = b.v
   let r = unw(wrap(a128))
   let s = unw(unw(wrap(a128)))
-  let c = mkcell().put(a128)
+  let c = put(mkcell(), a128)
   let d = boxed(a128)
   let e = d.v
   let f = d.v

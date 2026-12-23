@@ -4,10 +4,9 @@
 //!
 //! The surface of an item is what another module sees of it: a `pub` or
 //! `pub foreign` function's parameters, result and bounds; a `pub`
-//! constant's type; a `pub` member of the inherent `impl` of a `pub` type;
-//! the fields, payloads or base of a `pub` type that is not `opaque`, and
-//! its bounds; a `pub` interface's function signatures and bounds. Members
-//! of `impl I for T` are exempt: their signatures are `I`'s (IM-7).
+//! constant's type; a `pub` item that names a `pub` type as its owner, the
+//! owner's bounds with it; the fields, payloads or base of a `pub` type that is not `opaque`, and
+//! its bounds; a `pub` interface's function signatures and bounds.
 
 use super::env::Env;
 use crate::syntax::Ast;
@@ -30,29 +29,19 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let x = Exposure { ast, table, unit };
     for item in ast.nodes(root) {
         match ast.kind(item) {
+            // A method shows no more than its type does.
             Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl | SyntaxKind::ForeignDecl)
-                if pubs(item) =>
+                if pubs(item)
+                    && ast
+                        .owner_name(item)
+                        .is_none_or(|t| table.types.get(t).is_some_and(|it| it.public)) =>
             {
-                x.item(item, &[item], out);
+                let owner = ast.owner(item);
+                let owners: Vec<u32> = owner.into_iter().chain([item]).collect();
+                x.item(item, &owners, out);
             }
             Some(SyntaxKind::TypeDecl | SyntaxKind::InterfaceDecl) if pubs(item) => {
                 x.item(item, &[item], out);
-            }
-            Some(SyntaxKind::ImplDecl) if !ast.has_keyword(item, Keyword::For) => {
-                let public = crate::items::inherent_type(&ast, item)
-                    .and_then(|t| table.types.get(&t).map(|it| it.public));
-                if public != Some(true) {
-                    continue;
-                }
-                for f in ast.nodes(item) {
-                    if matches!(
-                        ast.kind(f),
-                        Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl)
-                    ) && pubs(f)
-                    {
-                        x.item(f, &[item, f], out);
-                    }
-                }
             }
             _ => {}
         }
@@ -84,7 +73,7 @@ impl Exposure<'_, '_> {
         while let Some((n, in_bound)) = stack.pop() {
             let Some(kind) = ast.kind(n) else { continue };
             let descend = match kind {
-                SyntaxKind::TypeParams | SyntaxKind::TypeParam => true,
+                SyntaxKind::Owner | SyntaxKind::TypeParams | SyntaxKind::TypeParam => true,
                 SyntaxKind::Bound => {
                     if ast.qualifier(n).is_none()
                         && let Some(t) = ast.upper(n)
@@ -149,13 +138,10 @@ impl Exposure<'_, '_> {
         seen.insert(name.to_string());
         let what = it.kind.noun();
         let owner = describe(ast, item);
-        let mut d = Diagnostic::error(
-            "name-private-type-exposed",
-            ast.token_span(t),
-            format!(
-                "{what} `{name}` is private to this module, but {owner} is `pub` and shows it to modules that cannot name it: mark `{name}` `pub`, or make {owner} private"
-            ),
+        let message = format!(
+            "{what} `{name}` is private to this module, but {owner} is `pub` and shows it to modules that cannot name it: mark `{name}` `pub`, or make {owner} private"
         );
+        let mut d = Diagnostic::error("name-private-type-exposed", ast.token_span(t), message);
         if it.unit == self.unit {
             d.related.push(Related {
                 span: it.span,

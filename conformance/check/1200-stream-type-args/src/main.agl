@@ -50,11 +50,9 @@ resource type Bag<T> = { items: List<T> }
 
 resource type Pair<T: stream.Source> = { inner: stream.Reader<T> }
 
-impl<T: stream.Source> Pair<T> {
-  fn twice(take self, extra: take T) -> (T, T) {
-    self.inner.close()
-    return (extra, extra)
-  }
+fn Pair<T: stream.Source>.twice(take self, extra: take T) -> (T, T) {
+  self.inner.close()
+  return (extra, extra)
 }
 
 fn hold(b: Bag<stream.Reader<fs.File>>) {}

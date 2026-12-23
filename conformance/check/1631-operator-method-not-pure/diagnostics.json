@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 8
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 8
+        "line": 12
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 14
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 14
+        "line": 18
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 20
+        "line": 24
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 20
+        "line": 24
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 28
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 28
+        "line": 32
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 37
+        "line": 41
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 37
+        "line": 41
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 29,
-        "line": 44
+        "line": 48
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 44
+        "line": 48
       }
     }
   },
@@ -142,13 +142,13 @@
         "message": "`Add` is implemented here",
         "span": {
           "end": {
-            "col": 2,
+            "col": 19,
             "line": 12
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 8
+            "line": 12
           }
         }
       }
@@ -189,18 +189,18 @@
     "code": "type-impl-member-missing",
     "docs": "agl explain type-impl-member-missing",
     "fixes": [],
-    "message": "`impl Mul for Cell<Int>` lacks `mul` that `Mul` declares",
+    "message": "`Cell<Int>` lacks `mul`, which `Mul` declares: a type implements an interface with its own methods, so add `fn Cell<T>.mul`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 81
+        "line": 77
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 81
+        "line": 77
       }
     }
   },
@@ -214,12 +214,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 81
+        "line": 77
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 81
+        "line": 77
       }
     }
   }

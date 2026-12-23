@@ -1,0 +1,132 @@
+[
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "w.p",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 44
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "call `p` on its receiver"
+      }
+    ],
+    "message": "`p` is a method of `LongWord`: call it on its receiver, `x.p(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`m` is a method of `LongWord`: call it on its receiver, `x.m(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`m` is a method of `Longest`: call it on its receiver, `x.m(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`LongWord` does not implement `Each`, so `Each.each` cannot take it: a refinement does not take `Each` from its base, as its member `each` takes `Self` inside a function type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`b` is a method of `Code`: call it on its receiver, `x.b(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 74
+      }
+    }
+  }
+]

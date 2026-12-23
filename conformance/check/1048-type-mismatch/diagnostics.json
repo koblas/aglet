@@ -688,13 +688,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 177
+        "col": 17,
+        "line": 176
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 177
+        "col": 3,
+        "line": 176
       }
     }
   },

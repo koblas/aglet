@@ -2,10 +2,8 @@ module app
 
 type Pipe = { n: Int }
 
-impl Pipe {
-  fn recv(self, io: Io) -> Option<Int> {
-    Some(self.n)
-  }
+fn Pipe.recv(self, io: Io) -> Option<Int> {
+  Some(self.n)
 }
 
 fn helper(a: Receiver<Int>, io: Io) -> Result<Option<Int>, Cancelled> {

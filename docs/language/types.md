@@ -159,7 +159,7 @@ Adding a variant makes each `match` that lacks an arm for it an error, at
 compile time. [Match and patterns](match.md) covers patterns and exhaustiveness.
 
 A sum type has no integer value per variant, no way to list its variants, and
-no ordering or text form unless an `impl` provides one. A sum type with one
+no ordering or text form until it has the method and the `impl` line for one. A sum type with one
 variant is written with a leading `|` before that variant.
 
 ### Newtypes
@@ -405,8 +405,8 @@ effect, or the record is generic, because the base may decide a type argument.
 Go's `type UserId int` is also a distinct type, but an untyped constant and a
 conversion `UserId(n)` both cross into it freely. `class`, `this` and
 `extends` are `foreign-class-inheritance`, and `new User(…)` is
-`foreign-new-operator`: a record with an `impl` block takes the place of a
-class, and there is no inheritance.
+`foreign-new-operator`: a record and the methods that name it take the place
+of a class, and there is no inheritance.
 
 ## Look it up
 

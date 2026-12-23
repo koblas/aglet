@@ -268,7 +268,7 @@ list that it breaks over lines.
 <span id="g-Item">Item</span>          = { <a href="#g-DocLine">DocLine</a> } ( <a href="#g-TypeDecl">TypeDecl</a> | <a href="#g-InterfaceDecl">InterfaceDecl</a> | <a href="#g-ImplDecl">ImplDecl</a> | <a href="#g-FnDecl">FnDecl</a>
                 | <a href="#g-ConstDecl">ConstDecl</a> | <a href="#g-ForeignDecl">ForeignDecl</a> )
               | <a href="#g-BenchDecl">BenchDecl</a> .
-<span id="g-ConstDecl">ConstDecl</span>     = [ "pub" ] "let" <a href="#g-lower">lower</a> ":" <a href="#g-Type">Type</a> "=" <a href="#g-Expr">Expr</a> .
+<span id="g-ConstDecl">ConstDecl</span>     = [ "pub" ] "let" [ <a href="#g-Upper">Upper</a> "." ] <a href="#g-lower">lower</a> ":" <a href="#g-Type">Type</a> "=" <a href="#g-Expr">Expr</a> .
 <span id="g-ForeignDecl">ForeignDecl</span>   = [ "pub" ] "foreign" "fn" <a href="#g-lower">lower</a> "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ] "=" <a href="#g-StringLit">StringLit</a>
               | [ "pub" ] "foreign" "resource" "type" <a href="#g-Upper">Upper</a> "=" <a href="#g-StringLit">StringLit</a> .
 <span id="g-BenchDecl">BenchDecl</span>     = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } "bench" <a href="#g-StringLit">StringLit</a> <a href="#g-Block">Block</a> .
@@ -293,6 +293,7 @@ import std.string as text                            // ok
 import std.String                                    // rejected: syntax-token-unexpected
 let limit: Int = 10                                  // ok
 pub let limit: Int = 10                              // ok
+let Point.origin: Point = Point(x: 0, y: 0)          // ok
 let limit = 10                                       // rejected: syntax-token-unexpected
 foreign fn c_abs(n: Int32) -> Int32 = "abs"          // ok
 foreign resource type Handle = "FILE"                // ok
@@ -315,6 +316,8 @@ Constraints:
 
 - A file whose first line is not its `module` line is
   [`syntax-module-line-missing`](../toolchain/diagnostics/syntax.md#syntax-module-line-missing).
+- A constant with a type's name before the dot, `let Money.zero: Money`, belongs
+  to that type. The name takes no type parameters.
 - A module constant states its type: `ConstDecl` has no optional `: Type`,
   unlike a `let` statement.
 - A `ModPath` segment is a `lower` name, so a module is never named in
@@ -437,31 +440,33 @@ Constraints:
                 "{" { ( <a href="#g-FnSig">FnSig</a> | <a href="#g-LawDecl">LawDecl</a> ) <a href="#g-NL">NL</a> } "}" .
 <span id="g-FnSig">FnSig</span>         = "fn" <a href="#g-lower">lower</a> "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ] .
 <span id="g-LawDecl">LawDecl</span>       = "law" <a href="#g-lower">lower</a> "(" <a href="#g-Params">Params</a> ")" <a href="#g-Block">Block</a> .
-<span id="g-ImplDecl">ImplDecl</span>      = "impl" [ <a href="#g-TypeParams">TypeParams</a> ] [ <a href="#g-TypePath">TypePath</a> [ <a href="#g-TypeArgs">TypeArgs</a> ] "for" ] <a href="#g-Type">Type</a>
-                "{" { ( <a href="#g-FnDecl">FnDecl</a> | <a href="#g-ConstDecl">ConstDecl</a> ) <a href="#g-NL">NL</a> } "}" .</code></pre>
+<span id="g-ImplDecl">ImplDecl</span>      = "impl" [ <a href="#g-TypeParams">TypeParams</a> ] <a href="#g-TypePath">TypePath</a> [ <a href="#g-TypeArgs">TypeArgs</a> ] "for" <a href="#g-Type">Type</a> .</code></pre>
 
 <!-- examples: item -->
 ```text
 interface Area { fn area(self) -> Int }              // ok
 interface area { fn area(self) -> Int }              // rejected: syntax-token-unexpected
-impl Point { fn left(self) -> Int { self.x - 1 } }   // ok
-impl Show for Point { fn show(self) -> String { "point" } }   // ok
-impl<T: Show> Show for Pair<T, T> { fn show(self) -> String { "pair" } }   // ok
-impl Show for Point { type Output = String }         // rejected: syntax-token-unexpected
+impl Show for Point                                  // ok
+impl<T: Show> Show for Pair<T>                       // ok
+impl Convert<Int> for Point                          // ok
+impl Point                                           // rejected: syntax-impl-block-forbidden
+impl Show for Point { fn show(self) -> String { "point" } }   // rejected: syntax-impl-block-forbidden
 ```
 
 Constraints:
 
 - An interface holds function signatures and laws only. A signature has no
   body, and a law has one.
-- An `impl` holds functions and constants only.
+- An `impl` is one line and names an interface. It holds no functions: a method
+  is an `FnDecl` with an `Owner`.
 
 [Interfaces and generics](interfaces.md) covers interfaces, implementations and laws.
 
 ### Functions
 
-<pre class="grammar"><code><span id="g-FnDecl">FnDecl</span>        = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" ] "fn" <a href="#g-lower">lower</a> [ <a href="#g-TypeParams">TypeParams</a> ] "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ]
+<pre class="grammar"><code><span id="g-FnDecl">FnDecl</span>        = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" ] "fn" [ <a href="#g-Owner">Owner</a> "." ] <a href="#g-lower">lower</a> [ <a href="#g-TypeParams">TypeParams</a> ] "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ]
                 { <a href="#g-Clause">Clause</a> } <a href="#g-Block">Block</a> .
+<span id="g-Owner">Owner</span>         = <a href="#g-Upper">Upper</a> [ <a href="#g-TypeParams">TypeParams</a> ] .
 <span id="g-Params">Params</span>        = <a href="#g-Positional">Positional</a> [ ";" <a href="#g-Labeled">Labeled</a> ] | ";" <a href="#g-Labeled">Labeled</a> .
 <span id="g-Positional">Positional</span>    = <a href="#g-Param">Param</a> { "," <a href="#g-Param">Param</a> } .
 <span id="g-Labeled">Labeled</span>       = <a href="#g-Param">Param</a> { "," <a href="#g-Param">Param</a> } [ "," ] .
@@ -474,6 +479,9 @@ Constraints:
 fn double(n: Int) -> Int { n * 2 }                   // ok
 fn clamp(n: Int; low: Int, high: Int) -> Int { n }   // ok
 fn between(; low: Int, high: Int) -> Int { low }     // ok
+fn Point.left(self) -> Int { self.x - 1 }            // ok
+fn Pair<T: Show>.show(self) -> String { "pair" }     // ok
+fn point.left(self) -> Int { 1 }                     // rejected: syntax-token-unexpected
 fn bump(count: mut Int) { count = count + 1 }        // ok
 fn largest<T: Ord>(a: T, b: T) -> T { a }            // ok
 fn half(n: Int) -> Int requires n % 2 == 0 ensures result * 2 == n { n / 2 }   // ok
@@ -488,10 +496,13 @@ Constraints:
 
 - Parameters before `;` are positional at a call, and parameters after it are
   labelled.
+- An `Owner` is the type that a method or an associated function belongs to. Its
+  `TypeParams` are the type's parameters, and those after the function's name
+  are its own.
 - A `Mode` comes before `self`, and before the type of any other parameter.
 - `result` and `old(expr)` are expressions only inside `ensures`.
 
-[Functions](functions.md) covers parameters, labels and modes.
+[Functions](functions.md) covers parameters, labels, modes and methods.
 [Contracts and refinements](contracts.md) covers `requires` and `ensures`.
 
 ### Statements

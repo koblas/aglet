@@ -1,11 +1,9 @@
-impl Money {
-  pub let zero: Money = Money(cents: 0, currency: Usd)
+pub let Money.zero: Money = Money(cents: 0, currency: Usd)
 
-  pub fn usd(amount: Int) -> Money {
-    Money(cents: amount * 100, currency: Usd)
-  }
+pub fn Money.usd(amount: Int) -> Money {
+  Money(cents: amount * 100, currency: Usd)
+}
 
-  pub fn percent(self, pct: Percent) -> Money {
-    Money(cents: self.cents * pct / 100, currency: self.currency)
-  }
+pub fn Money.percent(self, pct: Percent) -> Money {
+  Money(cents: self.cents * pct / 100, currency: self.currency)
 }

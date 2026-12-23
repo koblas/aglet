@@ -29,51 +29,47 @@ interface Private {
   fn secret(self) -> Int
 }
 
-impl Money {
-  /// From a count of cents.
-  // A plain comment is dropped.
-  pub fn usd(cents: Int) -> Money {
-    Money(cents)
-  }
-
-  pub fn cents_of(self) -> Int {
-    self.cents
-  }
-
-  /// No money.
-  pub let zero: Money = Money(0)
-
-  fn internal(self) -> Int {
-    self.cents
-  }
+/// From a count of cents.
+// A plain comment is dropped.
+pub fn Money.usd(cents: Int) -> Money {
+  Money(cents)
 }
 
-impl Hidden {
-  pub fn n_of(self) -> Int {
-    self.n
-  }
+pub fn Money.cents_of(self) -> Int {
+  self.cents
 }
 
-impl Show for Money {
-  /// As text.
-  fn show(self) -> String { "money" }
+/// No money.
+pub let Money.zero: Money = Money(0)
+
+fn Money.internal(self) -> Int {
+  self.cents
 }
 
-impl Shape for Money {
-  fn area(self) -> Int {
-    self.cents
-  }
+pub fn Hidden.n_of(self) -> Int {
+  self.n
 }
 
-impl Private for Money {
-  fn secret(self) -> Int {
-    self.cents
-  }
+/// As text.
+pub fn Money.show(self) -> String { "money" }
+
+impl Show for Money
+
+pub fn Money.area(self) -> Int {
+  self.cents
 }
 
-impl Show for Hidden {
-  fn show(self) -> String { "hidden" }
+impl Shape for Money
+
+fn Money.secret(self) -> Int {
+  self.cents
 }
+
+impl Private for Money
+
+fn Hidden.show(self) -> String { "hidden" }
+
+impl Show for Hidden
 
 /// Tries before giving up.
 pub let max_retries: Int = 3

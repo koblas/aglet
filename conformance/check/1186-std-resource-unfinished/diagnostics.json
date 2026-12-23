@@ -9,12 +9,12 @@
         "message": "`self.out` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
+            "col": 2,
             "line": 12
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
+            "col": 1,
             "line": 12
           }
         }
@@ -23,12 +23,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 20,
+        "col": 25,
         "line": 10
       },
       "file": "src/main.agl",
       "start": {
-        "col": 11,
+        "col": 16,
         "line": 10
       }
     }
@@ -44,12 +44,12 @@
             "replace": "take self",
             "span": {
               "end": {
-                "col": 15,
+                "col": 20,
                 "line": 15
               },
               "file": "src/main.agl",
               "start": {
-                "col": 11,
+                "col": 16,
                 "line": 15
               }
             }
@@ -63,12 +63,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 11,
         "line": 16
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
+        "col": 3,
         "line": 16
       }
     }
@@ -84,12 +84,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 24
+            "line": 23
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 24
+            "line": 23
           }
         }
       }
@@ -98,12 +98,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 22
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 22
+        "line": 21
       }
     }
   },
@@ -118,12 +118,12 @@
         "span": {
           "end": {
             "col": 7,
-            "line": 30
+            "line": 29
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 30
+            "line": 29
           }
         }
       }
@@ -132,12 +132,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 31
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 31
+        "line": 30
       }
     }
   }

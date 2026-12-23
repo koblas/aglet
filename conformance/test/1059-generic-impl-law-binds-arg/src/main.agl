@@ -15,9 +15,9 @@ pub interface Conv<X> {
 
 pub type Duo<T, U> = { a: T, b: U }
 
-impl<T: Data, U: Data> Conv<U> for Duo<T, U> {
-  fn conv(self, x: U) -> Int { 1 }
-}
+pub fn Duo<T: Data, U: Data>.conv(self, x: U) -> Int { 1 }
+
+impl<T: Data, U: Data> Conv<U> for Duo<T, U>
 
 pub fn use_conv() -> Int {
   Duo(a: 1, b: true).conv(false)

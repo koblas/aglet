@@ -6,9 +6,7 @@ type Pct = Int in 0..=100
 
 type Small = Pct in 0..=10
 
-impl Pct {
-  fn half() -> Pct { 50 }
-}
+fn Pct.half() -> Pct { 50 }
 
 fn fifty() -> Pct { 50 }
 

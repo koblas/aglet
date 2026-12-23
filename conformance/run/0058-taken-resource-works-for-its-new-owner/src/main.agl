@@ -9,10 +9,8 @@ import std.string
 // Using the old name is an error: `check/1156-used-after-take`.
 resource type Lease = { tag: String, held: List<Int> }
 
-impl Lease {
-  fn end(take self) -> List<Int> {
-    self.held
-  }
+fn Lease.end(take self) -> List<Int> {
+  self.held
 }
 
 fn finish(l: take Lease, n: Int) -> List<Int> {

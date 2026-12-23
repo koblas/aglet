@@ -8,20 +8,16 @@ import std.string
 // are released on every path, which the compiled mode's live check sees.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.parts.len()
 }
 
 resource type Lease = { tag: String, held: List<Int> }
 
 resource type Batch requires finish = { first: Upload, lease: Lease }
 
-impl Batch {
-  fn finish(take self) -> Int {
-    self.first.finish()
-  }
+fn Batch.finish(take self) -> Int {
+  self.first.finish()
 }
 
 fn pick(; fail: Bool) -> Option<Int> {

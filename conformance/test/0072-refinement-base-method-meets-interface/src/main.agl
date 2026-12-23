@@ -1,0 +1,46 @@
+module app
+
+// An `impl` line on a refinement relies on a method of its base: `w.len()`
+// and a call through the bound both run `String.len`. A refinement of
+// `Tiny` meets a bound through `Tiny`'s line, and runs its function.
+interface Lenny {
+  fn len(self) -> Natural
+}
+
+interface Tag {
+  fn tag(x: Self) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+impl Lenny for Word
+
+type Tiny = Int in 0..=10
+
+type Tinier = Tiny in 0..=5
+
+fn Tiny.tag(x: Tiny) -> Int {
+  x + 7
+}
+
+impl Tag for Tiny
+
+fn tagged<T: Tag>(x: T) -> Int {
+  T.tag(x)
+}
+
+fn bounded<T: Lenny>(x: T) -> Int {
+  x.len()
+}
+
+type Few<T> = List<T> len 0..=3
+
+fn total(xs: Few<Int>) -> Int {
+  var n = 0
+  for x in xs {
+    n = n + x
+  }
+  return n
+}

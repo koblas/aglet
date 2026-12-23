@@ -1,0 +1,31 @@
+fixed src/main.agl
+src/main.agl:16:1-16:21: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `name` is also in `impl Coded for Money`, and a type has one item of each name
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:20:1-20:21: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `name` is also in `impl Named for Money`, and a type has one item of each name
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:28:1-28:19: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `Int` is not a type of this module, so it takes no method here: wrap it in a newtype, `type Name = new Int`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:32:1-32:26: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `(Int, Int)` is not a type of this module, so it takes no method here: wrap it in a newtype, `type Name = new (Int, Int)`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:36:1-36:29: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `shapes.Square` is not a type of this module, so it takes no method here: wrap it in a newtype, `type Name = new shapes.Square`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:40:1-40:26: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `T` is a type parameter, and a method belongs to one type: put it on a newtype, `type Name<T> = new T`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:47:1-47:25: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `Pack<Int>` is not the type for every argument: a method is on the type with its parameters, each one different
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:53:1-53:28: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `Duo<T, T>` is not the type for every argument: a method is on the type with its parameters, each one different
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:60:1-60:11: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: `clamp` is also a method of `Int`, a base of `Level`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:67:1-67:19: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `Named` declares no function `bark`
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:76:1-76:9: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: `Pct.of` is built in, as for every refinement
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:83:1-83:15: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: the constant `empty` uses `Self`, and the type of a constant is named with no parameters
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:94:1-94:26: error[syntax-impl-block-forbidden] an `impl` is one line with no block: its methods are top-level items that name their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them; `agl fix` leaves this block: `conv` has to be `pub`, as its interface and its type are, and `Money` in its signature is private
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:101:1-101:24: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: `size` is `pub`, and its signature would show `Coded`, which is private: make `Coded` `pub`, or `size` private
+  docs: agl explain syntax-impl-block-forbidden
+src/main.agl:106:1-106:11: error[syntax-impl-block-forbidden] there is no `impl` block: a method is a top-level item that names its type, as in `fn Type.name(self)`; `agl fix` leaves this block: `Coded` is an interface, and a method belongs to a type
+  docs: agl explain syntax-impl-block-forbidden

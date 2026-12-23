@@ -2,19 +2,15 @@ module app
 
 foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) -> Int { 1 }
-}
+fn Handle.close(take self) -> Int { 1 }
 
 resource type Bundle = { handle: Handle, size: Int }
 
-impl Bundle {
-  fn release(take self) -> Int {
-    let n = self.handle.close()
-    return n + self.handle.size()
-  }
+fn Bundle.release(take self) -> Int {
+  let n = self.handle.close()
+  return n + self.handle.size()
 }
 
 fn consume(h: take Handle) -> Int {

@@ -11,21 +11,21 @@ pub resource type Echo = { left: Int, ends: Int }
 
 // Writes the last digit of the `max` it is asked for, ends once after
 // `ends` fills, then gives more (`left` fills in all).
-impl stream.Source for Echo {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.left == 0 {
-      return Ok(None)
-    }
-    self.left = self.left - 1
-    if self.left == self.ends {
-      return Ok(None)
-    }
-    buffer = f"{max % 10}".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Echo.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Ok(None)
   }
+  self.left = self.left - 1
+  if self.left == self.ends {
+    return Ok(None)
+  }
+  buffer = f"{max % 10}".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Echo
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let r = stream.Reader.over(take stream.memory("abc".to_bytes()))

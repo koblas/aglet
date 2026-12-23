@@ -3,18 +3,18 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
+    "message": "an `impl` relies on `Pad.step`, so it cannot be deprecated: callers also reach it through the interface, where no migration applies; remove the attribute",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
-        "line": 25
+        "col": 27,
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
-        "col": 3,
-        "line": 25
+        "col": 1,
+        "line": 22
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 34
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 34
+        "line": 32
       }
     }
   },
@@ -41,18 +41,18 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
+    "message": "an `impl` relies on `Box.walk`, so it cannot be deprecated: callers also reach it through the interface, where no migration applies; remove the attribute",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
-        "line": 28
+        "col": 29,
+        "line": 25
       },
       "file": "src/shapes/shapes.agl",
       "start": {
-        "col": 3,
-        "line": 28
+        "col": 1,
+        "line": 25
       }
     }
   },
@@ -60,18 +60,18 @@
     "code": "name-impl-deprecation-forbidden",
     "docs": "agl explain name-impl-deprecation-forbidden",
     "fixes": [],
-    "message": "a function of `impl I for T` cannot be deprecated: callers also reach it through the interface, where no migration applies",
+    "message": "an `impl` relies on `Box.named`, so it cannot be deprecated: callers also reach it through the interface, where no migration applies; remove the attribute",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
-        "line": 31
+        "col": 25,
+        "line": 28
       },
       "file": "src/shapes/shapes.agl",
       "start": {
-        "col": 3,
-        "line": 31
+        "col": 1,
+        "line": 28
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 38
+        "line": 36
       },
       "file": "src/shapes/shapes.agl",
       "start": {
         "col": 17,
-        "line": 38
+        "line": 36
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 67,
-        "line": 38
+        "line": 36
       },
       "file": "src/shapes/shapes.agl",
       "start": {
         "col": 62,
-        "line": 38
+        "line": 36
       }
     }
   }

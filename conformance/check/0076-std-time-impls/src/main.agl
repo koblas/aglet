@@ -37,7 +37,8 @@ fn status(r: http.Response) -> Int {
   r.status
 }
 
-// A listed impl's methods are members too (decision SL-24).
+// The methods behind a listed `impl` line are members too (decision
+// SL-24).
 fn printed(d: time.Duration) -> String {
   d.show()
 }
@@ -46,18 +47,24 @@ fn order(a: time.Duration; b: time.Duration) -> Ordering {
   a.cmp(b)
 }
 
-// A package's own interface impl on a closed std type or capability
-// gives it that method too (decision SL-24).
-interface Describe {
-  fn describe(self) -> String
+// A package's own interface may name a std type or capability whose
+// listed methods fit it (decision SL-24).
+interface Millis {
+  fn to_ms(self) -> Int
 }
 
-impl Describe for time.Duration {
-  fn describe(self) -> String { "span" }
+impl Millis for time.Duration
+
+interface Timer {
+  fn elapsed(self) -> time.Duration
 }
 
-impl Describe for Io {
-  fn describe(self) -> String { "io" }
+impl Timer for Io
+
+fn millis<T: Millis>(x: T) -> Int {
+  x.to_ms()
 }
 
-fn described(d: time.Duration, io: Io) -> String { f"{d.describe()} {io.describe()}" }
+fn measured(d: time.Duration, io: Io) -> Int {
+  millis(d) + millis(io.elapsed())
+}

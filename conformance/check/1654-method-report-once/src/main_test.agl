@@ -1,0 +1,9 @@
+module app
+
+fn Low.dup(self) -> Int { 2 }
+
+fn Low.only(self) -> Int { 3 }
+
+fn test_dup(t: Test) {
+  t.equal(at_low(1), want: 1)
+}

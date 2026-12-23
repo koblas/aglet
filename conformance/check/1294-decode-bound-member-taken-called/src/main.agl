@@ -17,14 +17,14 @@ type Box = { c: Capped }
 
 type Plain = { n: Int }
 
-impl Maker for Plain {
-  fn make() -> Int {
-    match json.decode<Box>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Plain.make() -> Int {
+  match json.decode<Box>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl Maker for Plain
 
 fn no_plain() -> Option<Plain> { None }
 

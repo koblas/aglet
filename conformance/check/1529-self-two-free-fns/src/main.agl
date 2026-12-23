@@ -1,6 +1,6 @@
 module app
 
-// Each item that writes `Self` outside an `impl` is its own cause.
+// Each item that writes `Self` outside a method is its own cause.
 pub fn first(a: Self) -> Self { a }
 
 pub fn second(b: Self) -> Int { 0 }

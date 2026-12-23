@@ -1,0 +1,154 @@
+[
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "`Int` is not a type of this module, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "`List` is not a type of this module, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "`String` is not a type of this module, and only the module that defines a type gives it a constant: write a plain constant, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Square`: `shapes.Square` is a type of another module, and only the module that defines a type gives it a method",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "`Named` is an interface, not a type, so it has no `shout` of its own: declare the function in the interface, or on the type that implements it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Nope`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "`Bool` is not a type of this module, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-method-misplaced",
+    "docs": "agl explain type-method-misplaced",
+    "fixes": [],
+    "message": "module `app.shapes` defines `shapes.Square`, and only the module that defines a type gives it a method: write a plain function, or wrap the value in a newtype of your own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 31
+      }
+    }
+  }
+]

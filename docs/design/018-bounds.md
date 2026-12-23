@@ -152,7 +152,8 @@ arity, conditional impls.
   and the missing operator, interpolation and bound cases are added. MINORs: conditional-impl
   wording fixed; records land in the record step.
 - rust-reviewer (review, 0776bf6): fix-then-ship. The BLOCKER (exponential `implements` on cyclic
-  blanket impls) is fixed with a per-query in-progress stack and memo, pinned by `check/0033`.
+  blanket impls) is fixed with a per-query in-progress stack and memo, pinned by
+  `check/0033`, now `check/1650`.
   MAJORs fixed: tuples' `Show`; E0250's hint names the `T` inside. MINORs fixed: 177's comment,
   prelude-type bound case, `Self`-last convention documented. Deferred: memoising `bounds()`
   across queries.

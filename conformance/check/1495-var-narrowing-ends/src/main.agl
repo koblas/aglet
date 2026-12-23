@@ -60,14 +60,16 @@ interface Bump {
   fn bump(mut self)
 }
 
-impl Bump for Int {
-  fn bump(mut self) {
-    self = self - 10
-  }
+type Level = Int in -100..=100
+
+fn Level.bump(mut self) {
+  self = -10
 }
 
+impl Bump for Level
+
 // A `mut self` receiver changes the `var` with no marker at the call.
-fn after_receiver(k: Int) -> Natural {
+fn after_receiver(k: Level) -> Natural {
   var s = k
   if s >= 0 {
     s.bump()

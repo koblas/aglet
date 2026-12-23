@@ -4,11 +4,11 @@ pub type Wrap<T> = { inner: T }
 
 /// Showing a `Wrap<T>` calls `shown` at `Wrap<Wrap<T>>`, whose bound
 /// call shows a `Wrap<Wrap<T>>`: one more `Wrap` each round (#145).
-impl<T: Show> Show for Wrap<T> {
-  fn show(self) -> String {
-    shown(Wrap(self))
-  }
+pub fn Wrap<T: Show>.show(self) -> String {
+  shown(Wrap(self))
 }
+
+impl<T: Show> Show for Wrap<T>
 
 pub fn shown<U: Show>(x: U) -> String {
   x.show()
@@ -17,24 +17,24 @@ pub fn shown<U: Show>(x: U) -> String {
 pub type Deep<T> = { v: T }
 
 /// The same through an `f` placeholder on a bare parameter.
-impl<T: Show> Show for Deep<T> {
-  fn show(self) -> String {
-    placed(Deep(Deep(self.v)))
-  }
+pub fn Deep<T: Show>.show(self) -> String {
+  placed(Deep(Deep(self.v)))
 }
+
+impl<T: Show> Show for Deep<T>
 
 pub fn placed<P: Show>(p: P) -> String { f"{p}" }
 
 pub type Num<T> = { n: T }
 
-impl<T: Ord + Data> Ord for Num<T> {
-  fn cmp(self, other: Num<T>) -> Ordering {
-    if less(Num(self), than: Num(other)) {
-      return Less
-    }
-    return Equal
+pub fn Num<T: Ord + Data>.cmp(self, other: Num<T>) -> Ordering {
+  if less(Num(self), than: Num(other)) {
+    return Less
   }
+  return Equal
 }
+
+impl<T: Ord + Data> Ord for Num<T>
 
 /// And through an operator on a bare parameter.
 pub fn less<K: Ord>(a: K; than: K) -> Bool {
@@ -84,124 +84,84 @@ pub type R18<T> = { v: T }
 
 pub type R19<T> = { v: T }
 
-impl<T> R0<T> {
-  pub fn go(self) -> Int {
-    R1(self).go()
-  }
+pub fn R0<T>.go(self) -> Int {
+  R1(self).go()
 }
 
-impl<T> R1<T> {
-  pub fn go(self) -> Int {
-    R2(self).go()
-  }
+pub fn R1<T>.go(self) -> Int {
+  R2(self).go()
 }
 
-impl<T> R2<T> {
-  pub fn go(self) -> Int {
-    R3(self).go()
-  }
+pub fn R2<T>.go(self) -> Int {
+  R3(self).go()
 }
 
-impl<T> R3<T> {
-  pub fn go(self) -> Int {
-    R4(self).go()
-  }
+pub fn R3<T>.go(self) -> Int {
+  R4(self).go()
 }
 
-impl<T> R4<T> {
-  pub fn go(self) -> Int {
-    R5(self).go()
-  }
+pub fn R4<T>.go(self) -> Int {
+  R5(self).go()
 }
 
-impl<T> R5<T> {
-  pub fn go(self) -> Int {
-    R6(self).go()
-  }
+pub fn R5<T>.go(self) -> Int {
+  R6(self).go()
 }
 
-impl<T> R6<T> {
-  pub fn go(self) -> Int {
-    R7(self).go()
-  }
+pub fn R6<T>.go(self) -> Int {
+  R7(self).go()
 }
 
-impl<T> R7<T> {
-  pub fn go(self) -> Int {
-    R8(self).go()
-  }
+pub fn R7<T>.go(self) -> Int {
+  R8(self).go()
 }
 
-impl<T> R8<T> {
-  pub fn go(self) -> Int {
-    R9(self).go()
-  }
+pub fn R8<T>.go(self) -> Int {
+  R9(self).go()
 }
 
-impl<T> R9<T> {
-  pub fn go(self) -> Int {
-    R10(self).go()
-  }
+pub fn R9<T>.go(self) -> Int {
+  R10(self).go()
 }
 
-impl<T> R10<T> {
-  pub fn go(self) -> Int {
-    R11(self).go()
-  }
+pub fn R10<T>.go(self) -> Int {
+  R11(self).go()
 }
 
-impl<T> R11<T> {
-  pub fn go(self) -> Int {
-    R12(self).go()
-  }
+pub fn R11<T>.go(self) -> Int {
+  R12(self).go()
 }
 
-impl<T> R12<T> {
-  pub fn go(self) -> Int {
-    R13(self).go()
-  }
+pub fn R12<T>.go(self) -> Int {
+  R13(self).go()
 }
 
-impl<T> R13<T> {
-  pub fn go(self) -> Int {
-    R14(self).go()
-  }
+pub fn R13<T>.go(self) -> Int {
+  R14(self).go()
 }
 
-impl<T> R14<T> {
-  pub fn go(self) -> Int {
-    R15(self).go()
-  }
+pub fn R14<T>.go(self) -> Int {
+  R15(self).go()
 }
 
-impl<T> R15<T> {
-  pub fn go(self) -> Int {
-    R16(self).go()
-  }
+pub fn R15<T>.go(self) -> Int {
+  R16(self).go()
 }
 
-impl<T> R16<T> {
-  pub fn go(self) -> Int {
-    R17(self).go()
-  }
+pub fn R16<T>.go(self) -> Int {
+  R17(self).go()
 }
 
-impl<T> R17<T> {
-  pub fn go(self) -> Int {
-    R18(self).go()
-  }
+pub fn R17<T>.go(self) -> Int {
+  R18(self).go()
 }
 
-impl<T> R18<T> {
-  pub fn go(self) -> Int {
-    R19(self).go()
-  }
+pub fn R18<T>.go(self) -> Int {
+  R19(self).go()
 }
 
-impl<T> R19<T> {
-  pub fn go(self) -> Int {
-    R0(self).go()
-  }
+pub fn R19<T>.go(self) -> Int {
+  R0(self).go()
 }
 
 pub interface Pick {
@@ -218,36 +178,36 @@ pub type Twin<T> = { inner: T }
 
 /// `b` calling `a` at a larger type is no cycle, but `a` through `go`
 /// is: reported at `go`'s call, where the cycle grows.
-impl<T: Pick> Pick for Twin<T> {
-  fn a(self) -> Int {
-    go(Twin(self))
-  }
-
-  fn b(self) -> Int {
-    Twin(self).a()
-  }
+pub fn Twin<T: Pick>.a(self) -> Int {
+  go(Twin(self))
 }
+
+pub fn Twin<T: Pick>.b(self) -> Int {
+  Twin(self).a()
+}
+
+impl<T: Pick> Pick for Twin<T>
 
 pub type Pod<T> = { inner: T }
 
 /// A set the plain graph joins and refutes leaves another set's cycle
 /// to the search.
-impl<T: Pick> Pick for Pod<T> {
-  fn a(self) -> Int {
-    go(self.inner)
-  }
-
-  fn b(self) -> Int {
-    Pod(self).a()
-  }
+pub fn Pod<T: Pick>.a(self) -> Int {
+  go(self.inner)
 }
+
+pub fn Pod<T: Pick>.b(self) -> Int {
+  Pod(self).a()
+}
+
+impl<T: Pick> Pick for Pod<T>
 
 pub type Leaf<T> = { inner: T }
 
-impl<T: Pick> Pick for Leaf<T> {
-  fn a(self) -> Int {
-    go(Leaf(self))
-  }
-
-  fn b(self) -> Int { 0 }
+pub fn Leaf<T: Pick>.a(self) -> Int {
+  go(Leaf(self))
 }
+
+pub fn Leaf<T: Pick>.b(self) -> Int { 0 }
+
+impl<T: Pick> Pick for Leaf<T>

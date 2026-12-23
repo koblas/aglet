@@ -18,6 +18,7 @@
 use super::body::Cx;
 use super::mono::{self, Target};
 use super::{Ids, Input, codec, impl_iface};
+use crate::items::Item;
 use crate::syntax::Ast;
 use crate::types::{Def, Env, ImplEntry, ParamId, Tri, Ty, fit};
 use agl_ir::{self as ir, Arg, BinOp, Expr, FuncId, Loc, Overflow, Pat, UnOp};
@@ -68,25 +69,24 @@ pub(super) struct Used {
 
 /// The instances of generic `impl`s that lowering the package's functions,
 /// constants and tests needed so far (design 466, LT-1): an instance of
-/// one of its methods (an interface member resolved through it makes
-/// one), and a bound it satisfies of a type parameter of an instance or of
+/// a function that serves it, at a type it applies to, and a bound it satisfies of a type parameter of an instance or of
 /// a used instance of a generic `impl`, followed to a fixed point. One per
 /// (`impl`, `Self`).
 pub(super) fn used_instances(input: &Input<'_>, made: &mono::Mono) -> Vec<Used> {
     let env = input.env;
-    let generic = |e: &ImplEntry<'_>| tested(input, e) && is_generic(input, e);
+    let generic = |e: &ImplEntry| tested(input, e) && is_generic(input, e);
     if !env.impls.iter().any(&generic) {
         return Vec::new();
     }
-    let mut by_method: HashMap<(usize, u32), &ImplEntry<'_>> = HashMap::new();
+    let mut by_item: HashMap<(usize, u32), Vec<(&ImplEntry, Item)>> = HashMap::new();
     for e in env.impls.iter().filter(|e| generic(e)) {
-        for it in e.methods.values() {
-            by_method.insert((it.unit, it.node), e);
+        for it in env.items_of(e) {
+            by_item.entry((it.unit, it.node)).or_default().push((e, it));
         }
     }
     let mut seen: HashSet<(usize, u32, Ty)> = HashSet::new();
     let mut out: Vec<Used> = Vec::new();
-    let add = |e: &ImplEntry<'_>, t: &Ty, seen: &mut HashSet<_>, out: &mut Vec<Used>| {
+    let add = |e: &ImplEntry, t: &Ty, seen: &mut HashSet<_>, out: &mut Vec<Used>| {
         let Some(pairs) = impl_pairs(env, e, t) else {
             return;
         };
@@ -112,8 +112,14 @@ pub(super) fn used_instances(input: &Input<'_>, made: &mono::Mono) -> Vec<Used> 
         found
     };
     for m in made.made() {
-        if let Some(e) = by_method.get(&(m.unit, m.node)) {
-            add(e, &mono::apply(&m.pairs, &e.target), &mut seen, &mut out);
+        for (e, it) in by_item.get(&(m.unit, m.node)).into_iter().flatten() {
+            let Some(own) = env.owner_type(it) else {
+                continue;
+            };
+            let at = mono::apply(&m.pairs, &own);
+            if env.impl_applies(e, &at) == Tri::Yes {
+                add(e, &at, &mut seen, &mut out);
+            }
         }
         for (e, t) in by_bound(&m.pairs) {
             add(e, &t, &mut seen, &mut out);
@@ -134,7 +140,7 @@ pub(super) fn used_instances(input: &Input<'_>, made: &mono::Mono) -> Vec<Used> 
 
 /// What each of generic `impl` `e`'s type parameters stands for when its
 /// target is `t`.
-fn impl_pairs(env: &Env<'_>, e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(ParamId, Ty)>> {
+fn impl_pairs(env: &Env<'_>, e: &ImplEntry, t: &Ty) -> Option<Vec<(ParamId, Ty)>> {
     let mut binds = Vec::new();
     if !fit(&e.target, e.node, t, 0, &mut binds) {
         return None;
@@ -157,8 +163,8 @@ fn impl_pairs(env: &Env<'_>, e: &ImplEntry<'_>, t: &Ty) -> Option<Vec<(ParamId, 
 }
 
 /// An `impl` at the `Self` its law tests run for.
-struct Subject<'e, 'a> {
-    e: &'e ImplEntry<'a>,
+struct Subject<'e> {
+    e: &'e ImplEntry,
     target: Ty,
     /// The interface's type arguments at `target`.
     iface_args: Vec<Ty>,
@@ -175,7 +181,7 @@ pub(super) fn law_tests<'c>(
     used: &[Used],
 ) -> Vec<ir::ContractTest> {
     let env = input.env;
-    let mut subjects: Vec<(usize, u32, Subject<'_, '_>)> = Vec::new();
+    let mut subjects: Vec<(usize, u32, Subject<'_>)> = Vec::new();
     for e in env.impls.iter().filter(|e| tested(input, e)) {
         let Some(at) = env.ast(e.unit).map(|ast| ast.span(e.node).start) else {
             continue;
@@ -217,9 +223,9 @@ pub(super) fn law_tests<'c>(
         let Some(head) = Head::of(input, &ast, s) else {
             continue;
         };
-        match &e.iface {
-            Some(Def::Pkg { module, name }) => {
-                out.extend(written(input, &cx, cx_for, &head, s, (*module, name)));
+        match e.iface.as_ref() {
+            Some(&Def::Pkg { module, ref name }) => {
+                out.extend(written(input, &cx, cx_for, &head, s, (module, name)));
             }
             Some(Def::Prelude(i)) => {
                 let data = env.is_data(t) == Tri::Yes;
@@ -254,7 +260,7 @@ pub(super) fn law_tests<'c>(
 /// file of the checked package, not a doc example's nor a dependency's
 /// (whose tests are its own, decision LK-52), and taking part in lookup.
 /// A generic one is tested at the instances the package uses.
-fn tested(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
+fn tested(input: &Input<'_>, e: &ImplEntry) -> bool {
     input.pkg.kind.get(e.unit).is_some()
         && input
             .units
@@ -265,7 +271,7 @@ fn tested(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
 }
 
 /// Whether `impl` entry `e` has type parameters.
-fn is_generic(input: &Input<'_>, e: &ImplEntry<'_>) -> bool {
+fn is_generic(input: &Input<'_>, e: &ImplEntry) -> bool {
     input
         .env
         .ast(e.unit)
@@ -316,7 +322,7 @@ struct Head {
 }
 
 impl Head {
-    fn of(input: &Input<'_>, ast: &Ast<'_>, s: &Subject<'_, '_>) -> Option<Head> {
+    fn of(input: &Input<'_>, ast: &Ast<'_>, s: &Subject<'_>) -> Option<Head> {
         let e = s.e;
         let u = input.units.get(e.unit)?;
         let mpath = input
@@ -362,7 +368,7 @@ fn written<'c>(
     cx: &Cx<'_>,
     cx_for: &dyn Fn(usize) -> Option<Cx<'c>>,
     head: &Head,
-    s: &Subject<'_, '_>,
+    s: &Subject<'_>,
     iface: (usize, &str),
 ) -> Vec<ir::ContractTest> {
     let (env, e) = (input.env, s.e);
@@ -513,7 +519,7 @@ fn builtin(cx: &Cx<'_>, head: &Head, law: Law, t: &Ty) -> FuncId {
                 };
             }
             Target::Fail(why) => why,
-            Target::Builtin(_) | Target::Union(_) => {
+            Target::Builtin(_) | Target::Std { .. } | Target::Union(_) => {
                 "internal error: a built-in law of a built-in implementation".into()
             }
         };

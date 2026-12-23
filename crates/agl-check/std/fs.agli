@@ -14,18 +14,17 @@ pub type Error =
   | Failed(reason: String)
 pub type Entry = { name: String, size: Natural, is_dir: Bool, modified: time.Instant }
 
-impl Fs
-fn read_string(self, path: String) -> Result<String, Error | Cancelled>
-fn read_bytes(self, path: String) -> Result<Bytes, Error | Cancelled>
-fn write_string(self, path: String; content: String) -> Result<(), Error | Cancelled>
-fn write_bytes(self, path: String, content: Bytes) -> Result<(), Error | Cancelled>
-fn list(self, path: String) -> Result<List<Entry>, Error | Cancelled>
-fn stat(self, path: String) -> Result<Entry, Error | Cancelled>
-fn remove(self, path: String) -> Result<(), Error | Cancelled>
-fn make_dir(self, path: String) -> Result<(), Error | Cancelled>
-fn rename(self; from: String, to: String) -> Result<(), Error | Cancelled>
-fn open(self, path: String) -> Result<stream.Reader<File>, Error | Cancelled>
-fn create(self, path: String) -> Result<stream.Writer<File>, Error | Cancelled>
-fn dir(self, path: String) -> Fs
-fn read_only(self) -> Fs
+fn Fs.read_string(self, path: String) -> Result<String, Error | Cancelled>
+fn Fs.read_bytes(self, path: String) -> Result<Bytes, Error | Cancelled>
+fn Fs.write_string(self, path: String; content: String) -> Result<(), Error | Cancelled>
+fn Fs.write_bytes(self, path: String, content: Bytes) -> Result<(), Error | Cancelled>
+fn Fs.list(self, path: String) -> Result<List<Entry>, Error | Cancelled>
+fn Fs.stat(self, path: String) -> Result<Entry, Error | Cancelled>
+fn Fs.remove(self, path: String) -> Result<(), Error | Cancelled>
+fn Fs.make_dir(self, path: String) -> Result<(), Error | Cancelled>
+fn Fs.rename(self; from: String, to: String) -> Result<(), Error | Cancelled>
+fn Fs.open(self, path: String) -> Result<stream.Reader<File>, Error | Cancelled>
+fn Fs.create(self, path: String) -> Result<stream.Writer<File>, Error | Cancelled>
+fn Fs.dir(self, path: String) -> Fs
+fn Fs.read_only(self) -> Fs
 

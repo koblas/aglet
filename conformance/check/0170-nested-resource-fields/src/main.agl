@@ -7,53 +7,45 @@ import std.stream
 // too: finishing each of its fields finishes it (#75, decision FL-13).
 resource type Two requires done = { a: stream.Writer<fs.File>, b: stream.Writer<fs.File> }
 
-impl Two {
-  fn done(take self) -> Result<(), stream.Error | Cancelled> {
-    self.a.finish()?
-    self.b.finish()?
-    return Ok(())
-  }
+fn Two.done(take self) -> Result<(), stream.Error | Cancelled> {
+  self.a.finish()?
+  self.b.finish()?
+  return Ok(())
 }
 
 resource type Pair = { a: stream.Reader<fs.File>, b: stream.Reader<fs.File> }
 
 resource type Outer requires close = { inner: Pair, out: stream.Writer<fs.File>, x: Int }
 
-impl Outer {
-  // Each nested field closed on its own.
-  fn close(take self) -> Result<Int, stream.Error | Cancelled> {
-    self.inner.a.close()
-    self.inner.b.close()
-    self.out.finish()?
-    return Ok(self.x)
-  }
+// Each nested field closed on its own.
+fn Outer.close(take self) -> Result<Int, stream.Error | Cancelled> {
+  self.inner.a.close()
+  self.inner.b.close()
+  self.out.finish()?
+  return Ok(self.x)
 }
 
 // A nested field whose type declares `requires` is finished whole, by its
 // own method.
 resource type Holder requires close = { two: Two, n: Int }
 
-impl Holder {
-  fn close(take self) -> Result<Int, stream.Error | Cancelled> {
-    self.two.done()?
-    return Ok(self.n)
-  }
+fn Holder.close(take self) -> Result<Int, stream.Error | Cancelled> {
+  self.two.done()?
+  return Ok(self.n)
 }
 
 // A nested record that declares no `requires` releases itself, so a
 // field of it left unfinished is not an error (rule 3).
 resource type Loose = { inner: Pair, n: Int }
 
-impl Loose {
-  // The nested record given away whole.
-  fn give(take self) -> Pair {
-    self.inner
-  }
+// The nested record given away whole.
+fn Loose.give(take self) -> Pair {
+  self.inner
+}
 
-  fn part(take self) -> Int {
-    self.inner.a.close()
-    return self.n
-  }
+fn Loose.part(take self) -> Int {
+  self.inner.a.close()
+  return self.n
 }
 
 // A plain field of a nested record is copied out, and the rest is still
@@ -115,26 +107,20 @@ resource type L4 = { a: L3, b: L3, c: L3, d: L3, e: L3, f: L3, g: L3, h: L3 }
 
 resource type L5 = { a: L4, b: L4, c: L4, d: L4, e: L4, f: L4, g: L4, h: L4 }
 
-impl L5 {
-  fn done(take self) -> Int { 0 }
-}
+fn L5.done(take self) -> Int { 0 }
 
 // So is a record that nests itself.
 resource type R = { a: Option<R>, b: Self2, r: stream.Reader<fs.File> }
 
 resource type Self2 = { r: stream.Reader<fs.File>, s: stream.Reader<fs.File> }
 
-impl R {
-  fn done(take self) -> Int { 0 }
-}
+fn R.done(take self) -> Int { 0 }
 
 // A `mut self` method on a nested field of an owned record (rule 8).
 resource type Count = { n: Int }
 
-impl Count {
-  fn bump(mut self) {
-    self.n = self.n + 1
-  }
+fn Count.bump(mut self) {
+  self.n = self.n + 1
 }
 
 resource type Box = { c: Count }

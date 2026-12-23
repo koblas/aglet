@@ -2,10 +2,8 @@ module app
 
 type Bag = { items: List<Int> }
 
-impl Bag {
-  fn add(self, x: Int) {
-    self.items.push(x)
-  }
+fn Bag.add(self, x: Int) {
+  self.items.push(x)
 }
 
 fn push_read(xs: List<Int>) {

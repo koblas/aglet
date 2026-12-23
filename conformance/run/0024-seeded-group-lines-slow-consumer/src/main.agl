@@ -12,19 +12,19 @@ import std.stream
 // is lost.
 pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
 
-impl stream.Source for Parts {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
-    guard let Some(part) = self.parts.get(self.at) else {
-      return Ok(None)
-    }
-    self.at = self.at + 1
-    buffer = part.to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Parts.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
+  guard let Some(part) = self.parts.get(self.at) else {
+    return Ok(None)
   }
+  self.at = self.at + 1
+  buffer = part.to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Parts
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let first = io.group(fn(g) -> Result<String, Cancelled> {

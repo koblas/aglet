@@ -168,28 +168,22 @@ fn wraps_uncached(env: &Env, module: usize, name: &str) -> bool {
     {
         return false;
     }
-    // A method's own impl parameters stand for the type's arguments.
-    let impl_param = |q: &ParamId| {
-        env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(agl_syntax::SyntaxKind::ImplDecl)
+    // A method's owner names the type's arguments.
+    let owner_param = |q: &ParamId| {
+        env.ast(q.unit).and_then(|a| a.kind(q.owner)) == Some(agl_syntax::SyntaxKind::Owner)
     };
     let sig_ok = |it: &crate::items::Item| {
         let sig = env.item_sig(it);
         sig.params
             .iter()
-            .all(|p| resource_places(env, &p.ty, &impl_param, &own, 0))
-            && resource_places(env, &sig.result, &impl_param, &own, 0)
+            .all(|p| resource_places(env, &p.ty, &owner_param, &own, 0))
+            && resource_places(env, &sig.result, &owner_param, &own, 0)
     };
-    let inherent = env
-        .table(module)
+    env.table(module)
         .and_then(|tb| tb.methods.get(name))
         .into_iter()
-        .flat_map(|m| m.values());
-    let target = |t: &Ty| matches!(t, Ty::Named(Def::Pkg { module: m, name: n }, _) if *m == module && &**n == name);
-    let by_impl = env
-        .live_impls()
-        .filter(|e| target(&e.target))
-        .flat_map(|e| e.methods.values());
-    inherent.chain(by_impl).all(sig_ok)
+        .flat_map(|m| m.values())
+        .all(sig_ok)
 }
 
 /// Whether every parameter `is` picks in `t` sits where a resource may:
@@ -366,17 +360,11 @@ fn in_required_head(env: &Env, p: &ParamId) -> bool {
         .any(|t| any_sub(t, 0, &head))
 }
 
-/// The interface that `impl` parameter `p` is given to as a type
-/// argument, if any: in the `impl` header's interface, or in a bound of one
-/// of `params`, the `impl`'s own and the called member's (decision GN-27b).
-fn impl_param_iface(env: &Env, p: &ParamId, params: &[ParamId]) -> Option<Def> {
+/// The interface that owner parameter `p` is given to as a type argument,
+/// if any, in a bound of one of `params`, the owner's own and the called
+/// member's (decision GN-27b).
+fn owner_param_iface(env: &Env, p: &ParamId, params: &[ParamId]) -> Option<Def> {
     let names = |t: &Ty| any_sub(t, 0, &|s, _| matches!(s, Ty::Param(q) if q == p));
-    let header = env.impls.iter().find(|e| {
-        (e.unit, e.node) == (p.unit, p.owner) && e.iface.is_some() && e.iface_args.iter().any(names)
-    });
-    if let Some(d) = header.and_then(|e| e.iface.clone()) {
-        return Some(d);
-    }
     params
         .iter()
         .flat_map(|q| env.bounds(q))
@@ -437,7 +425,11 @@ impl Walk<'_, '_> {
                     let parent = open.last().copied();
                     open.push(n);
                     if self.ast.kind(n).is_some_and(has_type_params) {
-                        tparams.push((n, Env::tparam_names(&self.ast, n)));
+                        // A method's owner names the type's parameters.
+                        let names = (self.ast.owner(n).into_iter().chain([n]))
+                            .flat_map(|o| Env::tparam_names(&self.ast, o))
+                            .collect();
+                        tparams.push((n, names));
                     }
                     // A field of a type that is not a resource type.
                     if stored_resource.is_none()
@@ -789,7 +781,6 @@ impl Walk<'_, '_> {
     /// Whether `n` is the interface `impl` header `imp` implements.
     fn impl_header_iface(&self, imp: u32, n: u32) -> bool {
         self.ast.kind(imp) == Some(SyntaxKind::ImplDecl)
-            && self.ast.has_keyword(imp, Keyword::For)
             && self
                 .ast
                 .nodes(imp)
@@ -992,9 +983,8 @@ impl Walk<'_, '_> {
         }
     }
 
-    /// E0422 at a call into an `impl` that gives its parameter `p` to an
-    /// interface as a type argument (its header's, or a bound of one of
-    /// `params`), where `p` is given `t`: a type parameter in scope that
+    /// E0422 at a call of a method that gives its owner's parameter `p` to
+    /// an interface as a type argument, in a bound of one of `params`, where `p` is given `t`: a type parameter in scope that
     /// may stand for a resource, or a type that holds one (DOC-SPEC 6
     /// "Checked at the definition", 10 rule 6; decision GN-27b). An
     /// interface's type argument holds no resource. `Some(true)` when `t`
@@ -1007,25 +997,24 @@ impl Walk<'_, '_> {
         span: Span,
     ) -> Option<bool> {
         const ONLY: &str = "only `Option`, `Result`, a resource type or a function may take a resource as a type argument";
-        let iface = impl_param_iface(self.env, p, params)?;
+        let iface = owner_param_iface(self.env, p, params)?;
         let iname = self.env.def_name(self.unit, &iface);
         let env = self.env;
         // A function's parameter its signature holds only inside resource
-        // types, or a resource type's `impl` parameter (decision SL-29).
+        // types, or a resource type's owner parameter (decision SL-29).
         let may_be_resource = |q: &ParamId| match env.ast(q.unit).and_then(|a| a.kind(q.owner)) {
             Some(SyntaxKind::FnDecl) => only_in_resources(env, &env.sig(q.unit, q.owner, None), q),
-            Some(SyntaxKind::ImplDecl) => env.holds_resource(&Ty::Param(q.clone())) == Tri::Yes,
+            Some(SyntaxKind::Owner) => env.holds_resource(&Ty::Param(q.clone())) == Tri::Yes,
             _ => false,
         };
         let (message, resource) = if let Some(s) = find_param(t, 0, &may_be_resource) {
-            let why = if env.ast(s.unit).and_then(|a| a.kind(s.owner)) == Some(SyntaxKind::ImplDecl)
-            {
+            let why = if env.ast(s.unit).and_then(|a| a.kind(s.owner)) == Some(SyntaxKind::Owner) {
                 "it is a resource type's parameter"
             } else {
                 "its signature uses it only inside resource types"
             };
             let m = format!(
-                "`{}` may stand for a resource ({why}), and this `impl` gives it to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
+                "`{}` may stand for a resource ({why}), and this method gives it to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
                 s.name
             );
             (m, false)
@@ -1037,7 +1026,7 @@ impl Walk<'_, '_> {
                 "holds a resource"
             };
             let m = format!(
-                "`{tn}` {what}, and this `impl` gives its `{}` to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
+                "`{tn}` {what}, and this method gives its type's `{}` to interface `{iname}` as a type argument, which cannot hold one: {ONLY}",
                 p.name
             );
             (m, true)
@@ -1049,14 +1038,14 @@ impl Walk<'_, '_> {
     }
 
     /// E0440 when a call's type argument is second-class: `Some(io)`,
-    /// `identity(io)` (spec section 6). A type parameter of an `impl` is
+    /// `identity(io)` (spec section 6). A type parameter of an owner is
     /// decided by the receiver's type, which is reported where written or
     /// made; a call with no receiver (`Box.of(io)`) decides it itself, so
     /// it is judged as a function's is (decision FL-26).
     /// A resource may stand for a parameter whose every use in the
     /// signature is a resource type's argument, which is that type's field
     /// (decision SL-29): `count_lines<S: stream.Source>` over a file. A
-    /// non-resource type's `impl` parameter, called with no receiver
+    /// non-resource type's owner parameter, called with no receiver
     /// (`Plain.wrap(take r)`), is judged as a function's is (SL-38c).
     #[expect(
         clippy::too_many_arguments,
@@ -1073,8 +1062,8 @@ impl Walk<'_, '_> {
         span: Span,
         built: Option<&Ty>,
     ) -> bool {
-        if owner_kind == Some(SyntaxKind::ImplDecl) && (received || !second_class(t)) {
-            if received || wrapped || !self.plain_impl_param(param) {
+        if owner_kind == Some(SyntaxKind::Owner) && (received || !second_class(t)) {
+            if received || wrapped || !self.plain_owner_param(param) {
                 return self.head_arg(t, span, built);
             }
             return self.type_arg_resource(var, t, callee, &param.name, span);
@@ -1092,7 +1081,7 @@ impl Walk<'_, '_> {
         if matches!(var, Ty::Var(v) if self.sc_vars.contains(v) || self.closure_vars.contains(v))
             || self.sc_written.contains(&span)
         {
-            return owner_kind != Some(SyntaxKind::ImplDecl)
+            return owner_kind != Some(SyntaxKind::Owner)
                 || !matches!(var, Ty::Var(v) if self.sc_args.contains(v));
         }
         let tn = self.name_of(t);
@@ -1107,15 +1096,14 @@ impl Walk<'_, '_> {
         true
     }
 
-    /// Whether `p` is a parameter of a package `impl` whose type is not a
+    /// Whether `p` is a parameter of an owner of the package whose type is not a
     /// resource type: only a resource type's argument is its field
     /// (DOC-SPEC 10 rule 6).
-    fn plain_impl_param(&self, p: &ParamId) -> bool {
+    fn plain_owner_param(&self, p: &ParamId) -> bool {
         let env = self.env;
-        !env.std.is_header_param(p)
-            && env.ast(p.unit).and_then(|a| a.kind(p.owner)) == Some(SyntaxKind::ImplDecl)
+        !env.std.is_owner_param(p)
             && matches!(
-                env.impl_scope(p.unit, p.owner).self_ty,
+                env.param_self(p),
                 Some(Ty::Named(ref d @ Def::Pkg { .. }, _)) if !resource_head(env, d)
             )
     }

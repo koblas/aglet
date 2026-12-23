@@ -172,8 +172,6 @@ fn ordered(x: (Int, String); y: (Int, String), o: Option<Int>) -> Bool {
   x < y || o < o
 }
 
-impl UserId {
-  pub fn doubled(self) -> String {
-    self.value * 2
-  }
+pub fn UserId.doubled(self) -> String {
+  self.value * 2
 }

@@ -2,80 +2,38 @@
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "Tag.tag",
-            "span": {
-              "end": {
-                "col": 10,
-                "line": 51
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 3,
-                "line": 51
-              }
-            }
-          }
-        ],
-        "title": "write `Tag.tag`"
-      }
-    ],
-    "message": "type `Two` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Few`'s; call it as `Tag.tag`",
+    "fixes": [],
+    "message": "type `Two` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Few`'s, written `Few.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 51
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 51
+        "line": 47
       }
     }
   },
   {
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "Tag.tag",
-            "span": {
-              "end": {
-                "col": 27,
-                "line": 51
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 16,
-                "line": 51
-              }
-            }
-          }
-        ],
-        "title": "write `Tag.tag`"
-      }
-    ],
-    "message": "type `lib.Two` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Few`'s; call it as `Tag.tag`",
+    "fixes": [],
+    "message": "type `lib.Two` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `lib.Few`'s, written `lib.Few.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 27,
-        "line": 51
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 51
+        "line": 47
       }
     }
   },
@@ -83,18 +41,18 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `Two` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Few`'s",
+    "message": "type `Two` has no associated function or constant `make`: a refinement's type path reaches only `of` and its own items, and `make` is `Few`'s, written `Few.make`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 11,
-        "line": 56
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 56
+        "line": 52
       }
     }
   },
@@ -102,18 +60,18 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `Two` has no associated function or constant `mk`: a refinement's type path reaches only `of` and its own items, and `mk` is `Few`'s",
+    "message": "type `Two` has no associated function or constant `mk`: a refinement's type path reaches only `of` and its own items, and `mk` is `Few`'s, written `Few.mk`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 61
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 61
+        "line": 57
       }
     }
   },
@@ -121,37 +79,18 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `Two` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Few`'s",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 10,
-        "line": 68
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 7,
-        "line": 68
-      }
-    }
-  },
-  {
-    "code": "name-member-unknown",
-    "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `Two` has no associated function or constant `tg`: a refinement's type path reaches only `of` and its own items, and `tg` is `Few`'s",
+    "message": "type `Two` has no associated function or constant `tg`: a refinement's type path reaches only `of` and its own items, and `tg` is `Few`'s, written `Few.tg`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 9,
-        "line": 90
+        "line": 85
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 90
+        "line": 85
       }
     }
   },
@@ -167,12 +106,12 @@
             "span": {
               "end": {
                 "col": 15,
-                "line": 104
+                "line": 100
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 104
+                "line": 100
               }
             }
           }
@@ -180,18 +119,18 @@
         "title": "write `Word.tag`"
       }
     ],
-    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s",
+    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s, written `Word.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 15,
-        "line": 104
+        "line": 100
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 104
+        "line": 100
       }
     }
   },
@@ -199,18 +138,18 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s",
+    "message": "type `LongWord` has no associated function or constant `tag`: a refinement's type path reaches only `of` and its own items, and `tag` is `Word`'s, written `Word.tag`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 15,
-        "line": 108
+        "line": 104
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 108
+        "line": 104
       }
     }
   }

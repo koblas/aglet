@@ -20,33 +20,33 @@ type Rect = { width: Float, height: Float }
 
 type Circle = { radius: Float }
 
-impl Geometry for Rect {
-  fn area(self) -> Float {
-    self.width * self.height
-  }
-
-  fn perim(self) -> Float {
-    2.0 * self.width + 2.0 * self.height
-  }
+fn Rect.area(self) -> Float {
+  self.width * self.height
 }
 
-impl Geometry for Circle {
-  fn area(self) -> Float {
-    pi * self.radius * self.radius
-  }
-
-  fn perim(self) -> Float {
-    2.0 * pi * self.radius
-  }
+fn Rect.perim(self) -> Float {
+  2.0 * self.width + 2.0 * self.height
 }
 
-impl Show for Rect {
-  fn show(self) -> String { f"\{{self.width} {self.height}\}" }
+impl Geometry for Rect
+
+fn Circle.area(self) -> Float {
+  pi * self.radius * self.radius
 }
 
-impl Show for Circle {
-  fn show(self) -> String { f"\{{self.radius}\}" }
+fn Circle.perim(self) -> Float {
+  2.0 * pi * self.radius
 }
+
+impl Geometry for Circle
+
+fn Rect.show(self) -> String { f"\{{self.width} {self.height}\}" }
+
+impl Show for Rect
+
+fn Circle.show(self) -> String { f"\{{self.radius}\}" }
+
+impl Show for Circle
 
 type Shape =
   | Boxy(rect: Rect)

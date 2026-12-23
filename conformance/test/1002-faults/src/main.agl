@@ -47,10 +47,8 @@ fn boom(n: Int) -> Bool {
 
 type Probe = { n: Int }
 
-impl Probe {
-  fn plus(self, n: Int) -> Int {
-    self.n + n
-  }
+fn Probe.plus(self, n: Int) -> Int {
+  self.n + n
 }
 
 fn probe(n: Int) -> Probe {
@@ -79,12 +77,10 @@ fn double(n: Int) -> Int
 
 type Meter = { reading: Int }
 
-impl Meter {
-  fn advance(self, by: Int) -> Meter
-    requires by >= 0
-  {
-    Meter(self.reading + by)
-  }
+fn Meter.advance(self, by: Int) -> Meter
+  requires by >= 0
+{
+  Meter(self.reading + by)
 }
 
 fn minus_one() -> Int {

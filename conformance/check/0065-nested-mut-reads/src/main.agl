@@ -2,14 +2,12 @@ module app
 
 type Tally = { n: Int }
 
-impl Tally {
-  fn add(mut self, by: Int) {
-    self.n = self.n + by
-  }
+fn Tally.add(mut self, by: Int) {
+  self.n = self.n + by
+}
 
-  fn get(self) -> Int {
-    self.n
-  }
+fn Tally.get(self) -> Int {
+  self.n
 }
 
 fn add_to(t: mut Tally, by: Int) {
@@ -119,9 +117,7 @@ fn peek_handle(h: Handle) -> Int { todo }
 
 resource type Holder = { h: Handle }
 
-impl Holder {
-  fn done(take self) -> Int { todo }
-}
+fn Holder.done(take self) -> Int { todo }
 
 fn lend_h(a: Handle; b: Int) { todo }
 

@@ -237,12 +237,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 35
+        "line": 33
       },
       "file": "src/main_test.agl",
       "start": {
         "col": 11,
-        "line": 35
+        "line": 33
       }
     }
   },
@@ -250,18 +250,18 @@
     "code": "type-impl-misplaced",
     "docs": "agl explain type-impl-misplaced",
     "fixes": [],
-    "message": "`impl Show for (Int, Int)` must be in the module that defines `Show` or the one that defines `(Int, Int)`, and this module defines neither",
+    "message": "`impl Show for Int` must be in the module that defines `Show` or the one that defines `Int`, and this module defines neither",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 10,
-        "line": 39
+        "line": 37
       },
       "file": "src/main_test.agl",
       "start": {
         "col": 6,
-        "line": 39
+        "line": 37
       }
     }
   }

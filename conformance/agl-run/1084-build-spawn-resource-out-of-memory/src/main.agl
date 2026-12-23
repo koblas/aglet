@@ -6,10 +6,8 @@ module app
 // runs abandons it there (BK-46).
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

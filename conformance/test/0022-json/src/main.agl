@@ -37,19 +37,19 @@ pub type Widths = {
 /// An order the other way round from `Int`'s.
 pub type Rank = new Int
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.value.cmp(self.value)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.value.cmp(self.value)
 }
+
+impl Ord for Rank
 
 pub type Code = String len 1..=3
 
-impl Ord for Name {
-  fn cmp(self, other: Name) -> Ordering {
-    self.value.cmp(other.value)
-  }
+pub fn Name.cmp(self, other: Name) -> Ordering {
+  self.value.cmp(other.value)
 }
+
+impl Ord for Name
 
 /// A newtype over `Option`: inside another `Option`, `Some(x)` is `[x]` (JS-2).
 pub type Maybe = new Option<Int>

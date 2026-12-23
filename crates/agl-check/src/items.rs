@@ -1,6 +1,6 @@
 //! Module item tables (spec section 3): each module's values, types and
-//! constructors, with their visibility, and the inherent methods of its
-//! types. E0152 for a repeated variant; E0196 for any other repeated item
+//! constructors, with their visibility, and the methods, functions and
+//! constants that name one of its types. E0152 for a repeated variant; E0196 for any other repeated item
 //! and for an item named after a prelude name.
 //!
 //! The three namespaces are separate (design note 007), but a type name
@@ -12,8 +12,8 @@ use crate::Unit;
 use crate::modules::Package;
 use crate::std_lib;
 use crate::syntax::Ast;
-use agl_syntax::diag::{Applicability, Edit, Related};
-use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
+use agl_syntax::diag::Related;
+use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind};
 use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -41,7 +41,7 @@ impl ItemKind {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Item {
     pub(crate) unit: usize,
     pub(crate) span: Span,
@@ -52,17 +52,25 @@ pub(crate) struct Item {
     pub(crate) node: u32,
     /// Field count, for a constructor.
     pub(crate) fields: usize,
-    /// The `TypeDecl` that declares a constructor, the `ImplDecl` that
-    /// holds a method, and the item's own node otherwise.
+    /// The `TypeDecl` that declares a constructor, the `Owner` of a
+    /// method, an associated function or a type's constant, and the item's
+    /// own node otherwise.
     pub(crate) owner: u32,
 }
 
-/// An `impl I for T`: its `ImplDecl` and its functions by name, each owned
-/// by the `ImplDecl`.
+/// An `impl I for T` line.
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct ImplFor {
     pub(crate) unit: usize,
     pub(crate) node: u32,
-    pub(crate) methods: HashMap<String, Item>,
+}
+
+/// The later of two items of one name on one type.
+pub(crate) struct Repeat {
+    pub(crate) ty: String,
+    pub(crate) name: String,
+    pub(crate) item: Item,
+    pub(crate) first: Item,
 }
 
 #[derive(Default)]
@@ -74,9 +82,13 @@ pub(crate) struct ItemTable {
     /// Variants, and the names of records and newtypes. A refinement is
     /// built with `.of`, so it is not a constructor.
     pub(crate) ctors: HashMap<String, Item>,
-    /// The functions and constants of each type's inherent `impl` blocks,
-    /// by type name.
+    /// The methods, associated functions and constants of each type of the
+    /// module, by type name. Of two of one name the first stands.
     pub(crate) methods: HashMap<String, HashMap<String, Item>>,
+    /// The items a second of their name on their type, in source order.
+    pub(crate) repeats: Vec<Repeat>,
+    /// The items, by name, whose owner is no type this module declares.
+    pub(crate) strays: Vec<(String, Item)>,
     /// Each `impl I for T` of the module, in source order.
     pub(crate) impls: Vec<ImplFor>,
     /// Upper-case names that were declared but dropped by E0196. Their uses
@@ -85,6 +97,21 @@ pub(crate) struct ItemTable {
     /// What each refinement and sum is, by type name: a type used as a
     /// value says how a value of it is made (design 013).
     pub(crate) shapes: HashMap<String, Shape>,
+}
+
+impl ItemTable {
+    /// Whether `name` in this module is a type, its own or the prelude's,
+    /// and no interface.
+    pub(crate) fn names_type(&self, name: &str) -> bool {
+        self.types.get(name).map_or_else(
+            || {
+                (std_lib::PRELUDE_TYPES.contains(&name)
+                    || std_lib::PRELUDE_REFINEMENTS.contains(&name))
+                    && !crate::types::PRELUDE_IFACES.contains(&name)
+            },
+            |it| it.kind != ItemKind::Interface,
+        )
+    }
 }
 
 /// A type that has no constructor of its own name.
@@ -127,6 +154,15 @@ pub(crate) fn build(pkg: &Package, units: &[Unit], out: &mut [Vec<Diagnostic>]) 
                 b.item(&ast, i, n);
             }
         }
+        // A type may be declared after its methods, in another file.
+        for &i in &module.files {
+            let Some(ast) = units.get(i).and_then(Unit::ast) else {
+                continue;
+            };
+            for n in ast.tree().root().into_iter().flat_map(|r| ast.nodes(r)) {
+                b.member(&ast, i, n);
+            }
+        }
     }
     tables
 }
@@ -158,26 +194,13 @@ fn item(unit: usize, kind: ItemKind, public: bool, node: u32, owner: u32, fields
     }
 }
 
-/// The type an inherent `impl T { … }` adds functions to: `None` for an
-/// `impl` of an interface, or one whose target is not a local type name.
-pub(crate) fn inherent_type(ast: &Ast<'_>, imp: u32) -> Option<String> {
-    if ast.has_keyword(imp, Keyword::For) {
-        return None;
-    }
-    let target = ast
-        .nodes(imp)
-        .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))?;
-    if ast.kind(target) != Some(SyntaxKind::PathType) || ast.qualifier(target).is_some() {
-        return None;
-    }
-    ast.upper(target).map(|t| ast.text(t).to_string())
-}
-
 impl Builder<'_, '_, '_> {
     fn item(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
         let public = ast.has_keyword(n, Keyword::Pub);
         let plain = |kind| item(unit, kind, public, n, n, 0);
         match ast.kind(n) {
+            // A type's own: `member` adds it once every type is known.
+            Some(SyntaxKind::FnDecl | SyntaxKind::ConstDecl) if ast.owner(n).is_some() => {}
             Some(SyntaxKind::FnDecl) => self.lower(ast, n, plain(ItemKind::Fn)),
             Some(SyntaxKind::ConstDecl) => self.lower(ast, n, plain(ItemKind::Const)),
             Some(SyntaxKind::ForeignDecl) => {
@@ -193,9 +216,45 @@ impl Builder<'_, '_, '_> {
                 }
             }
             Some(SyntaxKind::TypeDecl) => self.type_decl(ast, unit, n, public),
-            Some(SyntaxKind::ImplDecl) => self.impl_decl(ast, unit, n),
+            Some(SyntaxKind::ImplDecl) => self.table.impls.push(ImplFor { unit, node: n }),
             _ => {}
         }
+    }
+
+    /// Records item `n` of `unit` when it names its type: with the type's
+    /// others, or as a stray when this module declares no such type.
+    fn member(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
+        let kind = match ast.kind(n) {
+            Some(SyntaxKind::FnDecl) => ItemKind::Fn,
+            Some(SyntaxKind::ConstDecl) => ItemKind::Const,
+            _ => return,
+        };
+        let (Some(owner), Some(t)) = (ast.owner(n), ast.lower(n)) else {
+            return;
+        };
+        let Some(ty) = ast.upper(owner).map(|t| ast.text(t)) else {
+            return;
+        };
+        let name = ast.text(t).to_string();
+        let mut it = item(unit, kind, ast.has_keyword(n, Keyword::Pub), n, owner, 0);
+        it.span = ast.token_span(t);
+        let own = ast.qualifier(owner).is_none()
+            && (self.table.types.get(ty)).is_some_and(|d| d.kind != ItemKind::Interface);
+        if !own {
+            self.table.strays.push((name, it));
+            return;
+        }
+        let members = self.table.methods.entry(ty.to_string()).or_default();
+        if let Some(first) = members.get(&name).copied() {
+            self.table.repeats.push(Repeat {
+                ty: ty.to_string(),
+                name,
+                item: it,
+                first,
+            });
+            return;
+        }
+        members.insert(name, it);
     }
 
     fn lower(&mut self, ast: &Ast<'_>, n: u32, it: Item) {
@@ -305,94 +364,6 @@ impl Builder<'_, '_, '_> {
             );
             self.push(unit, d);
         }
-    }
-
-    /// Records the functions and constants of an inherent `impl T { … }`,
-    /// and the functions of an `impl I for T`, each owned by its
-    /// `ImplDecl`. E0196 for a second member of one name in one table.
-    fn impl_decl(&mut self, ast: &Ast<'_>, unit: usize, n: u32) {
-        let inherent = inherent_type(ast, n);
-        if inherent.is_none() && !ast.has_keyword(n, Keyword::For) {
-            return;
-        }
-        // The target's name, for messages about an `impl I for T`.
-        let target = ast
-            .nodes(n)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .last()
-            .and_then(|c| ast.upper(c))
-            .map(|u| ast.text(u).to_string());
-        let mut own: HashMap<String, Item> = HashMap::new();
-        for f in ast.nodes(n) {
-            if inherent.is_none() {
-                self.pub_in_impl(ast, unit, f);
-            }
-            let kind = match ast.kind(f) {
-                Some(SyntaxKind::FnDecl) => ItemKind::Fn,
-                Some(SyntaxKind::ConstDecl) if inherent.is_some() => ItemKind::Const,
-                _ => continue,
-            };
-            let Some(t) = ast.lower(f) else { continue };
-            let name = ast.text(t);
-            let span = ast.token_span(t);
-            let members = match &inherent {
-                Some(ty) => self.table.methods.entry(ty.clone()).or_default(),
-                None => &mut own,
-            };
-            if let Some(first) = members.get(name).copied() {
-                let label = match inherent.as_ref().or(target.as_ref()) {
-                    Some(ty) => format!("{ty}.{name}"),
-                    None => name.to_string(),
-                };
-                let d = self.duplicate(&label, unit, span, first, false, kind);
-                self.push(unit, d);
-                continue;
-            }
-            let mut it = item(unit, kind, ast.has_keyword(f, Keyword::Pub), f, n, 0);
-            it.span = span;
-            members.insert(name.to_string(), it);
-        }
-        if inherent.is_none() {
-            self.table.impls.push(ImplFor {
-                unit,
-                node: n,
-                methods: own,
-            });
-        }
-    }
-
-    /// E0232 on `pub` before a member of an `impl I for T`: the interface
-    /// decides its visibility (spec section 6). The safe fix removes `pub`
-    /// and the spaces after it.
-    fn pub_in_impl(&mut self, ast: &Ast<'_>, unit: usize, f: u32) {
-        let Some(t) = ast.tokens(f).find(|&t| {
-            ast.token(t)
-                .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::Pub))
-        }) else {
-            return;
-        };
-        let span = ast.token_span(t);
-        let gap = ast
-            .src
-            .get(span.end as usize..)
-            .map_or(0, |rest| rest.len() - rest.trim_start_matches(' ').len());
-        let name = ast.lower(f).map_or("this member", |m| ast.text(m));
-        let d = Diagnostic::error(
-            "type-impl-pub-forbidden",
-            span,
-            format!(
-                "`{name}` takes no `pub`: the interface decides the visibility of its members in an `impl`"
-            ),
-        )
-        .with_fix(
-            "remove `pub`",
-            Applicability::Safe,
-            vec![Edit {
-                span: Span::new(span.start as usize, span.end as usize + gap),
-                replace: String::new(),
-            }],
-        );
-        self.push(unit, d);
     }
 
     /// Adds `it`, named by token `t`, or reports E0152 or E0196 and records

@@ -24,9 +24,7 @@ type Exclusive = Int in 0..<cap
 
 type Gate = { open: Bool }
 
-impl Gate {
-  let most: Int = 9
-}
+let Gate.most: Int = 9
 
 type ByImpl = Int in 0..=Gate.most
 

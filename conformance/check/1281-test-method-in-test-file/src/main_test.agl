@@ -1,0 +1,8 @@
+module app
+
+// `Test` is the prelude's, so a method on it is misplaced here too.
+fn Test.twice(self) -> Int { 2 }
+
+fn test_one(t: Test) {
+  t.equal(one(), want: 1)
+}

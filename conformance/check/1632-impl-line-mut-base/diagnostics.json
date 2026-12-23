@@ -1,0 +1,290 @@
+[
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Low.bump` does not match `Bumps.bump`: it is the method of its base `Level` and takes `mut self`, so it may write back any `Level`, and nothing proves that one is a `Low`: write the `impl` for `Level` instead, or make `Low` a newtype with its own `bump`",
+    "related": [
+      {
+        "message": "`bump` is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 11
+          }
+        }
+      },
+      {
+        "message": "`bump` is declared here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Thin.raise` does not match `Raised.raise`: it is the method of its base `Wide` and takes `mut self`, so it may write back any `Wide`, and nothing proves that one is a `Thin`: write the `impl` for `Wide` instead, or make `Thin` a newtype with its own `raise`",
+    "related": [
+      {
+        "message": "`raise` is here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 26
+          }
+        }
+      },
+      {
+        "message": "`raise` is declared here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Few.push` does not match `Grown.push`: it is the method of its base `List<Int>` and takes `mut self`, so it may write back any `List<Int>`, and nothing proves that one is a `Few`: write the `impl` for `List<Int>` instead, or make `Few` a newtype with its own `push`",
+    "related": [
+      {
+        "message": "`push` is declared here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 38
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Some2.push` does not match `Filled.push`: it is the method of its base `List<T>` and takes `mut self`, so it may write back any `List<T>`, and nothing proves that one is a `Some2<T>`: write the `impl` for `List<T>` instead, or make `Some2<T>` a newtype with its own `push`",
+    "related": [
+      {
+        "message": "`push` is declared here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "type-impl-signature-mismatch",
+    "docs": "agl explain type-impl-signature-mismatch",
+    "fixes": [],
+    "message": "`Full.empty` does not match `Emptied.empty`: it is the method of its base `Bag<T>` and takes `mut self`, so it may write back any `Bag<T>`, and nothing proves that one is a `Full<T>`: write the `impl` for `Bag<T>` instead, or make `Full<T>` a newtype with its own `empty`",
+    "related": [
+      {
+        "message": "`empty` is here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 60
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 60
+          }
+        }
+      },
+      {
+        "message": "`empty` is declared here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Small` does not implement `Reset`, which `resets`'s parameter `T` needs: a refinement does not take `Reset` from its base, as its member `reset` takes `mut self`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Small` does not implement `Cleared`, which `clears`'s parameter `T` needs: a refinement does not take `Cleared` from its base, as its member `reset` takes `mut self`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Tiny` does not implement `Reset`, which `resets`'s parameter `T` needs: a refinement does not take `Reset` from its base, as its member `reset` takes `mut self`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 111
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Tiny` does not implement `Cleared`, which `clears`'s parameter `T` needs: a refinement does not take `Cleared` from its base, as its member `reset` takes `mut self`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 112
+      }
+    }
+  }
+]

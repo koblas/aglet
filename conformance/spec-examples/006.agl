@@ -1,8 +1,8 @@
 pub type Pair<T> = { left: T, right: T }
 
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> String { f"({self.left}, {self.right})" }
-}
+pub fn Pair<T: Show>.show(self) -> String { f"({self.left}, {self.right})" }
+
+impl<T: Show> Show for Pair<T>
 
 pub fn largest<T: Ord>(items: List<T>) -> Option<T> {
   items.fold(None, fn(best, item) {

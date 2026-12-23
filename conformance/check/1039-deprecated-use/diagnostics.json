@@ -180,13 +180,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 24,
-        "line": 14
+        "col": 22,
+        "line": 13
       },
       "file": "src/pricing/pricing.agl",
       "start": {
-        "col": 10,
-        "line": 14
+        "col": 8,
+        "line": 13
       }
     }
   },
@@ -202,12 +202,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 24
+                "line": 22
               },
               "file": "src/pricing/pricing.agl",
               "start": {
                 "col": 3,
-                "line": 24
+                "line": 22
               }
             }
           }
@@ -221,12 +221,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 24
+        "line": 22
       },
       "file": "src/pricing/pricing.agl",
       "start": {
         "col": 3,
-        "line": 24
+        "line": 22
       }
     }
   }

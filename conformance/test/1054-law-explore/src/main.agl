@@ -18,18 +18,18 @@ pub interface Sized {
 
 // False only for an `n` 13 past a multiple of 97: seed 0 draws none, so
 // only `--explore` finds the failure, at seed 1.
-impl Sized for Count {
-  fn size(self) -> Int {
-    if self.n % 97 == 13 {
-      -1
-    } else {
-      self.n.abs()
-    }
+pub fn Count.size(self) -> Int {
+  if self.n % 97 == 13 {
+    -1
+  } else {
+    self.n.abs()
   }
 }
 
-impl Sized for Gauge {
-  fn size(self) -> Int {
-    self.n
-  }
+impl Sized for Count
+
+pub fn Gauge.size(self) -> Int {
+  self.n
 }
+
+impl Sized for Gauge

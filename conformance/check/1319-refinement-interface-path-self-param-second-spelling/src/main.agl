@@ -19,13 +19,13 @@ type Word = String matching "[a-z]+"
 
 type LongWord = Word len 3..=8
 
-impl Tag for Word {
-  fn tag(x: Word) -> Int { 1 }
-}
+fn Word.tag(x: Word) -> Int { 1 }
 
-impl Mk for Word {
-  fn mk(x: Word, y: Word) -> Int { 2 }
-}
+impl Tag for Word
+
+fn Word.mk(x: Word, y: Word) -> Int { 2 }
+
+impl Mk for Word
 
 fn own_level(w: Word) -> Int {
   Tag.tag(w)
@@ -55,9 +55,9 @@ interface Other {
 
 type Tall = Word len 2..=8
 
-impl Other for Tall {
-  fn tag(x: Tall) -> Int { 3 }
-}
+fn Tall.tag(x: Tall) -> Int { 3 }
+
+impl Other for Tall
 
 fn nearer_other(w: Tall) -> Int {
   Tag.tag(w)

@@ -3,7 +3,7 @@ module app
 import std.json
 
 // A call through an interface bound reaches the refinements of the type
-// the dispatched impl's method decodes, and no more (decision TL-11j,
+// the dispatched method decodes, and no more (decision TL-11j,
 // #442). None of these bounds reads a constant that reaches such a
 // decode, so there is no cycle.
 
@@ -13,25 +13,25 @@ interface Loader {
 
 type Holder<T> = { item: Option<T>, extra: Option<HoldCapped> }
 
-impl<T: Json> Loader for Holder<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Holder<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Loader for Holder<T>
 
 type Other<T> = { item: Option<T> }
 
-impl<T: Json> Loader for Other<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+fn Other<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
+
+impl<T: Json> Loader for Other<T>
 
 fn via<H: Loader>(h: H) -> Int {
   h.load()
@@ -82,17 +82,20 @@ fn uses_pass() -> Int {
   pass_on(no_pass_box())
 }
 
-// The impl is for a refinement's base, whose element has no refinement.
-impl<T: Json> Loader for List<T> {
-  fn load(self) -> Int {
-    match json.decode<T>("null") {
-      Ok(_) => 1,
-      Err(_) => 0,
-    }
+// The `impl` line is on a refinement's base, whose element has no
+// refinement.
+type Few<T> = List<T> len 0..=9
+
+fn Few<T: Json>.load(self) -> Int {
+  match json.decode<T>("null") {
+    Ok(_) => 1,
+    Err(_) => 0,
   }
 }
 
-type FewPlain = List<Plain> len 0..=3
+impl<T: Json> Loader for Few<T>
+
+type FewPlain = Few<Plain> len 0..=3
 
 fn few_plain() -> FewPlain {
   match FewPlain.of([]) {

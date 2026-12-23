@@ -19,13 +19,13 @@ fn listed(xs: List<Int, Int>) -> Int { 0 }
 fn kinds<T>(x: T<Int>, y: Int<Bool>) -> Int { 1 }
 
 // The header's interface.
-impl Conv for Coin {
-  fn conv(self) -> Int { 0 }
-}
+fn Coin.conv(self) -> Int { 0 }
 
-impl Show<Int> for Coin {
-  fn show(self) -> String { "coin" }
-}
+impl Conv for Coin
+
+fn Coin.show(self) -> String { "coin" }
+
+impl Show<Int> for Coin
 
 fn uses(c: Coin) -> Int {
   many(Box(1)) + bare(Box(2))

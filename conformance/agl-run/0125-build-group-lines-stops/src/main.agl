@@ -12,53 +12,53 @@ import std.time
 // The first refill gives a line from memory; the second fails with `Ended`.
 pub resource type Breaks = { inner: stream.Reader<stream.Memory>, calls: Int }
 
-impl stream.Source for Breaks {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.calls = self.calls + 1
-    if self.calls == 2 {
-      return Err(stream.Ended)
-    }
-    let line = self.inner.read_line()?.or("")
-    buffer = f"{line}\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Breaks.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.calls = self.calls + 1
+  if self.calls == 2 {
+    return Err(stream.Ended)
   }
+  let line = self.inner.read_line()?.or("")
+  buffer = f"{line}\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Breaks
 
 // A source whose second refill gives `Err(Cancelled)`.
 pub resource type Stops = { left: Int }
 
-impl stream.Source for Stops {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.left == 0 {
-      return Err(Cancelled)
-    }
-    self.left = self.left - 1
-    buffer = "on\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Stops.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Err(Cancelled)
   }
+  self.left = self.left - 1
+  buffer = "on\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Stops
 
 // One part per refill; a refill past `most` trips an assertion, so the
 // output shows how far a reader ran.
 pub resource type Parts = { parts: List<String>, at: Natural, most: Int }
 
-impl stream.Source for Parts {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
-    guard let Some(part) = self.parts.get(self.at) else {
-      return Ok(None)
-    }
-    self.at = self.at + 1
-    buffer = part.to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Parts.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  assert self.at < self.most, f"refill {self.at + 1} past {self.most}"
+  guard let Some(part) = self.parts.get(self.at) else {
+    return Ok(None)
   }
+  self.at = self.at + 1
+  buffer = part.to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Parts
 
 fn drain(io: Io, inbox: Receiver<Result<String, stream.Error>>) -> Result<String, Cancelled> {
   var seen = ""

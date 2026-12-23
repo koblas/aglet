@@ -10,22 +10,20 @@ pub type Word = String matching "[a-z]+"
 
 pub type Tally = { n: Int }
 
-impl Tally {
-  pub fn count(self) -> Int {
-    self.n
-  }
+pub fn Tally.count(self) -> Int {
+  self.n
+}
 
-  pub fn counts(self) -> Int {
-    self.n
-  }
+pub fn Tally.counts(self) -> Int {
+  self.n
+}
 
-  pub fn county(self) -> Int {
-    self.n
-  }
+pub fn Tally.county(self) -> Int {
+  self.n
+}
 
-  pub fn counted(self) -> Int {
-    self.n
-  }
+pub fn Tally.counted(self) -> Int {
+  self.n
 }
 
 pub interface Named {
@@ -102,29 +100,17 @@ pub fn console(io: Io) {
   let _ = io.consle
 }
 
-// A method of an interface impl, and of a blanket impl.
+// A method that serves an interface.
 pub type Pt = { x: Int }
 
 pub interface Describe {
   fn describe(self) -> String
 }
 
-impl Describe for Pt {
-  fn describe(self) -> String { "pt" }
-}
+pub fn Pt.describe(self) -> String { "pt" }
+
+impl Describe for Pt
 
 pub fn described(p: Pt) -> String {
   p.descibe()
-}
-
-pub interface Twice {
-  fn twice(self) -> Self
-}
-
-impl<T: Show> Twice for T {
-  fn twice(self) -> Self { self }
-}
-
-pub fn doubled(n: Int) -> Int {
-  n.twic()
 }

@@ -15,15 +15,13 @@ import std.stream
 // `requires close`: every `Journal` must be finished with `close`.
 resource type Journal requires close = { out: stream.Writer<fs.File> }
 
-impl Journal {
-  fn add(self, line: String) -> Result<(), stream.Error | Cancelled> {
-    self.out.write_string(f"{line}\n")
-  }
+fn Journal.add(self, line: String) -> Result<(), stream.Error | Cancelled> {
+  self.out.write_string(f"{line}\n")
+}
 
-  // `take self` marks a finishing method. The value is gone after it.
-  fn close(take self) -> Result<(), stream.Error | Cancelled> {
-    self.out.finish()
-  }
+// `take self` marks a finishing method. The value is gone after it.
+fn Journal.close(take self) -> Result<(), stream.Error | Cancelled> {
+  self.out.finish()
 }
 
 // `take` at the parameter: the caller gives the journal away, and this

@@ -16,11 +16,9 @@ resource type Slot =
 
 resource type Hold<S> = { s: S }
 
-impl<S> Hold<S> {
-  pub fn wrap(s: take S) -> Option<S> {
-    let w: fn(take S) -> Option<S> = Some
-    return w(take s)
-  }
+pub fn Hold<S>.wrap(s: take S) -> Option<S> {
+  let w: fn(take S) -> Option<S> = Some
+  return w(take s)
 }
 
 fn generic<T>(x: T) -> Option<T> {

@@ -18,19 +18,17 @@ fn count_lines<S: stream.Source>(r: stream.Reader<S>) -> Result<Int, stream.Erro
 
 resource type Upload requires finish = { out: stream.Writer<fs.File>, name: String }
 
-impl Upload {
-  fn start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
-    let out = files.create(name)?
-    return Ok(Upload(out: out, name: name))
-  }
+fn Upload.start(files: Fs, name: String) -> Result<Upload, fs.Error | Cancelled> {
+  let out = files.create(name)?
+  return Ok(Upload(out: out, name: name))
+}
 
-  fn send(self, text: String) -> Result<(), stream.Error | Cancelled> {
-    self.out.write_string(text)
-  }
+fn Upload.send(self, text: String) -> Result<(), stream.Error | Cancelled> {
+  self.out.write_string(text)
+}
 
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    self.out.finish()
-  }
+fn Upload.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  self.out.finish()
 }
 
 fn upload_then_fail(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {

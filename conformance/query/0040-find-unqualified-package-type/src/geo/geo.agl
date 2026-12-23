@@ -6,8 +6,6 @@ pub fn norm(p: Point) -> Int {
   p.x + p.y
 }
 
-impl Point {
-  pub fn sum(self) -> Int {
-    self.x + self.y
-  }
+pub fn Point.sum(self) -> Int {
+  self.x + self.y
 }

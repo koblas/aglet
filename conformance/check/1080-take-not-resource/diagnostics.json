@@ -10,13 +10,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 18,
-                "line": 9
+                "col": 24,
+                "line": 8
               },
               "file": "src/main.agl",
               "start": {
-                "col": 13,
-                "line": 9
+                "col": 19,
+                "line": 8
               }
             }
           }
@@ -29,13 +29,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 9
+        "col": 23,
+        "line": 8
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 9
+        "col": 19,
+        "line": 8
       }
     }
   },
@@ -48,13 +48,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 21
+        "col": 22,
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 21
+        "col": 18,
+        "line": 18
       }
     }
   },
@@ -69,13 +69,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 16,
-                "line": 32
+                "col": 22,
+                "line": 29
               },
               "file": "src/main.agl",
               "start": {
-                "col": 11,
-                "line": 32
+                "col": 17,
+                "line": 29
               }
             }
           }
@@ -88,13 +88,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 15,
-        "line": 32
+        "col": 21,
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
-        "col": 11,
-        "line": 32
+        "col": 17,
+        "line": 29
       }
     }
   },
@@ -102,18 +102,18 @@
     "code": "resource-take-target-invalid",
     "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
-    "message": "`Int` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "message": "`Count` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 44
+        "col": 18,
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 44
+        "col": 14,
+        "line": 43
       }
     }
   },
@@ -121,18 +121,18 @@
     "code": "resource-take-target-invalid",
     "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
-    "message": "`(Int, Int)` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "message": "`Span` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 48
+        "col": 17,
+        "line": 51
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 48
+        "col": 13,
+        "line": 51
       }
     }
   },
@@ -147,13 +147,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 18,
-                "line": 55
+                "col": 22,
+                "line": 58
               },
               "file": "src/main.agl",
               "start": {
-                "col": 13,
-                "line": 55
+                "col": 17,
+                "line": 58
               }
             }
           }
@@ -166,13 +166,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 55
+        "col": 21,
+        "line": 58
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 55
+        "col": 17,
+        "line": 58
       }
     }
   },
@@ -187,13 +187,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 18,
-                "line": 63
+                "col": 21,
+                "line": 64
               },
               "file": "src/main.agl",
               "start": {
-                "col": 13,
-                "line": 63
+                "col": 16,
+                "line": 64
               }
             }
           }
@@ -206,13 +206,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 63
+        "col": 20,
+        "line": 64
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 63
+        "col": 16,
+        "line": 64
       }
     }
   },
@@ -227,13 +227,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 20,
-                "line": 73
+                "col": 23,
+                "line": 72
               },
               "file": "src/main.agl",
               "start": {
-                "col": 15,
-                "line": 73
+                "col": 18,
+                "line": 72
               }
             }
           }
@@ -246,13 +246,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 73
+        "col": 22,
+        "line": 72
       },
       "file": "src/main.agl",
       "start": {
-        "col": 15,
-        "line": 73
+        "col": 18,
+        "line": 72
       }
     }
   },
@@ -260,18 +260,18 @@
     "code": "resource-take-target-invalid",
     "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
-    "message": "`json.Value` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "message": "`Doc` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 79
+        "col": 16,
+        "line": 78
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 79
+        "col": 12,
+        "line": 78
       }
     }
   },
@@ -279,18 +279,18 @@
     "code": "resource-take-target-invalid",
     "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
-    "message": "`Option<Int>` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "message": "`Maybe` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 83
+        "col": 18,
+        "line": 84
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 83
+        "col": 14,
+        "line": 84
       }
     }
   },
@@ -298,18 +298,18 @@
     "code": "resource-take-target-invalid",
     "docs": "agl explain resource-take-target-invalid",
     "fixes": [],
-    "message": "`()` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
+    "message": "`Nothing` is not a resource type or a task, so it cannot implement `Eat`, whose `eat` takes `take self`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 14,
-        "line": 87
+        "col": 20,
+        "line": 90
       },
       "file": "src/main.agl",
       "start": {
-        "col": 10,
-        "line": 87
+        "col": 16,
+        "line": 90
       }
     }
   },
@@ -324,13 +324,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 17,
-                "line": 94
+                "col": 21,
+                "line": 97
               },
               "file": "src/main.agl",
               "start": {
-                "col": 12,
-                "line": 94
+                "col": 16,
+                "line": 97
               }
             }
           }
@@ -343,13 +343,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 94
+        "col": 20,
+        "line": 97
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 94
+        "col": 16,
+        "line": 97
       }
     }
   },
@@ -364,13 +364,13 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 18,
-                "line": 117
+                "col": 19,
+                "line": 118
               },
               "file": "src/main.agl",
               "start": {
-                "col": 13,
-                "line": 117
+                "col": 14,
+                "line": 118
               }
             }
           }
@@ -383,13 +383,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 117
+        "col": 18,
+        "line": 118
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
-        "line": 117
+        "col": 14,
+        "line": 118
       }
     }
   }

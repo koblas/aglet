@@ -2,7 +2,7 @@
 
 # `name` diagnostics
 
-The `name` area covers modules, items, visibility, shadowing, unused bindings, deprecation. It has 28 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `name` area covers modules, items, visibility, shadowing, unused bindings, deprecation. It has 27 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `name-module-line-mismatch` { #name-module-line-mismatch }
 
@@ -126,13 +126,13 @@ A type marked `@deprecated` may not be used outside its own declaration and its 
 
 ## `name-impl-deprecation-forbidden` { #name-impl-deprecation-forbidden }
 
-function of an `impl I for T` cannot be deprecated
+`@deprecated` on a method an `impl` line relies on
 
-A function of `impl I for T` cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies, and the impl must keep it.
+A method or an associated function that an `impl Interface for Type` line relies on cannot carry `@deprecated`. Callers also reach it through the interface (operators, bounds, interpolation), where no migration applies. The error is at the attribute, or at the `impl` line when the method is another package's.
 
-**Example.** `impl Show for Money { @deprecated fn show(self) -> String { … } }`.
+**Example.** `@deprecated` on `fn Money.show(self) -> String` beside `impl Show for Money`.
 
-**Fix.** remove the attribute, or deprecate a function that is not part of an interface impl.
+**Fix.** remove the attribute, or deprecate a function that no `impl` relies on.
 
 **Look it up.** `agl explain name-impl-deprecation-forbidden`
 
@@ -152,11 +152,11 @@ The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget` and `@not
 
 `self` outside a method's receiver
 
-A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function in an `impl` or an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports `type-main-signature-invalid` instead.
+A receiver, `self`, `mut self` or `take self`, is only the first parameter of a function that names its type, `fn Shape.area(self)`, or of a function in an interface. Anywhere else, in a free function or after another parameter, `self` names no value. The root module's `pub fn main` reports `type-main-signature-invalid` instead.
 
-**Example.** `pub fn area(self) -> Int` at the top of a module; `fn scaled(by: Int, self) -> Point` in an `impl`.
+**Example.** `pub fn area(self) -> Int` at the top of a module; `fn Point.scaled(by: Int, self) -> Point`.
 
-**Fix.** give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or move the function into the type's `impl` with `self` first, `fn scaled(self, by: Int) -> Point`.
+**Fix.** give the value a name and a type, `pub fn area(shape: Shape) -> Int`, or name the type before the function and put `self` first, `fn Point.scaled(self, by: Int) -> Point`.
 
 **Look it up.** `agl explain name-self-misplaced`
 
@@ -164,7 +164,7 @@ A receiver, `self`, `mut self` or `take self`, is only the first parameter of a 
 
 item declared twice in a module
 
-Within one module, two functions or constants, two types or interfaces, or two functions of one type's `impl` blocks cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`.
+Within one module, two functions or constants, or two types or interfaces, cannot share a name, across all of its files. A type and a constructor share a name only when the constructor is the type's own: its record, or its variant of the same name, as in `type Ping = | Ping`.
 
 **Example.** `fn total()` in `a.agl` and again in `b.agl` of the same module.
 
@@ -188,7 +188,7 @@ A prelude name (`Option`, `Some`, `Show`, …) cannot be redefined by an item of
 
 member of another module that it does not export
 
-An item is private to its module unless marked `pub`. A method is private unless marked `pub`; a method of `impl I for T` is visible wherever the interface `I` is.
+An item is private to its module unless marked `pub`. A method is private unless marked `pub`, whatever interface it serves.
 
 **Example.** `quotes.helper()` where `helper` is declared without `pub` in `app.quotes`.
 
@@ -207,18 +207,6 @@ A constructor is exported only with its type. A `pub opaque type` exports its na
 **Fix.** use a function that module exports to make the value, or make the type `pub` without `opaque` in its module.
 
 **Look it up.** `agl explain name-constructor-private`
-
-## `name-interface-private` { #name-interface-private }
-
-method reached through an interface private to its module
-
-A method that comes from an interface is visible only where the interface is. An interface that is not marked `pub` is private to its module, so another module cannot call its methods through it.
-
-**Example.** `x.render()` in a module other than the one that declares `interface Render`, which is not `pub`.
-
-**Fix.** mark the interface `pub` in its module, or use a function that module exports.
-
-**Look it up.** `agl explain name-interface-private`
 
 ## `name-private-type-exposed` { #name-private-type-exposed }
 
@@ -260,11 +248,11 @@ A lower-case name must resolve to a local, a parameter, an item of this module, 
 
 unknown type, variant or interface name
 
-An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. `Self` names a type only in an `impl` or an interface; anywhere else, in a free function, a type declaration, a module constant, or an `impl`'s target or the interface it names, it is reported once per item, at its first `Self`.
+An upper-case name must resolve to a type, variant or interface of this module, a type parameter, or a prelude name. A name from another module is written through that module, as `quotes.Priced`, and the module is imported in the same file. `Self` names a type only in a function or a constant that names its type, or in an interface; anywhere else, in a free function, a type declaration, a module constant or an `impl`, it is reported once per item, at its first `Self`.
 
 **Example.** `fn cost(p: Priced) -> Int` where `Priced` is declared in `app.quotes` and used without `quotes.`; `fn pick(a: Self; b: Self) -> Self` at the top of a module.
 
-**Fix.** correct the spelling, declare the name, add the import, or write `quotes.Priced`. For `Self`, name the type, or move the function into the type's `impl`.
+**Fix.** correct the spelling, declare the name, add the import, or write `quotes.Priced`. For `Self`, name the type, or make the function one of the type's, `fn Point.pick(…)`.
 
 **Look it up.** `agl explain name-type-unknown`
 

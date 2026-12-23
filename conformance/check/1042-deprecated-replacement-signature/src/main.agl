@@ -36,12 +36,10 @@ fn ghost(x: Ghost) -> Int { 1 }
 
 type Counter = { count: Int }
 
-impl Counter {
-  @deprecated("use Counter.shrink")
-  fn merged(self, other: Self) -> Self { self }
+@deprecated("use Counter.shrink")
+fn Counter.merged(self, other: Self) -> Self { self }
 
-  fn shrink(self, other: Int) -> Counter { self }
-}
+fn Counter.shrink(self, other: Int) -> Counter { self }
 
 // A bound's type arguments are part of the signature.
 interface Into<U> {

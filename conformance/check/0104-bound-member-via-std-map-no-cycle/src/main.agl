@@ -10,11 +10,11 @@ interface Conv {
 
 type Crate = { n: Int }
 
-impl Conv for Crate {
-  fn conv(n: Int) -> Int {
-    n + 1
-  }
+fn Crate.conv(n: Int) -> Int {
+  n + 1
 }
+
+impl Conv for Crate
 
 fn no() -> Option<Crate> { None }
 

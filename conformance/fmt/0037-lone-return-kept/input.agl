@@ -6,10 +6,8 @@ fn double(n: Int) -> Int {
   return n * 2
 }
 
-impl User {
-  fn label(self) -> String {
-    return self.name
-  }
+fn User.label(self) -> String {
+  return self.name
 }
 
 fn names(us: List<User>) -> List<String> {

@@ -5,47 +5,47 @@ module app
 
 pub resource type Tally = { n: Int }
 
-impl Add for Tally {
-  fn add(self, other: Tally) -> Tally {
-    Tally(self.n + other.n)
-  }
+pub fn Tally.add(self, other: Tally) -> Tally {
+  Tally(self.n + other.n)
 }
 
-impl Sub for Tally {
-  fn sub(self, other: Tally) -> Tally {
-    Tally(self.n - other.n)
-  }
+impl Add for Tally
+
+pub fn Tally.sub(self, other: Tally) -> Tally {
+  Tally(self.n - other.n)
 }
 
-impl Mul for Tally {
-  fn mul(self, other: Tally) -> Tally {
-    Tally(self.n * other.n)
-  }
+impl Sub for Tally
+
+pub fn Tally.mul(self, other: Tally) -> Tally {
+  Tally(self.n * other.n)
 }
+
+impl Mul for Tally
 
 // `Ord`'s laws would also make `Tally` not `Data`: the purity report is
 // the one root cause.
-impl Ord for Tally {
-  fn cmp(self, other: Tally) -> Ordering {
-    self.n.cmp(other.n)
-  }
+pub fn Tally.cmp(self, other: Tally) -> Ordering {
+  self.n.cmp(other.n)
 }
+
+impl Ord for Tally
 
 // A generic resource type at a plain argument is still a resource.
 pub resource type Cell<T> = { v: T }
 
-impl Add for Cell<Int> {
-  fn add(self, other: Cell<Int>) -> Cell<Int> {
-    Cell(self.v + other.v)
-  }
+pub fn Cell<T: Add>.add(self, other: Cell<T>) -> Cell<T> {
+  Cell(self.v + other.v)
 }
 
+impl Add for Cell<Int>
+
 // A generic resource type is judged by its head, at any argument (CP-10).
-impl<T: Ord> Ord for Cell<T> {
-  fn cmp(self, other: Cell<T>) -> Ordering {
-    self.v.cmp(other.v)
-  }
+pub fn Cell<T: Ord>.cmp(self, other: Cell<T>) -> Ordering {
+  self.v.cmp(other.v)
 }
+
+impl<T: Ord> Ord for Cell<T>
 
 // The impl stays registered: its uses add no report.
 pub fn uses(a: Tally; b: Tally) -> Bool {
@@ -62,20 +62,16 @@ pub interface Sized {
 
 // A second impl of one interface is `type-impl-duplicate` alone; the
 // first has the purity report.
-impl Add for Tally {
-  fn add(self, other: Tally) -> Tally {
-    Tally(self.n + other.n)
-  }
-}
+impl Add for Tally
 
 // A foreign resource type is a resource type.
 foreign resource type Handle = "handle"
 
-impl Ord for Handle {
-  fn cmp(self, other: Handle) -> Ordering {
-    Ordering.Equal
-  }
+fn Handle.cmp(self, other: Handle) -> Ordering {
+  Ordering.Equal
 }
 
+impl Ord for Handle
+
 // A missing member is a second cause, reported beside the purity one.
-impl Mul for Cell<Int> {}
+impl Mul for Cell<Int>

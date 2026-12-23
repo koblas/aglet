@@ -1,0 +1,163 @@
+module app
+
+import std.string
+
+interface Named {
+  fn name(self) -> String
+}
+
+interface Titled {
+  fn name(self) -> String
+}
+
+type Dog = { tag: String }
+
+fn Dog.name(self) -> String {
+  self.tag
+}
+
+impl Named for Dog
+
+impl Titled for Dog
+
+type Pack<T> = { items: List<T> }
+
+fn Pack<X: Named>.name(self) -> String {
+  string.join(self.items.map(fn(x) { x.name() }), separator: "+")
+}
+
+impl<T: Named> Named for Pack<T>
+
+interface Ranked {
+  fn rank(self) -> Int
+}
+
+type Level = Int in 0..=9
+
+fn Level.rank(self) -> Int {
+  self * 10
+}
+
+type Low = Level in 0..=4
+
+// The method is the base's.
+impl Ranked for Low
+
+interface HasLen {
+  fn len(self) -> Natural
+}
+
+impl HasLen for String
+
+impl<T> HasLen for List<T>
+
+interface Shown {
+  fn show(self) -> String
+}
+
+impl Shown for Int
+
+impl Shown for Dog
+
+fn Dog.show(self) -> String { f"dog {self.tag}" }
+
+interface Compared {
+  fn cmp(self, other: Self) -> Ordering
+}
+
+impl Compared for Int
+
+impl Compared for String
+
+interface Grown {
+  fn push(mut self, item: Int)
+
+  fn len(self) -> Natural
+}
+
+impl Grown for List<Int>
+
+interface Parsed {
+  fn parse(text: String) -> Option<Self>
+}
+
+impl Parsed for Int
+
+interface Loud {
+  fn name(self) -> String
+}
+
+impl<T: Named> Loud for T
+
+type Best = new Dog
+
+fn Best.name(self) -> String { f"best {self.value.name()}" }
+
+impl Named for Best
+
+fn named<T: Named>(x: T) -> String {
+  x.name()
+}
+
+fn both<T: Named + Titled>(x: T) -> String {
+  x.name()
+}
+
+fn loud<T: Loud>(x: T) -> String {
+  x.name()
+}
+
+fn size<T: HasLen>(x: T) -> Int {
+  x.len()
+}
+
+fn shown<T: Shown>(x: T) -> String {
+  x.show()
+}
+
+fn ranked<T: Ranked>(x: T) -> Int {
+  x.rank()
+}
+
+fn less<T: Compared>(a: T; b: T) -> Bool {
+  a.cmp(b) == Less
+}
+
+fn grow<T: Grown>(xs: mut T) -> Int {
+  xs.push(7)
+  return xs.len()
+}
+
+fn parsed<T: Parsed>(text: String) -> Option<T> {
+  T.parse(text)
+}
+
+fn lines() -> List<String> {
+  let rex = Dog("rex")
+  let low: Low = 3
+  let four = "four"
+  let two = ["a", "b"]
+  let backwards = less("b", b: "a")
+  var xs = [1, 2]
+  let n = grow(mut xs)
+  let p: Option<Int> = parsed("41")
+  return [
+    named(rex),
+    both(rex),
+    named(Pack([rex, Dog("ace")])),
+    loud(Best(rex)),
+    f"{size(four)} {size(two)}",
+    f"{shown(12)} {shown(rex)}",
+    f"{ranked(low)}",
+    f"{less(1, b: 2)} {backwards}",
+    f"{n} {xs.len()} {p.or(0)}",
+  ]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  for line in lines() {
+    io.console.print(line)?
+  }
+  return Ok(())
+}

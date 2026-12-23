@@ -14,11 +14,11 @@ type Book = {
 
 type Loose = { n: Int, label: String }
 
-impl Ord for Loose {
-  fn cmp(self, other: Loose) -> Ordering {
-    self.n.cmp(other.n)
-  }
+fn Loose.cmp(self, other: Loose) -> Ordering {
+  self.n.cmp(other.n)
 }
+
+impl Ord for Loose
 
 fn counted(keys: List<Int>) -> collections.SortedMap<Int, Int> {
   var m: collections.SortedMap<Int, Int> = collections.SortedMap.empty()

@@ -8,13 +8,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 11,
-        "line": 12
+        "col": 9,
+        "line": 11
       },
       "file": "src/main.agl",
       "start": {
-        "col": 7,
-        "line": 12
+        "col": 5,
+        "line": 11
       }
     }
   },
@@ -29,12 +29,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 27
+            "line": 25
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 27
+            "line": 25
           }
         }
       }
@@ -43,12 +43,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 30
+        "line": 28
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 30
+        "line": 28
       }
     }
   },
@@ -63,12 +63,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 27
+            "line": 25
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 27
+            "line": 25
           }
         }
       }
@@ -77,12 +77,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 34
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
         "col": 14,
-        "line": 34
+        "line": 32
       }
     }
   },
@@ -96,12 +96,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 35
+        "line": 33
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 35
+        "line": 33
       }
     }
   },
@@ -116,12 +116,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 26
+            "line": 24
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 26
+            "line": 24
           }
         }
       }
@@ -130,12 +130,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 36
+        "line": 34
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 36
+        "line": 34
       }
     }
   },
@@ -148,13 +148,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
-        "line": 47
+        "col": 11,
+        "line": 44
       },
       "file": "src/main.agl",
       "start": {
-        "col": 9,
-        "line": 47
+        "col": 7,
+        "line": 44
       }
     }
   }

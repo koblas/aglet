@@ -1,0 +1,48 @@
+module app
+
+interface Named {
+  fn name(self) -> String
+}
+
+type Pack<T> = { item: T }
+
+fn Pack<T: Named>.name(self) -> String {
+  self.item.name()
+}
+
+// The method exists only where `T` is `Named`.
+impl<T> Named for Pack<T>
+
+type Duo<A, B> = { a: A, b: B }
+
+fn Duo<A: Named, B: Show>.name(self) -> String { f"{self.a.name()} {self.b}" }
+
+impl<A: Named, B: Ord> Named for Duo<A, B>
+
+// `Bool` is not `Named`, so this instance has no `name`.
+type Trio<T> = { t: T }
+
+fn Trio<T: Named>.name(self) -> String {
+  self.t.name()
+}
+
+impl Named for Trio<Bool>
+
+// `T` has the functions of its bounds and no others.
+interface Loud {
+  fn shout(self) -> String
+}
+
+impl<T: Named> Loud for T
+
+// Two bounds with one name and two signatures: a call cannot choose.
+interface Coded {
+  fn name(self) -> Int
+}
+
+fn both<T: Named + Coded>(x: T) -> Int {
+  let _ = x.name()
+  return 1
+}
+
+fn main() -> Int { 1 }

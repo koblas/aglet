@@ -7,13 +7,11 @@ type Problem = | Refused(what: String)
 
 resource type Sink requires finish = { name: String, lines: List<String> }
 
-impl Sink {
-  fn finish(take self) -> Result<(), Problem> {
-    if self.name.len() > 3 {
-      return Err(Refused(self.name))
-    }
-    return Ok(())
+fn Sink.finish(take self) -> Result<(), Problem> {
+  if self.name.len() > 3 {
+    return Err(Refused(self.name))
   }
+  return Ok(())
 }
 
 fn say(io: Io, line: String) -> Result<(), Problem> {

@@ -6,19 +6,17 @@ pub interface Walk {
 
 pub type Box = { width: Int }
 
-impl Box {
-  @deprecated("use Box.area")
-  pub fn size(self) -> Int {
-    self.width
-  }
-
-  pub fn area(self) -> Int {
-    self.width * self.width
-  }
-
-  pub fn stride(self) -> Int { 2 }
+@deprecated("use Box.area")
+pub fn Box.size(self) -> Int {
+  self.width
 }
 
-impl Walk for Box {
-  fn walk(self) -> Int { 1 }
+pub fn Box.area(self) -> Int {
+  self.width * self.width
 }
+
+pub fn Box.stride(self) -> Int { 2 }
+
+pub fn Box.walk(self) -> Int { 1 }
+
+impl Walk for Box

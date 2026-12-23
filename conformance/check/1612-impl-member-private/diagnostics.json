@@ -1,0 +1,129 @@
+[
+  {
+    "code": "type-impl-member-private",
+    "docs": "agl explain type-impl-member-private",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "pub ",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "make `Dog.name` `pub`"
+      }
+    ],
+    "message": "`Named` and `Dog` are `pub`, so `Dog.name` is part of what callers see: make `name` `pub`",
+    "related": [
+      {
+        "message": "`name` is here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-private",
+    "docs": "agl explain type-impl-member-private",
+    "fixes": [],
+    "message": "`shapes.Square.secret` is private to the module of `shapes.Square`, so this `impl` cannot use it: make `secret` `pub` in `src/shapes/shapes.agl`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "type-impl-member-private",
+    "docs": "agl explain type-impl-member-private",
+    "fixes": [],
+    "message": "`shapes.Square.name` is private to the module of `shapes.Square`, so this `impl` cannot use it: make `name` `pub` in `src/shapes/shapes.agl`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `Cat` is private to this module, but function `conv` is `pub` and shows it to modules that cannot name it: mark `Cat` `pub`, or make function `conv` private",
+    "related": [
+      {
+        "message": "`Cat` is declared here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 52
+      }
+    }
+  }
+]

@@ -1,0 +1,36 @@
+module app
+
+import std.rand
+
+interface Draw {
+  fn int(mut self; low: Int, high: Int) -> Int
+}
+
+interface Pick {
+  fn int(self; low: Int, high: Int) -> Int
+}
+
+interface Flip {
+  fn bool(mut self) -> Bool
+}
+
+// `rand.Seeded.int` requires `low <= high`, which `Draw` does not show.
+impl Draw for rand.Seeded
+
+impl Pick for rand.Secure
+
+// `bool` has no clause.
+impl Flip for rand.Seeded
+
+fn draw<D: Draw>(from: mut D; high: Int) -> Int {
+  from.int(low: 1, high: high)
+}
+
+fn flip<F: Flip>(from: mut F) -> Bool {
+  from.bool()
+}
+
+fn main() -> Int {
+  var r = rand.Seeded.from(1)
+  return if flip(mut r) { draw(mut r, high: 6) } else { 0 }
+}

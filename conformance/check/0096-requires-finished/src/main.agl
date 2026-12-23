@@ -10,22 +10,20 @@ foreign resource type Conn = "conn"
 
 resource type Tx requires commit | rollback = { conn: Conn, id: Int }
 
-impl Tx {
-  fn commit(take self) -> Int {
-    self.id
-  }
+fn Tx.commit(take self) -> Int {
+  self.id
+}
 
-  fn rollback(take self) -> Int { 0 }
+fn Tx.rollback(take self) -> Int { 0 }
 
-  // Not in the list: it holds `self` whole, and finishes it with a named
-  // method; a call to it gives the value away (decision RS-12).
-  fn detach(take self) -> Int {
-    self.commit()
-  }
+// Not in the list: it holds `self` whole, and finishes it with a named
+// method; a call to it gives the value away (decision RS-12).
+fn Tx.detach(take self) -> Int {
+  self.commit()
+}
 
-  fn id(self) -> Int {
-    self.id
-  }
+fn Tx.id(self) -> Int {
+  self.id
 }
 
 fn begin() -> Tx { todo }
@@ -77,11 +75,9 @@ fn written(files: Fs, path: String) -> Result<(), fs.Error | stream.Error | Canc
 // RS-11, ruling #191).
 resource type Upload requires done = { out: stream.Writer<fs.File>, name: String }
 
-impl Upload {
-  fn done(take self) -> Result<String, stream.Error | Cancelled> {
-    self.out.finish()?
-    return Ok(self.name)
-  }
+fn Upload.done(take self) -> Result<String, stream.Error | Cancelled> {
+  self.out.finish()?
+  return Ok(self.name)
 }
 
 fn upload(files: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
@@ -99,15 +95,15 @@ fn two(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 // A method an interface's impl gives the type may be named.
 resource type Enc requires finish = { n: Int }
 
-impl stream.Sink for Enc {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    Ok(())
-  }
+fn Enc.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  Ok(())
 }
+
+fn Enc.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  Ok(())
+}
+
+impl stream.Sink for Enc
 
 fn encoded(e: take Enc) -> Result<(), stream.Error | Cancelled> {
   e.finish()

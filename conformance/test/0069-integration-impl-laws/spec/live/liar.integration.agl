@@ -6,21 +6,21 @@ import app
 // `--integration`.
 type Liar = { n: app.Small }
 
-impl app.Counted for Liar {
-  fn count(self) -> Int {
-    -1
-  }
+fn Liar.count(self) -> Int {
+  -1
 }
+
+impl app.Counted for Liar
 
 // `Neg` exists only here, so the shipped generic impl at `Cell<Neg>` is an
 // integration-only instance; its law is false at it.
 type Neg = { n: app.Small }
 
-impl app.Weigh for Neg {
-  fn weigh(self) -> Int {
-    self.n
-  }
+fn Neg.weigh(self) -> Int {
+  self.n
 }
+
+impl app.Weigh for Neg
 
 fn test_cell_of_neg(t: Test) {
   t.equal(app.Cell(Neg(-1)).size(), want: -1)

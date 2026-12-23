@@ -8,6 +8,4 @@ pub fn quote(sku: String) -> Int {
 
 type Table = { size: Int }
 
-impl Table {
-  pub fn size_of(sku: String) -> Int { 1 }
-}
+pub fn Table.size_of(sku: String) -> Int { 1 }

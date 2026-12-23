@@ -20,9 +20,9 @@ module app
 
 pub type NoName = | NoName
 
-impl Show for NoName {
-  fn show(self) -> String { "no name given" }
-}
+pub fn NoName.show(self) -> String { "no name given" }
+
+impl Show for NoName
 
 fn greeting(names: List<String>) -> Result<String, NoName> {
   let name = names.first().ok_or(NoName)?

@@ -5,10 +5,8 @@ module app
 // branch only; live at `break` and `continue`; returned from a function.
 resource type Lease = { tag: String, held: List<Int> }
 
-impl Lease {
-  fn end(take self) -> Int {
-    self.held.len()
-  }
+fn Lease.end(take self) -> Int {
+  self.held.len()
 }
 
 fn open(k: Int) -> Lease {

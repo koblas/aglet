@@ -8,51 +8,51 @@ import std.stream
 // error reaches `main`'s `?`.
 pub resource type Tally = { seen: String }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    if data.len() > 4 {
-      return Err(stream.Failed(f"{data.len()} bytes is too many"))
-    }
-    self.seen = f"{self.seen}{data.len()},"
-    return Ok(())
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  if data.len() > 4 {
+    return Err(stream.Failed(f"{data.len()} bytes is too many"))
   }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    return Err(stream.Failed(f"drains {self.seen}"))
-  }
+  self.seen = f"{self.seen}{data.len()},"
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  return Err(stream.Failed(f"drains {self.seen}"))
+}
+
+impl stream.Sink for Tally
 
 // Gives "ab" until its `at`th fill, which fails.
 pub resource type Fails = { calls: Int, at: Int }
 
-impl stream.Source for Fails {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.calls = self.calls + 1
-    if self.calls == self.at {
-      return Err(stream.Failed(f"fill {self.calls} failed"))
-    }
-    buffer = "ab".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Fails.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.calls = self.calls + 1
+  if self.calls == self.at {
+    return Err(stream.Failed(f"fill {self.calls} failed"))
   }
+  buffer = "ab".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Fails
 
 // Gives "1;", "2;" and "3;", then ends.
 pub resource type Numbered = { calls: Int }
 
-impl stream.Source for Numbered {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.calls == 3 {
-      return Ok(None)
-    }
-    self.calls = self.calls + 1
-    buffer = f"{self.calls};".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Numbered.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.calls == 3 {
+    return Ok(None)
   }
+  self.calls = self.calls + 1
+  buffer = f"{self.calls};".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Numbered
 
 fn count(r: Result<Natural, stream.Error | Cancelled>) -> String {
   match r {

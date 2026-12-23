@@ -6,10 +6,8 @@ pub foreign resource type Stream = "ZSTD_freeCStream"
 
 pub resource type Holder = { stream: Stream, name: String }
 
-impl Holder {
-  // Owns `self`: dropping it abandons its stream, which calls C.
-  pub fn close(take self) {}
-}
+// Owns `self`: dropping it abandons its stream, which calls C.
+pub fn Holder.close(take self) {}
 
 // Owned here and dropped at the end: its abandon action calls C.
 pub fn drop_it(s: take Stream) {}
@@ -27,13 +25,13 @@ pub fn run(make: fn() -> Stream) -> Int {
   return peek(s)
 }
 
-impl stream.Source for Stream {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    Ok(None)
-  }
+pub fn Stream.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  Ok(None)
 }
+
+impl stream.Source for Stream
 
 // A reader over a foreign source abandons its source with it (spec
 // section 10, rule 6).

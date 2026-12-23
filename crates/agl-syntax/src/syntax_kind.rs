@@ -65,13 +65,19 @@ syntax_kinds! {
     FnSig,
     /// `LawDecl = "law" lower "(" Params ")" Block`.
     LawDecl,
-    /// `AssocSig = Upper "." lower [ TypeParams ] "(" [ Params ] ")"
+    /// `AssocSig = Owner "." lower [ TypeParams ] "(" [ Params ] ")"
     /// [ "->" Type ]`: an associated function's line in an interface file
     /// (`Int.parse(text: String) -> Option<Int>`, DOC-SPEC 13 notation).
     AssocSig,
-    /// `ImplDecl`.
+    /// `ImplDecl = "impl" [ TypeParams ] TypePath [ TypeArgs ] "for" Type`.
+    /// An old `impl` block also holds its members (`FnDecl`, `ConstDecl`).
     ImplDecl,
-    /// `FnDecl`.
+    /// `Owner = Upper [ TypeParams ]`: the type a function or constant
+    /// belongs to, as in `fn Pair<T: Show>.show(self)`. The `.` and the
+    /// name after it are the declaration's. A qualified one, `other.Order`,
+    /// is parsed only to report it.
+    Owner,
+    /// `FnDecl`, with an `Owner` before its name when it is a type's.
     FnDecl,
     /// `"(" [ Params ] ")"`.
     ParamList,
@@ -86,7 +92,7 @@ syntax_kinds! {
     Attribute,
     /// `AttrArg = [ lower ":" ] Expr`.
     AttrArg,
-    /// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`.
+    /// `ConstDecl = [ "pub" ] "let" [ Owner "." ] lower ":" Type "=" Expr`.
     ConstDecl,
     /// `ForeignDecl`.
     ForeignDecl,

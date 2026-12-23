@@ -1,0 +1,40 @@
+module app
+
+// A refinement has its base's members. `Word` has no `len` of its own, so
+// the `impl` line relies on `String.len`, which gives a `Natural`: another
+// signature. Using it as a `String` is E0200.
+interface Lenny {
+  fn len(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+impl Lenny for Word
+
+fn wrong(w: Word) -> String {
+  w.len()
+}
+
+// Outside a call, `l.title` is a method value, E0199, whether or not an
+// interface has the method.
+interface Titled {
+  fn title(self) -> String
+}
+
+type LongWord = Word len 3..=8
+
+fn Word.title(self) -> String { "word" }
+
+impl Titled for LongWord
+
+fn value(l: LongWord) -> String {
+  let f = l.title
+  return f()
+}
+
+// A constant on a base level is named through the level that declares it.
+let Word.limit: Int = 3
+
+fn constant(l: LongWord) -> Int {
+  l.limit
+}

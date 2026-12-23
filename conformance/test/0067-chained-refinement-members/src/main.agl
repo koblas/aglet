@@ -15,8 +15,6 @@ pub fn size(w: LongWord) -> Int {
 }
 
 // A method of a middle level of the chain.
-impl Word {
-  pub fn first(self) -> String {
-    self.slice(from: 0, to: 1)
-  }
+pub fn Word.first(self) -> String {
+  self.slice(from: 0, to: 1)
 }

@@ -6,13 +6,13 @@ The `contract` area covers `requires`, `ensures` and interval proofs. It has 9 d
 
 ## `contract-impl-requires-forbidden` { #contract-impl-requires-forbidden }
 
-`impl` member adds a `requires` its interface lacks
+`requires` on a method an `impl` line relies on
 
-A caller through an interface sees only the interface's own `requires` clauses. An `impl` function that adds a `requires` clause of its own would tighten the contract in a way a caller through the interface cannot see.
+A caller through an interface sees only what the interface declares. A method that an `impl Interface for Type` relies on and that has a `requires` clause would tighten the contract in a way such a caller cannot see. The error is at the clause, or at the `impl` line when the method is another package's.
 
-**Example.** `fn get(self, i: Int) -> T requires i >= 0` in an `impl` whose interface declares `get` with no `requires`.
+**Example.** `fn Row.get(self, i: Int) -> Int requires i >= 0` beside `impl Table for Row`, whose interface declares `get`.
 
-**Fix.** check the condition in the function's body, or add the `requires` to the interface's declaration.
+**Fix.** check the condition in the function's body, or remove the `impl`.
 
 **Look it up.** `agl explain contract-impl-requires-forbidden`
 

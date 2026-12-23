@@ -1,0 +1,154 @@
+[
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Pair` takes 1 type argument, and this gives 0",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Pair` takes 1 type argument, and this gives 2",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Money` takes no type arguments, and this gives 1",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`T` does not implement `Ord`, which `Sorted`'s parameter `T` needs: add the bound `T: Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Self` is `Pair` with its type arguments, and a constant has none to give: write the type, as in `Pair<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Money` takes no type arguments, and this gives 1",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Pair` takes 1 type argument, and this gives 3",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Ord`, which `Pair<T>.top` needs of `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 56
+      }
+    }
+  }
+]

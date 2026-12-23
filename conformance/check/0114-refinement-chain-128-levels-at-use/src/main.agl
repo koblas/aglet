@@ -533,10 +533,10 @@ fn generic_root(
   -> List<Int>
 { x }
 
-// `Self` is the `impl`'s target: `W<Self>` over 127 nested `W`s is 128
-// levels.
-impl W<
-  W<
+// `Self` is the owner, `W<T>`: `Self` under 127 nested `W`s is 128 levels.
+fn W<T>.at_cap(
+  self,
+  y: W<
     W<
       W<
         W<
@@ -662,7 +662,9 @@ impl W<
                                                                                                                                                                                                                                                         W<
                                                                                                                                                                                                                                                           W<
                                                                                                                                                                                                                                                             W<
-                                                                                                                                                                                                                                                              Int,
+                                                                                                                                                                                                                                                              W<
+                                                                                                                                                                                                                                                                Self,
+                                                                                                                                                                                                                                                              >,
                                                                                                                                                                                                                                                             >,
                                                                                                                                                                                                                                                           >,
                                                                                                                                                                                                                                                         >,
@@ -789,9 +791,9 @@ impl W<
       >,
     >,
   >,
-> {
-  fn at_cap(self, y: W<Self>) -> Int { y }
-}
+)
+  -> Int
+{ 1 }
 
 fn through_v(
   x: V<

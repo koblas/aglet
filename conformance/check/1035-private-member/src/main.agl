@@ -12,10 +12,10 @@ fn b(s: quotes.Secret) -> Int {
 
 type Score = { value: Int }
 
-impl quotes.Ranked for Score {
-  fn rank(self) -> Int {
-    self.value
-  }
+fn Score.rank(self) -> Int {
+  self.value
 }
+
+impl quotes.Ranked for Score
 
 fn open(c: quotes.Conn) -> Int { 1 }

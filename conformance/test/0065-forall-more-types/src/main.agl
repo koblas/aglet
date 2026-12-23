@@ -17,8 +17,8 @@ pub type SmallMap = Map<String, Int> len 2..=5
 // Ordered by a package `cmp`: the reverse of `n`.
 pub type Rev = { n: Int }
 
-impl Ord for Rev {
-  fn cmp(self, other: Rev) -> Ordering {
-    other.n.cmp(self.n)
-  }
+pub fn Rev.cmp(self, other: Rev) -> Ordering {
+  other.n.cmp(self.n)
 }
+
+impl Ord for Rev

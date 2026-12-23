@@ -134,7 +134,7 @@ fn test_show_text(t: Test) {
 fn test_show_goes_through_the_impl(t: Test) {
   let c = Cents(3)
   t.equal(f"{c}", want: "3 cents")
-  t.equal(c.show(), want: "inherent")
+  t.equal(c.show(), want: "3 cents")
 }
 
 fn test_refinements_check_with_of(t: Test) {

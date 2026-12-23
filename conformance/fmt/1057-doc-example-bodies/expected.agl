@@ -13,22 +13,20 @@ pub fn double(n: Int) -> Int {
   n * 2
 }
 
-fn wwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
+fn wwwwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
 
 pub type Pair = { a: Int, b: Int }
 
-impl Pair {
-  /// The line below is 101 columns: it breaks at this comment's narrower width.
-  ///
-  /// ```
-  /// let total = Pair(a: 1, b: 2).total() +
-  ///   Pair(a: 3, b: 4).total() +
-  ///   wwwwwwwwwwwwwwwwwwwwwwwwww(0)
-  /// t.check(total > 0)
-  /// ```
-  pub fn total(self) -> Int {
-    self.a + self.b
-  }
+/// The line below is 101 columns: it breaks at this comment's narrower width.
+///
+/// ```
+/// let total = Pair(a: 1, b: 2).total() +
+///   Pair(a: 3, b: 4).total() +
+///   wwwwwwwwwwwwwwwwwwwwwwwwwwww(0)
+/// t.check(total > 0)
+/// ```
+pub fn Pair.total(self) -> Int {
+  self.a + self.b
 }
 
 /// A final `return` goes, as in any function returning `()`. Fences are spelled one way.

@@ -4,20 +4,18 @@ module app
 // never mentions, taken as a value, leaves that type argument undecided
 // too: E0210 at the path (DOC-SPEC 6 "Type arguments"; decision T-9g).
 
-interface Make {
+pub interface Make {
   fn make() -> Int
 }
 
 pub type Bar<T> = { v: Int }
 
-impl<T: Make> Bar<T> {
-  pub fn get() -> Int {
-    T.make()
-  }
+pub fn Bar<T: Make>.get() -> Int {
+  T.make()
+}
 
-  pub fn pick<U: Data>() -> Int {
-    T.make()
-  }
+pub fn Bar<T: Make>.pick<U: Data>() -> Int {
+  T.make()
 }
 
 fn taken() -> Int {

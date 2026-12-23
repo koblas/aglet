@@ -9,13 +9,13 @@
         "message": "`self.inner.a` is given away here",
         "span": {
           "end": {
-            "col": 17,
-            "line": 15
+            "col": 15,
+            "line": 14
           },
           "file": "src/main.agl",
           "start": {
-            "col": 5,
-            "line": 15
+            "col": 3,
+            "line": 14
           }
         }
       }
@@ -23,13 +23,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 16
+        "col": 15,
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 16
+        "col": 3,
+        "line": 15
       }
     }
   },
@@ -43,13 +43,13 @@
         "message": "`self.inner.b` is given away here",
         "span": {
           "end": {
-            "col": 23,
-            "line": 22
+            "col": 21,
+            "line": 21
           },
           "file": "src/main.agl",
           "start": {
-            "col": 13,
-            "line": 22
+            "col": 11,
+            "line": 21
           }
         }
       }
@@ -57,13 +57,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 23
+        "col": 15,
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 23
+        "col": 3,
+        "line": 22
       }
     }
   },
@@ -77,13 +77,13 @@
         "message": "`self.inner` is given away here",
         "span": {
           "end": {
-            "col": 23,
-            "line": 29
+            "col": 21,
+            "line": 28
           },
           "file": "src/main.agl",
           "start": {
-            "col": 13,
-            "line": 29
+            "col": 11,
+            "line": 28
           }
         }
       }
@@ -91,13 +91,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 22,
-        "line": 32
+        "col": 20,
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 32
+        "col": 10,
+        "line": 31
       }
     }
   },
@@ -112,13 +112,13 @@
             "replace": "take self",
             "span": {
               "end": {
-                "col": 15,
-                "line": 38
+                "col": 19,
+                "line": 35
               },
               "file": "src/main.agl",
               "start": {
-                "col": 11,
-                "line": 38
+                "col": 15,
+                "line": 35
               }
             }
           }
@@ -131,13 +131,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 17,
-        "line": 39
+        "col": 15,
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 39
+        "col": 3,
+        "line": 36
       }
     }
   },
@@ -151,13 +151,13 @@
         "message": "`self.sink` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
-            "line": 63
+            "col": 2,
+            "line": 56
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 63
+            "col": 1,
+            "line": 56
           }
         }
       }
@@ -165,13 +165,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
-        "line": 62
+        "col": 14,
+        "line": 55
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 62
+        "col": 3,
+        "line": 55
       }
     }
   }

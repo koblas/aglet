@@ -6,10 +6,8 @@ module app
 // with `Some(s)` it would be resource-value-not-finished (#771).
 resource type Sink requires finish = { name: String, lines: List<String> }
 
-impl Sink {
-  fn finish(take self) -> Int {
-    self.lines.len()
-  }
+fn Sink.finish(take self) -> Int {
+  self.lines.len()
 }
 
 fn pass(n: Int) -> Int { n }

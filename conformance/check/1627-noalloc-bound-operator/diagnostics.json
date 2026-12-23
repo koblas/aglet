@@ -172,13 +172,13 @@
         "message": "`reader` is marked `@noalloc` here",
         "span": {
           "end": {
-            "col": 11,
-            "line": 71
+            "col": 9,
+            "line": 70
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 71
+            "col": 1,
+            "line": 70
           }
         }
       }
@@ -186,13 +186,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 7,
-        "line": 73
+        "col": 5,
+        "line": 72
       },
       "file": "src/main.agl",
       "start": {
-        "col": 5,
-        "line": 73
+        "col": 3,
+        "line": 72
       }
     }
   }

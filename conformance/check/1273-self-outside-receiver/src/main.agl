@@ -2,17 +2,15 @@ module app
 
 pub type Point = { x: Int, y: Int }
 
-// A receiver is only the first parameter of a function in an `impl` or an
-// interface (DOC-SPEC 4, ruling #434): each `self` below is E0194, once,
+// A receiver is only the first parameter of a method, on a type or
+// in an interface (DOC-SPEC 4, ruling #434): each `self` below is E0194, once,
 // and its unknown type adds nothing more.
 pub fn free(self) -> Int {
   self.x + 1
 }
 
-impl Point {
-  pub fn late(by: Int, self) -> Int {
-    self.x + by
-  }
+pub fn Point.late(by: Int, self) -> Int {
+  self.x + by
 }
 
 pub interface Shape {

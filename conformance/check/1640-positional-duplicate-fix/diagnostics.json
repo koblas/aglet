@@ -246,11 +246,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "\n    fill\n  } else {\n    text\n  }\n}\n\n// Fixed: an existing `;` becomes `,`, moved ones go first.\nfn window(from: Int, to: Int; step: Int) -> Int {\n  to - from + step\n}\n\n// Fixed: generic parameters of one type.\nfn pick<T>(left: T, right: T) -> T { left }\n\n// Fixed: a foreign function.\nforeign fn c_max(a: Int, b: Int) -> Int = \"max\"\n\ntype Blend = { level: Int }\n\n// Fixed: a member of an inherent impl; the receiver does not count.\nimpl Blend {\n  fn mixed(self, a: Int, b: Int) -> Int {\n    self.level + a + b\n  }\n}\n\n// No fix: moving `b` would shift `name` to `b`'s position.\nfn tag(a: Int, b: Int, name: String) -> String { name }\n\n// Fixed: the `Bool` sits between the two of one type; the edit goes before `flag`.\nfn between(a: Int, flag: Bool, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// Fixed: a `;` straight after a `,` is deleted, not rewritten.\nfn comma_semi(a: Int, b: Int; c: String) -> Int {\n  a + b + c.len()\n}\n\n// Fixed: on a `pub` item the title says dependents must add the label.\npub fn exported(start: Int, end: Int) -> Int {\n  end - start\n}\n\n// No fix: a leading positional `Bool` would have to move too, shifting `a`.\nfn flag_first(flag: Bool, a: Int, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// No fix: an interface signature (its impl members get no diagnostic).\ninterface Mix {\n  fn mix(self, a: Int, b: Int) -> Int\n}",
+            "replace": "\n    fill\n  } else {\n    text\n  }\n}\n\n// Fixed: an existing `;` becomes `,`, moved ones go first.\nfn window(from: Int, to: Int; step: Int) -> Int {\n  to - from + step\n}\n\n// Fixed: generic parameters of one type.\nfn pick<T>(left: T, right: T) -> T { left }\n\n// Fixed: a foreign function.\nforeign fn c_max(a: Int, b: Int) -> Int = \"max\"\n\ntype Blend = { level: Int }\n\n// Fixed: a member of an inherent impl; the receiver does not count.\nfn Blend.mixed(self, a: Int, b: Int) -> Int {\n  self.level + a + b\n}\n\n// No fix: moving `b` would shift `name` to `b`'s position.\nfn tag(a: Int, b: Int, name: String) -> String { name }\n\n// Fixed: the `Bool` sits between the two of one type; the edit goes before `flag`.\nfn between(a: Int, flag: Bool, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// Fixed: a `;` straight after a `,` is deleted, not rewritten.\nfn comma_semi(a: Int, b: Int; c: String) -> Int {\n  a + b + c.len()\n}\n\n// Fixed: on a `pub` item the title says dependents must add the label.\npub fn exported(start: Int, end: Int) -> Int {\n  end - start\n}\n\n// No fix: a leading positional `Bool` would have to move too, shifting `a`.\nfn flag_first(flag: Bool, a: Int, b: Int) -> Int {\n  if flag {\n    a\n  } else {\n    b\n  }\n}\n\n// No fix: an interface signature (its impl members get no diagnostic).\ninterface Mix {\n  fn mix(self, a: Int, b: Int) -> Int\n}",
             "span": {
               "end": {
                 "col": 1,
-                "line": 67
+                "line": 65
               },
               "file": "src/main.agl",
               "start": {
@@ -487,13 +487,13 @@
             "replace": ";",
             "span": {
               "end": {
-                "col": 25,
-                "line": 33
+                "col": 29,
+                "line": 32
               },
               "file": "src/main.agl",
               "start": {
-                "col": 24,
-                "line": 33
+                "col": 28,
+                "line": 32
               }
             }
           }
@@ -507,13 +507,13 @@
         "message": "`a` is declared here",
         "span": {
           "end": {
-            "col": 19,
-            "line": 33
+            "col": 23,
+            "line": 32
           },
           "file": "src/main.agl",
           "start": {
-            "col": 18,
-            "line": 33
+            "col": 22,
+            "line": 32
           }
         }
       }
@@ -521,13 +521,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
-        "line": 33
+        "col": 31,
+        "line": 32
       },
       "file": "src/main.agl",
       "start": {
-        "col": 26,
-        "line": 33
+        "col": 30,
+        "line": 32
       }
     }
   },
@@ -542,12 +542,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 39
+            "line": 37
           },
           "file": "src/main.agl",
           "start": {
             "col": 8,
-            "line": 39
+            "line": 37
           }
         }
       }
@@ -556,12 +556,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 39
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 39
+        "line": 37
       }
     }
   },
@@ -575,12 +575,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 44
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 20,
-        "line": 44
+        "line": 42
       }
     }
   },
@@ -596,12 +596,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 44
+                "line": 42
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 44
+                "line": 42
               }
             }
           }
@@ -616,12 +616,12 @@
         "span": {
           "end": {
             "col": 13,
-            "line": 44
+            "line": 42
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 44
+            "line": 42
           }
         }
       }
@@ -630,12 +630,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 44
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 44
+        "line": 42
       }
     }
   },
@@ -651,12 +651,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 49
+                "line": 47
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 49
+                "line": 47
               }
             }
           },
@@ -665,12 +665,12 @@
             "span": {
               "end": {
                 "col": 31,
-                "line": 49
+                "line": 47
               },
               "file": "src/main.agl",
               "start": {
                 "col": 30,
-                "line": 49
+                "line": 47
               }
             }
           }
@@ -685,12 +685,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 49
+            "line": 47
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 49
+            "line": 47
           }
         }
       }
@@ -699,12 +699,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 49
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 49
+        "line": 47
       }
     }
   },
@@ -720,12 +720,12 @@
             "span": {
               "end": {
                 "col": 28,
-                "line": 54
+                "line": 52
               },
               "file": "src/main.agl",
               "start": {
                 "col": 27,
-                "line": 54
+                "line": 52
               }
             }
           }
@@ -740,12 +740,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 54
+            "line": 52
           },
           "file": "src/main.agl",
           "start": {
             "col": 17,
-            "line": 54
+            "line": 52
           }
         }
       }
@@ -754,12 +754,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 54
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 54
+        "line": 52
       }
     }
   },
@@ -773,12 +773,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 59
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 15,
-        "line": 59
+        "line": 57
       }
     }
   },
@@ -793,12 +793,12 @@
         "span": {
           "end": {
             "col": 28,
-            "line": 59
+            "line": 57
           },
           "file": "src/main.agl",
           "start": {
             "col": 27,
-            "line": 59
+            "line": 57
           }
         }
       }
@@ -807,12 +807,12 @@
     "span": {
       "end": {
         "col": 36,
-        "line": 59
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 35,
-        "line": 59
+        "line": 57
       }
     }
   },
@@ -827,12 +827,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 65
+            "line": 63
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 65
+            "line": 63
           }
         }
       }
@@ -841,12 +841,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 65
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 65
+        "line": 63
       }
     }
   },
@@ -862,12 +862,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -882,12 +882,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -896,12 +896,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 70
+        "line": 68
       }
     }
   },
@@ -917,12 +917,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -937,12 +937,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -951,12 +951,12 @@
     "span": {
       "end": {
         "col": 30,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 29,
-        "line": 70
+        "line": 68
       }
     }
   },
@@ -972,12 +972,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -992,12 +992,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -1006,12 +1006,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 37,
-        "line": 70
+        "line": 68
       }
     }
   },
@@ -1027,12 +1027,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 70
+                "line": 68
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 70
+                "line": 68
               }
             }
           }
@@ -1047,12 +1047,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 70
+            "line": 68
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 70
+            "line": 68
           }
         }
       }
@@ -1061,12 +1061,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 70
+        "line": 68
       },
       "file": "src/main.agl",
       "start": {
         "col": 45,
-        "line": 70
+        "line": 68
       }
     }
   }

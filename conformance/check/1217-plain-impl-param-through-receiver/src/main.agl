@@ -7,9 +7,7 @@ import std.fs
 // where it is written; the call adds none (#386, decision SL-38c).
 type Plain<V> = { v: Int }
 
-impl<V> Plain<V> {
-  fn keep(self, x: take V) -> Int { 0 }
-}
+fn Plain<V>.keep(self, x: take V) -> Int { 0 }
 
 fn held(p: Plain<fs.File>, f: take fs.File) -> Int {
   p.keep(take f)

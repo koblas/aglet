@@ -1,0 +1,15 @@
+module m
+
+type P = { a: Int }
+
+fn P.get(self) -> Int {
+  self.a
+
+fn P.twice(self) -> Int {
+  self.a * 2
+}
+
+fn h() -> Int {
+  let a = 1 2
+  a
+}

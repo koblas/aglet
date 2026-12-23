@@ -129,11 +129,11 @@ fn item(p: &mut Parser<'_>) {
         TokenKind::Keyword(Keyword::Type | Keyword::Resource) => type_decl(p, m),
         TokenKind::Keyword(Keyword::Interface) => interface_decl(p, m),
         TokenKind::Keyword(Keyword::Impl) => impl_decl(p, m),
-        TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m),
-        TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
+        TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m, true),
+        TokenKind::Keyword(Keyword::Let) => const_decl(p, m, true),
         TokenKind::Keyword(Keyword::Foreign) => foreign_decl(p, m),
         TokenKind::Keyword(Keyword::Bench) => bench_decl(p, m),
-        TokenKind::Upper if p.interface => assoc_sig(p, m),
+        TokenKind::Upper if p.interface => assoc_line(p, m),
         TokenKind::Keyword(Keyword::Module) => {
             m.abandon(p);
             missing_module(p);
@@ -207,7 +207,7 @@ fn invariants(p: &mut Parser<'_>, record: bool) {
         p.with_region(Mode::Insensitive, TokenKind::Eof, None, |p| {
             p.bump();
             // `fn name` is the next item, not a function value.
-            if p.at_kw(Keyword::Fn) && p.nth(1) == TokenKind::Lower {
+            if p.at_kw(Keyword::Fn) && matches!(p.nth(1), TokenKind::Lower | TokenKind::Upper) {
                 p.error("expected an expression");
             } else {
                 exprs::expr(p);
@@ -473,23 +473,52 @@ fn interface_decl(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::InterfaceDecl);
 }
 
-/// `"impl" [ TypeParams ] [ TypePath [ TypeArgs ] "for" ] Type "{" … "}"`.
-/// In an interface file the members may be omitted: the header line then
-/// owns the member lines after it.
+/// `ImplDecl = "impl" [ TypeParams ] TypePath [ TypeArgs ] "for" Type`, one
+/// line. A `{ … }` after it, on the next line too, or no `for`, is one
+/// `syntax-impl-block-forbidden` over the header. The members of a block
+/// are parsed into the node all the same, for the rewrite `agl fix` makes.
 fn impl_decl(p: &mut Parser<'_>, m: Marker) {
+    let start = p.cur.current_index();
     p.bump();
     if p.at_p(Punct::Lt) {
         types::type_params(p);
     }
-    types::type_(p);
-    if p.eat_kw(Keyword::For) {
-        types::type_(p);
+    let mut whole = types::type_(p).is_some();
+    let named = p.eat_kw(Keyword::For);
+    if named {
+        whole &= types::type_(p).is_some();
     }
-    if p.interface && !p.at_p(Punct::LBrace) {
+    // No item starts with `{`, so one on a later line opens this block.
+    let next = p.cur.index_from(p.cur.current_index(), true);
+    let block = p.cur.raw_kind(next) == TokenKind::Punct(Punct::LBrace);
+    if named && !block {
         m.complete(p, SyntaxKind::ImplDecl);
         return;
     }
-    members(p, false);
+    // A header that does not parse has its own error.
+    if whole && let Some(end) = p.last_tok {
+        let message = if !block {
+            "an `impl` line names an interface: `impl Interface for Type`"
+        } else if named {
+            "an `impl` is one line with no block: its methods are top-level items that name \
+             their type, as in `fn Type.name(self)`, and `impl Interface for Type` follows them"
+        } else {
+            "there is no `impl` block: a method is a top-level item that names its type, as in \
+             `fn Type.name(self)`"
+        };
+        let span = p.span_between(start, end);
+        p.report_rule(Diagnostic::error(
+            "syntax-impl-block-forbidden",
+            span,
+            message,
+        ));
+    }
+    if block {
+        if p.at(TokenKind::Newline) {
+            p.bump();
+        }
+        members(p, false);
+    }
     m.complete(p, SyntaxKind::ImplDecl);
 }
 
@@ -522,8 +551,8 @@ fn member(p: &mut Parser<'_>, interface: bool) {
     match k {
         TokenKind::Keyword(Keyword::Fn) if interface => fn_sig(p, m),
         TokenKind::Keyword(Keyword::Law) if interface => law_decl(p, m),
-        TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m),
-        TokenKind::Keyword(Keyword::Let) => const_decl(p, m),
+        TokenKind::Keyword(Keyword::Fn) => fn_decl(p, m, false),
+        TokenKind::Keyword(Keyword::Let) => const_decl(p, m, false),
         _ => {
             m.abandon(p);
             p.error(if interface {
@@ -556,10 +585,78 @@ fn law_decl(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::LawDecl);
 }
 
-/// `FnDecl = [ "pub" ] "fn" lower [ TypeParams ] "(" [ Params ] ")"
-/// [ "->" Type ] { Clause } Block`. The header, from `fn` to the body's
-/// `{`, is an Insensitive region.
-fn fn_decl(p: &mut Parser<'_>, m: Marker) {
+/// The `Owner "."` of a function or constant that names its type, when one
+/// starts here. A `constant`'s owner takes no parameters: they are parsed
+/// and reported.
+fn owner_dot(p: &mut Parser<'_>, constant: bool) {
+    if !at_owner(p) {
+        return;
+    }
+    owner(p, constant);
+    p.expect_p(Punct::Dot);
+}
+
+/// `Owner = Upper [ TypeParams ]`. A qualified one, `other.Order`, is parsed
+/// for the checker to report as misplaced.
+fn owner(p: &mut Parser<'_>, constant: bool) {
+    let m = p.start();
+    if p.at(TokenKind::Lower) {
+        types::qualifier(p, false);
+    }
+    p.bump();
+    if p.at_p(Punct::Lt) {
+        if constant {
+            p.error("expected `.` (the type of a constant is named with no type parameters)");
+        }
+        types::type_params(p);
+    }
+    m.complete(p, SyntaxKind::Owner);
+}
+
+/// Whether an `Owner` and its `.` start at the current token. Without the
+/// `.`, as in `fn Sum<T>(x: T)`, the name itself is the mistake. Reads at
+/// most to the next `fn` name or `{`, so a file is read once.
+fn at_owner(p: &Parser<'_>) -> bool {
+    let is = |i: usize, x: Punct| p.cur.raw_kind(i) == TokenKind::Punct(x);
+    // A line may end, or a comment stand, between any two of its tokens.
+    let next = |i: usize| p.cur.index_from(i + 1, true);
+    let mut i = p.cur.current_index();
+    while p.cur.raw_kind(i) == TokenKind::Lower && is(next(i), Punct::Dot) {
+        i = next(next(i));
+    }
+    if p.cur.raw_kind(i) != TokenKind::Upper {
+        return false;
+    }
+    i = next(i);
+    if !is(i, Punct::Lt) {
+        return is(i, Punct::Dot);
+    }
+    let mut depth = 0usize;
+    loop {
+        match p.cur.raw_kind(i) {
+            TokenKind::Punct(Punct::Lt) => depth += 1,
+            TokenKind::Punct(Punct::Gt) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    return is(next(i), Punct::Dot);
+                }
+            }
+            TokenKind::Keyword(Keyword::Fn) if is(next(i), Punct::LParen) => {}
+            TokenKind::Keyword(Keyword::SelfType | Keyword::Mut | Keyword::Take) => {}
+            TokenKind::Eof | TokenKind::Keyword(_) | TokenKind::Punct(Punct::LBrace) => {
+                return false;
+            }
+            _ => {}
+        }
+        i = next(i);
+    }
+}
+
+/// `FnDecl = [ "pub" ] "fn" [ Owner "." ] lower [ TypeParams ] "(" [ Params ]
+/// ")" [ "->" Type ] { Clause } Block`. The header, from `fn` to the body's
+/// `{`, is an Insensitive region. A function of an old `impl` block, not
+/// `top_level`, takes no owner.
+fn fn_decl(p: &mut Parser<'_>, m: Marker, top_level: bool) {
     if p.interface {
         return fn_line(p, m);
     }
@@ -571,6 +668,9 @@ fn fn_decl(p: &mut Parser<'_>, m: Marker) {
         Some(opener),
         |p| {
             p.expect_kw(Keyword::Fn);
+            if top_level {
+                owner_dot(p, false);
+            }
             p.expect(TokenKind::Lower, "a function name");
             if p.at_p(Punct::Lt) {
                 types::type_params(p);
@@ -622,11 +722,13 @@ fn stale_clause(p: &mut Parser<'_>) -> bool {
     true
 }
 
-/// A function in an interface file: `[ "pub" ] "fn" lower [ TypeParams ]
-/// "(" [ Params ] ")" [ "->" Type ]` on one line, with no body.
+/// A function in an interface file: `[ "pub" ] "fn" [ Owner "." ] lower
+/// [ TypeParams ] "(" [ Params ] ")" [ "->" Type ]` on one line, with no
+/// body.
 fn fn_line(p: &mut Parser<'_>, m: Marker) {
     p.eat_kw(Keyword::Pub);
     p.expect_kw(Keyword::Fn);
+    owner_dot(p, false);
     p.expect(TokenKind::Lower, "a function name");
     if p.at_p(Punct::Lt) {
         types::type_params(p);
@@ -638,12 +740,20 @@ fn fn_line(p: &mut Parser<'_>, m: Marker) {
     m.complete(p, SyntaxKind::FnDecl);
 }
 
-/// `AssocSig = Upper "." lower [ TypeParams ] "(" [ Params ] ")"
-/// [ "->" Type ]`, in an interface file.
-fn assoc_sig(p: &mut Parser<'_>, m: Marker) {
-    p.bump();
+/// `AssocSig = Owner "." lower [ TypeParams ] "(" [ Params ] ")"
+/// [ "->" Type ]`, or a constant's `Upper "." lower ":" Type`, in an
+/// interface file.
+fn assoc_line(p: &mut Parser<'_>, m: Marker) {
+    let constant = p.nth_p(1, Punct::Dot) && p.nth_p(3, Punct::Colon);
+    owner(p, constant);
     p.expect_p(Punct::Dot);
     p.expect(TokenKind::Lower, "a function name");
+    if constant {
+        p.bump();
+        types::type_(p);
+        m.complete(p, SyntaxKind::ConstDecl);
+        return;
+    }
     if p.at_p(Punct::Lt) {
         types::type_params(p);
     }
@@ -752,11 +862,15 @@ fn param(p: &mut Parser<'_>) {
     m.complete(p, SyntaxKind::Param);
 }
 
-/// `ConstDecl = [ "pub" ] "let" lower ":" Type "=" Expr`. In an interface
-/// file the initializer is left out (`pub let pi: Float`).
-fn const_decl(p: &mut Parser<'_>, m: Marker) {
+/// `ConstDecl = [ "pub" ] "let" [ Upper "." ] lower ":" Type "=" Expr`. In an
+/// interface file the initializer is left out (`pub let pi: Float`). A
+/// constant of an old `impl` block, not `top_level`, takes no owner.
+fn const_decl(p: &mut Parser<'_>, m: Marker, top_level: bool) {
     p.eat_kw(Keyword::Pub);
     p.expect_kw(Keyword::Let);
+    if top_level {
+        owner_dot(p, true);
+    }
     p.expect(TokenKind::Lower, "a constant name");
     p.expect_p(Punct::Colon);
     types::type_(p);

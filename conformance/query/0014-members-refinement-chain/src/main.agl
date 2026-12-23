@@ -4,8 +4,6 @@ type Digit = Int in 0..=9
 
 type Low = Digit in 0..=3
 
-impl Digit {
-  fn double(self) -> Int {
-    Int(self) * 2
-  }
+fn Digit.double(self) -> Int {
+  Int(self) * 2
 }

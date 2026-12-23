@@ -10,12 +10,12 @@
         "span": {
           "end": {
             "col": 6,
-            "line": 21
+            "line": 19
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 21
+            "line": 19
           }
         }
       }
@@ -24,12 +24,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 22
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 22
+        "line": 20
       }
     }
   },
@@ -44,12 +44,12 @@
         "span": {
           "end": {
             "col": 26,
-            "line": 30
+            "line": 28
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 30
+            "line": 28
           }
         }
       }
@@ -58,12 +58,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 29
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 29
+        "line": 27
       }
     }
   },
@@ -78,12 +78,12 @@
         "span": {
           "end": {
             "col": 6,
-            "line": 36
+            "line": 34
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 36
+            "line": 34
           }
         }
       }
@@ -92,12 +92,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 37
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 37
+        "line": 35
       }
     }
   },
@@ -111,12 +111,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 56
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 56
+        "line": 52
       }
     }
   },
@@ -130,12 +130,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 73
+        "line": 69
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 73
+        "line": 69
       }
     }
   },
@@ -149,12 +149,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 79
+        "line": 75
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 79
+        "line": 75
       }
     }
   },
@@ -168,12 +168,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 85
+        "line": 81
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 85
+        "line": 81
       }
     }
   },
@@ -187,12 +187,12 @@
     "span": {
       "end": {
         "col": 35,
-        "line": 91
+        "line": 87
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 91
+        "line": 87
       }
     }
   },
@@ -206,12 +206,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 103
+        "line": 99
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 103
+        "line": 99
       }
     }
   },
@@ -225,12 +225,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 109
+        "line": 105
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 109
+        "line": 105
       }
     }
   },
@@ -244,12 +244,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 115
+        "line": 111
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 115
+        "line": 111
       }
     }
   },
@@ -262,13 +262,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 134
+        "col": 19,
+        "line": 127
       },
       "file": "src/main.agl",
       "start": {
-        "col": 14,
-        "line": 134
+        "col": 12,
+        "line": 127
       }
     }
   },
@@ -282,13 +282,13 @@
         "message": "`self.a`, `self.b` are still held when this path leaves",
         "span": {
           "end": {
-            "col": 4,
-            "line": 145
+            "col": 2,
+            "line": 136
           },
           "file": "src/main.agl",
           "start": {
-            "col": 3,
-            "line": 145
+            "col": 1,
+            "line": 136
           }
         }
       }
@@ -296,13 +296,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 21,
-        "line": 143
+        "col": 24,
+        "line": 134
       },
       "file": "src/main.agl",
       "start": {
-        "col": 12,
-        "line": 143
+        "col": 15,
+        "line": 134
       }
     }
   }

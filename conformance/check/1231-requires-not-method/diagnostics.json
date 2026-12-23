@@ -28,13 +28,13 @@
         "message": "`peek` is declared here",
         "span": {
           "end": {
-            "col": 15,
-            "line": 12
+            "col": 16,
+            "line": 11
           },
           "file": "src/main.agl",
           "start": {
-            "col": 11,
-            "line": 12
+            "col": 12,
+            "line": 11
           }
         }
       }
@@ -104,12 +104,12 @@
             "span": {
               "end": {
                 "col": 1,
-                "line": 19
+                "line": 17
               },
               "file": "src/main.agl",
               "start": {
                 "col": 1,
-                "line": 19
+                "line": 17
               }
             }
           }
@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 19
+        "line": 17
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 19
+        "line": 17
       }
     }
   },
@@ -142,13 +142,13 @@
         "message": "`start` is declared here",
         "span": {
           "end": {
-            "col": 11,
-            "line": 32
+            "col": 13,
+            "line": 27
           },
           "file": "src/main.agl",
           "start": {
-            "col": 6,
-            "line": 32
+            "col": 8,
+            "line": 27
           }
         }
       }
@@ -157,12 +157,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 29
+        "line": 25
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 29
+        "line": 25
       }
     }
   },
@@ -176,13 +176,13 @@
         "message": "`flush` is declared here",
         "span": {
           "end": {
-            "col": 20,
-            "line": 39
+            "col": 22,
+            "line": 32
           },
           "file": "src/main.agl",
           "start": {
-            "col": 12,
-            "line": 39
+            "col": 14,
+            "line": 32
           }
         }
       }
@@ -191,12 +191,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 36
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
         "col": 28,
-        "line": 36
+        "line": 30
       }
     }
   }

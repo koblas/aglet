@@ -1,0 +1,11 @@
+module m
+
+interface P {
+  law get(p: Self) {
+    p == p
+  }
+
+fn g() -> Int {
+  let a = 1 2
+  a
+}

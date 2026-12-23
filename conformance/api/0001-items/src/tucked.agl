@@ -1,13 +1,11 @@
 module app
 
-impl Tucked {
-  pub fn count(self) -> Int {
-    self.n
-  }
-
-  pub fn make() -> Int { 0 }
+pub fn Tucked.count(self) -> Int {
+  self.n
 }
 
-impl Show for Tucked {
-  fn show(self) -> String { "tucked" }
-}
+pub fn Tucked.make() -> Int { 0 }
+
+fn Tucked.show(self) -> String { "tucked" }
+
+impl Show for Tucked

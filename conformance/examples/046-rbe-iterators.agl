@@ -13,10 +13,8 @@ import std.string
 
 type Fibonacci = { curr: Int, next: Int }
 
-impl Fibonacci {
-  fn seq(self) -> Seq<Int> {
-    Seq.unfold(self, fn(f) { Some((f.curr, Fibonacci(curr: f.next, next: f.curr + f.next))) })
-  }
+fn Fibonacci.seq(self) -> Seq<Int> {
+  Seq.unfold(self, fn(f) { Some((f.curr, Fibonacci(curr: f.next, next: f.curr + f.next))) })
 }
 
 fn fibonacci() -> Fibonacci {

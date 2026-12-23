@@ -1,0 +1,39 @@
+module app
+
+pub let Money.zero: Money = Money(0)
+
+pub fn Money.half(self) -> Int {
+  self.cents / 2
+}
+
+impl Named for Money
+
+impl<T: Show> Show for Pair<T>
+
+// Kept with the method.
+@noalloc
+fn Pair<T: Show>.show(self) -> String { "x" }
+
+fn Table<Key: Ord + Show, Value: Data + Show>.insert_all_of_them(
+  mut self,
+  entries: List<(Key, Value)>;
+  replace: Bool,
+)
+  -> Int
+{ 1 }
+
+fn Table<
+  Key: Ord + Show + Data,
+  Value: Data + Show + Ord,
+  Extra: Data + Show + Ord,
+>.count_by_all_of_them(self)
+  -> Int
+{ 1 }
+
+/// A doc comment stays with its method.
+pub fn Money.from<T: Show>(item: T; labeled: Int) -> Money {
+  Money(labeled)
+}
+
+// Kept with the line.
+impl Ord for Money // after

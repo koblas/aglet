@@ -13,36 +13,36 @@ import std.string
 
 pub resource type Script = { at: Int }
 
-impl stream.Source for Script {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.at = self.at + 1
-    if self.at > 12 {
-      return Ok(None)
-    }
-    let text = f"{self.at}m{max};\n"
-    if text.len() <= max {
-      buffer = text.to_bytes()
-    } else {
-      buffer = "x".to_bytes()
-    }
-    return Ok(Positive.of(buffer.len()))
+pub fn Script.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.at = self.at + 1
+  if self.at > 12 {
+    return Ok(None)
   }
+  let text = f"{self.at}m{max};\n"
+  if text.len() <= max {
+    buffer = text.to_bytes()
+  } else {
+    buffer = "x".to_bytes()
+  }
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Script
 
 pub resource type Tally = { seen: String }
 
-impl stream.Sink for Tally {
-  fn drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
-    self.seen = f"{self.seen}{data.len()},"
-    return Ok(())
-  }
-
-  fn finish(take self) -> Result<(), stream.Error | Cancelled> {
-    Err(stream.Failed(f"drains {self.seen}"))
-  }
+pub fn Tally.drain(mut self, data: Bytes) -> Result<(), stream.Error | Cancelled> {
+  self.seen = f"{self.seen}{data.len()},"
+  return Ok(())
 }
+
+pub fn Tally.finish(take self) -> Result<(), stream.Error | Cancelled> {
+  Err(stream.Failed(f"drains {self.seen}"))
+}
+
+impl stream.Sink for Tally
 
 fn members<S: stream.Source>(r: stream.Reader<S>) -> Result<String, stream.Error | Cancelled> {
   var out = f"line {string.debug(r.read_line()?)}"

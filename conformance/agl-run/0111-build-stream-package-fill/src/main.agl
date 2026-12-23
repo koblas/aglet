@@ -7,35 +7,35 @@ import std.stream
 // least the buffer size with the buffer empty asks for `max` directly.
 pub resource type Asks = { left: Int }
 
-impl stream.Source for Asks {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    if self.left == 0 {
-      return Ok(None)
-    }
-    self.left = self.left - 1
-    buffer = f"[{max}]\n".to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Asks.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Ok(None)
   }
+  self.left = self.left - 1
+  buffer = f"[{max}]\n".to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Asks
 
 // A package source over a reader it holds, upper-casing what it reads
 // and counting its refills (DOC-SPEC 13: "a package makes its own stream").
 pub resource type Upper = { inner: stream.Reader<stream.Memory>, fills: Int }
 
-impl stream.Source for Upper {
-  fn fill(mut self, buffer: mut Bytes; max: Positive)
-    -> Result<Option<Positive>, stream.Error | Cancelled>
-  {
-    self.fills = self.fills + 1
-    guard let Some(chunk) = self.inner.read(max: max)? else {
-      return Ok(None)
-    }
-    buffer = chunk.to_string().or("").upper().to_bytes()
-    return Ok(Positive.of(buffer.len()))
+pub fn Upper.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  self.fills = self.fills + 1
+  guard let Some(chunk) = self.inner.read(max: max)? else {
+    return Ok(None)
   }
+  buffer = chunk.to_string().or("").upper().to_bytes()
+  return Ok(Positive.of(buffer.len()))
 }
+
+impl stream.Source for Upper
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
   let a = stream.Reader.over(take Asks(2))

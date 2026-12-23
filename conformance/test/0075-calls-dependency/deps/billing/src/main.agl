@@ -26,6 +26,6 @@ pub type Fee = { n: Small }
 
 // A broken impl: its law test fails if it runs, and it must not run in
 // the root's `agl test`.
-impl Rank for Fee {
-  fn rank(self, other: Fee) -> Ordering { Less }
-}
+pub fn Fee.rank(self, other: Fee) -> Ordering { Less }
+
+impl Rank for Fee

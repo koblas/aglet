@@ -4,10 +4,8 @@ module app
 // keeps E0400 (decision RS-14).
 resource type Counter = { n: Int }
 
-impl Counter {
-  fn bump(mut self) {
-    self.n = self.n + 1
-  }
+fn Counter.bump(mut self) {
+  self.n = self.n + 1
 }
 
 fn param(c: Counter) {

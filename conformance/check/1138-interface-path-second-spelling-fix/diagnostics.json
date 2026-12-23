@@ -11,12 +11,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 14
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 14
+                "line": 12
               }
             }
           },
@@ -25,12 +25,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 14
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 17,
-                "line": 14
+                "line": 12
               }
             }
           },
@@ -39,12 +39,12 @@
             "span": {
               "end": {
                 "col": 16,
-                "line": 14
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 14
+                "line": 12
               }
             }
           }
@@ -58,31 +58,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 14
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 14
-      }
-    }
-  },
-  {
-    "code": "resource-storage-forbidden",
-    "docs": "agl explain resource-storage-forbidden",
-    "fixes": [],
-    "message": "`Src` is a resource, and this `impl` gives its `A` to interface `Conv` as a type argument, which cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 20,
-        "line": 43
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 43
+        "line": 12
       }
     }
   },
@@ -98,12 +79,12 @@
             "span": {
               "end": {
                 "col": 20,
-                "line": 43
+                "line": 39
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 43
+                "line": 39
               }
             }
           },
@@ -112,12 +93,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 43
+                "line": 39
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 43
+                "line": 39
               }
             }
           }
@@ -131,12 +112,50 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 43
+        "line": 39
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 43
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Src` is a resource, and an interface's type argument cannot hold one: only `Option`, `Result`, a resource type or a function may take a resource as a type argument",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`bound`'s type argument `T` would be `Wrap<Src>`, which holds a resource: only `Option` and `Result` may hold one; write the function for the resource type itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 50
       }
     }
   }

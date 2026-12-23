@@ -16,10 +16,8 @@ type A = { b: B, w: Int }
 
 type B = { a: Option<A>, v: Int }
 
-impl A {
-  fn bump(mut self, by: Int) {
-    self.b.v = self.b.v + by
-  }
+fn A.bump(mut self, by: Int) {
+  self.b.v = self.b.v + by
 }
 
 type T = { t: U, n: Int }

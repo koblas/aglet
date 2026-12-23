@@ -1,202 +1,186 @@
 // The prelude's methods and associated functions: DOC-SPEC 13, "Numbers and
-// text", "Collections" and "Sequences", in the notation of `api.agli`. Each
-// `impl` header line names the owner of the member lines after it. A bound
-// the spec writes as a comment (`// T: Ord`) is a header with that bound.
+// text", "Collections" and "Sequences", in the notation of `api.agli`, with
+// the owner's type parameters on every line. A bound the spec writes as a
+// comment (`// T: Ord`) is a bound of that line's owner.
 // Prose lines are spelled out (decision SL-3). Keep this file in step with
 // section 13; the interpreter's natives are keyed by the same owner and name.
 
-impl Int
 @noalloc
-fn abs(self) -> Natural
+fn Int.abs(self) -> Natural
 @noalloc
-fn min(self, other: Int) -> Int
+fn Int.min(self, other: Int) -> Int
 @noalloc
-fn max(self, other: Int) -> Int
-fn clamp(self; low: Int, high: Int) -> Int
+fn Int.max(self, other: Int) -> Int
+fn Int.clamp(self; low: Int, high: Int) -> Int
 @noalloc
-fn pow(self, exponent: Natural) -> Int
-fn checked_div(self, divisor: Int) -> Option<Int>
-fn checked_rem(self, divisor: Int) -> Option<Int>
-fn to_float(self) -> Float
+fn Int.pow(self, exponent: Natural) -> Int
+fn Int.checked_div(self, divisor: Int) -> Option<Int>
+fn Int.checked_rem(self, divisor: Int) -> Option<Int>
+fn Int.to_float(self) -> Float
 Int.parse(text: String) -> Option<Int>
 
-impl Float
 @noalloc
-fn abs(self) -> Float
+fn Float.abs(self) -> Float
 @noalloc
-fn min(self, other: Float) -> Float
+fn Float.min(self, other: Float) -> Float
 @noalloc
-fn max(self, other: Float) -> Float
-fn sqrt(self) -> Float
+fn Float.max(self, other: Float) -> Float
+fn Float.sqrt(self) -> Float
 @noalloc
-fn pow(self, exponent: Float) -> Float
-fn is_nan(self) -> Bool
-fn is_finite(self) -> Bool
-fn round(self) -> Option<Int>
-fn floor(self) -> Option<Int>
-fn trunc(self) -> Option<Int>
+fn Float.pow(self, exponent: Float) -> Float
+fn Float.is_nan(self) -> Bool
+fn Float.is_finite(self) -> Bool
+fn Float.round(self) -> Option<Int>
+fn Float.floor(self) -> Option<Int>
+fn Float.trunc(self) -> Option<Int>
 Float.parse(text: String) -> Option<Float>
 
-impl String
 @noalloc
-fn len(self) -> Natural
+fn String.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
-fn contains(self, part: String) -> Bool
-fn starts_with(self, prefix: String) -> Bool
-fn ends_with(self, suffix: String) -> Bool
-fn find(self, part: String) -> Option<Natural>
-fn slice(self; from: Int, to: Int) -> String
-fn compact(self) -> String
-fn split(self, separator: String) -> List<String>
-fn lines(self) -> List<String>
-fn trim(self) -> String
-fn upper(self) -> String
-fn lower(self) -> String
-fn replace(self; from: String, to: String) -> String
-fn scalars(self) -> List<Int>
-fn to_bytes(self) -> Bytes
+fn String.is_empty(self) -> Bool
+fn String.contains(self, part: String) -> Bool
+fn String.starts_with(self, prefix: String) -> Bool
+fn String.ends_with(self, suffix: String) -> Bool
+fn String.find(self, part: String) -> Option<Natural>
+fn String.slice(self; from: Int, to: Int) -> String
+fn String.compact(self) -> String
+fn String.split(self, separator: String) -> List<String>
+fn String.lines(self) -> List<String>
+fn String.trim(self) -> String
+fn String.upper(self) -> String
+fn String.lower(self) -> String
+fn String.replace(self; from: String, to: String) -> String
+fn String.scalars(self) -> List<Int>
+fn String.to_bytes(self) -> Bytes
 
-impl Bytes
 @noalloc
-fn len(self) -> Natural
+fn Bytes.len(self) -> Natural
 @noalloc
-fn get(self, index: Int) -> Option<Byte>
-fn slice(self; from: Int, to: Int) -> Bytes
-fn compact(self) -> Bytes
+fn Bytes.get(self, index: Int) -> Option<Byte>
+fn Bytes.slice(self; from: Int, to: Int) -> Bytes
+fn Bytes.compact(self) -> Bytes
 Bytes.empty() -> Bytes
 Bytes.zeroed(size: Natural) -> Bytes
-fn to_string(self) -> Option<String>
+fn Bytes.to_string(self) -> Option<String>
 
-impl<T> List<T>
 @noalloc
-fn len(self) -> Natural
+fn List<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
+fn List<T>.is_empty(self) -> Bool
 @noalloc
-fn get(self, index: Int) -> Option<T>
-fn first(self) -> Option<T>
-fn last(self) -> Option<T>
-fn push(mut self, item: T)
-fn pop(mut self) -> Option<T>
-fn replace(mut self, index: Int, item: T) -> Option<T>
-fn remove(mut self, index: Int) -> Option<T>
-fn append(mut self, more: List<T>)
-fn slice(self; from: Int, to: Int) -> List<T>
-fn map<U>(self, f: fn(T) -> U) -> List<U>
-fn filter(self, keep: fn(T) -> Bool) -> List<T>
-fn fold<A>(self, start: A, step: fn(A, T) -> A) -> A
-fn any(self, check: fn(T) -> Bool) -> Bool
-fn all(self, check: fn(T) -> Bool) -> Bool
-fn find(self, check: fn(T) -> Bool) -> Option<T>
-fn sort_by<K: Ord>(self, key: fn(T) -> K) -> List<T>
-fn reverse(self) -> List<T>
-fn enumerate(self) -> List<(Natural, T)>
-fn zip<U>(self, other: List<U>) -> List<(T, U)>
-fn par_map<U>(self, f: fn(T) -> U) -> List<U>
-fn seq(self) -> Seq<T>
+fn List<T>.get(self, index: Int) -> Option<T>
+fn List<T>.first(self) -> Option<T>
+fn List<T>.last(self) -> Option<T>
+fn List<T>.push(mut self, item: T)
+fn List<T>.pop(mut self) -> Option<T>
+fn List<T>.replace(mut self, index: Int, item: T) -> Option<T>
+fn List<T>.remove(mut self, index: Int) -> Option<T>
+fn List<T>.append(mut self, more: List<T>)
+fn List<T>.slice(self; from: Int, to: Int) -> List<T>
+fn List<T>.map<U>(self, f: fn(T) -> U) -> List<U>
+fn List<T>.filter(self, keep: fn(T) -> Bool) -> List<T>
+fn List<T>.fold<A>(self, start: A, step: fn(A, T) -> A) -> A
+fn List<T>.any(self, check: fn(T) -> Bool) -> Bool
+fn List<T>.all(self, check: fn(T) -> Bool) -> Bool
+fn List<T>.find(self, check: fn(T) -> Bool) -> Option<T>
+fn List<T>.sort_by<K: Ord>(self, key: fn(T) -> K) -> List<T>
+fn List<T>.reverse(self) -> List<T>
+fn List<T>.enumerate(self) -> List<(Natural, T)>
+fn List<T>.zip<U>(self, other: List<U>) -> List<(T, U)>
+fn List<T>.par_map<U>(self, f: fn(T) -> U) -> List<U>
+fn List<T>.seq(self) -> Seq<T>
 
-impl<T: Data> List<T>
-fn contains(self, item: T) -> Bool
+fn List<T: Data>.contains(self, item: T) -> Bool
 
-impl<T: Ord> List<T>
-fn sort(self) -> List<T>
+fn List<T: Ord>.sort(self) -> List<T>
 
-impl<K: Ord, V> Map<K, V>
-Map.from(pairs: List<(K, V)>) -> Map<K, V>
+Map<K: Ord, V>.from(pairs: List<(K, V)>) -> Map<K, V>
 
-impl<K, V> Map<K, V>
 @noalloc
-fn len(self) -> Natural
+fn Map<K, V>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
+fn Map<K, V>.is_empty(self) -> Bool
 @noalloc
-fn get(self, key: K) -> Option<V>
-fn has(self, key: K) -> Bool
-fn insert(mut self, key: K, value: V)
-fn remove(mut self, key: K) -> Option<V>
-fn keys(self) -> List<K>
-fn values(self) -> List<V>
-fn entries(self) -> List<(K, V)>
-fn seq(self) -> Seq<(K, V)>
+fn Map<K, V>.get(self, key: K) -> Option<V>
+fn Map<K, V>.has(self, key: K) -> Bool
+fn Map<K, V>.insert(mut self, key: K, value: V)
+fn Map<K, V>.remove(mut self, key: K) -> Option<V>
+fn Map<K, V>.keys(self) -> List<K>
+fn Map<K, V>.values(self) -> List<V>
+fn Map<K, V>.entries(self) -> List<(K, V)>
+fn Map<K, V>.seq(self) -> Seq<(K, V)>
 
-impl<T: Ord> Set<T>
-Set.from(items: List<T>) -> Set<T>
+Set<T: Ord>.from(items: List<T>) -> Set<T>
 
-impl<T> Set<T>
 @noalloc
-fn len(self) -> Natural
+fn Set<T>.len(self) -> Natural
 @noalloc
-fn is_empty(self) -> Bool
-fn has(self, item: T) -> Bool
-fn insert(mut self, item: T)
-fn remove(mut self, item: T)
-fn union(self, other: Set<T>) -> Set<T>
-fn intersect(self, other: Set<T>) -> Set<T>
-fn minus(self, other: Set<T>) -> Set<T>
-fn to_list(self) -> List<T>
-fn seq(self) -> Seq<T>
+fn Set<T>.is_empty(self) -> Bool
+fn Set<T>.has(self, item: T) -> Bool
+fn Set<T>.insert(mut self, item: T)
+fn Set<T>.remove(mut self, item: T)
+fn Set<T>.union(self, other: Set<T>) -> Set<T>
+fn Set<T>.intersect(self, other: Set<T>) -> Set<T>
+fn Set<T>.minus(self, other: Set<T>) -> Set<T>
+fn Set<T>.to_list(self) -> List<T>
+fn Set<T>.seq(self) -> Seq<T>
 
-impl<T> Option<T>
 @noalloc
-fn is_some(self) -> Bool
+fn Option<T>.is_some(self) -> Bool
 @noalloc
-fn is_none(self) -> Bool
+fn Option<T>.is_none(self) -> Bool
 @noalloc
-fn or(self, fallback: T) -> T
-fn map<U>(self, f: fn(T) -> U) -> Option<U>
-fn and_then<U>(self, f: fn(T) -> Option<U>) -> Option<U>
-fn ok_or<E>(self, error: E) -> Result<T, E>
+fn Option<T>.or(self, fallback: T) -> T
+fn Option<T>.map<U>(self, f: fn(T) -> U) -> Option<U>
+fn Option<T>.and_then<U>(self, f: fn(T) -> Option<U>) -> Option<U>
+fn Option<T>.ok_or<E>(self, error: E) -> Result<T, E>
 
-impl<T, E> Result<T, E>
 @noalloc
-fn is_ok(self) -> Bool
+fn Result<T, E>.is_ok(self) -> Bool
 @noalloc
-fn is_err(self) -> Bool
+fn Result<T, E>.is_err(self) -> Bool
 @noalloc
-fn or(self, fallback: T) -> T
-fn ok(self) -> Option<T>
-fn map<U>(self, f: fn(T) -> U) -> Result<U, E>
-fn map_err<F>(self, f: fn(E) -> F) -> Result<T, F>
-fn and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>
+fn Result<T, E>.or(self, fallback: T) -> T
+fn Result<T, E>.ok(self) -> Option<T>
+fn Result<T, E>.map<U>(self, f: fn(T) -> U) -> Result<U, E>
+fn Result<T, E>.map_err<F>(self, f: fn(E) -> F) -> Result<T, F>
+fn Result<T, E>.and_then<U>(self, f: fn(T) -> Result<U, E>) -> Result<U, E>
 
 // DOC-SPEC 9, "Raising a trap again". The fields are `trap_fields`.
 
-impl Trap
-fn raise(self) -> Never
+fn Trap.raise(self) -> Never
 
-impl<T> Seq<T>
-Seq.empty() -> Seq<T>
-Seq.range(; from: Int, to: Int) -> Seq<Int>
-Seq.count_from(start: Int) -> Seq<Int>
-Seq.repeat(item: T) -> Seq<T>
-Seq.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>
-fn map<U>(self, f: fn(T) -> U) -> Seq<U>
-fn filter(self, keep: fn(T) -> Bool) -> Seq<T>
-fn filter_map<U>(self, f: fn(T) -> Option<U>) -> Seq<U>
-fn flat_map<U>(self, f: fn(T) -> Seq<U>) -> Seq<U>
-fn limit(self, count: Natural) -> Seq<T>
-fn skip(self, count: Natural) -> Seq<T>
-fn keep_while(self, keep: fn(T) -> Bool) -> Seq<T>
-fn skip_while(self, drop: fn(T) -> Bool) -> Seq<T>
-fn chain(self, more: Seq<T>) -> Seq<T>
-fn zip<U>(self, other: Seq<U>) -> Seq<(T, U)>
-fn enumerate(self) -> Seq<(Natural, T)>
-fn chunks(self, size: Positive) -> Seq<List<T>>
-fn to_list(self) -> List<T>
-fn fold<A>(self, start: A, step: fn(A, T) -> A) -> A
-fn count(self) -> Natural
-fn first(self) -> Option<T>
-fn last(self) -> Option<T>
-fn find(self, check: fn(T) -> Bool) -> Option<T>
-fn any(self, check: fn(T) -> Bool) -> Bool
-fn all(self, check: fn(T) -> Bool) -> Bool
-fn split_first(self) -> Option<(T, Seq<T>)>
+Seq<T>.empty() -> Seq<T>
+Seq<T>.range(; from: Int, to: Int) -> Seq<Int>
+Seq<T>.count_from(start: Int) -> Seq<Int>
+Seq<T>.repeat(item: T) -> Seq<T>
+Seq<T>.unfold<S>(start: S, step: fn(S) -> Option<(T, S)>) -> Seq<T>
+fn Seq<T>.map<U>(self, f: fn(T) -> U) -> Seq<U>
+fn Seq<T>.filter(self, keep: fn(T) -> Bool) -> Seq<T>
+fn Seq<T>.filter_map<U>(self, f: fn(T) -> Option<U>) -> Seq<U>
+fn Seq<T>.flat_map<U>(self, f: fn(T) -> Seq<U>) -> Seq<U>
+fn Seq<T>.limit(self, count: Natural) -> Seq<T>
+fn Seq<T>.skip(self, count: Natural) -> Seq<T>
+fn Seq<T>.keep_while(self, keep: fn(T) -> Bool) -> Seq<T>
+fn Seq<T>.skip_while(self, drop: fn(T) -> Bool) -> Seq<T>
+fn Seq<T>.chain(self, more: Seq<T>) -> Seq<T>
+fn Seq<T>.zip<U>(self, other: Seq<U>) -> Seq<(T, U)>
+fn Seq<T>.enumerate(self) -> Seq<(Natural, T)>
+fn Seq<T>.chunks(self, size: Positive) -> Seq<List<T>>
+fn Seq<T>.to_list(self) -> List<T>
+fn Seq<T>.fold<A>(self, start: A, step: fn(A, T) -> A) -> A
+fn Seq<T>.count(self) -> Natural
+fn Seq<T>.first(self) -> Option<T>
+fn Seq<T>.last(self) -> Option<T>
+fn Seq<T>.find(self, check: fn(T) -> Bool) -> Option<T>
+fn Seq<T>.any(self, check: fn(T) -> Bool) -> Bool
+fn Seq<T>.all(self, check: fn(T) -> Bool) -> Bool
+fn Seq<T>.split_first(self) -> Option<(T, Seq<T>)>
 
-impl<T: Ord> Seq<T>
-fn to_set(self) -> Set<T>
-fn min(self) -> Option<T>
-fn max(self) -> Option<T>
+fn Seq<T: Ord>.to_set(self) -> Set<T>
+fn Seq<T: Ord>.min(self) -> Option<T>
+fn Seq<T: Ord>.max(self) -> Option<T>
 
 // DOC-SPEC 4, "Every integer type T" and "Every other conversion goes through
 // Int", spelled out per type (decision SL-5), with section 13's `abs`, `min`,
@@ -205,182 +189,172 @@ fn max(self) -> Option<T>
 // have no line here either: the notation has no associated constant, so the
 // checker types them from each type's range (decision SB-2).
 
-impl Int
-fn checked_add(self, other: Int) -> Option<Int>
-fn checked_sub(self, other: Int) -> Option<Int>
-fn checked_mul(self, other: Int) -> Option<Int>
-fn wrapping_add(self, other: Int) -> Int
-fn wrapping_sub(self, other: Int) -> Int
-fn wrapping_mul(self, other: Int) -> Int
-fn bit_and(self, other: Int) -> Int
-fn bit_or(self, other: Int) -> Int
-fn bit_xor(self, other: Int) -> Int
-fn bit_not(self) -> Int
-fn shift_left(self, count: Natural) -> Int
-fn shift_right(self, count: Natural) -> Int
-fn to_int(self) -> Int
+fn Int.checked_add(self, other: Int) -> Option<Int>
+fn Int.checked_sub(self, other: Int) -> Option<Int>
+fn Int.checked_mul(self, other: Int) -> Option<Int>
+fn Int.wrapping_add(self, other: Int) -> Int
+fn Int.wrapping_sub(self, other: Int) -> Int
+fn Int.wrapping_mul(self, other: Int) -> Int
+fn Int.bit_and(self, other: Int) -> Int
+fn Int.bit_or(self, other: Int) -> Int
+fn Int.bit_xor(self, other: Int) -> Int
+fn Int.bit_not(self) -> Int
+fn Int.shift_left(self, count: Natural) -> Int
+fn Int.shift_right(self, count: Natural) -> Int
+fn Int.to_int(self) -> Int
 Int.of(value: Int) -> Option<Int>
 Int.truncate(value: Int) -> Int
 
-impl Int8
-fn abs(self) -> Int8
-fn min(self, other: Int8) -> Int8
-fn max(self, other: Int8) -> Int8
-fn clamp(self; low: Int8, high: Int8) -> Int8
-fn checked_add(self, other: Int8) -> Option<Int8>
-fn checked_sub(self, other: Int8) -> Option<Int8>
-fn checked_mul(self, other: Int8) -> Option<Int8>
-fn wrapping_add(self, other: Int8) -> Int8
-fn wrapping_sub(self, other: Int8) -> Int8
-fn wrapping_mul(self, other: Int8) -> Int8
-fn bit_and(self, other: Int8) -> Int8
-fn bit_or(self, other: Int8) -> Int8
-fn bit_xor(self, other: Int8) -> Int8
-fn bit_not(self) -> Int8
-fn shift_left(self, count: Natural) -> Int8
-fn shift_right(self, count: Natural) -> Int8
-fn to_int(self) -> Int
+fn Int8.abs(self) -> Int8
+fn Int8.min(self, other: Int8) -> Int8
+fn Int8.max(self, other: Int8) -> Int8
+fn Int8.clamp(self; low: Int8, high: Int8) -> Int8
+fn Int8.checked_add(self, other: Int8) -> Option<Int8>
+fn Int8.checked_sub(self, other: Int8) -> Option<Int8>
+fn Int8.checked_mul(self, other: Int8) -> Option<Int8>
+fn Int8.wrapping_add(self, other: Int8) -> Int8
+fn Int8.wrapping_sub(self, other: Int8) -> Int8
+fn Int8.wrapping_mul(self, other: Int8) -> Int8
+fn Int8.bit_and(self, other: Int8) -> Int8
+fn Int8.bit_or(self, other: Int8) -> Int8
+fn Int8.bit_xor(self, other: Int8) -> Int8
+fn Int8.bit_not(self) -> Int8
+fn Int8.shift_left(self, count: Natural) -> Int8
+fn Int8.shift_right(self, count: Natural) -> Int8
+fn Int8.to_int(self) -> Int
 Int8.of(value: Int) -> Option<Int8>
 Int8.truncate(value: Int) -> Int8
-fn to_float(self) -> Float
+fn Int8.to_float(self) -> Float
 
-impl Int16
-fn abs(self) -> Int16
-fn min(self, other: Int16) -> Int16
-fn max(self, other: Int16) -> Int16
-fn clamp(self; low: Int16, high: Int16) -> Int16
-fn checked_add(self, other: Int16) -> Option<Int16>
-fn checked_sub(self, other: Int16) -> Option<Int16>
-fn checked_mul(self, other: Int16) -> Option<Int16>
-fn wrapping_add(self, other: Int16) -> Int16
-fn wrapping_sub(self, other: Int16) -> Int16
-fn wrapping_mul(self, other: Int16) -> Int16
-fn bit_and(self, other: Int16) -> Int16
-fn bit_or(self, other: Int16) -> Int16
-fn bit_xor(self, other: Int16) -> Int16
-fn bit_not(self) -> Int16
-fn shift_left(self, count: Natural) -> Int16
-fn shift_right(self, count: Natural) -> Int16
-fn to_int(self) -> Int
+fn Int16.abs(self) -> Int16
+fn Int16.min(self, other: Int16) -> Int16
+fn Int16.max(self, other: Int16) -> Int16
+fn Int16.clamp(self; low: Int16, high: Int16) -> Int16
+fn Int16.checked_add(self, other: Int16) -> Option<Int16>
+fn Int16.checked_sub(self, other: Int16) -> Option<Int16>
+fn Int16.checked_mul(self, other: Int16) -> Option<Int16>
+fn Int16.wrapping_add(self, other: Int16) -> Int16
+fn Int16.wrapping_sub(self, other: Int16) -> Int16
+fn Int16.wrapping_mul(self, other: Int16) -> Int16
+fn Int16.bit_and(self, other: Int16) -> Int16
+fn Int16.bit_or(self, other: Int16) -> Int16
+fn Int16.bit_xor(self, other: Int16) -> Int16
+fn Int16.bit_not(self) -> Int16
+fn Int16.shift_left(self, count: Natural) -> Int16
+fn Int16.shift_right(self, count: Natural) -> Int16
+fn Int16.to_int(self) -> Int
 Int16.of(value: Int) -> Option<Int16>
 Int16.truncate(value: Int) -> Int16
-fn to_float(self) -> Float
+fn Int16.to_float(self) -> Float
 
-impl Int32
-fn abs(self) -> Int32
-fn min(self, other: Int32) -> Int32
-fn max(self, other: Int32) -> Int32
-fn clamp(self; low: Int32, high: Int32) -> Int32
-fn checked_add(self, other: Int32) -> Option<Int32>
-fn checked_sub(self, other: Int32) -> Option<Int32>
-fn checked_mul(self, other: Int32) -> Option<Int32>
-fn wrapping_add(self, other: Int32) -> Int32
-fn wrapping_sub(self, other: Int32) -> Int32
-fn wrapping_mul(self, other: Int32) -> Int32
-fn bit_and(self, other: Int32) -> Int32
-fn bit_or(self, other: Int32) -> Int32
-fn bit_xor(self, other: Int32) -> Int32
-fn bit_not(self) -> Int32
-fn shift_left(self, count: Natural) -> Int32
-fn shift_right(self, count: Natural) -> Int32
-fn to_int(self) -> Int
+fn Int32.abs(self) -> Int32
+fn Int32.min(self, other: Int32) -> Int32
+fn Int32.max(self, other: Int32) -> Int32
+fn Int32.clamp(self; low: Int32, high: Int32) -> Int32
+fn Int32.checked_add(self, other: Int32) -> Option<Int32>
+fn Int32.checked_sub(self, other: Int32) -> Option<Int32>
+fn Int32.checked_mul(self, other: Int32) -> Option<Int32>
+fn Int32.wrapping_add(self, other: Int32) -> Int32
+fn Int32.wrapping_sub(self, other: Int32) -> Int32
+fn Int32.wrapping_mul(self, other: Int32) -> Int32
+fn Int32.bit_and(self, other: Int32) -> Int32
+fn Int32.bit_or(self, other: Int32) -> Int32
+fn Int32.bit_xor(self, other: Int32) -> Int32
+fn Int32.bit_not(self) -> Int32
+fn Int32.shift_left(self, count: Natural) -> Int32
+fn Int32.shift_right(self, count: Natural) -> Int32
+fn Int32.to_int(self) -> Int
 Int32.of(value: Int) -> Option<Int32>
 Int32.truncate(value: Int) -> Int32
-fn to_float(self) -> Float
+fn Int32.to_float(self) -> Float
 
-impl UInt8
-fn abs(self) -> UInt8
-fn min(self, other: UInt8) -> UInt8
-fn max(self, other: UInt8) -> UInt8
-fn clamp(self; low: UInt8, high: UInt8) -> UInt8
-fn checked_add(self, other: UInt8) -> Option<UInt8>
-fn checked_sub(self, other: UInt8) -> Option<UInt8>
-fn checked_mul(self, other: UInt8) -> Option<UInt8>
-fn wrapping_add(self, other: UInt8) -> UInt8
-fn wrapping_sub(self, other: UInt8) -> UInt8
-fn wrapping_mul(self, other: UInt8) -> UInt8
-fn bit_and(self, other: UInt8) -> UInt8
-fn bit_or(self, other: UInt8) -> UInt8
-fn bit_xor(self, other: UInt8) -> UInt8
-fn bit_not(self) -> UInt8
-fn shift_left(self, count: Natural) -> UInt8
-fn shift_right(self, count: Natural) -> UInt8
-fn to_int(self) -> Int
+fn UInt8.abs(self) -> UInt8
+fn UInt8.min(self, other: UInt8) -> UInt8
+fn UInt8.max(self, other: UInt8) -> UInt8
+fn UInt8.clamp(self; low: UInt8, high: UInt8) -> UInt8
+fn UInt8.checked_add(self, other: UInt8) -> Option<UInt8>
+fn UInt8.checked_sub(self, other: UInt8) -> Option<UInt8>
+fn UInt8.checked_mul(self, other: UInt8) -> Option<UInt8>
+fn UInt8.wrapping_add(self, other: UInt8) -> UInt8
+fn UInt8.wrapping_sub(self, other: UInt8) -> UInt8
+fn UInt8.wrapping_mul(self, other: UInt8) -> UInt8
+fn UInt8.bit_and(self, other: UInt8) -> UInt8
+fn UInt8.bit_or(self, other: UInt8) -> UInt8
+fn UInt8.bit_xor(self, other: UInt8) -> UInt8
+fn UInt8.bit_not(self) -> UInt8
+fn UInt8.shift_left(self, count: Natural) -> UInt8
+fn UInt8.shift_right(self, count: Natural) -> UInt8
+fn UInt8.to_int(self) -> Int
 UInt8.of(value: Int) -> Option<UInt8>
 UInt8.truncate(value: Int) -> UInt8
-fn to_float(self) -> Float
+fn UInt8.to_float(self) -> Float
 
-impl UInt16
-fn abs(self) -> UInt16
-fn min(self, other: UInt16) -> UInt16
-fn max(self, other: UInt16) -> UInt16
-fn clamp(self; low: UInt16, high: UInt16) -> UInt16
-fn checked_add(self, other: UInt16) -> Option<UInt16>
-fn checked_sub(self, other: UInt16) -> Option<UInt16>
-fn checked_mul(self, other: UInt16) -> Option<UInt16>
-fn wrapping_add(self, other: UInt16) -> UInt16
-fn wrapping_sub(self, other: UInt16) -> UInt16
-fn wrapping_mul(self, other: UInt16) -> UInt16
-fn bit_and(self, other: UInt16) -> UInt16
-fn bit_or(self, other: UInt16) -> UInt16
-fn bit_xor(self, other: UInt16) -> UInt16
-fn bit_not(self) -> UInt16
-fn shift_left(self, count: Natural) -> UInt16
-fn shift_right(self, count: Natural) -> UInt16
-fn to_int(self) -> Int
+fn UInt16.abs(self) -> UInt16
+fn UInt16.min(self, other: UInt16) -> UInt16
+fn UInt16.max(self, other: UInt16) -> UInt16
+fn UInt16.clamp(self; low: UInt16, high: UInt16) -> UInt16
+fn UInt16.checked_add(self, other: UInt16) -> Option<UInt16>
+fn UInt16.checked_sub(self, other: UInt16) -> Option<UInt16>
+fn UInt16.checked_mul(self, other: UInt16) -> Option<UInt16>
+fn UInt16.wrapping_add(self, other: UInt16) -> UInt16
+fn UInt16.wrapping_sub(self, other: UInt16) -> UInt16
+fn UInt16.wrapping_mul(self, other: UInt16) -> UInt16
+fn UInt16.bit_and(self, other: UInt16) -> UInt16
+fn UInt16.bit_or(self, other: UInt16) -> UInt16
+fn UInt16.bit_xor(self, other: UInt16) -> UInt16
+fn UInt16.bit_not(self) -> UInt16
+fn UInt16.shift_left(self, count: Natural) -> UInt16
+fn UInt16.shift_right(self, count: Natural) -> UInt16
+fn UInt16.to_int(self) -> Int
 UInt16.of(value: Int) -> Option<UInt16>
 UInt16.truncate(value: Int) -> UInt16
-fn to_float(self) -> Float
+fn UInt16.to_float(self) -> Float
 
-impl UInt32
-fn abs(self) -> UInt32
-fn min(self, other: UInt32) -> UInt32
-fn max(self, other: UInt32) -> UInt32
-fn clamp(self; low: UInt32, high: UInt32) -> UInt32
-fn checked_add(self, other: UInt32) -> Option<UInt32>
-fn checked_sub(self, other: UInt32) -> Option<UInt32>
-fn checked_mul(self, other: UInt32) -> Option<UInt32>
-fn wrapping_add(self, other: UInt32) -> UInt32
-fn wrapping_sub(self, other: UInt32) -> UInt32
-fn wrapping_mul(self, other: UInt32) -> UInt32
-fn bit_and(self, other: UInt32) -> UInt32
-fn bit_or(self, other: UInt32) -> UInt32
-fn bit_xor(self, other: UInt32) -> UInt32
-fn bit_not(self) -> UInt32
-fn shift_left(self, count: Natural) -> UInt32
-fn shift_right(self, count: Natural) -> UInt32
-fn to_int(self) -> Int
+fn UInt32.abs(self) -> UInt32
+fn UInt32.min(self, other: UInt32) -> UInt32
+fn UInt32.max(self, other: UInt32) -> UInt32
+fn UInt32.clamp(self; low: UInt32, high: UInt32) -> UInt32
+fn UInt32.checked_add(self, other: UInt32) -> Option<UInt32>
+fn UInt32.checked_sub(self, other: UInt32) -> Option<UInt32>
+fn UInt32.checked_mul(self, other: UInt32) -> Option<UInt32>
+fn UInt32.wrapping_add(self, other: UInt32) -> UInt32
+fn UInt32.wrapping_sub(self, other: UInt32) -> UInt32
+fn UInt32.wrapping_mul(self, other: UInt32) -> UInt32
+fn UInt32.bit_and(self, other: UInt32) -> UInt32
+fn UInt32.bit_or(self, other: UInt32) -> UInt32
+fn UInt32.bit_xor(self, other: UInt32) -> UInt32
+fn UInt32.bit_not(self) -> UInt32
+fn UInt32.shift_left(self, count: Natural) -> UInt32
+fn UInt32.shift_right(self, count: Natural) -> UInt32
+fn UInt32.to_int(self) -> Int
 UInt32.of(value: Int) -> Option<UInt32>
 UInt32.truncate(value: Int) -> UInt32
-fn to_float(self) -> Float
+fn UInt32.to_float(self) -> Float
 
-impl UInt64
-fn abs(self) -> UInt64
-fn min(self, other: UInt64) -> UInt64
-fn max(self, other: UInt64) -> UInt64
-fn clamp(self; low: UInt64, high: UInt64) -> UInt64
-fn checked_add(self, other: UInt64) -> Option<UInt64>
-fn checked_sub(self, other: UInt64) -> Option<UInt64>
-fn checked_mul(self, other: UInt64) -> Option<UInt64>
-fn wrapping_add(self, other: UInt64) -> UInt64
-fn wrapping_sub(self, other: UInt64) -> UInt64
-fn wrapping_mul(self, other: UInt64) -> UInt64
-fn bit_and(self, other: UInt64) -> UInt64
-fn bit_or(self, other: UInt64) -> UInt64
-fn bit_xor(self, other: UInt64) -> UInt64
-fn bit_not(self) -> UInt64
-fn shift_left(self, count: Natural) -> UInt64
-fn shift_right(self, count: Natural) -> UInt64
-fn to_int(self) -> Option<Int>
+fn UInt64.abs(self) -> UInt64
+fn UInt64.min(self, other: UInt64) -> UInt64
+fn UInt64.max(self, other: UInt64) -> UInt64
+fn UInt64.clamp(self; low: UInt64, high: UInt64) -> UInt64
+fn UInt64.checked_add(self, other: UInt64) -> Option<UInt64>
+fn UInt64.checked_sub(self, other: UInt64) -> Option<UInt64>
+fn UInt64.checked_mul(self, other: UInt64) -> Option<UInt64>
+fn UInt64.wrapping_add(self, other: UInt64) -> UInt64
+fn UInt64.wrapping_sub(self, other: UInt64) -> UInt64
+fn UInt64.wrapping_mul(self, other: UInt64) -> UInt64
+fn UInt64.bit_and(self, other: UInt64) -> UInt64
+fn UInt64.bit_or(self, other: UInt64) -> UInt64
+fn UInt64.bit_xor(self, other: UInt64) -> UInt64
+fn UInt64.bit_not(self) -> UInt64
+fn UInt64.shift_left(self, count: Natural) -> UInt64
+fn UInt64.shift_right(self, count: Natural) -> UInt64
+fn UInt64.to_int(self) -> Option<Int>
 UInt64.of(value: Int) -> Option<UInt64>
 UInt64.truncate(value: Int) -> UInt64
-fn to_float(self) -> Float
+fn UInt64.to_float(self) -> Float
 
-impl Float32
-fn to_float(self) -> Float
+fn Float32.to_float(self) -> Float
 Float32.nearest(value: Float) -> Float32
 
 // DOC-SPEC 13, "// Ordering" (ruling #262, rev 471).
 
-impl Ordering
-fn reverse(self) -> Ordering
+fn Ordering.reverse(self) -> Ordering

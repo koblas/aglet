@@ -4,10 +4,8 @@ module app
 // `agl build` as under `agl run` (#810).
 pub type Count = new Int
 
-impl Count {
-  fn twice(self) -> Count {
-    return Count(self.value * 2)
-  }
+fn Count.twice(self) -> Count {
+  return Count(self.value * 2)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

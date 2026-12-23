@@ -5,148 +5,176 @@
   ],
   "newline \n",
   "newline \n",
-  ["ImplDecl",
-    "keyword impl",
+  ["ConstDecl",
+    "keyword pub",
+    "keyword let",
+    ["Owner", "upper Money"],
+    "punct .",
+    "lower zero",
+    "punct :",
     ["PathType", "upper Money"],
-    "punct {",
-    "newline \n",
-    ["ConstDecl",
-      "keyword pub",
-      "keyword let",
-      "lower zero",
-      "punct :",
-      ["PathType", "upper Money"],
-      "punct =",
-      ["CallExpr",
-        ["NameExpr", "upper Money"],
-        ["ArgList",
-          "punct (",
-          ["Arg",
-            "lower cents",
-            "punct :",
-            ["Literal", "int 0"]
-          ],
-          "punct ,",
-          ["Arg",
-            "lower currency",
-            "punct :",
-            ["NameExpr", "upper Usd"]
-          ],
-          "punct )"
-        ]
-      ]
-    ],
-    "newline \n",
-    "newline \n",
-    ["FnDecl",
-      "keyword pub",
-      "keyword fn",
-      "lower usd",
-      ["ParamList",
+    "punct =",
+    ["CallExpr",
+      ["NameExpr", "upper Money"],
+      ["ArgList",
         "punct (",
-        ["Param",
-          "lower amount",
+        ["Arg",
+          "lower cents",
           "punct :",
-          ["PathType", "upper Int"]
+          ["Literal", "int 0"]
         ],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Money"],
-      ["Block",
-        "punct {",
-        "newline \n",
-        ["ExprStmt",
-          ["CallExpr",
-            ["NameExpr", "upper Money"],
-            ["ArgList",
-              "punct (",
-              ["Arg",
-                "lower cents",
-                "punct :",
-                ["BinExpr",
-                  ["NameExpr", "lower amount"],
-                  "punct *",
-                  ["Literal", "int 100"]
-                ]
-              ],
-              "punct ,",
-              ["Arg",
-                "lower currency",
-                "punct :",
-                ["NameExpr", "upper Usd"]
-              ],
-              "punct )"
-            ]
-          ]
-        ],
-        "newline \n",
-        "punct }"
-      ]
-    ],
-    "newline \n",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower percent",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
         "punct ,",
-        ["Param",
-          "lower pct",
+        ["Arg",
+          "lower currency",
           "punct :",
-          ["PathType", "upper Percent"]
+          ["NameExpr", "upper Usd"]
         ],
         "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Money"],
-      ["Block",
-        "punct {",
-        "newline \n",
-        ["ExprStmt",
-          ["CallExpr",
-            ["NameExpr", "upper Money"],
-            ["ArgList",
-              "punct (",
-              ["Arg",
-                "lower cents",
-                "punct :",
-                ["BinExpr",
-                  ["BinExpr",
-                    ["FieldExpr",
-                      ["NameExpr", "keyword self"],
-                      "punct .",
-                      "lower cents"
-                    ],
-                    "punct *",
-                    ["NameExpr", "lower pct"]
-                  ],
-                  "punct /",
-                  ["Literal", "int 100"]
-                ]
-              ],
-              "punct ,",
-              ["Arg",
-                "lower currency",
-                "punct :",
-                ["FieldExpr",
-                  ["NameExpr", "keyword self"],
-                  "punct .",
-                  "lower currency"
-                ]
-              ],
-              "punct )"
-            ]
-          ]
-        ],
-        "newline \n",
-        "punct }"
       ]
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword pub",
+    "keyword fn",
+    ["Owner", "upper Money"],
+    "punct .",
+    "lower usd",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower amount",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
     ],
-    "newline \n",
-    "punct }"
+    "punct ->",
+    ["PathType", "upper Money"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "upper Money"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower cents",
+              "punct :",
+              ["BinExpr",
+                ["NameExpr", "lower amount"],
+                "punct *",
+                ["Literal", "int 100"]
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower currency",
+              "punct :",
+              ["NameExpr", "upper Usd"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["Owner", "upper Money"],
+    "punct .",
+    "lower percent",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct ,",
+      ["Param",
+        "lower pct",
+        "punct :",
+        ["PathType", "upper Percent"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Money"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["CallExpr",
+          ["NameExpr", "upper Money"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower cents",
+              "punct :",
+              ["BinExpr",
+                ["BinExpr",
+                  ["FieldExpr",
+                    ["NameExpr", "keyword self"],
+                    "punct .",
+                    "lower cents"
+                  ],
+                  "punct *",
+                  ["NameExpr", "lower pct"]
+                ],
+                "punct /",
+                ["Literal", "int 100"]
+              ]
+            ],
+            "punct ,",
+            ["Arg",
+              "lower currency",
+              "punct :",
+              ["FieldExpr",
+                ["NameExpr", "keyword self"],
+                "punct .",
+                "lower currency"
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["Owner", "upper Version"],
+    "punct .",
+    "lower cmp",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct ,",
+      ["Param",
+        "lower other",
+        "punct :",
+        ["PathType", "upper Version"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Ordering"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
   ],
   "newline \n",
   "newline \n",
@@ -154,37 +182,68 @@
     "keyword impl",
     ["PathType", "upper Ord"],
     "keyword for",
-    ["PathType", "upper Version"],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower cmp",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct ,",
-        ["Param",
-          "lower other",
+    ["PathType", "upper Version"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["Owner",
+      "upper Pair",
+      ["TypeParams",
+        "punct <",
+        ["TypeParam",
+          "upper T",
           "punct :",
-          ["PathType", "upper Version"]
+          ["Bound", "upper Show"],
+          "punct +",
+          ["Bound", "upper Ord"]
         ],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Ordering"],
-      ["Block",
-        "punct {",
-        "newline \n",
-        ["ExprStmt",
-          ["TodoExpr", "keyword todo"]
-        ],
-        "newline \n",
-        "punct }"
+        "punct >"
       ]
     ],
-    "newline \n",
-    "punct }"
+    "punct .",
+    "lower show",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper String"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["StringLit",
+          "fstring_start f\"",
+          "string_part (",
+          ["Interp",
+            "interp_open {",
+            ["FieldExpr",
+              ["NameExpr", "keyword self"],
+              "punct .",
+              "lower left"
+            ],
+            "interp_close }"
+          ],
+          "string_part , ",
+          ["Interp",
+            "interp_open {",
+            ["FieldExpr",
+              ["NameExpr", "keyword self"],
+              "punct .",
+              "lower right"
+            ],
+            "interp_close }"
+          ],
+          "string_part )",
+          "string_end \""
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
   ],
   "newline \n",
   "newline \n",
@@ -210,55 +269,38 @@
         ["PathType", "upper T"],
         "punct >"
       ]
-    ],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower show",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper String"],
-      ["Block",
-        "punct {",
-        "newline \n",
-        ["ExprStmt",
-          ["StringLit",
-            "fstring_start f\"",
-            "string_part (",
-            ["Interp",
-              "interp_open {",
-              ["FieldExpr",
-                ["NameExpr", "keyword self"],
-                "punct .",
-                "lower left"
-              ],
-              "interp_close }"
-            ],
-            "string_part , ",
-            ["Interp",
-              "interp_open {",
-              ["FieldExpr",
-                ["NameExpr", "keyword self"],
-                "punct .",
-                "lower right"
-              ],
-              "interp_close }"
-            ],
-            "string_part )",
-            "string_end \""
-          ]
-        ],
-        "newline \n",
-        "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    ["Owner",
+      "upper Box",
+      ["TypeParams",
+        "punct <",
+        ["TypeParam", "upper T"],
+        "punct >"
       ]
     ],
-    "newline \n",
-    "punct }"
+    "punct .",
+    "lower encode",
+    ["ParamList",
+      "punct (",
+      ["Param", "keyword self"],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Bytes"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["ExprStmt",
+        ["TodoExpr", "keyword todo"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
   ],
   "newline \n",
   "newline \n",
@@ -287,31 +329,7 @@
         ["PathType", "upper T"],
         "punct >"
       ]
-    ],
-    "punct {",
-    "newline \n",
-    ["FnDecl",
-      "keyword fn",
-      "lower encode",
-      ["ParamList",
-        "punct (",
-        ["Param", "keyword self"],
-        "punct )"
-      ],
-      "punct ->",
-      ["PathType", "upper Bytes"],
-      ["Block",
-        "punct {",
-        "newline \n",
-        ["ExprStmt",
-          ["TodoExpr", "keyword todo"]
-        ],
-        "newline \n",
-        "punct }"
-      ]
-    ],
-    "newline \n",
-    "punct }"
+    ]
   ],
   "newline \n"
 ]

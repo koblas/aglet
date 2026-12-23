@@ -28,6 +28,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod member;
+pub(crate) use member::std_contract;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
 pub(super) use capture::{holds_second_class, second_class};
@@ -365,11 +366,11 @@ pub(crate) struct Walk<'e, 'a> {
     /// are called.
     dispatch_sites: Vec<(u32, ParamId, Def, String)>,
     /// Every member access that reaches `member` of every package impl
-    /// of an interface: the access node, the interface, the member, and
-    /// whether the node is a call by construction. Settled, like
+    /// of an interface: the access node, the interface and the member.
+    /// Settled, like
     /// `dispatch_sites`, once the walk knows which nodes are called
     /// (decision TL-11k).
-    method_sites: Vec<(u32, Def, String, bool)>,
+    method_sites: Vec<(u32, Def, String)>,
     /// What lowering reads (design 028).
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
@@ -547,7 +548,7 @@ pub(crate) enum Reach {
     Dependency,
     /// A std function whose DOC-SPEC 13 signature has a contract.
     StdContract,
-    /// An impl method implicit dispatch may run: an operator, an
+    /// A method implicit dispatch may run: an operator, an
     /// interpolation, or a call's bound on a package type (design 069).
     Dispatch(crate::items::Item),
     /// Every package impl of an interface: dispatch on a type parameter
@@ -682,6 +683,8 @@ struct BoundUse {
     vars: Rc<Vec<(ParamId, Ty)>>,
     /// The call's receiver type, for a method called through one.
     recv: Option<Ty>,
+    /// The type that method is declared on, its parameters free.
+    on: Option<Ty>,
     /// The type a call with no receiver returns (`stream.Reader.over`).
     built: Option<Ty>,
     /// The type the call returns, with a receiver or without one.
@@ -1485,10 +1488,7 @@ impl Walk<'_, '_> {
         if let Some(k) = kind {
             self.close_scope(node, k);
             if let Some(parent) = self.parent_kind()
-                && matches!(
-                    parent,
-                    SyntaxKind::Block | SyntaxKind::File | SyntaxKind::ImplDecl
-                )
+                && matches!(parent, SyntaxKind::Block | SyntaxKind::File)
             {
                 // A block's final expression is its value, not a statement:
                 // its literals stay open for the enclosing join (RC-8j).
@@ -1514,8 +1514,15 @@ impl Walk<'_, '_> {
     }
 
     fn open_scope(&mut self, n: u32, kind: SyntaxKind) {
-        if kind == SyntaxKind::ImplDecl {
-            let sc = self.env.impl_scope(self.unit, n);
+        let item = if kind == SyntaxKind::ImplDecl {
+            Some(self.env.impl_scope(self.unit, n))
+        } else {
+            self.env.item_scope(self.unit, n)
+        };
+        if let Some(mut sc) = item {
+            if has_type_params(kind) {
+                sc.tparams.push((n, Env::tparam_names(&self.ast, n)));
+            }
             let old = std::mem::replace(&mut self.scope, sc);
             self.saved_scopes.push((n, old));
         } else if kind == SyntaxKind::InterfaceDecl {
@@ -1538,10 +1545,8 @@ impl Walk<'_, '_> {
     }
 
     fn close_scope(&mut self, n: u32, kind: SyntaxKind) {
-        if matches!(kind, SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl) {
-            if let Some((o, old)) = self.saved_scopes.pop()
-                && o == n
-            {
+        if self.saved_scopes.last().is_some_and(|(o, _)| *o == n) {
+            if let Some((_, old)) = self.saved_scopes.pop() {
                 self.scope = old;
             }
         } else if has_type_params(kind) && self.scope.tparams.last().is_some_and(|(o, _)| *o == n) {
@@ -1659,7 +1664,7 @@ impl Walk<'_, '_> {
             return None;
         }
         Some(match pk {
-            SyntaxKind::File | SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl => match kind {
+            SyntaxKind::File | SyntaxKind::InterfaceDecl => match kind {
                 SyntaxKind::ImplDecl | SyntaxKind::InterfaceDecl if pk == SyntaxKind::File => {
                     Expect::None
                 }
@@ -2265,23 +2270,19 @@ impl Walk<'_, '_> {
     /// `contract-clause-not-pure` at the first name in `requires` or
     /// `ensures` clause `c` that is a capability, a task or a resource
     /// (DOC-SPEC 12; decisions CP-1, CP-3). Called as the clause closes, so
-    /// the frames end at its function. An interface impl's `requires` is
-    /// `contract-impl-requires-forbidden`'s alone (CP-5).
+    /// the frames end at its function. The `requires` of a method that an
+    /// `impl` line relies on is `contract-impl-requires-forbidden`'s alone
+    /// (CP-5).
     fn clause_purity(&mut self, c: u32) {
         let requires = self.ast.has_keyword(c, Keyword::Requires);
         if !requires && !self.ast.has_keyword(c, Keyword::Ensures) {
             return;
         }
         if requires {
-            let mut up = self.frames.iter().rev();
-            let iface_impl = up
+            let relied = (self.frames.iter().rev())
                 .find(|f| f.kind == Some(SyntaxKind::FnDecl))
-                .and_then(|_| up.next())
-                .is_some_and(|o| {
-                    o.kind == Some(SyntaxKind::ImplDecl)
-                        && self.ast.has_keyword(o.node, Keyword::For)
-                });
-            if iface_impl {
+                .is_some_and(|f| !self.env.relied.lines(self.unit, f.node).is_empty());
+            if relied {
                 return;
             }
         }
@@ -3387,11 +3388,11 @@ impl Walk<'_, '_> {
             };
             self.push_reach(self.ast.span(n), site);
         }
-        for (n, iface, member, call) in std::mem::take(&mut self.method_sites) {
+        for (n, iface, member) in std::mem::take(&mut self.method_sites) {
             let site = Reach::Method {
                 iface,
                 member,
-                taken: !call && !self.called.contains(&n),
+                taken: !self.called.contains(&n),
             };
             self.push_reach(self.ast.span(n), site);
         }
@@ -3849,15 +3850,7 @@ impl Walk<'_, '_> {
     /// through a call through a function value. Whether `n` is called is
     /// known only at the end of the walk ([`Self::taken_functions`]).
     fn reaches_method(&mut self, n: u32, iface: &Def, member: &str) {
-        let site = (n, iface.clone(), member.to_string(), false);
-        self.method_sites.push(site);
-    }
-
-    /// Records that the body holding call `call` (`I.m(…)`) calls `member`
-    /// of every package impl of `iface`: the call node, never named as a
-    /// value.
-    fn calls_method(&mut self, call: u32, iface: &Def, member: &str) {
-        let site = (call, iface.clone(), member.to_string(), true);
+        let site = (n, iface.clone(), member.to_string());
         self.method_sites.push(site);
     }
 
@@ -3894,7 +3887,7 @@ impl Walk<'_, '_> {
         callee: &str,
         vars: &[(ParamId, Ty)],
         wrapped: &dyn Fn(&ParamId) -> bool,
-        (recv, built, result): (Option<&Ty>, Option<&Ty>, &Ty),
+        (recv, built, result): (Option<(&Ty, &Ty)>, Option<&Ty>, &Ty),
     ) {
         if !vars.is_empty() {
             self.facts.targs.insert(n, vars.to_vec());
@@ -3910,7 +3903,8 @@ impl Walk<'_, '_> {
             callee: callee.to_string(),
             node: n,
             vars: Rc::clone(&all),
-            recv: recv.cloned(),
+            recv: recv.map(|(t, _)| t.clone()),
+            on: recv.map(|(_, on)| on.clone()),
             built: built.cloned(),
             result: result.clone(),
         }));
@@ -3949,7 +3943,11 @@ impl Walk<'_, '_> {
             &name,
             &vars,
             &|p| capture::only_in_resources(env, sig, p),
-            (receiver, built, &result),
+            (
+                receiver.map(|r| (r, sig.receiver.as_ref().map_or(r, |(_, on)| on))),
+                built,
+                &result,
+            ),
         );
         let params: Vec<Param> = sig
             .params
@@ -3961,12 +3959,7 @@ impl Walk<'_, '_> {
             .collect();
         if let (Some(recv), Some((_, rt))) = (receiver, &sig.receiver) {
             let rt = subst(rt, &map, 0);
-            // A refinement's base decides a method of the base it reaches
-            // (decision T-9d).
-            if !self.try_unify(recv, &rt) {
-                let base = self.env.root(&self.tab.resolve(recv));
-                self.try_unify(&base, &rt);
-            }
+            self.unify_level(recv, &rt);
         }
         let own: Vec<Ty> = vars
             .iter()
@@ -4664,8 +4657,14 @@ impl Walk<'_, '_> {
                 Some(edits) => Some((Applicability::Safe, edits)),
                 None => self.param_label_edits(callee_node, &callee, &args),
             };
+            // With its arguments labelled, an interface path that has no
+            // receiver would be refused for the path: that is still to come,
+            // so labels alone do not mend the call.
+            let hides_path = (self.path_calls.get(&call_node)).is_some_and(|pc| pc.no_receiver());
             if let Some((applicability, edits)) = fix {
-                d = d.with_fix("label the arguments", applicability, edits);
+                if !hides_path {
+                    d = d.with_fix("label the arguments", applicability, edits);
+                }
                 // Recovery: each argument expects its field's type, as the
                 // labelled call will check it.
                 if !conversion {
@@ -5198,7 +5197,12 @@ impl Walk<'_, '_> {
     }
 
     fn call_type(&mut self, f: &Frame) -> Ty {
-        if let Some(pc) = self.path_calls.remove(&f.node) {
+        if let Some(mut pc) = self.path_calls.remove(&f.node) {
+            pc.want = match &f.expect {
+                Some(Expect::Ty(t)) => Some(t.clone()),
+                Some(Expect::Discard) => Some(Ty::Unit),
+                Some(Expect::None) | None => None,
+            };
             return self.resolve_path(f.node, pc);
         }
         match &f.callee {
@@ -6038,6 +6042,7 @@ impl Walk<'_, '_> {
             node,
             vars,
             recv,
+            on,
             built,
             result,
         } in uses
@@ -6083,8 +6088,21 @@ impl Walk<'_, '_> {
                 continue;
             }
             let who = match owner_kind {
-                Some(SyntaxKind::ImplDecl) => {
-                    format!("the `impl` behind `{callee}` needs of its `{}`", p.name)
+                Some(SyntaxKind::Owner) => {
+                    let member = callee.rsplit('.').next().unwrap_or(&callee);
+                    let ty = match &on {
+                        Some(t) => self.name_of(t),
+                        None => {
+                            let own: Vec<&str> = vars
+                                .iter()
+                                .filter(|(q, _)| (q.unit, q.owner) == (p.unit, p.owner))
+                                .map(|(q, _)| &*q.name)
+                                .collect();
+                            let head = callee.rsplit_once('.').map_or("", |(h, _)| h);
+                            format!("{head}<{}>", own.join(", "))
+                        }
+                    };
+                    format!("`{ty}.{member}` needs of `{}`", p.name)
                 }
                 _ => format!("`{callee}`'s parameter `{}` needs", p.name),
             };
@@ -6108,7 +6126,7 @@ impl Walk<'_, '_> {
                         excused.extend(self.excused_met(&var, built.as_ref()).map(|m| (node, m)));
                         continue;
                     }
-                    if owner_kind == Some(SyntaxKind::ImplDecl) {
+                    if owner_kind == Some(SyntaxKind::Owner) {
                         let key = |r: &Ty| (self.tab.resolve(r), b.as_ty());
                         if recv.as_ref().is_some_and(|r| failed.contains(&key(r))) {
                             break;
@@ -6131,11 +6149,11 @@ impl Walk<'_, '_> {
         self.excused_calls.extend(excused);
     }
 
-    /// The kind of node that declares type parameter `p`; a std `impl`
-    /// header line's parameter is an impl's (design 027).
+    /// The kind of node that declares type parameter `p`, a std listing's
+    /// included.
     fn owner_kind(&self, p: &ParamId) -> Option<SyntaxKind> {
-        if self.env.std.is_header_param(p) {
-            Some(SyntaxKind::ImplDecl)
+        if self.env.std.is_owner_param(p) {
+            Some(SyntaxKind::Owner)
         } else {
             self.env.ast(p.unit).and_then(|a| a.kind(p.owner))
         }
@@ -6180,7 +6198,7 @@ impl Walk<'_, '_> {
         (free.is_empty() && !self.env.lost_param(&t)).then_some(t)
     }
 
-    /// E0422 at each call into an `impl` whose parameter, given to an
+    /// E0422 at each call of a method whose owner's parameter, given to an
     /// interface, takes a resource (decision GN-27b), once per call.
     /// Returns the (call, parameter) pairs reported, and of those the ones
     /// given a resource: a bound naming one that then fails gives no
@@ -6191,7 +6209,7 @@ impl Walk<'_, '_> {
         let mut given: HashSet<(Span, ParamId)> = HashSet::new();
         let mut calls: HashSet<Span> = HashSet::new();
         for u in uses {
-            if calls.contains(&u.span) || self.owner_kind(&u.param) != Some(SyntaxKind::ImplDecl) {
+            if calls.contains(&u.span) || self.owner_kind(&u.param) != Some(SyntaxKind::Owner) {
                 continue;
             }
             let Some(t) = self.settled_use(&u.var) else {
@@ -7394,6 +7412,20 @@ impl Walk<'_, '_> {
     /// are (no top-level relaxation).
     fn try_unify(&mut self, a: &Ty, b: &Ty) -> bool {
         self.attempt(|w| w.unify(a, b, 0))
+    }
+
+    /// Unifies receiver type `recv` with `on`, the type a method is declared
+    /// on, at the nearest level of `recv`'s refinement chain that fits: the
+    /// level that has the method decides its owner's parameters.
+    fn unify_level(&mut self, recv: &Ty, on: &Ty) -> bool {
+        if self.try_unify(recv, on) {
+            return true;
+        }
+        let recv = self.tab.resolve(recv);
+        self.env
+            .levels(&recv)
+            .skip(1)
+            .any(|l| self.try_unify(&l, on))
     }
 
     /// Runs one unification: on success its range errors are reported,

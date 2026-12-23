@@ -3,9 +3,7 @@ module app
 // `result` read in an `ensures` lambda is a capture: a resource cannot be captured.
 pub foreign resource type Handle = "handle"
 
-impl Handle {
-  fn size(self) -> Int { 0 }
-}
+fn Handle.size(self) -> Int { 0 }
 
 foreign fn open_h() -> Handle = "open_h"
 

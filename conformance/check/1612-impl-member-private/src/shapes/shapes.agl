@@ -1,0 +1,9 @@
+module app.shapes
+
+pub type Square = { side: Int }
+
+fn Square.name(self) -> String { "square" }
+
+fn Square.secret(self) -> Int {
+  self.side
+}

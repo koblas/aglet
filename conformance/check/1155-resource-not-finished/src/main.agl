@@ -3,19 +3,15 @@ module app
 // Declares `requires`, so E0500 applies (design 043).
 resource type Handle requires close = { fd: Int }
 
-impl Handle {
-  fn size(self) -> Int { 0 }
+fn Handle.size(self) -> Int { 0 }
 
-  fn close(take self) -> Int { 1 }
-}
+fn Handle.close(take self) -> Int { 1 }
 
 resource type Upload requires done = { handle: Handle, name: String }
 
-impl Upload {
-  // A `take self` method finishes each resource field.
-  fn done(take self) -> String {
-    self.name
-  }
+// A `take self` method finishes each resource field.
+fn Upload.done(take self) -> String {
+  self.name
 }
 
 fn make() -> Handle { todo }
@@ -94,17 +90,13 @@ resource type Slot requires finish | drop_it =
   | Empty
 
 // A sum's `take self` method that never matches it.
-impl Slot {
-  fn finish(take self) -> Int { 1 }
-}
+fn Slot.finish(take self) -> Int { 1 }
 
 fn err_res() -> Result<Int, Handle> { todo }
 
 // One field of a record finished, the other left.
-impl Two {
-  fn close(take self) -> Int {
-    self.a.close()
-  }
+fn Two.close(take self) -> Int {
+  self.a.close()
 }
 
 // An `else if` chain with no final `else`.
@@ -159,36 +151,28 @@ resource type Kept requires close =
   | Gone
 
 // A record none of whose fields is finished: one report.
-impl Three {
-  fn close(take self) -> Int {
-    self.n
-  }
+fn Three.close(take self) -> Int {
+  self.n
 }
 
 // `..` skips a resource field.
-impl Two {
-  fn rest(take self) -> Int {
-    let Two(a: x, ..) = self
-    return x.close()
-  }
+fn Two.rest(take self) -> Int {
+  let Two(a: x, ..) = self
+  return x.close()
 }
 
-impl Kept {
-  fn close(take self) -> Int {
-    match self {
-      Kept(n: m, ..) => m,
-      Gone => 0,
-    }
+fn Kept.close(take self) -> Int {
+  match self {
+    Kept(n: m, ..) => m,
+    Gone => 0,
   }
 }
 
 // A sum's `take self` method that drops what it matches.
-impl Slot {
-  fn drop_it(take self) -> Int {
-    match self {
-      Full(_) => 1,
-      Empty => 0,
-    }
+fn Slot.drop_it(take self) -> Int {
+  match self {
+    Full(_) => 1,
+    Empty => 0,
   }
 }
 

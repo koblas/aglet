@@ -19,12 +19,10 @@ let right: Int = left_through()
 // Through a method of the constant's own type.
 type Grid = { w: Int }
 
-impl Grid {
-  let side: Int = Grid.measure()
+let Grid.side: Int = Grid.measure()
 
-  fn measure() -> Int {
-    Grid.side + 1
-  }
+fn Grid.measure() -> Int {
+  Grid.side + 1
 }
 
 // Through a call that dispatches on an interface: every package impl of
@@ -35,11 +33,11 @@ interface Sized {
 
 type Crate = { n: Int }
 
-impl Sized for Crate {
-  fn size(self) -> Int {
-    stacked + self.n
-  }
+fn Crate.size(self) -> Int {
+  stacked + self.n
 }
+
+impl Sized for Crate
 
 let stacked: Int = measure_any(Crate(1))
 
@@ -59,17 +57,17 @@ type Heavy = { n: Int }
 
 type Light = { n: Int }
 
-impl Weighed for Heavy {
-  fn weight(self) -> Int {
-    total_weight + self.n
-  }
+fn Heavy.weight(self) -> Int {
+  total_weight + self.n
 }
 
-impl Weighed for Light {
-  fn weight(self) -> Int {
-    self.n
-  }
+impl Weighed for Heavy
+
+fn Light.weight(self) -> Int {
+  self.n
 }
+
+impl Weighed for Light
 
 let total_weight: Int = weigh(Light(1))
 
@@ -110,13 +108,13 @@ type Tag = { n: Int }
 
 type Plain = { n: Int }
 
-impl Show for Tag {
-  fn show(self) -> String { label }
-}
+fn Tag.show(self) -> String { label }
 
-impl Show for Plain {
-  fn show(self) -> String { "plain" }
-}
+impl Show for Tag
+
+fn Plain.show(self) -> String { "plain" }
+
+impl Show for Plain
 
 let label: String = Show.show(Plain(1))
 

@@ -2,54 +2,19 @@
   {
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
-    "fixes": [
-      {
-        "applicability": "safe",
-        "edits": [
-          {
-            "replace": "y: ",
-            "span": {
-              "end": {
-                "col": 12,
-                "line": 17
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 12,
-                "line": 17
-              }
-            }
-          },
-          {
-            "replace": "z: ",
-            "span": {
-              "end": {
-                "col": 15,
-                "line": 17
-              },
-              "file": "src/main.agl",
-              "start": {
-                "col": 15,
-                "line": 17
-              }
-            }
-          }
-        ],
-        "title": "label the arguments"
-      }
-    ],
-    "message": "this call does not match `Mk.mk(_; y: _, z: Int)`",
+    "fixes": [],
+    "message": "this call does not match `Mk.mk(_; y: _, z: _)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 17
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 17
+        "line": 19
       }
     }
   },
@@ -57,18 +22,18 @@
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
-    "message": "this call does not match `Mk.mk(_; y: _, z: Int)`",
+    "message": "this call does not match `Mk.mk(_; y: _, z: _)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 23,
-        "line": 21
+        "line": 23
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 21
+        "line": 23
       }
     }
   },
@@ -76,18 +41,18 @@
     "code": "call-arguments-mismatch",
     "docs": "agl explain call-arguments-mismatch",
     "fixes": [],
-    "message": "this call does not match `Mk.mk(_; y: _, z: Int)`",
+    "message": "this call does not match `Mk.mk(_; y: _, z: _)`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 23,
-        "line": 25
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 25
+        "line": 27
       }
     }
   }

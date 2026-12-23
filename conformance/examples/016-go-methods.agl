@@ -10,19 +10,17 @@ module methods
 
 type Rect = { width: Int, height: Int }
 
-impl Rect {
-  fn area(self) -> Int {
-    self.width * self.height
-  }
+fn Rect.area(self) -> Int {
+  self.width * self.height
+}
 
-  fn perim(self) -> Int {
-    2 * self.width + 2 * self.height
-  }
+fn Rect.perim(self) -> Int {
+  2 * self.width + 2 * self.height
+}
 
-  fn scale(mut self, factor: Int) {
-    self.width = self.width * factor
-    self.height = self.height * factor
-  }
+fn Rect.scale(mut self, factor: Int) {
+  self.width = self.width * factor
+  self.height = self.height * factor
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

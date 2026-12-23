@@ -7,43 +7,39 @@ import std.rand
 // take a capability as a parameter, which stores nothing (DOC-SPEC 8).
 type Box<T> = { x: T }
 
-impl<T> Box<T> {
-  fn of(x: T) -> Box<T> {
-    Box(x)
-  }
-
-  fn deep(x: T) -> Box<Box<T>> {
-    Box(Box(x))
-  }
-
-  fn maybe(x: T) -> Option<T> {
-    Some(x)
-  }
-
-  fn swap<U>(self, u: U) -> Box<U> {
-    Box(u)
-  }
-
-  fn made(io: Io, f: fn(Io) -> T) -> Box<T> {
-    Box(f(io))
-  }
-
-  fn tell(self, io: Io, text: String) -> Result<(), Cancelled> {
-    io.console.print(text)
-  }
-
-  fn console(self, io: Io) -> Console {
-    io.console
-  }
-
-  fn id(self, r: rand.Secure) -> String {
-    r.uuid()
-  }
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
 }
 
-impl<T: Show> Box<T> {
-  fn describe(self) -> String { f"{self.x}" }
+fn Box<T>.deep(x: T) -> Box<Box<T>> {
+  Box(Box(x))
 }
+
+fn Box<T>.maybe(x: T) -> Option<T> {
+  Some(x)
+}
+
+fn Box<T>.swap<U>(self, u: U) -> Box<U> {
+  Box(u)
+}
+
+fn Box<T>.made(io: Io, f: fn(Io) -> T) -> Box<T> {
+  Box(f(io))
+}
+
+fn Box<T>.tell(self, io: Io, text: String) -> Result<(), Cancelled> {
+  io.console.print(text)
+}
+
+fn Box<T>.console(self, io: Io) -> Console {
+  io.console
+}
+
+fn Box<T>.id(self, r: rand.Secure) -> String {
+  r.uuid()
+}
+
+fn Box<T: Show>.describe(self) -> String { f"{self.x}" }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let b = Box.of(1)

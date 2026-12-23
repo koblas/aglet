@@ -1,62 +1,57 @@
 module app
 
-// An `impl`'s parameter that the `impl` gives to an interface, in its
-// header or a bound, takes no resource at a use: an interface's type
-// argument cannot hold one (E0422, decision GN-27b).
+// A parameter that a method gives to an interface, in a bound of its own or
+// of its owner, takes no resource at a use: an interface's type argument
+// cannot hold one (E0422, decision GN-27b).
 interface Conv<A> {
   fn conv(self) -> Int
 }
 
 resource type Src requires close = { left: Int }
 
-impl Src {
-  fn close(take self) -> Int {
-    self.left
-  }
+fn Src.close(take self) -> Int {
+  self.left
 }
 
 type Coin = { n: Int }
 
-impl Conv<Int> for Coin {
-  fn conv(self) -> Int {
-    self.n
-  }
+fn Coin.conv(self) -> Int {
+  self.n
 }
+
+impl Conv<Int> for Coin
 
 resource type Wrap<A> requires done = { a: A }
 
-impl<A> Wrap<A> {
-  fn done(take self) -> A {
-    self.a
-  }
-
-  fn m<K: Conv<A>>(self, k: K) -> Int { 0 }
-
-  // A resource type's own parameter may stand for a resource: E0422 at
-  // the definition. `Coin` is not `Conv<A>` whatever `A` is, so the
-  // second call keeps its E0240: two causes.
-  fn x(self) -> Int {
-    self.conv()
-  }
-
-  fn y(self) -> Int {
-    self.m(Coin(1))
-  }
+fn Wrap<A>.done(take self) -> A {
+  self.a
 }
 
-// Through the header, a method and an associated function.
-impl<A> Conv<A> for Wrap<A> {
-  fn conv(self) -> Int { 0 }
+fn Wrap<A>.m<K: Conv<A>>(self, k: K) -> Int { 0 }
+
+// A call of the type's own method gives nothing to `Conv`, though an `impl`
+// line relies on that method.
+fn Wrap<A>.x(self) -> Int {
+  self.conv()
 }
+
+// A resource type's own parameter may stand for a resource: E0422 at
+// the definition. `Coin` is not `Conv<A>` whatever `A` is, so the call has
+// its E0240 too: two causes.
+fn Wrap<A>.y(self) -> Int {
+  self.m(Coin(1))
+}
+
+// An `impl` line may name the parameter: neither the line nor a call of the
+// type's own method or associated function has a report.
+fn Wrap<A>.conv(self) -> Int { 0 }
+
+impl<A> Conv<A> for Wrap<A>
 
 resource type Shell<A> requires done = { a: A }
 
-impl<A> Shell<A> {
-  fn done(take self) -> A {
-    self.a
-  }
-
-  fn turn(self) -> Int { 1 }
+fn Shell<A>.done(take self) -> A {
+  self.a
 }
 
 interface Make<A> {
@@ -65,21 +60,19 @@ interface Make<A> {
   fn turn(self) -> Int
 }
 
-impl<A> Make<A> for Shell<A> {
-  fn make(a: take A) -> Shell<A> {
-    Shell(a)
-  }
-
-  fn turn(self) -> Int { 0 }
+fn Shell<A>.make(a: take A) -> Shell<A> {
+  Shell(a)
 }
+
+fn Shell<A>.turn(self) -> Int { 0 }
+
+impl<A> Make<A> for Shell<A>
 
 resource type Pair<A, B> requires split = { a: A, b: B }
 
-// Through a bound of the `impl`'s own parameters.
-impl<A, B: Conv<A>> Pair<A, B> {
-  fn split(take self) -> (A, B) {
-    (self.a, self.b)
-  }
+// Through a bound of the owner's parameters.
+fn Pair<A, B: Conv<A>>.split(take self) -> (A, B) {
+  (self.a, self.b)
 }
 
 fn header(s: take Src) -> Int {
@@ -101,20 +94,19 @@ fn own(s: take Src) -> Int {
 }
 
 fn assoc(s: take Src) -> Int {
-  let w: Shell<Src> = Make.make(take s)
+  let w: Shell<Src> = Shell.make(take s)
   return w.done().close()
 }
 
-// An interface path past an inherent method of the same name.
-fn path(s: take Src) -> Int {
+fn own_method(s: take Src) -> Int {
   let w = Shell(s)
-  let n = Make.turn(w)
+  let n = w.turn()
   return n + w.done().close()
 }
 
 // A function whose parameter may take a resource (its signature holds it
 // only inside a resource type) gives it to `Conv` in its body: E0422 at
-// the definition, whatever the callers pass.
+// the definition, whatever the callers pass, beside its E0240 as above.
 fn h<S>(w: Wrap<S>) -> Int {
-  w.conv()
+  w.m(Coin(1))
 }

@@ -25,9 +25,9 @@ interface Mk {
   fn dup(self) -> Self
 }
 
-impl Mk for Word {
-  fn dup(self) -> Word { self }
-}
+fn Word.dup(self) -> Word { self }
+
+impl Mk for Word
 
 fn h<T: Mk>(x: T) -> T {
   x.dup()

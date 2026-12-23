@@ -41,7 +41,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`http.Method` does not implement `Ord`, which the `impl` behind `sort` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`http.Method` does not implement `Ord`, which `List<T>.sort` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -60,7 +60,7 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`env.Os` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "message": "`env.Os` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {

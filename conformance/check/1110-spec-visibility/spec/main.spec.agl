@@ -22,6 +22,4 @@ fn test_uses_an_unqualified_name(t: Test) {
 
 // A spec module cannot declare an `impl` of another module's interface for
 // another module's type: the ordinary E0231, which wins over E0801.
-impl app.Named for app.Pair {
-  fn name(self) -> String { "pair" }
-}
+impl app.Named for app.Pair

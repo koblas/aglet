@@ -27,11 +27,11 @@ fn make_line() -> quotes.Line {
 
 type Basket = { count: Int }
 
-impl quotes.Totaled for Basket {
-  fn total(self) -> Int {
-    self.count
-  }
+fn Basket.total(self) -> Int {
+  self.count
 }
+
+impl quotes.Totaled for Basket
 
 fn twice() -> Int {
   quotes.checksum("a") + clock.quote()

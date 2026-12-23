@@ -4,9 +4,7 @@ module app
 // unused tail that holds a `requires` resource (decision RS-28).
 resource type Sink requires finish = { name: String }
 
-impl Sink {
-  fn finish(take self) -> Int { 1 }
-}
+fn Sink.finish(take self) -> Int { 1 }
 
 fn pass(n: Int) -> Int { n }
 

@@ -5,10 +5,8 @@ module app
 // call does not run.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.parts.len()
 }
 
 fn bump(a: Int) -> Int {

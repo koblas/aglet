@@ -6,10 +6,8 @@ import std.string
 // field (DOC-SPEC 10 rule 3), and another owner of the list keeps its value.
 type Stack = { items: List<Int>, name: String }
 
-impl Stack {
-  fn add(mut self, x: Int) {
-    self.items.push(x)
-  }
+fn Stack.add(mut self, x: Int) {
+  self.items.push(x)
 }
 
 fn grow(xs: mut List<Int>) {

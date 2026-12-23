@@ -20,7 +20,7 @@ grow from what models actually write.
 | [`foreign-compound-assignment`](../toolchain/diagnostics/foreign.md#foreign-compound-assignment) | `x += 1`, `x++` | `x = x + 1` | Built |
 | [`foreign-c-for-loop`](../toolchain/diagnostics/foreign.md#foreign-c-for-loop) | `for (i = 0; ...)`, `range(n)` | `for i in 0..<n` | Built |
 | [`foreign-let-mut`](../toolchain/diagnostics/foreign.md#foreign-let-mut) | `let mut x` | `var x` | Built |
-| [`foreign-class-inheritance`](../toolchain/diagnostics/foreign.md#foreign-class-inheritance) | `class`, `this`, `extends` | `type`, `impl` and `self`. There is no inheritance | Built |
+| [`foreign-class-inheritance`](../toolchain/diagnostics/foreign.md#foreign-class-inheritance) | `class`, `this`, `extends` | `type`, `fn Type.name(self)` and `impl`. There is no inheritance | Built |
 | [`foreign-ternary-operator`](../toolchain/diagnostics/foreign.md#foreign-ternary-operator) | `c ? a : b` | `if c { a } else { b }` | Built |
 | [`foreign-async-await`](../toolchain/diagnostics/foreign.md#foreign-async-await) | `async`, `await` | A plain call that passes `Io` | Built |
 | [`foreign-unwrap-call`](../toolchain/diagnostics/foreign.md#foreign-unwrap-call) | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Built |

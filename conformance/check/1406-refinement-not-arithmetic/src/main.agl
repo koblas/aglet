@@ -49,14 +49,12 @@ fn expected_nested(p: Pct) -> List<Pct> {
 // A conditional implementation whose bound a refinement fails.
 type Pair<T> = { a: T, b: T }
 
-impl<T: Add> Add for Pair<T> {
-  fn add(self, other: Pair<T>) -> Pair<T> { self }
-}
+fn Pair<T: Add>.add(self, other: Pair<T>) -> Pair<T> { self }
 
-impl<T: Add> Pair<T> {
-  fn total(self) -> T {
-    self.a + self.b
-  }
+impl<T: Add> Add for Pair<T>
+
+fn Pair<T: Add>.total(self) -> T {
+  self.a + self.b
 }
 
 fn pairs(x: Pair<Pct>; y: Pair<Pct>) -> Int {
@@ -70,13 +68,14 @@ fn zero() -> Neg {
   sub(-1, b: -1)
 }
 
-// A refinement's own `sub`, by method or interface path, is its base's:
-// an `Int` that nothing proves lies in `Neg`.
+// A refinement's own `sub` is its base's: an `Int` that nothing proves lies
+// in `Neg`.
 fn by_method(n: Neg) -> Neg {
   n.sub(n)
 }
 
-fn by_path(n: Neg) -> Neg {
+// The interface path is no spelling of the call.
+fn by_path(n: Neg) -> Int {
   Sub.sub(n, n)
 }
 
@@ -84,6 +83,4 @@ fn by_path(n: Neg) -> Neg {
 // implementation: the root implements it (DOC-SPEC 6).
 type Small = Pct in 0..=10
 
-impl Add for Small {
-  fn add(self, other: Small) -> Small { self }
-}
+impl Add for Small

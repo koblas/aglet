@@ -159,30 +159,32 @@ fn generic() -> Bool {
   picked(true, n: 1)
 }
 
-// A refinement's own `abs` and `min` are not the integer's: the judge
-// does not read them, so `p.abs() > 500` is unknown.
-impl Pct {
-  fn abs(self) -> Int { 1000 }
+fn Pct.above(self) -> Int
+  requires self > 50
+{ 1 }
 
-  fn min(self, other: Int) -> Int { 1000 }
+// A newtype's own `abs` and `min` are not the integer's: the judge does
+// not read them, so `s.abs() > 500` is unknown.
+type Score = new Int
 
-  fn above(self) -> Int
-    requires self > 50
-  { 1 }
+fn Score.abs(self) -> Int { 1000 }
+
+fn Score.min(self, other: Int) -> Int { 1000 }
+
+fn own_abs(s: Score) -> Int
+  requires s.abs() > 500
+{
+  s.value
 }
 
-fn own_abs(p: Pct) -> Int
-  requires p.abs() > 500
-{ p }
-
-fn own_min(p: Pct) -> Int
-  requires p.min(0) > 500
-{ p }
-
-fn five() -> Pct { 5 }
+fn own_min(s: Score) -> Int
+  requires s.min(0) > 500
+{
+  s.value
+}
 
 fn own_members() -> Int {
-  own_abs(five()) + own_min(five())
+  own_abs(Score(5)) + own_min(Score(5))
 }
 
 // A `self` clause that some `Pct` makes true: unknown.

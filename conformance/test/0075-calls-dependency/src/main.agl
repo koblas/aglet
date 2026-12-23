@@ -13,8 +13,8 @@ pub type Size = { n: Small }
 
 // The root's impl of the dependency's interface owes its law test, which
 // runs; the dependency's own impl owes one too, which does not.
-impl billing.Rank for Size {
-  fn rank(self, other: Size) -> Ordering {
-    self.n.cmp(other.n)
-  }
+pub fn Size.rank(self, other: Size) -> Ordering {
+  self.n.cmp(other.n)
 }
+
+impl billing.Rank for Size

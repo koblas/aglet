@@ -208,8 +208,8 @@ mod tests {
     fn member_call(len: usize) -> (String, String) {
         let line = format!("  /// t.check({})", "a".repeat(len - 9));
         let src = format!(
-            "module m\n\ntype P = {{ a: Int }}\n\nimpl P {{\n  /// ```\n{line}\n  /// ```\n  \
-             pub fn f(self) -> Int {{ 1 }}\n}}\n"
+            "module m\n\ninterface P {{\n  /// ```\n{line}\n  /// ```\n  \
+             fn f(self) -> Int\n}}\n"
         );
         (line, src)
     }

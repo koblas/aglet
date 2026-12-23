@@ -9,11 +9,9 @@ pub type Shape =
 
 pub type Meters = new Int
 
-impl Point {
-  pub fn moved(self, by: Int; twice: Bool) -> Point {
-    let n = if twice { by * 2 } else { by }
-    return Point(x: self.x + n, y: self.y)
-  }
+pub fn Point.moved(self, by: Int; twice: Bool) -> Point {
+  let n = if twice { by * 2 } else { by }
+  return Point(x: self.x + n, y: self.y)
 }
 
 fn area(w: Int; h: Int) -> Int {

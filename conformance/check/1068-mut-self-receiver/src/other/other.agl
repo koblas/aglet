@@ -2,10 +2,8 @@ module app.other
 
 pub type Tally = { n: Int }
 
-impl Tally {
-  pub fn bump(mut self) {
-    self.n = self.n + 1
-  }
+pub fn Tally.bump(mut self) {
+  self.n = self.n + 1
 }
 
 pub let base: Tally = Tally(0)

@@ -40,12 +40,10 @@ pub fn both(io: Io, t: take Task<Int>, start: time.Instant) -> Task<Int>
 // A resource `self`, and a resource `result`.
 pub resource type Feed = { id: Int }
 
-impl Feed {
-  fn id_of(self) -> Int
-    requires self.id > 0
-  {
-    self.id
-  }
+fn Feed.id_of(self) -> Int
+  requires self.id > 0
+{
+  self.id
 }
 
 pub fn make(n: Int) -> Feed
@@ -68,21 +66,21 @@ interface Read {
 
 pub type Gauge = { level: Int }
 
-impl Read for Gauge {
-  fn read(self, io: Io) -> Bool
-    requires io.clock.now() > io.clock.now()
-  {
-    self.level > 0
-  }
+fn Gauge.read(self, io: Io) -> Bool
+  requires io.clock.now() > io.clock.now()
+{
+  self.level > 0
 }
 
-impl Read for Feed {
-  fn read(self, io: Io) -> Bool
-    ensures io.clock.now() == io.clock.now()
-  {
-    self.id > 0
-  }
+impl Read for Gauge
+
+fn Feed.read(self, io: Io) -> Bool
+  ensures io.clock.now() == io.clock.now()
+{
+  self.id > 0
 }
+
+impl Read for Feed
 
 // `old(result)` is E0200's alone (OL-1).
 pub fn remade(n: Int) -> Feed
@@ -94,11 +92,9 @@ pub fn remade(n: Int) -> Feed
 // A resource result whose type requires a finishing method: one report.
 pub resource type Conn requires close = { id: Int }
 
-impl Conn {
-  pub fn close(take self) -> Int {
-    let Conn(id) = self
-    return id
-  }
+pub fn Conn.close(take self) -> Int {
+  let Conn(id) = self
+  return id
 }
 
 pub fn dial(n: Int) -> Conn

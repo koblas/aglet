@@ -4,8 +4,8 @@ import app
 
 type Fibber = { n: app.Small }
 
-impl app.Counted for Fibber {
-  fn count(self) -> Int {
-    -2
-  }
+fn Fibber.count(self) -> Int {
+  -2
 }
+
+impl app.Counted for Fibber

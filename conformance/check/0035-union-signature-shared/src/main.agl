@@ -12,29 +12,29 @@ type Tag = { text: String }
 
 type Bill = { cents: Int }
 
-impl Into<Int> for Coin {
-  fn into(self) -> Int {
-    self.cents
-  }
-
-  fn label(self) -> String { "coin" }
+fn Coin.into(self) -> Int {
+  self.cents
 }
 
-impl Into<String> for Tag {
-  fn into(self) -> String {
-    self.text
-  }
+fn Coin.label(self) -> String { "coin" }
 
-  fn label(self) -> String { "tag" }
+impl Into<Int> for Coin
+
+fn Tag.into(self) -> String {
+  self.text
 }
 
-impl Into<Int> for Bill {
-  fn into(self) -> Int {
-    self.cents
-  }
+fn Tag.label(self) -> String { "tag" }
 
-  fn label(self) -> String { "bill" }
+impl Into<String> for Tag
+
+fn Bill.into(self) -> Int {
+  self.cents
 }
+
+fn Bill.label(self) -> String { "bill" }
+
+impl Into<Int> for Bill
 
 // `label` does not depend on the arguments, so it is the same for every
 // member (decision GN-28).

@@ -1,0 +1,49 @@
+module app
+
+// `Word`'s one `name` serves two interfaces, and its refinements two and
+// three levels down: in a call, through a bound of either interface, and
+// in a constant's evaluation.
+interface Named {
+  fn name(self) -> String
+}
+
+interface Titled {
+  fn name(self) -> String
+}
+
+type Word = String matching "[a-z]+"
+
+fn Word.name(self) -> String { f"n {self}" }
+
+impl Named for Word
+
+impl Titled for Word
+
+type LongWord = Word len 3..=8
+
+type L3 = LongWord len 4..=8
+
+fn named<T: Named>(x: T) -> String {
+  x.name()
+}
+
+fn titled<T: Titled>(x: T) -> String {
+  x.name()
+}
+
+fn p(w: L3) -> String {
+  w.name()
+}
+
+fn q(w: LongWord) -> String {
+  titled(w)
+}
+
+fn s(w: L3) -> String { f"{titled(w)}{named(w)}" }
+
+let k: Int = r()
+
+fn r() -> Int {
+  let w: L3 = "abcde"
+  return w.name().len() + named(w).len()
+}

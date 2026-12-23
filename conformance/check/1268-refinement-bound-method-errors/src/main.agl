@@ -56,9 +56,7 @@ fn positional() -> Positional { 1 }
 // A user type's `min` is typed, not folded: E0200 at `1.5` only.
 type Meter = { v: Int }
 
-impl Meter {
-  fn min(self, other: Int) -> Int { other }
-}
+fn Meter.min(self, other: Int) -> Int { other }
 
 let m: Meter = Meter(3)
 

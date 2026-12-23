@@ -87,6 +87,55 @@ struct Body<'c, 'a> {
 
 use mono::not_built;
 
+/// A use of std member `owner.name`, with what each type parameter in scope
+/// of its signature stands for.
+#[derive(Clone, Copy)]
+struct StdAt<'t> {
+    owner: &'static str,
+    name: &'t str,
+    targs: &'t [(ParamId, Ty)],
+}
+
+impl<'t> StdAt<'t> {
+    /// What the parameter named `param` stands for.
+    fn targ(self, param: &str) -> Option<&'t Ty> {
+        self.targs
+            .iter()
+            .find(|(p, _)| &*p.name == param)
+            .map(|(_, t)| t)
+    }
+}
+
+/// What a std member runs besides its own code.
+struct StdUses {
+    ord: Option<OrdBy>,
+    codec: Option<ir::CodecId>,
+    stream: Option<ir::StreamImpl>,
+}
+
+impl StdUses {
+    /// The call of std member `op` of `Program::std`.
+    fn expr(
+        self,
+        op: u32,
+        args: Vec<Arg>,
+        loc: Loc,
+        overflow: Overflow,
+        count: Option<Box<ir::Known>>,
+    ) -> Expr {
+        Expr::Std {
+            op,
+            args,
+            loc,
+            ord: self.ord,
+            codec: self.codec,
+            stream: self.stream,
+            overflow,
+            count,
+        }
+    }
+}
+
 /// Lowers function or method `f`, as the instance `map` gives its type
 /// parameters (empty for one that has none).
 pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)>) -> ir::Func {
@@ -97,7 +146,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
     // gets a slot of its own, which its stand-in receives.
     let foreign = cx.ast.kind(f) == Some(SyntaxKind::ForeignDecl);
     let unit = cx.file as usize;
-    let scope = (cx.ids.owners.get(&(unit, f))).and_then(|&o| cx.env.owner_scope(unit, o));
+    let scope = cx.env.item_scope(unit, f);
     let sig = cx.env.sig(unit, f, scope.as_ref());
     let mut params = Vec::new();
     let mut names = Vec::new();
@@ -354,63 +403,50 @@ impl<'c, 'a> Body<'c, 'a> {
         mono::instance(self.cx, it.unit, it.node, pairs)
     }
 
-    /// The order std member `owner.name` at callee `callee` sorts and
-    /// searches by (design 034, decision DI-2): its key's `Ord` for `Map`
+    /// The order std member `s` sorts and searches by (design 034, decision DI-2): its key's `Ord` for `Map`
     /// and `sort_by`, its item's for the rest that order; `Ok(None)` for
     /// a member that uses none.
-    fn std_ord(&self, callee: u32, owner: &str, name: &str) -> Result<Option<OrdBy>, String> {
-        let Some(param) = StdSigs::orders_by(owner, name) else {
+    fn std_ord(&self, s: StdAt<'_>) -> Result<Option<OrdBy>, String> {
+        let name = s.name;
+        let Some(param) = StdSigs::orders_by(s.owner, name) else {
             return Ok(None);
         };
-        let t = self
-            .facts()
-            .and_then(|f| f.targs.get(&callee))
-            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
-            .map(|(_, t)| self.ty(t));
-        let Some(t) = t else {
+        let Some(t) = s.targ(param) else {
             return Err(format!("internal error: no type for the order of `{name}`"));
         };
         // The checker reports an undecided item type (E0210, decision
         // T-9d), so checked input never reaches here.
-        if mono::undecided(&t) {
+        if mono::undecided(t) {
             return Err(format!(
                 "internal error: the order of `{name}` at a type the checker did not settle"
             ));
         }
-        match mono::resolve(self.cx, &Def::Prelude("Ord"), "cmp", &t) {
+        match mono::resolve(self.cx, &Def::Prelude("Ord"), "cmp", t) {
             Target::Func(f) => Ok(Some(OrdBy::Func(f))),
             Target::Builtin(_) => Ok(Some(OrdBy::Builtin)),
-            Target::Union(_) => Err("internal error: an order of an error union".into()),
+            Target::Std { .. } | Target::Union(_) => {
+                Err("internal error: an order that is no function".into())
+            }
             Target::Fail(why) => Err(why),
         }
     }
 
-    /// The JSON codec of std member `owner.name` at callee `callee`: its
-    /// type argument `T`'s, for `json.encode`, `json.decode` and
+    /// The JSON codec of std member `s`: its type argument `T`'s, for `json.encode`, `json.decode` and
     /// `http.json` (design 038); `Ok(None)` for every other member.
-    fn std_codec(
-        &self,
-        callee: u32,
-        owner: &str,
-        name: &str,
-    ) -> Result<Option<ir::CodecId>, String> {
+    fn std_codec(&self, s: StdAt<'_>) -> Result<Option<ir::CodecId>, String> {
+        let (owner, name) = (s.owner, s.name);
         if !super::is_json_codec(owner, name) {
             return Ok(None);
         }
-        let t = self
-            .facts()
-            .and_then(|f| f.targs.get(&callee))
-            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == "T"))
-            .map(|(_, t)| self.ty(t));
-        match t {
+        match s.targ("T") {
             // Past the size limit, `codec` gives the limit's error.
-            Some(t) if mono::concrete(&t) || mono::too_big(&t) => {
+            Some(t) if mono::concrete(t) || mono::too_big(t) => {
                 // Before the codec, so a part it does not build is still
                 // on the wire (design 167).
                 if let Some(roots) = self.cx.mono.borrow_mut().json_roots.as_mut() {
                     roots.push(t.clone());
                 }
-                let id = codec::codec(self.cx, &t);
+                let id = codec::codec(self.cx, t);
                 match codec::unbuilt(self.cx, id) {
                     Some(why) => Err(why),
                     None => Ok(Some(id)),
@@ -418,7 +454,7 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             // The checker reports an undecided `T` (E0210, decision T-9d),
             // so checked input never reaches here.
-            Some(t) if mono::undecided(&t) => Err(format!(
+            Some(t) if mono::undecided(t) => Err(format!(
                 "internal error: `{owner}.{name}` of a type the checker did not settle"
             )),
             _ => Err(format!("internal error: no type for the codec of `{name}`")),
@@ -462,6 +498,30 @@ impl<'c, 'a> Body<'c, 'a> {
                 proved: Box::default(),
             },
             Target::Fail(what) => mono::fail(what, loc),
+            Target::Std { owner, name, targs } => {
+                let s = StdAt {
+                    owner,
+                    name: &name,
+                    targs: &targs,
+                };
+                let what = match self.std_uses(s) {
+                    Ok(uses) => uses,
+                    Err(why) => return Expr::Unsupported { what: why, loc },
+                };
+                let overflow = if crate::types::std_may_overflow(owner, &name) {
+                    Overflow::Checked
+                } else {
+                    Overflow::None
+                };
+                let op = self.std_ref(ir::StdRef {
+                    owner: owner.to_string(),
+                    targs: self.std_targs(s),
+                    made: None,
+                    leading_io: false,
+                    name: name.clone(),
+                });
+                what.expr(op, args, loc, overflow, None)
+            }
             Target::Builtin(b) => {
                 let mut it = args.into_iter().map(value);
                 let (Some(lhs), rhs) = (it.next(), it.next()) else {
@@ -1028,7 +1088,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// the checker took its replacement in the leading-`Io` form, and for
     /// a member that makes a `collections` value the type arguments of
     /// what it makes.
-    fn std_op_at(&self, callee: u32, owner: &str, name: &str) -> u32 {
+    fn std_op_at(&self, callee: u32, s: StdAt<'_>) -> u32 {
+        let (owner, name) = (s.owner, s.name);
         let testing = owner == "testing";
         self.std_ref(ir::StdRef {
             owner: owner.to_string(),
@@ -1037,12 +1098,42 @@ impl<'c, 'a> Body<'c, 'a> {
             leading_io: testing
                 && name == "stand_in"
                 && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
-            targs: match (owner, name) {
-                ("Slots", "empty")
-                | ("Deque" | "Heap" | "SortedMap" | "SortedSet", "empty" | "from")
-                | ("Lru", "sized") => self.targs_at(callee),
-                _ => 0,
-            },
+            targs: self.std_targs(s),
+        })
+    }
+
+    /// The interned type arguments of what std member `s` makes, for one
+    /// that makes a `collections` value; 0 for any other.
+    fn std_targs(&self, s: StdAt<'_>) -> ir::TypeArgs {
+        match (s.owner, s.name) {
+            ("Slots", "empty")
+            | ("Deque" | "Heap" | "SortedMap" | "SortedSet", "empty" | "from")
+            | ("Lru", "sized") => {
+                let args: Vec<Ty> = s.targs.iter().map(|(_, t)| t.clone()).collect();
+                mono::type_args(self.cx, &args)
+            }
+            _ => 0,
+        }
+    }
+
+    /// The type arguments of the generic item named at `n`, in this
+    /// instance, by parameter.
+    fn targs(&self, n: u32) -> Vec<(ParamId, Ty)> {
+        self.facts()
+            .and_then(|f| f.targs.get(&n))
+            .map(|ps| ps.iter().map(|(p, t)| (p.clone(), self.ty(t))).collect())
+            .unwrap_or_default()
+    }
+
+    /// What a use of std member `s` needs of its type arguments, or why
+    /// that is not built.
+    fn std_uses(&self, s: StdAt<'_>) -> Result<StdUses, String> {
+        Ok(StdUses {
+            ord: self.std_ord(s)?,
+            codec: self.std_codec(s)?,
+            // A stream maker's package stream, from the value's type
+            // argument (#201).
+            stream: self.std_stream(s)?,
         })
     }
 
@@ -1223,18 +1314,14 @@ impl<'c, 'a> Body<'c, 'a> {
             if s.method {
                 return self.unsupported(n, "internal error: a std method used as a value".into());
             }
-            let ord = match self.std_ord(n, s.owner, &s.name) {
-                Ok(o) => o,
-                Err(why) => return self.unsupported(n, why),
+            let targs = self.targs(n);
+            let at = StdAt {
+                owner: s.owner,
+                name: &s.name,
+                targs: &targs,
             };
-            let codec = match self.std_codec(n, s.owner, &s.name) {
-                Ok(c) => c,
-                Err(why) => return self.unsupported(n, why),
-            };
-            // A stream maker's package stream, from the value's type
-            // argument (#201).
-            let stream = match self.std_stream(n, s.owner, &s.name) {
-                Ok(st) => st,
+            let StdUses { ord, codec, stream } = match self.std_uses(at) {
+                Ok(uses) => uses,
                 Err(why) => return self.unsupported(n, why),
             };
             // A value form is called later, with operands the prover does
@@ -1245,11 +1332,11 @@ impl<'c, 'a> Body<'c, 'a> {
                 Overflow::None
             };
             return Expr::StdFunc {
-                op: self.std_op_at(n, s.owner, &s.name),
+                op: self.std_op_at(n, at),
                 ord,
                 codec,
                 stream,
-                ty: self.std_value_ty(n, s.owner, &s.name),
+                ty: self.std_value_ty(n, at),
                 loc: self.loc(n),
                 overflow,
             };
@@ -1531,17 +1618,10 @@ impl<'c, 'a> Body<'c, 'a> {
             if !s.built {
                 return self.unsupported(n, io_not_built(s.owner, &s.name));
             }
-            return self.std_call(n, callee, s.owner, &s.name.clone(), s.method, &args);
+            return self.std_call(n, callee, (s.owner, &s.name), s.method, &args);
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&callee)).copied() {
             return self.refine_of(n, r, &args);
-        }
-        // `self(…)` in an impl for a function type (DOC-SPEC 6).
-        let self_call = self.ast().kind(callee) == Some(SyntaxKind::NameExpr)
-            && self.ast().has_keyword(callee, Keyword::SelfValue);
-        if self_call {
-            let f = self.expr(callee);
-            return self.value_call(f, &args, loc);
         }
         if let Some(id) = self.cx.res.and_then(|r| r.locals.get(&callee)).copied() {
             let f = Expr::Local(self.local(id));
@@ -1629,21 +1709,18 @@ impl<'c, 'a> Body<'c, 'a> {
         &mut self,
         n: u32,
         callee: u32,
-        owner: &str,
-        name: &str,
+        (owner, name): (&'static str, &str),
         method: bool,
         args: &[u32],
     ) -> Expr {
-        let ord = match self.std_ord(callee, owner, name) {
-            Ok(o) => o,
-            Err(why) => return self.unsupported(n, why),
+        let targs = self.targs(callee);
+        let at = StdAt {
+            owner,
+            name,
+            targs: &targs,
         };
-        let codec = match self.std_codec(callee, owner, name) {
-            Ok(c) => c,
-            Err(why) => return self.unsupported(n, why),
-        };
-        let stream = match self.std_stream(callee, owner, name) {
-            Ok(s) => s,
+        let uses = match self.std_uses(at) {
+            Ok(uses) => uses,
             Err(why) => return self.unsupported(n, why),
         };
         let mut out = Vec::new();
@@ -1673,16 +1750,13 @@ impl<'c, 'a> Body<'c, 'a> {
             }
             _ => None,
         };
-        Expr::Std {
-            op: self.std_op_at(callee, owner, name),
-            args: out,
-            loc: self.loc(n),
-            ord,
-            codec,
-            stream,
+        uses.expr(
+            self.std_op_at(callee, at),
+            out,
+            self.loc(n),
             overflow,
             count,
-        }
+        )
     }
 
     /// The function type the type pass gave node `n`, a std function or a
@@ -1718,21 +1792,17 @@ impl<'c, 'a> Body<'c, 'a> {
     /// node `callee`: a stream maker's, from its source or sink type
     /// argument (ST-15); any other member's the type pass's
     /// ([`Self::value_fn_ty`]).
-    fn std_value_ty(&self, callee: u32, owner: &str, name: &str) -> ir::ValTy {
+    fn std_value_ty(&self, callee: u32, s: StdAt<'_>) -> ir::ValTy {
+        let (owner, name) = (s.owner, s.name);
         let param = match (owner, name) {
             ("Reader", "over" | "sized") => "S",
             ("Writer", "over") => "K",
             _ => return self.value_fn_ty(callee, &format!("`{owner}.{name}`"), false),
         };
-        let t = self
-            .facts()
-            .and_then(|f| f.targs.get(&callee))
-            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
-            .map(|(_, t)| self.ty(t));
-        let Some(t) = t else {
+        let Some(t) = s.targ(param) else {
             return ir::ValTy::Other(format!("`{owner}.{name}` as a value"));
         };
-        let mut ps = vec![(Mode::Take, valty::val_ty(self.cx.ids, self.cx.env, &t, &[]))];
+        let mut ps = vec![(Mode::Take, valty::val_ty(self.cx.ids, self.cx.env, t, &[]))];
         if name == "sized" {
             ps.push((Mode::Read, ir::ValTy::Int(IntTy::Int)));
         }
@@ -1745,7 +1815,7 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The package stream that `Reader.over`, `Reader.sized` or
-    /// `Writer.over` at callee `callee` is made over: the impl's `fill`,
+    /// `Writer.over` is made over: the type's `fill`,
     /// or `drain` and `finish`, for its type argument (design 044). For a
     /// `Reader` member that can refill, and `Group.lines` or
     /// `Group.chunks` of a reader, the `fill` of the reader's innermost
@@ -1753,12 +1823,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// compiled code calls directly (design 759). `Ok(None)` for a std
     /// source or sink (`Boxed` included), which the native knows by its
     /// value, and for every other member.
-    fn std_stream(
-        &self,
-        callee: u32,
-        owner: &str,
-        name: &str,
-    ) -> Result<Option<ir::StreamImpl>, String> {
+    fn std_stream(&self, s: StdAt<'_>) -> Result<Option<ir::StreamImpl>, String> {
+        let (owner, name) = (s.owner, s.name);
         let (param, iface, inner) = match (owner, name) {
             ("Reader", "over" | "sized") => ("S", "Source", false),
             ("Writer", "over") => ("K", "Sink", false),
@@ -1770,12 +1836,7 @@ impl<'c, 'a> Body<'c, 'a> {
             | ("Group", "lines" | "chunks") => ("S", "Source", true),
             _ => return Ok(None),
         };
-        let t = self
-            .facts()
-            .and_then(|f| f.targs.get(&callee))
-            .and_then(|ps| ps.iter().find(|(p, _)| &*p.name == param))
-            .map(|(_, t)| self.ty(t));
-        let Some(mut t) = t else {
+        let Some(mut t) = s.targ(param).cloned() else {
             return Err(format!(
                 "internal error: no type for the stream of `{name}`"
             ));
@@ -1795,7 +1856,7 @@ impl<'c, 'a> Body<'c, 'a> {
         let func = |member: &str| match mono::resolve(self.cx, &def, member, &t) {
             Target::Func(f) => Ok(f),
             Target::Fail(why) => Err(why),
-            Target::Builtin(_) | Target::Union(_) => Err(format!(
+            Target::Builtin(_) | Target::Std { .. } | Target::Union(_) => Err(format!(
                 "internal error: `{member}` of a stream that is no package type"
             )),
         };
@@ -2699,7 +2760,7 @@ impl<'c, 'a> Body<'c, 'a> {
 
 /// A typed std member the interpreter does not run yet: the I/O std of
 /// build step 5 (design 036).
-fn io_not_built(owner: &str, name: &str) -> String {
+pub(super) fn io_not_built(owner: &str, name: &str) -> String {
     not_built(&format!("`{owner}.{name}`"), "step 5")
 }
 

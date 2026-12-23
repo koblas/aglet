@@ -2,6 +2,9 @@ module app
 
 import app.lib
 
+// An associated function of another module's type is called by its type path,
+// not by its interface: at the type itself, at a refinement of it, at an
+// opaque type, and with the type inside an argument's type.
 interface Tag {
   fn tag(x: Self) -> Int
 }
@@ -10,19 +13,11 @@ interface Many {
   fn many(xs: List<Self>) -> Int
 }
 
-impl Tag for lib.Word {
-  fn tag(x: Self) -> Int { 1 }
-}
+impl Tag for lib.Word
 
-impl Tag for lib.Code {
-  fn tag(x: Self) -> Int { 2 }
-}
+impl Tag for lib.Code
 
-impl Many for lib.Word {
-  fn many(xs: List<Self>) -> Int {
-    xs.len()
-  }
-}
+impl Many for lib.Word
 
 fn own_level(w: lib.Word) -> Int {
   Tag.tag(w)
@@ -36,7 +31,7 @@ fn opaque_level() -> Int {
   Tag.tag(lib.code())
 }
 
-fn built(w: lib.LongWord) -> Int {
+fn built(w: lib.Word) -> Int {
   Many.many([w])
 }
 

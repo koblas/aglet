@@ -2,12 +2,12 @@ module app
 
 pub type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    assert self.n >= 0, "ranks are never negative"
-    return self.n.cmp(other.n)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  assert self.n >= 0, "ranks are never negative"
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Rank
 
 pub fn checked(n: Int) -> Int {
   assert n > 0, "positive"
@@ -81,12 +81,10 @@ pub fn apply(f: fn(Int) -> Int; x: Int) -> Int {
 
 type Num = { n: Int }
 
-impl Num {
-  // Only a contract: a call through a function value shows it.
-  fn halt(n: Int) -> Int
-    requires n > 1
-  { n }
-}
+// Only a contract: a call through a function value shows it.
+fn Num.halt(n: Int) -> Int
+  requires n > 1
+{ n }
 
 pub fn make_assoc() -> Ops {
   Ops(Num.halt)

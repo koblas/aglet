@@ -2,10 +2,8 @@ module app
 
 resource type Src requires close = { left: Int }
 
-impl Src {
-  fn close(take self) -> Int {
-    self.left
-  }
+fn Src.close(take self) -> Int {
+  self.left
 }
 
 resource type Plain = { n: Int }
@@ -29,19 +27,15 @@ interface Again<T: Conv<Plain>> {
   fn again(self) -> Int
 }
 
-impl Coin {
-  fn m<T: Conv<Plain>>(self, x: T) -> Int { 0 }
+fn Coin.m<T: Conv<Plain>>(self, x: T) -> Int { 0 }
+
+fn Holder<T: Conv<Plain>>.h(self) -> Int { 0 }
+
+fn Coin.conv(self) -> Plain {
+  Plain(1)
 }
 
-impl<T: Conv<Plain>> Holder<T> {
-  fn h(self) -> Int { 0 }
-}
-
-impl Conv<Plain> for Coin {
-  fn conv(self) -> Plain {
-    Plain(1)
-  }
-}
+impl Conv<Plain> for Coin
 
 // A collection of resources is its own E0422, once.
 fn listed<T: Conv<List<Plain>>>(x: T) -> Int { 0 }

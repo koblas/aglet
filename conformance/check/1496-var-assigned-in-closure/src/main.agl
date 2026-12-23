@@ -34,14 +34,16 @@ interface Bump {
   fn bump(mut self)
 }
 
-impl Bump for Int {
-  fn bump(mut self) {
-    self = self - 10
-  }
+type Level = Int in -100..=100
+
+fn Level.bump(mut self) {
+  self = -10
 }
 
+impl Bump for Level
+
 // So is a `mut self` call on one.
-fn by_receiver(k: Int) -> Natural {
+fn by_receiver(k: Level) -> Natural {
   var s = k
   let shrink = fn() { s.bump() }
   if s >= 0 {

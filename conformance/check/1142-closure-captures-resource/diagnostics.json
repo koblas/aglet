@@ -10,12 +10,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 16
+            "line": 14
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 16
+            "line": 14
           }
         }
       }
@@ -24,12 +24,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 16
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 16
+        "line": 14
       }
     }
   },
@@ -44,12 +44,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 16
+            "line": 14
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 16
+            "line": 14
           }
         }
       }
@@ -58,12 +58,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 16
+        "line": 14
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 16
+        "line": 14
       }
     }
   },
@@ -77,13 +77,13 @@
         "message": "the closure",
         "span": {
           "end": {
-            "col": 13,
-            "line": 23
+            "col": 11,
+            "line": 20
           },
           "file": "src/main.agl",
           "start": {
-            "col": 11,
-            "line": 23
+            "col": 9,
+            "line": 20
           }
         }
       }
@@ -91,13 +91,13 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 23,
-        "line": 23
+        "col": 21,
+        "line": 20
       },
       "file": "src/main.agl",
       "start": {
-        "col": 19,
-        "line": 23
+        "col": 17,
+        "line": 20
       }
     }
   }

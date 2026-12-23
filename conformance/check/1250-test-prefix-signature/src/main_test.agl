@@ -33,18 +33,16 @@ fn test_calls_a_misnamed_helper(t: Test) {
 // A method is never a test (TN-2).
 type Probe = { hits: Int }
 
-impl Probe {
-  fn test_hits(self) -> Int {
-    self.hits
-  }
+fn Probe.test_hits(self) -> Int {
+  self.hits
 }
 
 interface Counted {
   fn test_count(self) -> Int
 }
 
-impl Counted for Probe {
-  fn test_count(self) -> Int {
-    self.hits
-  }
+fn Probe.test_count(self) -> Int {
+  self.hits
 }
+
+impl Counted for Probe

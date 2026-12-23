@@ -20,21 +20,19 @@ pub fn double(n: Int) -> Int {
   n * 2
 }
 
-fn wwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
+fn wwwwwwwwwwwwwwwwwwwwwwwwwwww() -> Int { 0 }
 
 pub type Pair = { a: Int, b: Int }
 
-impl Pair {
-  /// The sum. The first line below is exactly 100 columns, so it stays flat.
-  ///
-  /// ```
-  /// let total = Pair(a: 1, b: 2).total() + Pair(a: 3, b: 4).total() + wwwwwwwwwwwwwwwwwwwwwwwwww()
-  /// // A comment in a body is code: it stays.
-  /// t.check(total > 0)
-  /// ```
-  pub fn total(self) -> Int {
-    self.a + self.b
-  }
+/// The sum. The first line below is exactly 100 columns, so it stays flat.
+///
+/// ```
+/// let total = Pair(a: 1, b: 2).total() + Pair(a: 3, b: 4).total() + wwwwwwwwwwwwwwwwwwwwwwwwwwww()
+/// // A comment in a body is code: it stays.
+/// t.check(total > 0)
+/// ```
+pub fn Pair.total(self) -> Int {
+  self.a + self.b
 }
 
 /// A block string keeps its layout, shifted under `/// `.

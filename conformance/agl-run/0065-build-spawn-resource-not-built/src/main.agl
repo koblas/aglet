@@ -4,10 +4,8 @@ module app
 // there. The case kept its name when it left `build-skip` (decision C-6).
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

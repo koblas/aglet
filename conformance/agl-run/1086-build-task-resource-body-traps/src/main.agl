@@ -8,10 +8,8 @@ import std.time
 // abandons the resource; then the trap goes on in the opener.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 fn grow(n: Int) -> Int {

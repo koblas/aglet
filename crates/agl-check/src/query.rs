@@ -115,7 +115,7 @@ pub struct Entry {
     pub origin: Origin,
     /// A refinement's base type.
     pub base: Option<EntryId>,
-    /// For a function of an `impl I for T`, written or built in: `I`.
+    /// For a function of a built-in implementation: its interface.
     /// `members` lists `impl I` for it, not the function.
     pub via: Option<EntryId>,
 }
@@ -400,8 +400,9 @@ struct Builder<'a, 'e> {
     by_member: HashMap<(EntryId, String), EntryId>,
     /// The key of each type and interface entry.
     keys: HashMap<EntryId, Key>,
-    /// Each `impl I for T` of `Env::impls`, by its unit and node.
-    impl_at: HashMap<(usize, u32), usize>,
+    /// The interfaces each item of a type serves (DOC-SPEC 6), by its unit
+    /// and node.
+    serves: HashMap<(usize, u32), Vec<EntryId>>,
     /// Each module's name as a query writes it: its path, with a
     /// dependency's package name replaced by the root's handle for it.
     module_names: Vec<String>,
@@ -421,12 +422,7 @@ pub(crate) fn build(cx: &Input<'_, '_>) -> Index {
         sigs: Vec::new(),
         by_member: HashMap::new(),
         keys: HashMap::new(),
-        impl_at: env
-            .impls
-            .iter()
-            .enumerate()
-            .map(|(k, e)| ((e.unit, e.node), k))
-            .collect(),
+        serves: HashMap::new(),
         module_names: module_names(env.pkg),
     };
     b.std_items();
@@ -626,7 +622,7 @@ impl Builder<'_, '_> {
                 self.item(u, i, ast, item);
             }
         }
-        // Inherent members, once every type has its entry.
+        // Members, once every type has its entry.
         for (i, u) in env.units.iter().enumerate() {
             let Some(ast) = own_ast(u) else {
                 continue;
@@ -635,8 +631,20 @@ impl Builder<'_, '_> {
                 continue;
             };
             for item in ast.nodes(root) {
-                if ast.kind(item) == Some(SyntaxKind::ImplDecl) {
-                    self.impl_members(u, i, ast, item);
+                if ast.kind(item) == Some(SyntaxKind::FnDecl) && ast.owner(item).is_some() {
+                    self.member_fn(u, i, ast, item);
+                }
+            }
+        }
+        for e in &env.impls {
+            let iface = e.iface.as_ref().and_then(|d| self.types.get(&def_key(d)));
+            let Some(&iface) = iface.filter(|_| !e.inert_op && e.over_base.is_none()) else {
+                continue;
+            };
+            for it in env.items_of(e) {
+                let of = self.serves.entry((it.unit, it.node)).or_default();
+                if !of.contains(&iface) {
+                    of.push(iface);
                 }
             }
         }
@@ -701,6 +709,9 @@ impl Builder<'_, '_> {
     fn item(&mut self, u: &Unit, i: usize, ast: Ast<'_>, item: u32) {
         let public = ast.has_keyword(item, Keyword::Pub);
         let hidden = u.package != 0 && !public;
+        if ast.owner(item).is_some() {
+            return;
+        }
         match ast.kind(item) {
             Some(SyntaxKind::FnDecl) => {
                 if let Some(name) = ast.lower(item) {
@@ -790,82 +801,35 @@ impl Builder<'_, '_> {
         self.decls.insert(id, (m, i, item));
     }
 
-    /// The functions of an `impl` block, each a member of its type and a
-    /// function uses inside it report. A function of `impl I for T` is
-    /// `T`'s with `via` set to `I`; one of an impl that takes no part in
-    /// lookup (an inert operator, or one over a base that has it) is none.
-    fn impl_members(&mut self, u: &Unit, i: usize, ast: Ast<'_>, item: u32) {
-        let target = ast
-            .nodes(item)
-            .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
-            .last();
-        let ty_name = target
-            .and_then(|t| ast.upper(t))
-            .map(|t| ast.text(t).to_string())
-            .unwrap_or_default();
-        let env = self.cx.env;
-        let (owner, via) = if ast.has_keyword(item, Keyword::For) {
-            let e = self.impl_at.get(&(i, item)).and_then(|&k| env.impls.get(k));
-            let e = e.filter(|e| !e.inert_op && e.over_base.is_none());
-            let owner = e
-                .and_then(|e| key_of(&e.target))
-                .and_then(|k| self.types.get(&k));
-            let via = e.and_then(|e| self.types.get(&def_key(e.iface.as_ref()?)));
-            match (owner, via) {
-                (Some(&o), Some(&v)) => (Some(o), Some(v)),
-                _ => (None, None),
-            }
-        } else {
-            let owner = env
-                .pkg
-                .module_of
-                .get(i)
-                .and_then(|&m| self.types.get(&Key::Pkg(m, ty_name.clone())))
-                .copied();
-            (owner, None)
+    /// A function that names its type: a member of that type, and a
+    /// function uses inside it report.
+    fn member_fn(&mut self, u: &Unit, i: usize, ast: Ast<'_>, f: u32) {
+        let (Some(name), Some(ty_name)) = (ast.lower(f), ast.owner_name(f)) else {
+            return;
         };
-        for f in ast.nodes(item) {
-            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
-                continue;
-            }
-            let Some(name) = ast.lower(f) else {
-                continue;
-            };
-            let n = ast.text(name);
-            if let Some(fs) = self.fns.get_mut(i) {
-                fs.push((ast.span(f), format!("{ty_name}.{n}")));
-            }
-            let Some(owner) = owner else {
-                continue;
-            };
-            // An interface's functions are as visible as the type and the
-            // interface, which have entries only when visible.
-            if u.package != 0 && via.is_none() && !ast.has_keyword(f, Keyword::Pub) {
-                continue;
-            }
-            let method = ast
-                .node_of(f, SyntaxKind::ParamList)
-                .and_then(|l| ast.nodes(l).next())
-                .is_some_and(|p| ast.has_keyword(p, Keyword::SelfValue));
-            let mut text = sig_text(ast, f);
-            if let Some(rest) = text.strip_prefix("pub ") {
-                text = rest.to_string();
-            }
-            let kind = if method {
-                Kind::Method
-            } else {
-                if let Some(rest) = text.strip_prefix(&format!("fn {n}")) {
-                    text = format!("{ty_name}.{n}{rest}");
-                }
-                Kind::AssocFn
-            };
-            if let Some(id) = self.pkg_entry(u, i, ast, f, kind, Some(owner), name, text) {
-                if let Some(e) = self.idx.items.get_mut(id) {
-                    e.via = via;
-                }
-                self.sigs
-                    .push((id, env.sig(i, f, Some(&env.impl_scope(i, item)))));
-            }
+        let n = ast.text(name);
+        if let Some(fs) = self.fns.get_mut(i) {
+            fs.push((ast.span(f), format!("{ty_name}.{n}")));
+        }
+        if u.package != 0 && !ast.has_keyword(f, Keyword::Pub) {
+            return;
+        }
+        let env = self.cx.env;
+        let module = env.pkg.module_of.get(i);
+        let owner = module.and_then(|&m| self.types.get(&Key::Pkg(m, ty_name.to_string())));
+        let Some(&owner) = owner else {
+            return;
+        };
+        let kind = if crate::relied::takes_self(&ast, f) {
+            Kind::Method
+        } else {
+            Kind::AssocFn
+        };
+        let text = member_text(ast, f, header_end(ast, f));
+        let text = text.strip_prefix("pub ").unwrap_or(&text).to_string();
+        if let Some(id) = self.pkg_entry(u, i, ast, f, kind, Some(owner), name, text) {
+            self.sigs
+                .push((id, env.sig(i, f, env.item_scope(i, f).as_ref())));
         }
     }
 
@@ -916,30 +880,17 @@ impl Builder<'_, '_> {
         self.by_member.get(&(owner, name.to_string())).copied()
     }
 
-    /// The entries a package item names: its own, and for a function of
-    /// an `impl I for T`, `I`'s too (QD-6).
+    /// The entries a package item names: its own, and the function of each
+    /// interface it serves (QD-6).
     fn item_targets(&self, it: &Item) -> Vec<EntryId> {
-        let mut out: Vec<EntryId> = self
-            .nodes
-            .get(&(it.unit, it.node))
-            .copied()
-            .into_iter()
-            .collect();
-        let env = self.cx.env;
-        let iface = self
-            .impl_at
-            .get(&(it.unit, it.owner))
-            .and_then(|&k| env.impls.get(k))
-            .and_then(|e| self.types.get(&def_key(e.iface.as_ref()?)));
-        let name = env
-            .units
-            .get(it.unit)
+        let key = (it.unit, it.node);
+        let mut out: Vec<EntryId> = self.nodes.get(&key).copied().into_iter().collect();
+        let name = (self.cx.env.units.get(it.unit))
             .and_then(Unit::ast)
             .and_then(|ast| Some(ast.text(ast.lower(it.node)?).to_string()));
-        if let (Some(&iface), Some(name)) = (iface, name)
-            && let Some(m) = self.member(iface, &name)
-        {
-            out.push(m);
+        if let Some(name) = name {
+            let ifaces = self.serves.get(&key).into_iter().flatten();
+            out.extend(ifaces.filter_map(|&i| self.member(i, &name)));
         }
         out
     }
@@ -1264,18 +1215,49 @@ fn docs(ast: Ast<'_>, n: u32) -> Vec<String> {
 
 /// A function's header on one line, without its body.
 fn sig_text(ast: Ast<'_>, n: u32) -> String {
-    let span = ast.span(n);
-    let end = ast
-        .node_of(n, SyntaxKind::Block)
-        .map_or(span.end, |b| ast.span(b).start);
-    let text = ast.one_line(Span {
-        start: span.start,
-        end,
-    });
-    // A header written over several lines.
+    let start = ast.span(n).start;
+    let end = header_end(ast, n);
+    tight(&ast.one_line(Span { start, end }))
+}
+
+/// Where function `n`'s header ends: at its body, when it has one.
+fn header_end(ast: Ast<'_>, n: u32) -> u32 {
+    ast.node_of(n, SyntaxKind::Block)
+        .map_or(ast.span(n).end, |b| ast.span(b).start)
+}
+
+/// A header written over several lines, on one.
+fn tight(text: &str) -> String {
     text.replace("( ", "(")
         .replace(", )", ")")
         .replace(" )", ")")
+}
+
+/// Member `n` up to `end` on one line, listed under its type (DOC-SPEC 13):
+/// a method as `fn name(self)`, an associated function as `Type.name()`. An
+/// item with no owner is as written.
+pub(crate) fn member_text(ast: Ast<'_>, n: u32, end: u32) -> String {
+    let start = ast.span(n).start;
+    let (Some(owner), Some(name)) = (ast.owner(n), ast.lower(n)) else {
+        return tight(&ast.one_line(Span { start, end }));
+    };
+    let before = ast.one_line(Span {
+        start,
+        end: ast.span(owner).start,
+    });
+    let after = tight(&ast.one_line(Span {
+        start: ast.token_span(name).start,
+        end,
+    }));
+    if crate::relied::takes_self(&ast, n) {
+        return format!("{} {after}", before.trim_end());
+    }
+    let ty = ast.owner_name(n).unwrap_or_default();
+    let before = before.trim_end();
+    match before.strip_suffix("fn").unwrap_or(before) {
+        "" => format!("{ty}.{after}"),
+        attrs => format!("{} {ty}.{after}", attrs.trim_end()),
+    }
 }
 
 /// The start of the name a use node names: a `NameExpr`'s name, a
@@ -1361,8 +1343,8 @@ mod tests {
     fn fastest(n: usize, want: Want) -> std::time::Duration {
         let one = |i: usize| {
             format!(
-                "type R{i} = {{ x: Int, y: Int }}\n\nimpl R{i} {{\n  pub fn s(self) -> Int {{ \
-                 self.x + self.y }}\n}}\n\nfn f{i}(a: Int) -> Int {{\n  let s = \
+                "type R{i} = {{ x: Int, y: Int }}\n\npub fn R{i}.s(self) -> Int {{ \
+                 self.x + self.y }}\n\nfn f{i}(a: Int) -> Int {{\n  let s = \
                  a.min(3).max(4).abs()\n  f0(s) + s\n}}\n\n"
             )
         };

@@ -2,10 +2,8 @@ module app
 
 pub type Money = { cents: Int }
 
-impl Money {
-  pub fn usd(cents: Int) -> Money {
-    Money(cents)
-  }
+pub fn Money.usd(cents: Int) -> Money {
+  Money(cents)
 }
 
 pub fn price(sku: String) -> Money {

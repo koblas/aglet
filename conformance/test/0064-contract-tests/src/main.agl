@@ -45,13 +45,11 @@ pub fn answer() -> Int
   ensures result == 42
 { 42 }
 
-impl Meter {
-  // A method whose receiver is `Data`.
-  pub fn reset(self) -> Meter
-    ensures result.reading == 0
-  {
-    Meter(0)
-  }
+// A method whose receiver is `Data`.
+pub fn Meter.reset(self) -> Meter
+  ensures result.reading == 0
+{
+  Meter(0)
 }
 
 // Skipped: takes `Io`, which is not `Data`.
@@ -71,13 +69,11 @@ pub fn same<T: Data>(x: T) -> T
 
 pub type Box<T> = { item: T }
 
-impl<T: Data> Box<T> {
-  // Skipped: a method of a generic `impl`.
-  pub fn get(self) -> T
-    ensures result == self.item
-  {
-    self.item
-  }
+// Skipped: a method of a generic type.
+pub fn Box<T: Data>.get(self) -> T
+  ensures result == self.item
+{
+  self.item
 }
 
 // Skipped: takes a function.
@@ -104,19 +100,15 @@ pub interface Tagged {
   fn label(self) -> Int
 }
 
-// Two interfaces' methods of one name: `app.Meter.Named.label.contract`
-// and `app.Meter.Tagged.label.contract`.
-impl Named for Meter {
-  fn label(self) -> Int
-    ensures result == 1
-  { 1 }
-}
+// One method serves both interfaces, so it has one contract test,
+// `app.Meter.label.contract`.
+pub fn Meter.label(self) -> Int
+  ensures result == 1
+{ 1 }
 
-impl Tagged for Meter {
-  fn label(self) -> Int
-    ensures result == 2
-  { 2 }
-}
+impl Named for Meter
+
+impl Tagged for Meter
 
 // A law runs as a law test of each impl, after the contract tests.
 pub interface Sized {
@@ -127,6 +119,6 @@ pub interface Sized {
   }
 }
 
-impl Sized for Meter {
-  fn size(self) -> Int { 0 }
-}
+pub fn Meter.size(self) -> Int { 0 }
+
+impl Sized for Meter

@@ -7,10 +7,8 @@ import std.fs
 // and a binding given away there and used after is E0501.
 resource type Outer requires close = { id: Int }
 
-impl Outer {
-  fn close(take self) -> Int {
-    self.id
-  }
+fn Outer.close(take self) -> Int {
+  self.id
 }
 
 fn make(files: Fs) -> Result<Outer, fs.Error | Cancelled> { todo }

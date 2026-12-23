@@ -6,26 +6,26 @@
         "span": {
           "end": {
             "col": 33,
-            "line": 12
+            "line": 10
           },
           "file": "src/main.agl",
           "start": {
             "col": 27,
-            "line": 12
+            "line": 10
           }
         }
       },
       {
-        "message": "the guard on line 13 proved at most 5",
+        "message": "the guard on line 11 proved at most 5",
         "span": {
           "end": {
             "col": 12,
-            "line": 13
+            "line": 11
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 13
+            "line": 11
           }
         }
       }
@@ -41,12 +41,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 14
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 14
+                "line": 12
               }
             }
           }
@@ -61,12 +61,12 @@
             "span": {
               "end": {
                 "col": 19,
-                "line": 14
+                "line": 12
               },
               "file": "src/main.agl",
               "start": {
                 "col": 18,
-                "line": 14
+                "line": 12
               }
             }
           }
@@ -90,12 +90,12 @@
     "span": {
       "end": {
         "col": 19,
-        "line": 14
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 14
+        "line": 12
       }
     }
   },
@@ -106,12 +106,12 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 19
+            "line": 17
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 19
+            "line": 17
           }
         }
       }
@@ -127,12 +127,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 20
+                "line": 18
               },
               "file": "src/main.agl",
               "start": {
                 "col": 9,
-                "line": 20
+                "line": 18
               }
             }
           }
@@ -147,12 +147,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 20
+                "line": 18
               },
               "file": "src/main.agl",
               "start": {
                 "col": 9,
-                "line": 20
+                "line": 18
               }
             }
           }
@@ -176,12 +176,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 20
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 20
+        "line": 18
       }
     }
   }

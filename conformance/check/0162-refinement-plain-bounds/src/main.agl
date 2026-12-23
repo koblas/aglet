@@ -9,35 +9,29 @@ type Pct = Int in 0..=100
 type Tiny = Int in 0..=3
 
 interface Steps {
-  fn steps(self) -> Int
+  fn abs(self) -> Natural
 }
 
-impl Steps for Int {
-  fn steps(self) -> Int { self }
-}
+impl Steps for Int
 
 interface Twice {
-  fn twice(self) -> Self
+  fn add(self, other: Self) -> Self
 }
 
-impl Twice for Int {
-  fn twice(self) -> Int {
-    self * 2
-  }
-}
+impl Twice for Int
 
-// A refinement's own impl, of an interface its base does not implement,
+// A refinement's own `impl` line, for an interface its base does not implement,
 // proves each `Self` it hands back (IV-14).
 interface Halve {
   fn halve(self) -> Self
 }
 
-impl Halve for Tiny {
-  fn halve(self) -> Tiny { 0 }
-}
+fn Tiny.halve(self) -> Tiny { 0 }
+
+impl Halve for Tiny
 
 fn stepped<T: Steps>(x: T) -> Int {
-  x.steps()
+  x.abs()
 }
 
 fn shown<T: Show>(x: T) -> String {
@@ -53,7 +47,7 @@ fn least<T: Ord>(x: T; y: T) -> T {
 }
 
 fn doubled<T: Twice>(x: T) -> T {
-  x.twice()
+  x.add(x)
 }
 
 fn halved<T: Halve>(x: T) -> T {
@@ -81,24 +75,21 @@ fn use_halve(t: Tiny) -> Tiny {
   halved(t)
 }
 
-// `Wee` has two `halve` methods, so the interface path is the call's one
-// spelling (SB-1b).
+// One `halve` serves two interfaces, and a bound of either.
 type Wee = Int in 0..=2
 
 interface Shrink {
   fn halve(self) -> Self
 }
 
-impl Halve for Wee {
-  fn halve(self) -> Wee { 0 }
-}
+fn Wee.halve(self) -> Wee { 0 }
 
-impl Shrink for Wee {
-  fn halve(self) -> Wee { 0 }
-}
+impl Halve for Wee
 
-fn path_halve(w: Wee) -> Wee {
-  Halve.halve(w)
+impl Shrink for Wee
+
+fn both_halve(w: Wee) -> Wee {
+  halved(w).halve()
 }
 
 fn method_halve(t: Tiny) -> Tiny {

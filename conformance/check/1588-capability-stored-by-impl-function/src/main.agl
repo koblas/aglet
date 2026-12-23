@@ -4,95 +4,85 @@ import std.rand
 import std.stream
 
 // A type argument is never second-class (DOC-SPEC 6, 8; INV-2), whoever
-// declares the type parameter: a function, an `impl` or its method.
+// declares the type parameter: a function, a method or its owner.
 type Box<T> = { x: T }
 
-impl<T> Box<T> {
-  fn of(x: T) -> Box<T> {
-    Box(x)
-  }
-
-  fn deep(x: T) -> Box<Box<T>> {
-    Box(Box(x))
-  }
-
-  fn maybe(x: T) -> Option<T> {
-    Some(x)
-  }
-
-  fn many(x: T) -> List<T> {
-    [x]
-  }
-
-  fn empty() -> Option<Box<T>> { None }
-
-  fn or(a: Option<Box<T>>, x: T) -> Box<T> {
-    Box(x)
-  }
-
-  fn count(x: T) -> Int { 1 }
-
-  fn made(io: Io, f: fn(Io) -> T) -> Box<T> {
-    Box(f(io))
-  }
-
-  fn swap<U>(self, u: U) -> Box<U> {
-    Box(u)
-  }
-
-  fn pick<U>(n: Int, u: U) -> Box<U> {
-    Box(u)
-  }
-
-  fn with(self, y: T) -> Box<T> {
-    Box(y)
-  }
-
-  fn get(self) -> T {
-    self.x
-  }
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
 }
 
-impl<T: Show> Box<T> {
-  fn describe(self) -> String { f"{self.x}" }
+fn Box<T>.deep(x: T) -> Box<Box<T>> {
+  Box(Box(x))
+}
 
-  fn all(xs: List<T>, x: T) -> Box<T> {
-    Box(x)
-  }
+fn Box<T>.maybe(x: T) -> Option<T> {
+  Some(x)
+}
 
-  fn shown(x: T) -> Box<T> {
-    Box(x)
-  }
+fn Box<T>.many(x: T) -> List<T> {
+  [x]
+}
+
+fn Box<T>.empty() -> Option<Box<T>> { None }
+
+fn Box<T>.or(a: Option<Box<T>>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T>.count(x: T) -> Int { 1 }
+
+fn Box<T>.made(io: Io, f: fn(Io) -> T) -> Box<T> {
+  Box(f(io))
+}
+
+fn Box<T>.swap<U>(self, u: U) -> Box<U> {
+  Box(u)
+}
+
+fn Box<T>.pick<U>(n: Int, u: U) -> Box<U> {
+  Box(u)
+}
+
+fn Box<T>.with(self, y: T) -> Box<T> {
+  Box(y)
+}
+
+fn Box<T>.get(self) -> T {
+  self.x
+}
+
+fn Box<T: Show>.describe(self) -> String { f"{self.x}" }
+
+fn Box<T: Show>.all(xs: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T: Show>.shown(x: T) -> Box<T> {
+  Box(x)
 }
 
 type N = { n: Int }
 
 type Pair<A, B> = { a: A, b: B }
 
-impl<A, B> Pair<A, B> {
-  fn of(a: A, b: B) -> Pair<A, B> {
-    Pair(a: a, b: b)
-  }
+fn Pair<A, B>.of(a: A, b: B) -> Pair<A, B> {
+  Pair(a: a, b: b)
 }
 
-impl<A: Show, B: Show> Pair<A, B> {
-  fn show(self) -> String { f"{self.a} {self.b}" }
-}
+fn Pair<A: Show, B: Show>.show(self) -> String { f"{self.a} {self.b}" }
 
 type Bag<T> = { xs: List<T> }
 
-impl<T> Bag<T> {
-  fn fresh() -> Bag<T> {
-    Bag([])
-  }
+fn Bag<T>.fresh() -> Bag<T> {
+  Bag([])
+}
 
-  fn put(mut self, x: T) {
-    self.xs = [x]
-  }
+fn Bag<T>.put(mut self, x: T) {
+  self.xs = [x]
+}
 
-  fn plus(self, x: T) -> Bag<T> {
-    Bag([x])
-  }
+fn Bag<T>.plus(self, x: T) -> Bag<T> {
+  Bag([x])
 }
 
 interface Name {
@@ -112,12 +102,12 @@ fn apply(io: Io, f: fn(Io) -> Int) -> Int {
   f(io)
 }
 
-// The function's own parameter, beside the `impl`'s.
+// The function's own parameter, beside the owner's.
 fn free(io: Io) -> Result<(), Cancelled> {
   wrap(io).x.console.print("stored")
 }
 
-fn of_impl(io: Io) -> Result<(), Cancelled> {
+fn of_owner(io: Io) -> Result<(), Cancelled> {
   let b = Box.of(io)
   return b.x.console.print("stored")
 }
@@ -192,7 +182,7 @@ fn bound_written(io: Io) -> Int {
   return used(a)
 }
 
-// A resource type's `impl`, whose parameter stands for its field.
+// A resource type's function, whose owner's parameter stands for its field.
 fn over(io: Io) -> Int {
   used(stream.Reader.over(take io))
 }
@@ -203,5 +193,5 @@ fn as_value(io: Io) -> Int {
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  of_impl(io)
+  of_owner(io)
 }

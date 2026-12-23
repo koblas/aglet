@@ -9,30 +9,30 @@ import std.string
 // `Err` (BK-54, BK-25).
 pub type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    other.n.cmp(self.n)
-  }
+pub fn Rank.cmp(self, other: Rank) -> Ordering {
+  other.n.cmp(self.n)
 }
+
+impl Ord for Rank
 
 /// Names equal when they have the same length.
 pub type Loose = { n: String }
 
-impl Ord for Loose {
-  fn cmp(self, other: Loose) -> Ordering {
-    self.n.len().cmp(other.n.len())
-  }
+pub fn Loose.cmp(self, other: Loose) -> Ordering {
+  self.n.len().cmp(other.n.len())
 }
+
+impl Ord for Loose
 
 /// A `cmp` that gives up on a 13.
 pub type Unlucky = { n: Int }
 
-impl Ord for Unlucky {
-  fn cmp(self, other: Unlucky) -> Ordering {
-    assert self.n != 13 && other.n != 13, "unlucky"
-    return self.n.cmp(other.n)
-  }
+pub fn Unlucky.cmp(self, other: Unlucky) -> Ordering {
+  assert self.n != 13 && other.n != 13, "unlucky"
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Unlucky
 
 fn line(io: Io, label: String; text: String) -> Result<(), Cancelled> {
   io.console.print(f"{label}: {text}")?

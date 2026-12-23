@@ -19,9 +19,7 @@ fn size(sku: String) -> Int { 1 }
 
 type Local = { size: Int }
 
-impl Local {
-  pub fn make(sku: String) -> Int { 1 }
-}
+pub fn Local.make(sku: String) -> Int { 1 }
 
 @deprecated("use Local.make")
 pub fn build(sku: String) -> Int { 1 }

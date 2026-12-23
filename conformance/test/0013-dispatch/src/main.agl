@@ -5,7 +5,7 @@ pub interface Describe {
 }
 
 pub interface Rank {
-  fn cmp(self, other: Self) -> Ordering
+  fn rank(self, other: Self) -> Ordering
 }
 
 pub interface Grow {
@@ -17,60 +17,64 @@ pub type Usd = String matching "usd"
 
 pub type Money = { cents: Int, currency: Usd }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(cents: self.cents.wrapping_add(other.cents), currency: self.currency)
-  }
+pub fn Money.add(self, other: Money) -> Money {
+  Money(cents: self.cents.wrapping_add(other.cents), currency: self.currency)
 }
 
-impl Sub for Money {
-  fn sub(self, other: Money) -> Money {
-    Money(cents: self.cents.wrapping_sub(other.cents), currency: self.currency)
-  }
+impl Add for Money
+
+pub fn Money.sub(self, other: Money) -> Money {
+  Money(cents: self.cents.wrapping_sub(other.cents), currency: self.currency)
 }
 
-impl Mul for Money {
-  fn mul(self, other: Money) -> Money {
-    Money(cents: self.cents.wrapping_mul(other.cents), currency: self.currency)
-  }
+impl Sub for Money
+
+pub fn Money.mul(self, other: Money) -> Money {
+  Money(cents: self.cents.wrapping_mul(other.cents), currency: self.currency)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    self.cents.cmp(other.cents)
-  }
+impl Mul for Money
+
+pub fn Money.cmp(self, other: Money) -> Ordering {
+  self.cents.cmp(other.cents)
 }
 
-impl Show for Money {
-  fn show(self) -> String { f"{self.cents}c" }
-}
+impl Ord for Money
 
-impl Describe for Money {
-  fn describe(self) -> String { f"money {self.cents}" }
-}
+pub fn Money.show(self) -> String { f"{self.cents}c" }
+
+impl Show for Money
+
+pub fn Money.describe(self) -> String { f"money {self.cents}" }
+
+impl Describe for Money
 
 /// Ordered backwards, so `Ord` and `Rank` give different answers.
-impl Rank for Money {
-  fn cmp(self, other: Money) -> Ordering {
-    other.cents.cmp(self.cents)
-  }
+pub fn Money.rank(self, other: Money) -> Ordering {
+  other.cents.cmp(self.cents)
 }
 
-impl Grow for Money {
-  fn grow(mut self) {
-    self.cents = self.cents + 1
-  }
+impl Rank for Money
+
+pub fn Money.grow(mut self) {
+  self.cents = self.cents + 1
 }
 
-impl Describe for Int {
-  fn describe(self) -> String { f"int {self}" }
-}
+impl Grow for Money
+
+pub type Num = new Int
+
+pub fn Num.describe(self) -> String { f"num {self.value}" }
+
+impl Describe for Num
 
 pub type Pair<T> = { left: T, right: T }
 
-impl<T: Describe> Describe for Pair<T> {
-  fn describe(self) -> String { f"({self.left.describe()}, {self.right.describe()})" }
+pub fn Pair<T: Describe>.describe(self) -> String {
+  f"({self.left.describe()}, {self.right.describe()})"
 }
+
+impl<T: Describe> Describe for Pair<T>
 
 pub type StockError =
   | RateLimited(wait: Int)
@@ -78,26 +82,26 @@ pub type StockError =
 
 pub type PriceError = | Stale
 
-impl Describe for StockError {
-  fn describe(self) -> String {
-    match self {
-      RateLimited(w) => f"limited {w}",
-      Gone => "gone",
-    }
+pub fn StockError.describe(self) -> String {
+  match self {
+    RateLimited(w) => f"limited {w}",
+    Gone => "gone",
   }
 }
 
-impl Describe for PriceError {
-  fn describe(self) -> String { "stale" }
-}
+impl Describe for StockError
 
-impl Show for StockError {
-  fn show(self) -> String { "stock" }
-}
+pub fn PriceError.describe(self) -> String { "stale" }
 
-impl Show for PriceError {
-  fn show(self) -> String { "price" }
-}
+impl Describe for PriceError
+
+pub fn StockError.show(self) -> String { "stock" }
+
+impl Show for StockError
+
+pub fn PriceError.show(self) -> String { "price" }
+
+impl Show for PriceError
 
 pub type Wrapped =
   | Upstream(cause: StockError)
@@ -114,7 +118,7 @@ pub fn tell<T: Describe>(x: T) -> String {
 }
 
 pub fn rank_both<T: Ord + Rank>(a: T; b: T) -> (Ordering, Ordering) {
-  (Ord.cmp(a, b), Rank.cmp(a, b))
+  (a.cmp(b), a.rank(b))
 }
 
 pub fn label<T: Show>(x: T) -> String { f"<{x}>" }

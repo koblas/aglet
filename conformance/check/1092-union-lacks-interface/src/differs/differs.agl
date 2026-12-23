@@ -16,37 +16,37 @@ type Tag = { text: String }
 
 type Bill = { cents: Int }
 
-impl Into<Int> for Coin {
-  fn into(self) -> Int {
-    self.cents
-  }
-
-  fn label(self) -> String { "coin" }
+fn Coin.into(self) -> Int {
+  self.cents
 }
 
-impl Into<String> for Tag {
-  fn into(self) -> String {
-    self.text
-  }
+fn Coin.label(self) -> String { "coin" }
 
-  fn label(self) -> String { "tag" }
+impl Into<Int> for Coin
+
+fn Tag.into(self) -> String {
+  self.text
 }
 
-impl Into<Int> for Bill {
-  fn into(self) -> Int {
-    self.cents
-  }
+fn Tag.label(self) -> String { "tag" }
 
-  fn label(self) -> String { "bill" }
+impl Into<String> for Tag
+
+fn Bill.into(self) -> Int {
+  self.cents
 }
 
-impl Fill<Int> for Coin {
-  fn fill(self, with: Int) -> Int { with }
-}
+fn Bill.label(self) -> String { "bill" }
 
-impl Fill<String> for Tag {
-  fn fill(self, with: String) -> Int { 0 }
-}
+impl Into<Int> for Bill
+
+fn Coin.fill(self, with: Int) -> Int { with }
+
+impl Fill<Int> for Coin
+
+fn Tag.fill(self, with: String) -> Int { 0 }
+
+impl Fill<String> for Tag
 
 // `into` returns `Int` for `Coin` and `String` for `Tag` (decision GN-28).
 fn either(r: Result<Int, Coin | Tag>) -> Int {
@@ -81,13 +81,13 @@ fn filled(r: Result<Int, Coin | Tag>) -> Int {
 
 type Flag = { on: Bool }
 
-impl Into<Bool> for Flag {
-  fn into(self) -> Bool {
-    self.on
-  }
-
-  fn label(self) -> String { "flag" }
+fn Flag.into(self) -> Bool {
+  self.on
 }
+
+fn Flag.label(self) -> String { "flag" }
+
+impl Into<Bool> for Flag
 
 // In sorted order `Flag` and `Tag` both differ from `Coin`: only `Flag` is named.
 fn many(r: Result<Int, Coin | Tag | Flag>) -> Int {
@@ -139,11 +139,11 @@ fn pathed(r: Result<Int, Coin | Tag>) -> Int {
 // the difference between the others.
 type Alpha = { n: Int }
 
-impl Into<Nope> for Alpha {
-  fn into(self) -> Nope { todo }
+fn Alpha.into(self) -> Nope { todo }
 
-  fn label(self) -> String { "alpha" }
-}
+fn Alpha.label(self) -> String { "alpha" }
+
+impl Into<Nope> for Alpha
 
 fn hidden(r: Result<Int, Alpha | Coin | Tag>) -> Int {
   match r {

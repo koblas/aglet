@@ -32,9 +32,9 @@ pub interface Eats {
 }
 
 // The interface's `take` is the root cause: the impl must match it.
-impl Eats for Counter {
-  fn eat(self, n: take Int) -> Int { n }
-}
+fn Counter.eat(self, n: take Int) -> Int { n }
+
+impl Eats for Counter
 
 pub interface Pick {
   fn pick(self, other: take Self) -> Int
@@ -42,18 +42,16 @@ pub interface Pick {
 
 // The interface's `take Self` is judged at each `impl`, where `Self` is
 // known.
-impl Pick for Counter {
-  fn pick(self, other: take Counter) -> Int {
-    other.count
-  }
+fn Counter.pick(self, other: take Counter) -> Int {
+  other.count
 }
+
+impl Pick for Counter
 
 type Box<T> = { item: Option<T>, size: Int }
 
-impl<T> Box<T> {
-  fn put(self, x: take T) -> Int {
-    self.size
-  }
+fn Box<T>.put(self, x: take T) -> Int {
+  self.size
 }
 
 fn boxed(b: Box<Int>) -> Int {

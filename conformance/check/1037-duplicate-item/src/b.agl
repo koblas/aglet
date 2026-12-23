@@ -28,15 +28,11 @@ foreign fn origin() -> Int = "origin"
 
 type Crate = { depth: Int }
 
-impl Crate {
-  fn depth(self) -> Int {
-    self.depth
-  }
+fn Crate.depth(self) -> Int {
+  self.depth
 }
 
-impl Crate {
-  fn depth(self) -> Int { 0 }
-}
+fn Crate.depth(self) -> Int { 0 }
 
 type Mode = | Slow
 

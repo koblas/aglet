@@ -6,6 +6,7 @@
 //! return links, which the parser bounds (decision P-16), so lowering may
 //! recurse; it also stops at [`MAX_WRITTEN_DEPTH`].
 
+use super::serve::Served;
 use super::std_sigs::StdShape;
 use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
@@ -71,7 +72,7 @@ pub(crate) enum ChainEnd {
 }
 
 /// How many nodes `t` has.
-fn nodes(t: &Ty) -> usize {
+pub(crate) fn nodes(t: &Ty) -> usize {
     1 + match t {
         Ty::Named(_, ts) | Ty::Tuple(ts) | Ty::Union(ts) => ts.iter().map(nodes).sum(),
         Ty::Fn(ps, r) => ps.iter().map(|(_, p)| nodes(p)).sum::<usize>() + nodes(r),
@@ -100,22 +101,20 @@ pub(crate) struct Env<'a> {
     pub(crate) imports: &'a [FileImports],
     /// The package's deprecated functions.
     pub(crate) deps: &'a crate::deprecate::Deprecations,
+    /// The package's items that `impl` lines rely on.
+    pub(crate) relied: &'a crate::relied::Relied,
     /// Every `impl I for T` of the package, built by [`Env::index_impls`].
-    pub(crate) impls: Vec<ImplEntry<'a>>,
+    pub(crate) impls: Vec<ImplEntry>,
     /// The live entries of [`Env::impls`] by key, in package order: only
     /// the blanket ones and those keyed by a type's head can apply to it,
     /// so a lookup need not scan every impl (#47).
     pub(crate) impls_by_key: std::collections::HashMap<ImplKey, Vec<usize>>,
-    /// The live entries of [`Env::impls`] whose target is a function type,
-    /// by that type: [`Env::fn_impls`].
-    pub(crate) fn_impls_by_target: std::collections::HashMap<Ty, Vec<usize>>,
+    /// The names written on each type by a module that does not define it,
+    /// each with its own report: [`Env::stray`].
+    pub(crate) strays: std::collections::HashMap<ImplKey, std::collections::HashSet<String>>,
     /// The refinements and operator interfaces of the [`ImplEntry::inert_op`]
     /// entries, by the refinement's definition: [`Env::poisoned`].
     pub(crate) inert_ops: std::collections::HashSet<(Def, Def)>,
-    /// The functions of `impl I for T` whose signatures differ from `I`'s
-    /// (E0230), by unit and `FnDecl`: calls to them are not typed, so the
-    /// E0230 is their one diagnostic.
-    pub(crate) mismatched: std::collections::HashSet<(usize, u32)>,
     /// Each type parameter's bounds as written, lowered once: the file's
     /// syntax and the package's items are fixed by the time they are read.
     pub(crate) bound_memo:
@@ -197,7 +196,7 @@ pub(crate) enum ImplKey {
 }
 
 /// One `impl I for T`, ready for member lookup.
-pub(crate) struct ImplEntry<'a> {
+pub(crate) struct ImplEntry {
     pub(crate) key: ImplKey,
     /// The lowered target, with the `impl`'s own parameters free.
     pub(crate) target: Ty,
@@ -210,11 +209,6 @@ pub(crate) struct ImplEntry<'a> {
     pub(crate) iface_args: Vec<Ty>,
     /// The module the `impl` is in.
     pub(crate) module: usize,
-    /// The `impl`'s own functions by name.
-    pub(crate) methods: &'a std::collections::HashMap<String, Item>,
-    /// The method names the interface declares; the impl's own when the
-    /// interface's are not known.
-    pub(crate) names: Vec<String>,
     /// The base, when the target is a refinement whose base already
     /// implements the interface, or the root when the interface is an
     /// operator's (E0231): the entry takes no part in lookup, so the
@@ -411,6 +405,13 @@ impl<'a> Env<'a> {
             }
         }
         self.impls = out;
+        for tb in tables {
+            for (name, it) in &tb.strays {
+                if let Some(k) = impl_key(&self.owner_head(it.unit, it.owner)) {
+                    self.strays.entry(k).or_default().insert(name.clone());
+                }
+            }
+        }
         // Judging the flags below looks impls up through the index.
         self.key_impls();
         // A refinement's impl never applies to its base, so judging every
@@ -433,38 +434,22 @@ impl<'a> Env<'a> {
         self.key_impls();
     }
 
-    /// Fills [`Env::impls_by_key`] and [`Env::fn_impls_by_target`] from
-    /// the live entries of [`Env::impls`].
+    /// Fills [`Env::impls_by_key`] from the live entries of [`Env::impls`].
     fn key_impls(&mut self) {
         let mut by_key: std::collections::HashMap<ImplKey, Vec<usize>> = Default::default();
-        let mut by_fn: std::collections::HashMap<Ty, Vec<usize>> = Default::default();
         for (i, e) in self.impls.iter().enumerate() {
             if e.over_base.is_none() {
                 by_key.entry(e.key.clone()).or_default().push(i);
-                if e.key == ImplKey::Other && matches!(e.target, Ty::Fn(..)) {
-                    by_fn.entry(e.target.clone()).or_default().push(i);
-                }
             }
         }
         self.impls_by_key = by_key;
-        self.fn_impls_by_target = by_fn;
-    }
-
-    /// The live entries whose target is function type `t`, in package
-    /// order: member lookup does not key them by a head (DOC-SPEC 6).
-    pub(crate) fn fn_impls(&self, t: &Ty) -> impl Iterator<Item = &ImplEntry<'a>> {
-        self.fn_impls_by_target
-            .get(t)
-            .into_iter()
-            .flatten()
-            .filter_map(|&i| self.impls.get(i))
     }
 
     /// [`ImplEntry::over_base`] and [`ImplEntry::inert_op`] for `e`. An
     /// operand of an operator is always read at its base type (DOC-SPEC
     /// 12), so an `impl` of `Add`, `Sub`, `Mul` or `Ord` on a refinement
     /// whose root lacks it would never run: it is set aside at the root.
-    fn judge_base(&self, e: &ImplEntry<'_>) -> (Option<Ty>, bool) {
+    fn judge_base(&self, e: &ImplEntry) -> (Option<Ty>, bool) {
         if let Some(b) = self.refined_base_of(e) {
             return (Some(b), false);
         }
@@ -514,7 +499,7 @@ impl<'a> Env<'a> {
     /// interface its base already implements, built in or by an `impl`
     /// (spec section 6, Coherence): a refinement is its base with a
     /// constraint, and there is no specialization.
-    fn refined_base_of(&self, e: &ImplEntry<'_>) -> Option<Ty> {
+    fn refined_base_of(&self, e: &ImplEntry) -> Option<Ty> {
         let iface = e.iface.as_ref()?;
         if super::is_marker(iface) || super::impls::is_misplaced(e) {
             return None;
@@ -559,7 +544,7 @@ impl<'a> Env<'a> {
     }
 
     /// The entries that take part in lookup: all but those [`ImplEntry::over_base`].
-    pub(crate) fn live_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
+    pub(crate) fn live_impls(&self) -> impl Iterator<Item = &ImplEntry> {
         self.impls
             .iter()
             .filter(|e| e.over_base.is_none())
@@ -585,7 +570,7 @@ impl<'a> Env<'a> {
 
     /// The live entries that may apply to `t`, in package order: see
     /// [`Env::impl_ids_for`].
-    pub(crate) fn impls_for(&self, t: &Ty) -> impl Iterator<Item = &ImplEntry<'a>> {
+    pub(crate) fn impls_for(&self, t: &Ty) -> impl Iterator<Item = &ImplEntry> {
         let bucket = |k: Option<ImplKey>| {
             k.and_then(|k| self.impls_by_key.get(&k))
                 .map_or(&[][..], Vec::as_slice)
@@ -615,16 +600,7 @@ impl<'a> Env<'a> {
         .inspect(|_| lookup_work(1))
     }
 
-    /// The live blanket entries, in package order.
-    fn blanket_impls(&self) -> impl Iterator<Item = &ImplEntry<'a>> {
-        self.impls_by_key
-            .get(&ImplKey::Blanket)
-            .into_iter()
-            .flatten()
-            .filter_map(|&i| self.impls.get(i))
-    }
-
-    fn impl_entry(&self, module: usize, imp: &'a crate::items::ImplFor) -> Option<ImplEntry<'a>> {
+    fn impl_entry(&self, module: usize, imp: &crate::items::ImplFor) -> Option<ImplEntry> {
         let ast = self.ast(imp.unit)?;
         let sc = self.impl_scope(imp.unit, imp.node);
         let target = sc.self_ty.clone()?;
@@ -645,20 +621,6 @@ impl<'a> Env<'a> {
             Ty::Named(d, args) if self.is_iface(&d) => (Some(d), args),
             _ => (None, Vec::new()),
         };
-        let mut names = match &iface {
-            Some(Def::Prelude(n)) => PRELUDE_IFACE_METHODS
-                .iter()
-                .find(|(i, _)| i == n)
-                .map(|(_, ms)| ms.iter().map(|m| (*m).to_string()).collect()),
-            Some(Def::Pkg { module, name }) => self.iface_methods(*module, name),
-            _ => None,
-        }
-        .unwrap_or_default();
-        for m in imp.methods.keys() {
-            if !names.contains(m) {
-                names.push(m.clone());
-            }
-        }
         Some(ImplEntry {
             key,
             target,
@@ -667,8 +629,6 @@ impl<'a> Env<'a> {
             iface,
             iface_args,
             module,
-            methods: &imp.methods,
-            names,
             over_base: None,
             inert_op: false,
         })
@@ -787,8 +747,9 @@ impl<'a> Env<'a> {
     }
 
     /// The scope a declaration's type parameters and their bounds are
-    /// read in: the enclosing `impl`'s or interface's (the top-level item
-    /// whose preorder range holds `owner`), then `owner`'s own.
+    /// read in: the enclosing `impl` line's, interface's or method's
+    /// `Owner`'s (the top-level item whose preorder range holds `owner`),
+    /// then `owner`'s own.
     pub(crate) fn param_scope(&self, unit: usize, owner: u32) -> Scope {
         let mut sc = Scope {
             unit,
@@ -811,9 +772,13 @@ impl<'a> Env<'a> {
             .tree()
             .root()
             .and_then(|r| ast.nodes(r).take_while(|&i| i <= owner).last());
+        if let Some(own) = outer.and_then(|o| self.item_scope(unit, o)) {
+            sc = own;
+        }
         for o in outer
             .into_iter()
             .chain((outer != Some(owner)).then_some(owner))
+            .filter(|&o| ast.kind(o) != Some(SyntaxKind::Owner))
         {
             match ast.kind(o) {
                 Some(SyntaxKind::ImplDecl) => sc = self.impl_scope(unit, o),
@@ -1129,22 +1094,28 @@ impl<'a> Env<'a> {
                 .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
                 .count()
         });
-        let taken = match self.path_type(sc, &ast, n, Vec::new()) {
+        let taken = self.takes(&self.path_type(sc, &ast, n, Vec::new()))?;
+        let name = ast.upper(n).map(|t| ast.text(t).to_string())?;
+        (taken != given).then_some((name, taken, given))
+    }
+
+    /// How many type arguments the type or interface `t` is the head of
+    /// takes; `None` when that is not known.
+    pub(crate) fn takes(&self, t: &Ty) -> Option<usize> {
+        Some(match t {
             Ty::Param(_) | Ty::Prim(_) => 0,
             Ty::Named(Def::Pkg { module, name }, _) => {
-                let it = self.table(module)?.types.get(&*name)?;
+                let it = self.table(*module)?.types.get(&**name)?;
                 let decl = self.ast(it.unit)?;
                 Env::tparam_names(&decl, it.node).len()
             }
-            Ty::Named(Def::Prelude(x), _) => match PRELUDE_ARITY.iter().find(|(p, _)| *p == x) {
-                Some((_, k)) => *k,
-                None => 0,
-            },
+            Ty::Named(Def::Prelude(x), _) => PRELUDE_ARITY
+                .iter()
+                .find(|(p, _)| p == x)
+                .map_or(0, |(_, k)| *k),
             Ty::Named(Def::Std(m, x), _) => self.std.arity(m, x)?,
             _ => return None,
-        };
-        let name = ast.upper(n).map(|t| ast.text(t).to_string())?;
-        (taken != given).then_some((name, taken, given))
+        })
     }
 
     fn lower_at(&self, sc: &Scope, n: u32, depth: usize) -> Ty {
@@ -1379,21 +1350,83 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The scope a declaration of `unit` sits in: an `impl`'s, when `owner`
-    /// is one.
+    /// The scope an `Owner` gives the function or constant it is written
+    /// on: its type parameters, and `Self`, its type applied to them in
+    /// order. `Self` is `Unknown` when the owner names no type, or lists
+    /// another number of parameters than the type has.
     pub(crate) fn owner_scope(&self, unit: usize, owner: u32) -> Option<Scope> {
         let ast = self.ast(unit)?;
-        (ast.kind(owner) == Some(SyntaxKind::ImplDecl)).then(|| self.impl_scope(unit, owner))
+        if ast.kind(owner) != Some(SyntaxKind::Owner) {
+            return None;
+        }
+        let names = Self::tparam_names(&ast, owner);
+        let args: Vec<Ty> = self
+            .param_ids(unit, owner, &names)
+            .into_iter()
+            .map(Ty::Param)
+            .collect();
+        let sc = Scope {
+            unit,
+            tparams: vec![(owner, names)],
+            self_ty: None,
+        };
+        let head = self.owner_head(unit, owner);
+        let self_ty = match head {
+            _ if self.takes(&head) != Some(args.len()) => Ty::Unknown,
+            Ty::Named(d, _) if self.is_iface(&d) => Ty::Unknown,
+            Ty::Named(d, _) => Ty::Named(d, args),
+            t => t,
+        };
+        Some(Scope {
+            self_ty: Some(self_ty),
+            ..sc
+        })
+    }
+
+    /// [`Env::owner_scope`] of item `n`, when it names its type.
+    pub(crate) fn item_scope(&self, unit: usize, n: u32) -> Option<Scope> {
+        let owner = self.ast(unit)?.owner(n)?;
+        self.owner_scope(unit, owner)
+    }
+
+    /// What an `Owner` names, its parameters aside: an interface included.
+    pub(crate) fn owner_head(&self, unit: usize, owner: u32) -> Ty {
+        let sc = Scope {
+            unit,
+            ..Scope::default()
+        };
+        self.path_head(&sc, owner)
     }
 
     /// The signature of a package item (a function or a method).
     pub(crate) fn item_sig(&self, it: &Item) -> Sig {
-        let outer = if it.owner != it.node {
-            self.owner_scope(it.unit, it.owner)
-        } else {
-            None
+        if it.owner == it.node {
+            return self.sig(it.unit, it.node, None);
+        }
+        let outer = self.owner_scope(it.unit, it.owner);
+        let sig = self.sig(it.unit, it.node, outer.as_ref());
+        let lost = outer.is_some_and(|sc| sc.self_ty == Some(Ty::Unknown));
+        if lost || self.owner_instance(it.unit, it.owner) {
+            // Its report is the one: what its types mean is not known.
+            return Sig {
+                tparams: Vec::new(),
+                ..sig.map(&|_| Ty::Unknown)
+            };
+        }
+        sig
+    }
+
+    /// Whether an `Owner` lists a type where a parameter goes, as in
+    /// `fn Box<Int>.c(self)`, which the scope walk reports.
+    pub(crate) fn owner_instance(&self, unit: usize, owner: u32) -> bool {
+        let table = self.module_of(unit).and_then(|m| self.table(m));
+        let (Some(table), Some(ast)) = (table, self.ast(unit)) else {
+            return false;
         };
-        self.sig(it.unit, it.node, outer.as_ref())
+        ast.node_of(owner, SyntaxKind::TypeParams)
+            .is_some_and(|ps| {
+                (ast.nodes(ps).filter_map(|p| ast.upper(p))).any(|t| table.names_type(ast.text(t)))
+            })
     }
 
     /// The declared type of a constant.
@@ -1406,10 +1439,10 @@ impl<'a> Env<'a> {
         let Some(ast) = self.ast(unit) else {
             return Ty::Unknown;
         };
-        let sc = Scope {
+        let sc = self.item_scope(unit, node).unwrap_or(Scope {
             unit,
             ..Scope::default()
-        };
+        });
         ast.nodes(node)
             .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
             .map(|c| self.lower(&sc, c))
@@ -1719,7 +1752,7 @@ impl<'a> Env<'a> {
     }
 
     /// Whether `t` is a package type on a cycle of refinement bases.
-    fn in_cycle(&self, t: &Ty) -> bool {
+    pub(crate) fn in_cycle(&self, t: &Ty) -> bool {
         !self.cyclic.is_empty()
             && matches!(t, Ty::Named(Def::Pkg { module, name }, _)
                 if self.type_decl(*module, name).is_some_and(|k| self.cyclic.contains(&k)))
@@ -2047,26 +2080,32 @@ impl<'a> Env<'a> {
             .any(|b| matches!(b.iface, Def::Prelude("Data" | "Json")))
     }
 
-    /// Whether `p` is a parameter of an `impl` whose type is a resource:
+    /// The type that parameter `p` is an argument of: `Self` of the
+    /// `Owner` or the `impl` line that declares it.
+    pub(crate) fn param_self(&self, p: &ParamId) -> Option<Ty> {
+        match self.ast(p.unit)?.kind(p.owner)? {
+            SyntaxKind::Owner => self.owner_scope(p.unit, p.owner)?.self_ty,
+            SyntaxKind::ImplDecl => self.impl_scope(p.unit, p.owner).self_ty,
+            _ => None,
+        }
+    }
+
+    /// Whether `p` is a parameter of an owner whose type is a resource:
     /// such a parameter may take a resource bare (`Reader.over(source:
     /// take S)`, DOC-SPEC 10 rule 6).
-    pub(crate) fn resource_impl_param(&self, p: &ParamId) -> bool {
-        self.ast(p.unit)
-            .is_some_and(|a| a.kind(p.owner) == Some(SyntaxKind::ImplDecl))
-            && self
-                .impl_scope(p.unit, p.owner)
-                .self_ty
-                .is_some_and(|s| self.holds_resource(&s) == Tri::Yes)
+    pub(crate) fn resource_owner_param(&self, p: &ParamId) -> bool {
+        self.param_self(p)
+            .is_some_and(|s| self.holds_resource(&s) == Tri::Yes)
     }
 
     /// Whether a `take` at declared type `t` is judged at each use rather
     /// than at its declaration: `t` is a type parameter that is not bounded
-    /// by `Data` and not a resource type's `impl` parameter, package or std,
+    /// by `Data` and not a resource type's owner parameter, package or std,
     /// whose bounds judge it (decision MC-14).
     pub(crate) fn take_judged_at_use(&self, t: &Ty) -> bool {
         matches!(t, Ty::Param(p) if !self.data_bounded(p)
-            && !self.resource_impl_param(p)
-            && !self.std.is_header_param(p))
+            && !self.resource_owner_param(p)
+            && !self.std.is_owner_param(p))
     }
 
     /// Whether a value of `t` holds what the contents of a `Locked` must
@@ -2324,7 +2363,7 @@ impl<'a> Env<'a> {
     /// Whether a value of `t` must be finished on every normal exit: it is,
     /// or holds, a resource whose type declares `requires` (spec section
     /// 10, rule 4; decision RS-11).
-    /// What an `impl` parameter of a package resource type that may take
+    /// What an owner's parameter of a package resource type that may take
     /// a resource as a type argument holds: a resource, since the type's
     /// argument is treated as its field, and one to finish when the type
     /// declares `requires` (DOC-SPEC 10, rule 6; decision SL-29). Any
@@ -2334,18 +2373,11 @@ impl<'a> Env<'a> {
         if self.data_bounded(p) {
             return Tri::Unknown;
         }
-        let head = || {
-            if self.ast(p.unit)?.kind(p.owner) != Some(SyntaxKind::ImplDecl) {
-                return None;
+        let head = || match self.param_self(p)? {
+            Ty::Named(d @ Def::Pkg { .. }, _) if super::infer::capture::resource_head(self, &d) => {
+                Some(Ty::Named(d, Vec::new()))
             }
-            match self.impl_scope(p.unit, p.owner).self_ty? {
-                Ty::Named(d @ Def::Pkg { .. }, _)
-                    if super::infer::capture::resource_head(self, &d) =>
-                {
-                    Some(Ty::Named(d, Vec::new()))
-                }
-                _ => None,
-            }
+            _ => None,
         };
         match leaf {
             Leaf::Discard | Leaf::Resource | Leaf::Linear if head().is_some() => Tri::Yes,
@@ -2456,7 +2488,7 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The inherent method or constant `name` of a package type.
+    /// The method, function or constant `name` of a package type.
     pub(crate) fn method(&self, t: &Ty, name: &str) -> Option<Item> {
         let Ty::Named(Def::Pkg { module, name: ty }, _) = t else {
             return None;
@@ -2466,7 +2498,7 @@ impl<'a> Env<'a> {
 
     /// Looks member `name` up on a receiver of type `t` (spec section 5,
     /// decision MB-1). In a call (`call`) the candidates are methods:
-    /// inherent ones, then those of the interfaces implemented for `t`.
+    /// the type's own, or those of a type parameter's bounds.
     /// Outside a call they are fields; a method there, or a field in a
     /// call, is reported as such.
     pub(crate) fn member(&self, t: &Ty, name: &str, call: bool) -> Found {
@@ -2492,35 +2524,39 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The inherent member, or the interface method, `name` of `t`; a
-    /// refinement also has every base's down its chain (DOC-SPEC 4,
-    /// subtyping; DOC-SPEC 12). A chain that meets a cycle of bases has
-    /// nothing past the level on it: the cycle's E0254 is the one report.
-    /// Past the levels [`Env::levels`] gives there is nothing either, so
-    /// the calls of a chain that is too deep are silent. The inherent
-    /// members of every level come before any interface method of any
-    /// level (DOC-SPEC 5, ruling #503); within each kind the nearest level
-    /// wins.
+    /// What `x.name` reaches for `x` of type `t`: a type parameter's bounds
+    /// alone, else the method of [`Env::own_method`]. A function or a
+    /// constant with no receiver counts only when no level has a method, as
+    /// what the caller reports. A built-in method is left to the caller.
     fn method_of(&self, t: &Ty, name: &str) -> Found {
-        let first = |here: fn(&Self, &Ty, &str) -> Found| {
-            self.levels(t).find_map(|l| match here(self, &l, name) {
+        if let Ty::Param(p) = t {
+            return self.param_method(p, t, name);
+        }
+        match self.own_method(t, name) {
+            Some(Served::Own(it, _)) => return Found::Own(it),
+            Some(Served::Std(sig, _)) => return Found::Std(sig),
+            Some(Served::Stray) => return Found::Stray,
+            Some(Served::Builtin(..) | Served::Bound(_)) => return Found::Nothing,
+            None => {}
+        }
+        self.levels(t)
+            .find_map(|l| match self.listed_here(&l, name) {
                 Found::Nothing => None,
                 found => Some(found),
             })
-        };
-        first(Self::inherent_here)
-            .or_else(|| first(Self::iface_here))
             .unwrap_or(Found::Nothing)
     }
 
-    /// The member `name` of `t`'s own level only, inherent first, then
-    /// from the impls for `t`: what a refinement's type path reaches
+    /// The member `name` of `t`'s own level only: what a type path reaches
     /// (DOC-SPEC 12, decision SB-6b).
     pub(crate) fn member_here(&self, t: &Ty, name: &str) -> Found {
-        match self.inherent_here(t, name) {
-            Found::Nothing => self.iface_here(t, name),
-            found => found,
+        if let Ty::Param(p) = t {
+            return self.param_method(p, t, name);
         }
+        if self.stray(t, name) && self.method(t, name).is_none() {
+            return Found::Stray;
+        }
+        self.listed_here(t, name)
     }
 
     /// The names of `t`'s members that a use of kind `wanted` in module
@@ -2585,26 +2621,6 @@ impl<'a> Env<'a> {
                     .filter(|(_, s)| wanted.fits(MemberKind::of_fn(s.receiver.is_some())))
                     .map(|(n, _)| n.clone()),
             );
-            let key = impl_key(l);
-            for e in self.impls_for(l) {
-                let applies = e.key == ImplKey::Blanket
-                    || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, l, 0));
-                if !applies {
-                    continue;
-                }
-                for n in &e.names {
-                    let fits = match &e.iface {
-                        Some(d) => wanted.fits(iface_kind(d, n)),
-                        None => e
-                            .methods
-                            .get(n)
-                            .is_some_and(|it| wanted.fits(item_kind(it))),
-                    };
-                    if fits {
-                        out.push(n.clone());
-                    }
-                }
-            }
         }
         out.sort_unstable();
         out.dedup();
@@ -2642,14 +2658,10 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// `t`'s own inherent member `name`, or the one its prelude listing
-    /// gives; not a type parameter's.
-    fn inherent_here(&self, t: &Ty, name: &str) -> Found {
+    /// `t`'s own member `name`, or the one its std listing gives.
+    fn listed_here(&self, t: &Ty, name: &str) -> Found {
         if let Some(it) = self.method(t, name) {
             return Found::Own(it);
-        }
-        if matches!(t, Ty::Param(_)) {
-            return Found::Nothing;
         }
         match self.std.member(t, name) {
             Some(sig) => Found::Std(Rc::clone(sig)),
@@ -2657,65 +2669,22 @@ impl<'a> Env<'a> {
         }
     }
 
-    /// The interface method `name` of `t` itself: from a type parameter's
-    /// bounds, or from the impls for `t`.
-    fn iface_here(&self, t: &Ty, name: &str) -> Found {
-        if let Ty::Param(p) = t {
-            return self.param_method(p, t, name);
-        }
-        let key = impl_key(t);
-        // A second impl of one interface for one type breaks coherence
-        // (DOC-SPEC 6, slice 009): the first in package order serves.
-        let mut hits: Vec<&ImplEntry<'a>> = Vec::new();
-        for e in self.impls_for(t) {
-            let applies = e.key == ImplKey::Blanket
-                || (key.as_ref() == Some(&e.key) && target_fits(&e.target, e.node, t, 0));
-            if applies
-                && e.names.iter().any(|n| n == name)
-                && !hits.iter().any(|h| h.iface == e.iface)
-            {
-                hits.push(e);
-            }
-        }
-        match hits.as_slice() {
-            [] => Found::Nothing,
-            [e] => Found::Iface {
-                item: e.methods.get(name).copied(),
-                iface: e.iface.clone(),
-                module: e.module,
-            },
-            many => Found::Ambiguous(many.iter().map(|e| e.iface.clone()).collect()),
-        }
-    }
-
-    /// Method `name` of type parameter `p` (design 018): from a bound that
-    /// declares it, or from a blanket impl that applies; one per interface.
-    fn param_method(&self, p: &ParamId, t: &Ty, name: &str) -> Found {
-        let mut hits: Vec<Found> = Vec::new();
-        let mut seen: Vec<Option<Def>> = Vec::new();
+    /// Method `name` of type parameter `p`, the type `me` (design 018):
+    /// from a bound that declares it. Bounds that give it one signature,
+    /// `me` and their arguments put in, are one method.
+    fn param_method(&self, p: &ParamId, me: &Ty, name: &str) -> Found {
+        let mut hits: Vec<(Bound, Sig)> = Vec::new();
         for b in self.bounds(p) {
-            if matches!(self.iface_member(&b.iface, name), IfaceMember::Fn(_)) {
-                seen.push(Some(b.iface.clone()));
-                hits.push(Found::Bound(b));
-            }
-        }
-        for e in self.blanket_impls() {
-            if e.names.iter().any(|n| n == name)
-                && !seen.contains(&e.iface)
-                && self.impl_applies(e, t) != Tri::No
+            if let Some(sig) = self.bound_member(&b, name, me)
+                && !hits.iter().any(|(_, s)| s.same(&sig))
             {
-                seen.push(e.iface.clone());
-                hits.push(Found::Iface {
-                    item: e.methods.get(name).copied(),
-                    iface: e.iface.clone(),
-                    module: e.module,
-                });
+                hits.push((b, sig));
             }
         }
         match hits.len() {
             0 => Found::Nothing,
-            1 => hits.pop().unwrap_or(Found::Nothing),
-            _ => Found::Ambiguous(seen),
+            1 => hits.pop().map_or(Found::Nothing, |(b, _)| Found::Bound(b)),
+            _ => Found::Ambiguous(hits.into_iter().map(|(b, _)| b.iface).collect()),
         }
     }
 
@@ -2760,7 +2729,7 @@ impl<'a> Env<'a> {
     /// of its refinement chain that has one (decision IV-22b); a blanket
     /// impl applies to every type (decision IP-5). A chain that meets a
     /// cycle, or is deeper than `MAX_REFINEMENT_LEVELS`, has none past that point.
-    pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
+    pub(crate) fn impl_for(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry> {
         self.impl_here(t, iface).or_else(|| {
             self.levels(t)
                 .skip(1)
@@ -2769,7 +2738,7 @@ impl<'a> Env<'a> {
     }
 
     /// The impl of `iface` for `t` itself, not for a base of its chain.
-    pub(crate) fn impl_here(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry<'a>> {
+    pub(crate) fn impl_here(&self, t: &Ty, iface: &Def) -> Option<&ImplEntry> {
         let key = impl_key(t);
         self.impls_for(t).find(|e| {
             e.iface.as_ref() == Some(iface)
@@ -2971,26 +2940,11 @@ impl<'a> Env<'a> {
         self.ast(unit)
             .is_some_and(|a| a.has_keyword(decl, Keyword::Opaque))
     }
-
-    /// Whether interface `d` may be used from `module`: `pub`, declared in
-    /// `module`, or not a package interface.
-    pub(crate) fn iface_visible(&self, d: &Def, module: usize) -> bool {
-        match d {
-            Def::Pkg { module: m, name } => {
-                *m == module
-                    || self
-                        .table(*m)
-                        .and_then(|tb| tb.types.get(&**name))
-                        .is_some_and(|it| it.public)
-            }
-            _ => true,
-        }
-    }
 }
 
 /// The key of the impls that apply to `t` by its head; `None` when only
 /// blanket impls can.
-fn impl_key(t: &Ty) -> Option<ImplKey> {
+pub(crate) fn impl_key(t: &Ty) -> Option<ImplKey> {
     match t {
         Ty::Named(d, _) => Some(ImplKey::Named(d.clone())),
         Ty::Prim(p) => Some(ImplKey::Prim(*p)),
@@ -3002,7 +2956,7 @@ fn impl_key(t: &Ty) -> Option<ImplKey> {
 
 /// Whether two impls may apply to one type: either is blanket, or their
 /// targets fit each other with each one's parameters free.
-pub(crate) fn impls_overlap(a: &ImplEntry<'_>, b: &ImplEntry<'_>) -> bool {
+pub(crate) fn impls_overlap(a: &ImplEntry, b: &ImplEntry) -> bool {
     a.key == ImplKey::Blanket
         || b.key == ImplKey::Blanket
         || (a.key == b.key
@@ -3010,7 +2964,7 @@ pub(crate) fn impls_overlap(a: &ImplEntry<'_>, b: &ImplEntry<'_>) -> bool {
                 || target_fits(&b.target, b.node, &a.target, 0)))
 }
 
-/// Whether an impl's `target` may be the receiver `t`: the impl's own
+/// Whether an impl's `target` may be the receiver `t`: the line's own
 /// parameters and undecided parts of `t` match anything (decision MB-5).
 fn target_fits(target: &Ty, imp: u32, t: &Ty, depth: usize) -> bool {
     fit(target, imp, t, depth, &mut Vec::new())
@@ -3079,26 +3033,21 @@ fn fit_by(
 
 /// What a member lookup found.
 pub(crate) enum Found {
-    /// An inherent method or constant.
+    /// A method, function or constant of the type.
     Own(Item),
-    /// A method of an interface implemented for the type; `item` is the
-    /// impl's function, absent when the impl lacks one the interface
-    /// declares.
-    Iface {
-        item: Option<Item>,
-        iface: Option<Def>,
-        module: usize,
-    },
+    /// A name that has its own report, so this use adds nothing.
+    Stray,
     /// A field, with its type.
     Field(Ty),
-    /// A method or impl constant named on a value outside a call: there
-    /// are no method values. The inherent member, when it is one.
+    /// A method or constant named on a value outside a call: there are no
+    /// method values. The package's, when it is one.
     MethodValue(Option<Item>),
     /// A field named as a method in a call: `r.f(x)` for `(r.f)(x)`.
     /// Whether the field's type may be a function.
     FieldCall(bool),
-    /// Methods of two or more interfaces (E0220).
-    Ambiguous(Vec<Option<Def>>),
+    /// The method of two or more bounds, with signatures that differ
+    /// (E0220).
+    Ambiguous(Vec<Def>),
     /// A method a type parameter's bound declares (design 018), with the
     /// bound's arguments.
     Bound(Bound),

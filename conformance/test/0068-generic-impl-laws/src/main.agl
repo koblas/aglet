@@ -15,9 +15,9 @@ pub interface Keep {
 }
 
 // Used at `Pair<Int>` and `Pair<Bool>`: one test each, named by instance.
-impl<T: Data> Keep for Pair<T> {
-  fn keep(self) -> Pair<T> { self }
-}
+pub fn Pair<T: Data>.keep(self) -> Pair<T> { self }
+
+impl<T: Data> Keep for Pair<T>
 
 // A laws-only interface: `W<Int>` is used only through the bound of `need`.
 pub interface Mark {
@@ -28,7 +28,7 @@ pub interface Mark {
 
 pub type W<T> = { item: T }
 
-impl<T: Data> Mark for W<T> {}
+impl<T: Data> Mark for W<T>
 
 fn need<T: Mark>(x: T) -> Int { 1 }
 
@@ -47,9 +47,9 @@ pub interface Idle {
 
 pub type Spare<T> = { item: T }
 
-impl<T: Data> Idle for Spare<T> {
-  fn idle(self) -> Spare<T> { self }
-}
+pub fn Spare<T: Data>.idle(self) -> Spare<T> { self }
+
+impl<T: Data> Idle for Spare<T>
 
 // `Bag<Int>` is reached only from a law body: no test.
 pub interface Depth {
@@ -62,9 +62,9 @@ pub interface Depth {
 
 pub type Bag<T> = { item: T }
 
-impl<T: Data> Depth for Bag<T> {
-  fn depth(self) -> Int { 1 }
-}
+pub fn Bag<T: Data>.depth(self) -> Int { 1 }
+
+impl<T: Data> Depth for Bag<T>
 
 pub interface Probe {
   fn probe(self) -> Int
@@ -76,22 +76,22 @@ pub interface Probe {
 
 pub type Plain = { n: Small }
 
-impl Probe for Plain {
-  fn probe(self) -> Int { 0 }
-}
+pub fn Plain.probe(self) -> Int { 0 }
+
+impl Probe for Plain
 
 // `impl<T: Add> Add for V<T>`: tested at `V<Int>` and `V<Float>`; the
 // associative law is skipped at `V<Float>` (decisions LT-3, LT-6).
 pub type V<T> = { x: T }
 
-impl<T: Add> Add for V<T> {
-  fn add(self, other: V<T>) -> V<T> {
-    V(self.x + other.x)
-  }
+pub fn V<T: Add>.add(self, other: V<T>) -> V<T> {
+  V(self.x + other.x)
 }
 
-// `Nest<Nest<Int>>` is used through the bound of `need_grow`; the impl's own
-// bound makes `Nest<Int>` used too: both tested.
+impl<T: Add> Add for V<T>
+
+// `Nest<Nest<Leaf>>` is used through the bound of `need_grow`; the impl's own
+// bound makes `Nest<Leaf>` used too: both tested.
 pub interface Grow {
   fn grow(self) -> Int
 
@@ -102,20 +102,22 @@ pub interface Grow {
 
 pub type Nest<T> = { item: T }
 
-impl<T: Grow + Data> Grow for Nest<T> {
-  fn grow(self) -> Int {
-    self.item.grow() + 1
-  }
+pub fn Nest<T: Grow + Data>.grow(self) -> Int {
+  self.item.grow() + 1
 }
 
-impl Grow for Int {
-  fn grow(self) -> Int { 0 }
-}
+impl<T: Grow + Data> Grow for Nest<T>
+
+pub type Leaf = new Int
+
+pub fn Leaf.grow(self) -> Int { 0 }
+
+impl Grow for Leaf
 
 fn need_grow<T: Grow>(x: T) -> Int { 1 }
 
 pub fn use_grow() -> Int {
-  need_grow(Nest(Nest(1)))
+  need_grow(Nest(Nest(Leaf(1))))
 }
 
 // A generic interface implemented by an impl with two type parameters:
@@ -130,9 +132,9 @@ pub interface Conv<X> {
 
 pub type Duo<T, U> = { a: T, b: U }
 
-impl<T: Data, U: Data> Conv<U> for Duo<T, U> {
-  fn conv(self, x: U) -> Int { 1 }
-}
+pub fn Duo<T: Data, U: Data>.conv(self, x: U) -> Int { 1 }
+
+impl<T: Data, U: Data> Conv<U> for Duo<T, U>
 
 pub fn use_conv() -> Int {
   Duo(a: 1, b: true).conv(false) + Duo(a: 1.5, b: "s").conv("t")

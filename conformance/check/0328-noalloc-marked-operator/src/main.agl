@@ -5,12 +5,12 @@ module app
 // `Option` is not a recursive sum (decision NA-10).
 pub type Money = { cents: Int }
 
-impl Add for Money {
-  @noalloc
-  fn add(self, other: Money) -> Money {
-    Money(self.cents + other.cents)
-  }
+@noalloc
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.cents + other.cents)
 }
+
+impl Add for Money
 
 @noalloc
 pub fn summed(a: Money; b: Money) -> Money {
@@ -19,18 +19,18 @@ pub fn summed(a: Money; b: Money) -> Money {
 
 pub type Grade = { n: Int }
 
-impl Ord for Grade {
-  @noalloc
-  fn cmp(self, other: Grade) -> Ordering {
-    if self.n < other.n {
-      Less
-    } else if self.n == other.n {
-      Equal
-    } else {
-      Greater
-    }
+@noalloc
+pub fn Grade.cmp(self, other: Grade) -> Ordering {
+  if self.n < other.n {
+    Less
+  } else if self.n == other.n {
+    Equal
+  } else {
+    Greater
   }
 }
+
+impl Ord for Grade
 
 @noalloc
 pub fn lower(a: Grade; b: Grade) -> Bool {

@@ -9,29 +9,29 @@ pub fn shown<U: Show>(x: U) -> String {
 }
 
 /// Showing a `Wrap<T>` shows a `T`: the type shrinks.
-impl<T: Show> Show for Wrap<T> {
-  fn show(self) -> String {
-    shown(self.inner)
-  }
+pub fn Wrap<T: Show>.show(self) -> String {
+  shown(self.inner)
 }
+
+impl<T: Show> Show for Wrap<T>
 
 /// Showing a `Pair<T>` shows a `Wrap<T>`, which shows a `T`: the round
 /// gives back the type it started from (decision DI-3).
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> String {
-    shown(Wrap(self.left))
-  }
+pub fn Pair<T: Show>.show(self) -> String {
+  shown(Wrap(self.left))
 }
+
+impl<T: Show> Show for Pair<T>
 
 pub type Tag<T> = { t: T }
 
 /// `Tag<T>` shows a `Wrap<Tag<T>>`, whose impl shows a `Tag<T>` again at
 /// the same type: no round needs a larger one.
-impl<T: Show> Show for Tag<T> {
-  fn show(self) -> String {
-    shown(Wrap(self))
-  }
+pub fn Tag<T: Show>.show(self) -> String {
+  shown(Wrap(self))
 }
+
+impl<T: Show> Show for Tag<T>
 
 pub fn twice<V: Show>(v: V) -> String { f"{v}{v}" }
 
@@ -52,13 +52,13 @@ pub type Twin<T> = { inner: T }
 /// `b` at `Twin<T>` calls `a` at `Twin<Twin<T>>`, directly and through a
 /// bound, and `a` calls nothing: a copy of one method runs only its own
 /// calls.
-impl<T: Two> Two for Twin<T> {
-  fn a(self) -> Int { 0 }
+pub fn Twin<T: Two>.a(self) -> Int { 0 }
 
-  fn b(self) -> Int {
-    Twin(self).a() + go(Twin(self))
-  }
+pub fn Twin<T: Two>.b(self) -> Int {
+  Twin(self).a() + go(Twin(self))
 }
+
+impl<T: Two> Two for Twin<T>
 
 pub fn go<G: Two>(x: G) -> Int {
   x.a()
@@ -67,13 +67,13 @@ pub fn go<G: Two>(x: G) -> Int {
 pub type Sum<T> = { v: T }
 
 /// `+` goes through `Add` alone, whose `add` calls nothing.
-impl<T: Ord + Add + Data> Ord for Sum<T> {
-  fn cmp(self, other: Sum<T>) -> Ordering {
-    let s = Sum(self) + Sum(other)
-    return s.v.v.cmp(other.v)
-  }
+pub fn Sum<T: Ord + Add + Data>.cmp(self, other: Sum<T>) -> Ordering {
+  let s = Sum(self) + Sum(other)
+  return s.v.v.cmp(other.v)
 }
 
-impl<T: Add> Add for Sum<T> {
-  fn add(self, other: Sum<T>) -> Sum<T> { self }
-}
+impl<T: Ord + Add + Data> Ord for Sum<T>
+
+pub fn Sum<T: Add>.add(self, other: Sum<T>) -> Sum<T> { self }
+
+impl<T: Add> Add for Sum<T>

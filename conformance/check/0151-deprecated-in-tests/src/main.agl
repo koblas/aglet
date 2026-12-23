@@ -13,15 +13,13 @@ pub fn total(n: Int) -> Int {
 @deprecated("use Gauge.reading")
 pub fn legacy(n: Int) -> Int { n }
 
-impl Gauge {
-  @deprecated
-  pub fn peek(self) -> Int {
-    self.level
-  }
+@deprecated
+pub fn Gauge.peek(self) -> Int {
+  self.level
+}
 
-  pub fn reading(self) -> Int {
-    self.level
-  }
+pub fn Gauge.reading(self) -> Int {
+  self.level
 }
 
 pub fn plain(g: Gauge) -> Int {

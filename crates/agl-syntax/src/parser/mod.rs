@@ -1522,10 +1522,11 @@ fn in_ranges(ranges: &[Range<usize>], i: usize) -> bool {
 }
 
 /// Whether keyword `k`, followed by a token of kind `next`, starts an
-/// item: `fn` only before a name, so a lambda on its own line does not.
+/// item: `fn` only before a name or the type that owns it, so a lambda on
+/// its own line does not.
 fn item_keyword(k: Keyword, next: TokenKind) -> bool {
     match k {
-        Keyword::Fn => next == TokenKind::Lower,
+        Keyword::Fn => matches!(next, TokenKind::Lower | TokenKind::Upper),
         Keyword::Type
         | Keyword::Resource
         | Keyword::Pub

@@ -9,9 +9,7 @@
     "keyword impl",
     ["PathType", "lower app", "punct .", "lower shapes", "punct .", "upper Show"],
     "keyword for",
-    ["PathType", "upper Dot"],
-    "punct {",
-    "punct }"
+    ["PathType", "upper Dot"]
   ],
   "newline \n",
   "newline \n",

@@ -11,10 +11,8 @@ import std.time
 // by its deadline.
 resource type Upload requires finish = { name: String, parts: List<String> }
 
-impl Upload {
-  fn finish(take self) -> Int {
-    self.name.len() + self.parts.len()
-  }
+fn Upload.finish(take self) -> Int {
+  self.name.len() + self.parts.len()
 }
 
 fn hold(io: Io, u: take Upload) -> Result<Int, Cancelled> {

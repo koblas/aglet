@@ -17,38 +17,36 @@ pub interface Keep {
 
 // `a: Self` is `Thunk`, which holds a function. The law compares nothing
 // with `==`, so only the parameter rule applies.
-impl Keep for Thunk {
-  fn keep(self) -> Thunk { self }
-}
+pub fn Thunk.keep(self) -> Thunk { self }
+
+impl Keep for Thunk
 
 // A blanket impl without `T: Data` (decision GN-20 covers blanket impls).
 pub interface Tag {
-  fn tag(self) -> Int
+  fn show(self) -> String
 
   law tagged(a: Self) {
-    a.tag() >= 0
+    a.show().len() >= 0
   }
 }
 
-impl<T> Tag for T {
-  fn tag(self) -> Int { 0 }
-}
+impl<T: Show> Tag for T
 
 // Prelude `Ord`'s laws take `Self`: a newtype over a function, and a generic
 // impl without `T: Data`.
 pub type Fun = new fn() -> Int
 
-impl Ord for Fun {
-  fn cmp(self, other: Fun) -> Ordering { Less }
-}
+pub fn Fun.cmp(self, other: Fun) -> Ordering { Less }
+
+impl Ord for Fun
 
 pub type W<T> = { v: T }
 
-impl<T: Ord> Ord for W<T> {
-  fn cmp(self, other: W<T>) -> Ordering {
-    self.v.cmp(other.v)
-  }
+pub fn W<T: Ord>.cmp(self, other: W<T>) -> Ordering {
+  self.v.cmp(other.v)
 }
+
+impl<T: Ord> Ord for W<T>
 
 // The interface argument is put for `X`: `x` is a function here.
 pub interface Conv<X> {
@@ -62,18 +60,18 @@ pub interface Conv<X> {
 
 pub type B = { n: Int }
 
-impl Conv<fn() -> Int> for B {
-  fn conv(self, x: fn() -> Int) -> Int {
-    x()
-  }
+pub fn B.conv(self, x: fn() -> Int) -> Int {
+  x()
 }
+
+impl Conv<fn() -> Int> for B
 
 // A bare impl parameter as the interface argument.
 pub type D<T> = { v: T }
 
-impl<T> Conv<T> for D<T> {
-  fn conv(self, x: T) -> Int { 0 }
-}
+pub fn D<T>.conv(self, x: T) -> Int { 0 }
+
+impl<T> Conv<T> for D<T>
 
 pub type C = { n: Int }
 
@@ -90,9 +88,9 @@ pub interface Order {
   }
 }
 
-impl Order for Thunk {
-  fn order(self) -> Int { 0 }
-}
+pub fn Thunk.order(self) -> Int { 0 }
+
+impl Order for Thunk
 
 // A law already E0250 at its own parameter `g` gives nothing at the impl,
 // not even for its `==` on `Self` (decision GN-10)...
@@ -104,9 +102,9 @@ pub interface Apply {
   }
 }
 
-impl Apply for Thunk {
-  fn apply(self) -> Thunk { self }
-}
+pub fn Thunk.apply(self) -> Thunk { self }
+
+impl Apply for Thunk
 
 // ...but a later clean law of the same interface still does: `second.b`.
 pub interface Pair {
@@ -121,9 +119,9 @@ pub interface Pair {
   }
 }
 
-impl Pair for Thunk {
-  fn pair(self) -> Int { 0 }
-}
+pub fn Thunk.pair(self) -> Int { 0 }
+
+impl Pair for Thunk
 
 // The law both takes `Self` and compares it with `==` (decision GN-10): one
 // E0250 at the impl, not two.
@@ -135,9 +133,9 @@ pub interface Same {
   }
 }
 
-impl Same for Thunk {
-  fn same(self) -> Thunk { self }
-}
+pub fn Thunk.same(self) -> Thunk { self }
+
+impl Same for Thunk
 
 // A law that compares `Self` with `==` but takes no `Self`: the GN-10
 // message alone.
@@ -155,11 +153,11 @@ fn mk<T: Built>(n: Int) -> T {
   T.built(n)
 }
 
-impl Built for Thunk {
-  fn built(n: Int) -> Thunk { todo }
-}
+pub fn Thunk.built(n: Int) -> Thunk { todo }
 
-// The impl header already has its own diagnostic: nothing more here.
+impl Built for Thunk
+
+// The `impl` line already has its own diagnostic: nothing more here.
 pub interface Need<X: Data> {
   fn need(self, x: X) -> Int
 
@@ -169,32 +167,29 @@ pub interface Need<X: Data> {
   }
 }
 
-impl Need<fn() -> Int> for B {
-  fn need(self, x: fn() -> Int) -> Int { 0 }
-}
+pub fn B.need(self, x: fn() -> Int) -> Int { 0 }
+
+impl Need<fn() -> Int> for B
 
 // The wrong number of interface arguments (E0200): nothing more here.
-impl Conv for C {
-  fn conv(self, x: Int) -> Int { 0 }
-}
+pub fn C.conv(self, x: Int) -> Int { 0 }
+
+impl Conv for C
 
 // A second impl of one interface for a type, a duplicate or one an earlier
 // blanket or generic impl covers, has its E0231 alone.
-impl Keep for Thunk {
-  fn keep(self) -> Thunk { self }
-}
+impl Keep for Thunk
 
-impl Tag for Thunk {
-  fn tag(self) -> Int { 1 }
-}
+pub fn Thunk.show(self) -> String { "thunk" }
 
-impl Conv<fn() -> Int> for D<fn() -> Int> {
-  fn conv(self, x: fn() -> Int) -> Int { 0 }
-}
+impl Show for Thunk
 
-// `make` in both `Mk1` and `Mk2` is E0220 at the first `impl Mk2`, and that
-// is its one report, though `Mk2`'s law takes a `Thunk`. The duplicate
-// `impl Mk2` after it has its E0231 alone.
+impl Tag for Thunk
+
+impl Conv<fn() -> Int> for D<fn() -> Int>
+
+// One `make` serves `Mk1` and `Mk2`. Only `Mk2` has a law, and it takes a
+// `Thunk`. The duplicate `impl Mk2` after it has its E0231 alone.
 pub interface Mk1 {
   fn make() -> Self
 }
@@ -208,37 +203,31 @@ pub interface Mk2 {
   }
 }
 
-impl Mk1 for Thunk {
-  fn make() -> Thunk { todo }
-}
+pub fn Thunk.make() -> Thunk { todo }
 
-impl Mk2 for Thunk {
-  fn make() -> Thunk { todo }
-}
+impl Mk1 for Thunk
 
-impl Mk2 for Thunk {
-  fn make() -> Thunk { todo }
-}
+impl Mk2 for Thunk
+
+impl Mk2 for Thunk
 
 // A bare union has its own report (decision UN-1): nothing more here.
-impl Order for Int | Thunk {
-  fn order(self) -> Int { 0 }
-}
+impl Order for Int | Thunk
 
 // An impl on a refinement has its E0231 alone, though the refinement holds
 // functions.
 pub type Funs = List<Fun> len 0..=3
 
-impl Ord for Funs {
-  fn cmp(self, other: Funs) -> Ordering { Less }
-}
+pub fn Funs.cmp(self, other: Funs) -> Ordering { Less }
+
+impl Ord for Funs
 
 // A target that breaks its own type's bound has that report alone.
 pub type S<T: Show> = { v: T }
 
-impl Order for S<fn() -> Int> {
-  fn order(self) -> Int { 0 }
-}
+pub fn S<T: Show>.order(self) -> Int { 0 }
+
+impl Order for S<fn() -> Int>
 
 // Laws are walked in order, the `==` of each included: `built_first`
 // compares a built `Self` before `then_takes` takes one, so the message is
@@ -261,14 +250,14 @@ fn make_early<T: Early>(n: Int) -> T {
   T.early(n)
 }
 
-impl Early for Thunk {
-  fn early(n: Int) -> Thunk { todo }
-}
+pub fn Thunk.early(n: Int) -> Thunk { todo }
+
+impl Early for Thunk
 
 // Using a reported impl gives nothing more.
 pub fn uses(t: Thunk, f: Fun, w: W<Int>) -> Int {
   let _ = t.keep()
   let _ = f.cmp(f)
   let _ = w.cmp(w)
-  return t.tag()
+  return t.show().len()
 }

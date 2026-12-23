@@ -10,16 +10,16 @@ module enums
 
 type ServerState = | Idle | Connected | Error | Retrying
 
-impl Show for ServerState {
-  fn show(self) -> String {
-    match self {
-      Idle => "idle",
-      Connected => "connected",
-      Error => "error",
-      Retrying => "retrying",
-    }
+fn ServerState.show(self) -> String {
+  match self {
+    Idle => "idle",
+    Connected => "connected",
+    Error => "error",
+    Retrying => "retrying",
   }
 }
+
+impl Show for ServerState
 
 fn transition(state: ServerState) -> ServerState {
   match state {

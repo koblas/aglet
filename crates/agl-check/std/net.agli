@@ -18,15 +18,12 @@ pub type Error =
   | Failed(reason: String)
 pub fn serve(io: Io, listener: take Listener, handler: fn(Io, take Conn) -> ()) -> Result<(), Error | Cancelled>
 
-impl Net
-fn connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
-fn listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
-fn only(self; hosts: List<String>) -> Net
+fn Net.connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
+fn Net.listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
+fn Net.only(self; hosts: List<String>) -> Net
 
-impl Listener
-fn accept(self) -> Result<Conn, Error | Cancelled>
-fn port(self) -> Port
+fn Listener.accept(self) -> Result<Conn, Error | Cancelled>
+fn Listener.port(self) -> Port
 
-impl Conn
-fn split(take self) -> (stream.Reader<Incoming>, stream.Writer<Outgoing>)
-fn reader(take self) -> stream.Reader<Incoming>
+fn Conn.split(take self) -> (stream.Reader<Incoming>, stream.Writer<Outgoing>)
+fn Conn.reader(take self) -> stream.Reader<Incoming>

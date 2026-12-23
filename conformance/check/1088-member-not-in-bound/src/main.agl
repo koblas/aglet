@@ -11,7 +11,7 @@ interface Grow {
 }
 
 interface Rise {
-  fn grow(self) -> Int
+  fn grow(self) -> String
 }
 
 // No bound: nothing to call.
@@ -29,7 +29,7 @@ fn law_call<T: Grow>(x: T) -> Bool {
   x.big()
 }
 
-// Two bounds declare `grow`.
+// Two bounds declare `grow` with different signatures.
 fn two<T: Grow + Rise>(x: T) -> Int {
   x.grow()
 }
@@ -72,12 +72,12 @@ fn twice<T: Grow + Grow>(x: T) -> Int {
   x.grow()
 }
 
-// Values that have no `Show`, and a conditional impl that does not hold.
+// Values that have no `Show`, and a conditional `impl` line that does not hold.
 type Pair<T> = { left: T, right: T }
 
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> String { "pair" }
-}
+fn Pair<T: Show>.show(self) -> String { "pair" }
+
+impl<T: Show> Show for Pair<T>
 
 fn texts(b: Bytes, o: Ordering, p: Pair<Point>) -> String { f"{b}{o}{p}" }
 

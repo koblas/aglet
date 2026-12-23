@@ -4,12 +4,12 @@ module app
 // frame of `cmp`, as in agl run (DOC-SPEC 6 Ord).
 type Rank = { n: Int }
 
-impl Ord for Rank {
-  fn cmp(self, other: Rank) -> Ordering {
-    assert self.n >= 0 && other.n >= 0, "ranks are never negative"
-    return self.n.cmp(other.n)
-  }
+fn Rank.cmp(self, other: Rank) -> Ordering {
+  assert self.n >= 0 && other.n >= 0, "ranks are never negative"
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Rank
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var m: Map<Rank, String> = Map.from([(Rank(3), "c")])

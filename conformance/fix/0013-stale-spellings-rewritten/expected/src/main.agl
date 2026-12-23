@@ -18,14 +18,12 @@ pub fn c() -> Int { 1 }
 
 type Money = { cents: Int }
 
-impl Money {
-  @noalloc
-  pub fn d(self) -> Int {
-    self.cents
-  }
+@noalloc
+pub fn Money.d(self) -> Int {
+  self.cents
+}
 
-  @deprecated("use Money.d")
-  pub fn e(self) -> Int {
-    self.d()
-  }
+@deprecated("use Money.d")
+pub fn Money.e(self) -> Int {
+  self.d()
 }

@@ -82,8 +82,8 @@ on purpose: a reader sees the whole expression at a glance.
 
 - The type of `expr` implements `Show`. `Int`, `Float`, `Bool` and `String`
   do. A `List`, an `Option` or a type declared in the program does not: embed
-  `string.debug(value)` from `std.string`, or write an `impl Show`, as
-  [Interfaces and generics](interfaces.md) describes.
+  `string.debug(value)` from `std.string`, or write a `show` method and an
+  `impl Show` line, as [Interfaces and generics](interfaces.md) describes.
 - A placeholder is one expression on one line, with no string literal and no
   brace inside it. Anything larger is bound to a name first.
 - A placeholder has no format options. `{count:>5}` is

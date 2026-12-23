@@ -18,9 +18,9 @@ fn summed(a: Pct; b: Pct) -> Pct {
 
 type Tag = String len 1..=10
 
-impl Add for Tag {
-  fn add(self, other: Tag) -> Tag { self }
-}
+fn Tag.add(self, other: Tag) -> Tag { self }
+
+impl Add for Tag
 
 fn count<T: Add>(a: T) -> Int { 500 }
 

@@ -7,11 +7,11 @@ import std.collections
 // the report names the call through the value.
 type Key = { n: Int, name: String }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    (self.n + other.n).cmp(0)
-  }
+fn Key.cmp(self, other: Key) -> Ordering {
+  (self.n + other.n).cmp(0)
 }
+
+impl Ord for Key
 
 fn key(n: Int) -> Key {
   Key(n: n, name: f"k{n}")

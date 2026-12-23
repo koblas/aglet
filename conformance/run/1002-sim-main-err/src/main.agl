@@ -5,13 +5,13 @@ import std.time
 pub type Problem =
   | Late(ms: Int)
 
-impl Show for Problem {
-  fn show(self) -> String {
-    match self {
-      Late(ms) => f"late by {ms} ms",
-    }
+pub fn Problem.show(self) -> String {
+  match self {
+    Late(ms) => f"late by {ms} ms",
   }
 }
+
+impl Show for Problem
 
 fn wait(io: Io) -> Result<Int, Problem | Cancelled> {
   let start = io.clock.now()

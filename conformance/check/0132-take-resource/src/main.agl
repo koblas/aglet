@@ -5,10 +5,8 @@ import std.stream
 
 resource type Handle = { id: Int, name: String }
 
-impl Handle {
-  fn close(take self) -> Int {
-    self.id
-  }
+fn Handle.close(take self) -> Int {
+  self.id
 }
 
 // `take` on a resource, a task, an `Option` of a resource and a type
@@ -62,6 +60,4 @@ resource type Holder<S: stream.Source> = { r: stream.Reader<S> }
 
 // A resource type's `impl` parameter may stand for a resource (DOC-SPEC 10,
 // rule 6), so taking one and giving it back is no E0502 (#271).
-impl<S: stream.Source> Holder<S> {
-  fn swap(self, s: take S) -> S { s }
-}
+fn Holder<S: stream.Source>.swap(self, s: take S) -> S { s }

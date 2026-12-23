@@ -1,0 +1,68 @@
+module app
+
+// `Self` written inside a parameter type. Through the type that defines the
+// function, a list, option or tuple built at the argument takes elements of
+// a deeper refinement level. Through a bound, `T` settles at the level of
+// the elements a value carries, and the base's `impl` line serves it.
+interface Many {
+  fn many(xs: List<Self>) -> Int
+}
+
+interface Opt {
+  fn opt(o: Option<Self>) -> Int
+}
+
+interface Pair {
+  fn pair(p: (Self, Int)) -> Int
+}
+
+interface Mix {
+  fn mix(x: Self, xs: List<Self>) -> Int
+}
+
+type Word = String matching "[a-z]+"
+
+type LongWord = Word len 3..=8
+
+fn Word.many(xs: List<Word>) -> Int {
+  xs.len()
+}
+
+impl Many for Word
+
+fn Word.opt(o: Option<Word>) -> Int { 0 }
+
+impl Opt for Word
+
+fn Word.pair(p: (Word, Int)) -> Int { 0 }
+
+impl Pair for Word
+
+fn Word.mix(x: Word, xs: List<Word>) -> Int { 0 }
+
+impl Mix for Word
+
+fn built(w: LongWord) -> Int {
+  Word.many([w]) + Word.opt(Some(w)) + Word.pair((w, 1)) + Word.mix(w, [w])
+}
+
+// An element that never returns settles nothing; the others do.
+fn never_element(w: LongWord) -> Int {
+  Word.many([todo, w])
+}
+
+fn many<T: Many>(xs: List<T>) -> Int {
+  T.many(xs)
+}
+
+fn opt<T: Opt>(o: Option<T>) -> Int {
+  T.opt(o)
+}
+
+fn mix<T: Mix>(x: T, xs: List<T>) -> Int {
+  T.mix(x, xs)
+}
+
+fn carried(xs: List<LongWord>, o: Option<LongWord>, w: LongWord) -> Int {
+  many(xs) + opt(o) + mix(w, xs)
+}

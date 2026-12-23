@@ -30,9 +30,9 @@
 //! owns the path (decisions TL-11o, TL-11p). A path through another constant is that
 //! constant's own E0263.
 
-use super::env::fit_params;
 use super::infer::{How, decode_refines};
 use super::invariant::clause_of;
+use super::serve::Served;
 use super::{Def, Env, ParamId, Reach, Ty};
 use crate::items::ItemKind;
 use agl_syntax::diag::Related;
@@ -242,32 +242,11 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
     let mut nodes: Vec<Node> = Vec::new();
     for (u, unit) in env.units.iter().enumerate() {
         let Some(ast) = unit.ast() else { continue };
-        // The `impl` being walked and its type's name: an `impl` member
-        // is named `Grid.side`. Impls do not nest.
-        let mut owner: Option<(u32, &str)> = None;
         for ev in ast.tree().preorder() {
-            let n = match ev {
-                WalkEvent::Enter(n) => n,
-                WalkEvent::Leave(n) => {
-                    if owner.is_some_and(|(o, _)| o == n) {
-                        owner = None;
-                    }
-                    continue;
-                }
-                _ => continue,
+            let WalkEvent::Enter(n) = ev else {
+                continue;
             };
             let constant = match ast.kind(n) {
-                Some(SyntaxKind::ImplDecl) => {
-                    // The type is the last one written: `impl I for T`.
-                    let ty = ast
-                        .nodes(n)
-                        .filter(|&c| ast.kind(c) == Some(SyntaxKind::PathType))
-                        .last()
-                        .and_then(|t| ast.upper(t))
-                        .map_or("", |t| ast.text(t));
-                    owner = Some((n, ty));
-                    continue;
-                }
                 Some(SyntaxKind::BenchDecl) => {
                     // A `@budget` value is evaluated at compile time, as a
                     // constant's initializer is (DOC-SPEC 5 rule 3): one
@@ -318,8 +297,8 @@ fn collect(env: &Env<'_>) -> Vec<Node> {
             };
             let (constant, foreign) = constant;
             let Some(t) = ast.lower(n) else { continue };
-            let name = match owner {
-                Some((_, ty)) if !ty.is_empty() => format!("{ty}.{}", ast.text(t)),
+            let name = match ast.owner_name(n) {
+                Some(ty) if !ty.is_empty() => format!("{ty}.{}", ast.text(t)),
                 _ => ast.text(t).to_string(),
             };
             nodes.push(Node {
@@ -587,17 +566,17 @@ fn instance_key(inst: &Instance) -> InstanceKey {
     (inst.from, inst.callee, args.collect(), inst.taken)
 }
 
-/// Adds the impl methods a call through a bound runs, as instances
+/// Adds the methods a call through a bound runs, as instances
 /// (decision TL-11j). `dispatch[f]` starts as `D(f)`, the bound calls
 /// `f`'s own body makes. For an instance of `g` in `f` and each
 /// `(p, iface, member)` in `D(g)`, with the instance's argument `A` for
 /// `p`: a parameter `q` of `f` puts `(q, iface, member)` in `D(f)`, and
 /// the instances of `f` are revisited; any other `A` adds an instance in
-/// `f` of the method of the impl of `iface` that applies to `A`, at the
-/// impl's parameters `A` fixes. Either is taken when the instance or the
+/// `f` of the method that serves `iface` for `A`, at its owner's
+/// parameters `A` fixes. Either is taken when the instance or the
 /// `D(g)` entry is. Added instances are visited in turn; one equal to an
 /// instance already present is dropped. `resolve(A, iface, member)` is
-/// the impl method's node and its arguments ([`dispatched`]).
+/// that method's node and its arguments ([`dispatched`]).
 fn dispatch_instances(
     instances: &mut Vec<Instance>,
     dispatch: &mut [Vec<Dispatch>],
@@ -665,9 +644,8 @@ fn dispatch_instances(
     }
 }
 
-/// The node of `member` of the package impl of `iface` that applies to
-/// `t`, and the type each of the impl's parameters stands for, matched
-/// against `t` or the refinement base the impl was found for.
+/// The node of the package method that `iface.member` runs at `t`, and the
+/// type each of its owner's parameters stands for there.
 fn dispatched(
     env: &Env<'_>,
     index: &HashMap<(usize, u32), usize>,
@@ -675,13 +653,11 @@ fn dispatched(
     iface: &Def,
     member: &str,
 ) -> Option<(usize, Vec<(ParamId, Ty)>)> {
-    let e = env.impl_for(t, iface)?;
-    let it = e.methods.get(member)?;
+    let Served::Own(it, level) = env.served(t, iface, member)? else {
+        return None;
+    };
     let k = index.get(&(it.unit, it.node)).copied()?;
-    env.levels(t).find_map(|level| {
-        let mut binds = Vec::new();
-        fit_params(&e.target, e.node, &level, &mut binds).then_some((k, binds))
-    })
+    Some((k, env.owner_binds(&it, &level)))
 }
 
 /// `P(f)`: each type parameter whose argument a decode in `f`, or in what
@@ -1100,7 +1076,7 @@ fn refine_edges(
 }
 
 /// The item expression `n` of `unit` names in a refinement bound or a
-/// constant's initializer: an item of the module (`cap`), an `impl`
+/// constant's initializer: an item of the module (`cap`), a type's
 /// member through a path `Type.name`, or an item of an imported package
 /// module `m.cap` ([`bound_path`]).
 pub(crate) fn bound_item<'a>(
@@ -1119,7 +1095,7 @@ pub(crate) fn bound_item<'a>(
     }
 }
 
-/// The item a path in a bound names: an `impl` member of a type of this
+/// The item a path in a bound names: a member of a type of this
 /// module (`Gate.most`), or an item of the package module a qualifier of
 /// `unit` imports (`limits.cap`).
 fn bound_path<'a>(

@@ -15,6 +15,6 @@ pub interface Keep {
   }
 }
 
-impl Keep for Thunk {
-  fn size(self) -> Int { 0 }
-}
+pub fn Thunk.size(self) -> Int { 0 }
+
+impl Keep for Thunk

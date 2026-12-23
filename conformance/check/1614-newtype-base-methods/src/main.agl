@@ -1,0 +1,29 @@
+module app
+
+type Level = Int in 0..=9
+
+fn Level.rank(self) -> Int { 1 }
+
+type Money = { cents: Int }
+
+fn Money.half(self) -> Int {
+  self.cents / 2
+}
+
+fn Money.make() -> Money {
+  Money(1)
+}
+
+type Rank = new Level
+
+type Price = new Money
+
+fn main() -> Int {
+  let r = Rank(3)
+  let p = Price(Money.make())
+  let _ = r.rank()
+  let _ = p.half()
+  let _ = Price.make()
+  let _ = Rank(2).max(1)
+  return r.value.rank() + p.value.half()
+}

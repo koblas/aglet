@@ -10,11 +10,9 @@ type Plain<V> = { v: Int }
 
 resource type Wrap<S> = { s: S }
 
-impl<V> Plain<V> {
-  fn put(x: V) -> Int { 0 }
+fn Plain<V>.put(x: V) -> Int { 0 }
 
-  fn held(w: take Wrap<V>) -> Wrap<V> { w }
-}
+fn Plain<V>.held(w: take Wrap<V>) -> Wrap<V> { w }
 
 fn count<S>(w: Wrap<S>) -> Int { 0 }
 

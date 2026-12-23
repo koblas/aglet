@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "Money.zero: Money = Money(0)\n\npub fn Money.half(self) -> Int {\n  self.cents / 2\n}\n\nimpl Named for Money\n\nimpl<T: Show> Show for Pair<T>\n\n// Kept with the method.\n@noalloc\nfn Pair<T: Show>.show(self) -> String { \"x\" }\n\nfn Table<Key: Ord + Show, Value: Data + Show>.insert_all_of_them(\n  mut self,\n  entries: List<(Key, Value)>;\n  replace: Bool,\n)\n  -> Int\n",
+            "span": {
+              "end": {
+                "col": 127,
+                "line": 12
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 9,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 9,
+        "line": 3
+      }
+    }
+  }
+]

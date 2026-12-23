@@ -8,11 +8,11 @@ import std.string
 // order, however either was made; and `string.debug` shows just that.
 type Job = { rank: Int, name: String }
 
-impl Ord for Job {
-  fn cmp(self, other: Job) -> Ordering {
-    self.rank.cmp(other.rank)
-  }
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
 }
+
+impl Ord for Job
 
 type Office = { name: String, line: collections.Deque<Job>, next: Option<Office> }
 

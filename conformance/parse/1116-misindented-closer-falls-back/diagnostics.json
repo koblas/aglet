@@ -29,12 +29,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 9,
+        "col": 14,
         "line": 3
       },
       "file": "input.agl",
       "start": {
-        "col": 8,
+        "col": 13,
         "line": 3
       }
     }

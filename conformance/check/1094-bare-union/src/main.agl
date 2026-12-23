@@ -28,7 +28,7 @@ interface Size {
   fn size(self) -> Int
 }
 
-impl Size for Low | High {}
+impl Size for Low | High
 
 // A member written twice.
 fn dup(r: Result<Int, Low | Low>) -> Int { 0 }

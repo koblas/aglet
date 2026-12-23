@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 15
+        "line": 11
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 15
+        "line": 11
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 19
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 19
+        "line": 13
       }
     }
   },
@@ -66,12 +66,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 32
+        "line": 22
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 32
+        "line": 22
       }
     }
   },
@@ -85,12 +85,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 39
+        "line": 27
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 39
+        "line": 27
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 18,
-        "line": 55
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 55
+        "line": 37
       }
     }
   },
@@ -123,12 +123,12 @@
     "span": {
       "end": {
         "col": 16,
-        "line": 60
+        "line": 40
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 60
+        "line": 40
       }
     }
   },
@@ -142,12 +142,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 65
+        "line": 44
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 65
+        "line": 44
       }
     }
   },
@@ -155,18 +155,18 @@
     "code": "type-impl-duplicate",
     "docs": "agl explain type-impl-duplicate",
     "fixes": [],
-    "message": "`Pct` is a refinement of `Int`, which already implements `Make`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
+    "message": "`Pct` is a refinement of `Int`, which already implements `Parse`: a refinement is its base with a constraint, so this is a second implementation; for behaviour of its own, declare a newtype in its place, as in `type Pct = new Int`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 10,
-        "line": 83
+        "col": 11,
+        "line": 53
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 83
+        "line": 53
       }
     }
   },
@@ -180,13 +180,13 @@
         "message": "`Every` is implemented here",
         "span": {
           "end": {
-            "col": 2,
-            "line": 99
+            "col": 26,
+            "line": 61
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 97
+            "line": 61
           }
         }
       }
@@ -195,12 +195,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 101
+        "line": 63
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 101
+        "line": 63
       }
     }
   },
@@ -214,12 +214,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 106
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 106
+        "line": 66
       }
     }
   },
@@ -233,12 +233,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 111
+        "line": 70
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 111
+        "line": 70
       }
     }
   },
@@ -252,12 +252,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 120
+        "line": 77
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 120
+        "line": 77
       }
     }
   },
@@ -271,12 +271,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 137
+        "line": 90
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 137
+        "line": 90
       }
     }
   },
@@ -290,12 +290,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 142
+        "line": 93
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 142
+        "line": 93
       }
     }
   }

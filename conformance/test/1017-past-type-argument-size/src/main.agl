@@ -12,13 +12,13 @@ pub type Via = | Direct | Encode | Decode | Shown | Added
 
 pub type W<T> = { value: T }
 
-impl<T> Show for W<T> {
-  fn show(self) -> String { "w" }
-}
+pub fn W<T>.show(self) -> String { "w" }
 
-impl<T> Add for W<T> {
-  fn add(self, other: W<T>) -> W<T> { self }
-}
+impl<T> Show for W<T>
+
+pub fn W<T>.add(self, other: W<T>) -> W<T> { self }
+
+impl<T> Add for W<T>
 
 pub fn p0<T: Json>(x: T, via: Via) -> Int {
   p1((x, x), via)

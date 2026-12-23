@@ -358,5 +358,24 @@
         "line": 84
       }
     }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`Mix.mix` here is `Word.mix`, and an associated function is called through its type; the argument holds `LongWord` values, so convert it first",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 91
+      }
+    }
   }
 ]

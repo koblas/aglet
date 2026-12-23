@@ -26,17 +26,18 @@ fn transition(state: ServerState) -> ServerState {
   }
 }
 
-// A variant has no number and no text form. An `impl Show` gives it one.
-impl Show for ServerState {
-  fn show(self) -> String {
-    match self {
-      Idle => "idle",
-      Connected => "connected",
-      Retrying(attempt) => f"retrying, attempt {attempt}",
-      Failed(reason) => f"failed: {reason}",
-    }
+// A variant has no number and no text form. A `show` method and the line
+// `impl Show for ServerState` give it one.
+fn ServerState.show(self) -> String {
+  match self {
+    Idle => "idle",
+    Connected => "connected",
+    Retrying(attempt) => f"retrying, attempt {attempt}",
+    Failed(reason) => f"failed: {reason}",
   }
 }
+
+impl Show for ServerState
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // A variant is named alone, never as `ServerState.Idle`.

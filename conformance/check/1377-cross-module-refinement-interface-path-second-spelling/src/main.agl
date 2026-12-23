@@ -10,19 +10,11 @@ interface Many {
   fn many(xs: List<Self>) -> Int
 }
 
-impl Tag for lib.Word {
-  fn tag(x: Self) -> Int { 1 }
-}
+impl Tag for lib.Word
 
-impl Tag for lib.Code {
-  fn tag(x: Self) -> Int { 2 }
-}
+impl Tag for lib.Code
 
-impl Many for lib.Word {
-  fn many(xs: List<Self>) -> Int {
-    xs.len()
-  }
-}
+impl Many for lib.Word
 
 fn own_level(w: lib.Word) -> Int {
   Tag.tag(w)

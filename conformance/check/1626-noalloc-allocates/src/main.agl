@@ -10,11 +10,11 @@ pub type Tree =
 
 pub type Money = { cents: Int }
 
-impl Add for Money {
-  fn add(self, other: Money) -> Money {
-    Money(self.cents + other.cents)
-  }
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.cents + other.cents)
 }
+
+impl Add for Money
 
 pub interface Sized {
   fn size(self) -> Int
@@ -57,15 +57,15 @@ pub fn summed(a: Money; b: Money) -> Money {
   a + b
 }
 
-impl Sub for Money {
-  fn sub(self, other: Money) -> Money {
-    Money(self.cents - other.cents)
-  }
+pub fn Money.sub(self, other: Money) -> Money {
+  Money(self.cents - other.cents)
 }
 
-impl Ord for Money {
-  fn cmp(self, other: Money) -> Ordering { Equal }
-}
+impl Sub for Money
+
+pub fn Money.cmp(self, other: Money) -> Ordering { Equal }
+
+impl Ord for Money
 
 @noalloc
 pub fn less(a: Money; b: Money) -> Bool {

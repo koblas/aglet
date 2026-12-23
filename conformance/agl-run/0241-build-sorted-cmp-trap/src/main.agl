@@ -8,26 +8,26 @@ import std.task
 // two searches of `between` run at the first pull (decision LNK-31).
 type Key = { n: Int, name: String, bad: Bool }
 
-impl Ord for Key {
-  fn cmp(self, other: Key) -> Ordering {
-    if self.bad || other.bad {
-      let edge = 9223372036854775807
-      return (edge + self.n + other.n + 1).cmp(0)
-    }
-    return self.n.cmp(other.n)
+fn Key.cmp(self, other: Key) -> Ordering {
+  if self.bad || other.bad {
+    let edge = 9223372036854775807
+    return (edge + self.n + other.n + 1).cmp(0)
   }
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Key
 
 // Tells which bound a search compares.
 type Bound = { n: Int }
 
-impl Ord for Bound {
-  fn cmp(self, other: Bound) -> Ordering {
-    assert self.n != 100 && other.n != 100, "low"
-    assert self.n != 200 && other.n != 200, "high"
-    return self.n.cmp(other.n)
-  }
+fn Bound.cmp(self, other: Bound) -> Ordering {
+  assert self.n != 100 && other.n != 100, "low"
+  assert self.n != 200 && other.n != 200, "high"
+  return self.n.cmp(other.n)
 }
+
+impl Ord for Bound
 
 fn good(n: Int) -> Key {
   Key(n: n, name: f"k{n}", bad: false)

@@ -6,11 +6,11 @@ import std.collections
 // `get` and `has` run the key's `cmp`, which must be marked too.
 pub type Version = { major: Int }
 
-impl Ord for Version {
-  fn cmp(self, other: Version) -> Ordering {
-    self.major.cmp(other.major)
-  }
+pub fn Version.cmp(self, other: Version) -> Ordering {
+  self.major.cmp(other.major)
 }
+
+impl Ord for Version
 
 @noalloc
 fn put(m: mut collections.SortedMap<Int, Int>) {

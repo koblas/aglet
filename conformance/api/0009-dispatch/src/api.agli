@@ -1,7 +1,7 @@
 module app
 
-pub interface Describe {
-  fn describe(self) -> String
+pub interface Ident {
+  fn uuid(self) -> String
 }
 
 pub type Label = { text: String }
@@ -13,40 +13,37 @@ Label.make(text: String) -> Label
 fn shout(self) -> String
   traps Todo
 
-impl Show for Label {
-  fn show(self) -> String
-    traps Assertion
-}
+fn show(self) -> String
+  traps Assertion
+
+impl Show for Label
 
 pub type Late = { by: Int }
 
-impl Retry for Late {
-  fn retry_after(self) -> Int
-    traps Todo
-}
+fn retry_after(self) -> Int
+  traps Todo
 
-impl Show for Late {
-  fn show(self) -> String
-}
+fn show(self) -> String
+
+impl Retry for Late
+
+impl Show for Late
 
 pub type Lost = { id: Int }
 
-impl Retry for Lost {
-  fn retry_after(self) -> Int
-}
+fn retry_after(self) -> Int
 
-impl Show for Lost {
-  fn show(self) -> String
-}
+fn show(self) -> String
+
+impl Retry for Lost
+
+impl Show for Lost
 
 pub interface Retry {
   fn retry_after(self) -> Int
 }
 
-impl Describe for rand.Secure {
-  fn describe(self) -> String
-    reaches Rand
-}
+impl Ident for rand.Secure
 
 pub let boom_ops: List<fn(Int) -> Int>
 

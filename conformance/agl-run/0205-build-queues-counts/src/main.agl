@@ -8,11 +8,11 @@ import std.string
 // that ends early, and held by a value dropped full.
 type Job = { rank: Int, name: String, tags: List<String> }
 
-impl Ord for Job {
-  fn cmp(self, other: Job) -> Ordering {
-    self.rank.cmp(other.rank)
-  }
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
 }
+
+impl Ord for Job
 
 type Tree =
   | Leaf

@@ -14,11 +14,11 @@ type Crate = { depth: Int }
 
 type Box = { size: Int }
 
-impl Walk for Box {
-  fn walk(self) -> Int {
-    self.size
-  }
+fn Box.walk(self) -> Int {
+  self.size
 }
+
+impl Walk for Box
 
 type Pct = Int in 0..=100
 
@@ -51,12 +51,12 @@ fn written(k: Ranked<Crate>) -> Int {
   }
 }
 
-// A conditional impl whose bound fails at the call.
+// A conditional method whose bound fails at the call.
 type Pair<T> = { left: T, right: T }
 
-impl<T: Show> Show for Pair<T> {
-  fn show(self) -> String { "pair" }
-}
+fn Pair<T: Show>.show(self) -> String { "pair" }
+
+impl<T: Show> Show for Pair<T>
 
 fn pair_text(p: Pair<Crate>) -> String {
   p.show()
@@ -74,7 +74,7 @@ fn held(a: Holder; b: Holder) -> Bool {
 }
 
 // An enclosing parameter passed on without the bound, and a conditional
-// impl reached through a parameter.
+// method reached through a parameter.
 fn passed<T>(x: T) -> T {
   ranked(x)
 }
@@ -83,12 +83,13 @@ fn through<T>(p: Pair<T>) -> String {
   p.show()
 }
 
-// A bounded type named in an impl header and in a field.
+// A bounded type named as an owner, in an `impl` header and in a field: each
+// parameter lacks the type's own bound.
 type Ordered<U: Ord> = { item: U }
 
-impl<T> Show for Ordered<T> {
-  fn show(self) -> String { "ordered" }
-}
+fn Ordered<T>.show(self) -> String { "ordered" }
+
+impl<T> Show for Ordered<T>
 
 type Wraps<T> = { inner: Ordered<T> }
 

@@ -7,9 +7,13 @@ interface Tag {
   fn tag(x: Self) -> Int
 }
 
-impl Tag for Int {
-  fn tag(x: Int) -> Int { x }
+type Coin = { n: Int }
+
+fn Coin.tag(x: Coin) -> Int {
+  x.n
 }
+
+impl Tag for Coin
 
 fn unbound<T>(x: T) -> Int {
   Tag.tag(x)

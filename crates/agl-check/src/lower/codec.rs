@@ -182,7 +182,9 @@ fn order(cx: &Cx<'_>, k: &Ty) -> Result<OrdBy, String> {
     match mono::resolve(cx, &Def::Prelude("Ord"), "cmp", k) {
         Target::Func(f) => Ok(OrdBy::Func(f)),
         Target::Builtin(_) => Ok(OrdBy::Builtin),
-        Target::Union(_) => Err("internal error: an order of an error union".into()),
+        Target::Std { .. } | Target::Union(_) => {
+            Err("internal error: an order that is no function".into())
+        }
         Target::Fail(why) => Err(why),
     }
 }

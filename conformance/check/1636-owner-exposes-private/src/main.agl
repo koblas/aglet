@@ -1,0 +1,55 @@
+module app
+
+// The bounds on a `pub` method's owner are part of its signature, which other
+// modules see. An `impl` line is no `pub` item, so its bounds may be private.
+pub interface Named {
+  fn name(self) -> String
+}
+
+interface Hid {
+  fn hid(self) -> String
+}
+
+interface Lost<T> {
+  fn lost(self) -> T
+}
+
+type Own = { n: Int }
+
+pub type Bx<T> = { v: T }
+
+pub fn Bx<T: Hid>.name(self) -> String {
+  self.v.hid()
+}
+
+pub fn Bx<T: Lost<Own>>.count(self) -> Int {
+  self.v.lost().n
+}
+
+impl<T: Hid> Named for Bx<T>
+
+// Nothing private shows: the method or the type is private.
+fn Bx<T: Hid>.quiet(self) -> String {
+  self.v.hid()
+}
+
+interface Inner {
+  fn quiet(self) -> String
+}
+
+impl<T: Hid> Inner for Bx<T>
+
+type Dx<T> = { v: T }
+
+pub fn Dx<T: Hid>.name(self) -> String {
+  self.v.hid()
+}
+
+impl<T: Hid> Named for Dx<T>
+
+// An interface of the language is public, and a private bound still shows.
+pub fn Bx<T: Hid>.show(self) -> String {
+  self.v.hid()
+}
+
+impl<T: Hid> Show for Bx<T>

@@ -14,13 +14,11 @@ type LongWord = Word len 3..=8
 
 type Short = LongWord len 3..=4
 
-impl Word {
-  fn mk(x: Word; y: Word) -> Int { 0 }
-}
+fn Word.mk(x: Word; y: Word) -> Int { 0 }
 
-impl Mk for LongWord {
-  fn mk(x: LongWord; y: LongWord) -> Int { 2 }
-}
+fn LongWord.mk(x: LongWord; y: LongWord) -> Int { 2 }
+
+impl Mk for LongWord
 
 fn bad(a: Short, b: Word) -> Int {
   Mk.mk(a, y: b)

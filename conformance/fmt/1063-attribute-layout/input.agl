@@ -18,14 +18,12 @@ fn d() -> Int { 1 }
 
 type T = { n: Int }
 
-impl T {
-    @deprecated
-    /// Method doc.
-    @noalloc
-    fn e(self) -> Int { self.n }
+  @deprecated
+  /// Method doc.
+  @noalloc
+  fn T.e(self) -> Int { self.n }
 
-  @noalloc fn f(self) -> Int { self.n }
-}
+@noalloc fn T.f(self) -> Int { self.n }
 
 @budget(allocs: 0) bench "g" {
   let _ = 1

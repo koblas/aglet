@@ -19,14 +19,12 @@ fn index_of<T: Data>(items: List<T>, value: T) -> Option<Natural> {
 
 type Stack<T> = { items: List<T> }
 
-impl<T> Stack<T> {
-  fn push(mut self, value: T) {
-    self.items.push(value)
-  }
+fn Stack<T>.push(mut self, value: T) {
+  self.items.push(value)
+}
 
-  fn all_elements(self) -> List<T> {
-    self.items
-  }
+fn Stack<T>.all_elements(self) -> List<T> {
+  self.items
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

@@ -2,16 +2,14 @@ module app
 
 type Counter = { n: Int }
 
-impl Counter {
-  fn add(mut self, k: Int) {
-    self.n = self.n + k
-  }
+fn Counter.add(mut self, k: Int) {
+  self.n = self.n + k
+}
 
-  fn later(mut self) -> fn(Int) -> Int {
-    fn(k) {
-      self.n = k
-      return k
-    }
+fn Counter.later(mut self) -> fn(Int) -> Int {
+  fn(k) {
+    self.n = k
+    return k
   }
 }
 
@@ -40,15 +38,13 @@ fn captured(total: mut Int) -> Int {
 }
 
 // `self` inside a closure nested in another closure is still captured.
-impl Counter {
-  fn deeper(mut self) -> Int {
-    apply(fn(k) {
-      apply(fn(j) {
-        self.add(j)
-        return j + k
-      })
+fn Counter.deeper(mut self) -> Int {
+  apply(fn(k) {
+    apply(fn(j) {
+      self.add(j)
+      return j + k
     })
-  }
+  })
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

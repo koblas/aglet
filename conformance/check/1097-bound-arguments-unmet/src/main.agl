@@ -8,11 +8,11 @@ interface Into<U> {
 
 type Coin = { cents: Int }
 
-impl Into<Int> for Coin {
-  fn into(self) -> Int {
-    self.cents
-  }
+fn Coin.into(self) -> Int {
+  self.cents
 }
+
+impl Into<Int> for Coin
 
 type Name = String in ..
 
@@ -20,7 +20,7 @@ fn text<T: Into<String>>(x: T) -> String {
   x.into()
 }
 
-// An impl with other arguments does not meet the bound: at a call.
+// An `impl` line with other arguments does not meet the bound: at a call.
 fn call_site(c: Coin) -> String {
   text(c)
 }
@@ -36,12 +36,12 @@ fn build(c: Coin) -> Int {
   }
 }
 
-// At a conditional impl's bound.
+// At a conditional method's bound.
 type Pair<T> = { left: T, right: T }
 
-impl<T: Into<String>> Show for Pair<T> {
-  fn show(self) -> String { "" }
-}
+fn Pair<T: Into<String>>.show(self) -> String { "" }
+
+impl<T: Into<String>> Show for Pair<T>
 
 fn pair_text(p: Pair<Coin>) -> String {
   p.show()
@@ -55,9 +55,9 @@ fn pass<T: Into<Int>>(x: T) -> String {
 // At a union member.
 type Bill = { cents: Int }
 
-impl Into<String> for Bill {
-  fn into(self) -> String { "bill" }
-}
+fn Bill.into(self) -> String { "bill" }
+
+impl Into<String> for Bill
 
 fn either(r: Result<Int, Coin | Bill>) -> String {
   match r {
@@ -70,9 +70,9 @@ fn either(r: Result<Int, Coin | Bill>) -> String {
 // GN-21).
 type Tag = { id: Int }
 
-impl Into<Name> for Tag {
-  fn into(self) -> Name { "tag" }
-}
+fn Tag.into(self) -> Name { "tag" }
+
+impl Into<Name> for Tag
 
 fn tagged(t: Tag) -> String {
   text(t)
@@ -102,9 +102,9 @@ fn as_int<T: Into<String>>(x: T) -> Int {
 }
 
 // Another module's generic interface: other arguments.
-impl conv.Conv<String> for Coin {
-  fn conv(self) -> String { "" }
-}
+fn Coin.conv(self) -> String { "" }
+
+impl conv.Conv<String> for Coin
 
 fn converted<T: conv.Conv<Int>>(x: T) -> Int {
   x.conv()
@@ -114,13 +114,11 @@ fn converted_coin(c: Coin) -> Int {
   converted(c)
 }
 
-// A method's bound naming its `impl`'s parameter, as the receiver fixes it.
+// A method's bound naming its owner's parameter, as the receiver fixes it.
 type Box<A> = { item: A }
 
-impl<A> Box<A> {
-  fn put<V: Into<A>>(self, v: V) -> A {
-    v.into()
-  }
+fn Box<A>.put<V: Into<A>>(self, v: V) -> A {
+  v.into()
 }
 
 fn boxed(b: Box<String>, c: Coin) -> String {
@@ -143,9 +141,9 @@ fn bare_conv<T: conv.Conv>(x: T) -> Int { 0 }
 fn hidden<T: conv.Conv<conv.Hidden>>(x: T) -> Int { 0 }
 
 // A union method whose members share the arguments is typed by them.
-impl Into<Int> for Bill2 {
-  fn into(self) -> Int { 0 }
-}
+fn Bill2.into(self) -> Int { 0 }
+
+impl Into<Int> for Bill2
 
 type Bill2 = { cents: Int }
 
@@ -156,29 +154,16 @@ fn either_into(r: Result<Int, Bill2 | Coin>) -> Bool {
   }
 }
 
-// Where E0220 forces the interface path, the bound types it.
-interface Other {
-  fn into(self) -> Int
-}
-
-fn forced<T: Into<String> + Other>(x: T) -> Int {
-  Into.into(x)
-}
-
-// A bound decides over a blanket impl (decision GN-25).
+// An `impl` line for every type with a bound, at other arguments.
 interface Wrap<U> {
-  fn wrap(self) -> U
+  fn show(self) -> U
 }
 
-impl<T: Show> Wrap<String> for T {
-  fn wrap(self) -> String {
-    self.show()
-  }
-}
+impl<T: Show> Wrap<String> for T
 
-impl Show for Coin {
-  fn show(self) -> String { "coin" }
-}
+fn Coin.show(self) -> String { "coin" }
+
+impl Show for Coin
 
 fn wants<T: Wrap<Int>>(x: T) -> Int { 0 }
 

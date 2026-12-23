@@ -22,10 +22,8 @@ type Pair = { a: Int, b: Int }
 
 type Meter = { base: Int }
 
-impl Meter {
-  fn scale(self, by: Int; offset: Int) -> Int {
-    self.base * by + offset
-  }
+fn Meter.scale(self, by: Int; offset: Int) -> Int {
+  self.base * by + offset
 }
 
 // Fixed: the issue's call.

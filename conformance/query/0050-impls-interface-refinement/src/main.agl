@@ -1,15 +1,11 @@
 module app
 
-// `Digit` is judged by its base: it implements `Describe` through `Int`'s
-// impl, and its row is placed there.
-interface Describe {
-  fn describe(self) -> String
+// `Digit` is judged by its base: it implements `Sized` through `Int`'s
+// `impl` line, and its row is placed there.
+interface Sized {
+  fn abs(self) -> Natural
 }
 
 type Digit = Int in 0..=9
 
-impl Describe for Int {
-  fn describe(self) -> String {
-    "int"
-  }
-}
+impl Sized for Int

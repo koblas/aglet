@@ -6,7 +6,7 @@
 //! carries the tuple codec its arguments are generated from.
 
 use super::body::Cx;
-use super::{Ids, Input, codec, fn_name, impl_iface, impl_owner};
+use super::{Ids, Input, codec, member_name};
 use crate::modules::FileKind;
 use crate::syntax::Ast;
 use crate::types::{Tri, Ty};
@@ -39,40 +39,20 @@ pub(super) fn contract_tests<'c>(
             .modules
             .get(module)
             .map_or("", |m| m.path.as_str());
-        let mut found: Vec<(u32, Option<u32>, String)> = Vec::new();
-        for item in ast.nodes(root) {
-            match ast.kind(item) {
-                Some(SyntaxKind::FnDecl) => {
-                    found.push((item, None, format!("{mpath}.{}", fn_name(&ast, item))));
-                }
-                Some(SyntaxKind::ImplDecl) => {
-                    // A method of `impl I for T` is `T.I.m`, so two interfaces'
-                    // methods of one name stay apart (TG-4).
-                    let mut owner = impl_owner(&ast, item);
-                    if ast.has_keyword(item, Keyword::For)
-                        && let Some(iface) = impl_iface(&ast, item)
-                    {
-                        owner = format!("{owner}.{}", ast.text(iface));
-                    }
-                    for m in ast.nodes(item) {
-                        if ast.kind(m) == Some(SyntaxKind::FnDecl) {
-                            let name = format!("{mpath}.{owner}.{}", fn_name(&ast, m));
-                            found.push((m, Some(item), name));
-                        }
-                    }
-                }
-                _ => {}
+        for f in ast.nodes(root) {
+            if ast.kind(f) != Some(SyntaxKind::FnDecl) {
+                continue;
             }
-        }
-        for (f, owner, name) in found {
+            let name = format!("{mpath}.{}", member_name(&ast, f));
             if ids.generic.contains(&(unit, f)) || !has_ensures(&ast, f) {
                 continue;
             }
             let Some(&func) = ids.funcs.get(&(unit, f)) else {
                 continue;
             };
-            let scope = owner.and_then(|o| input.env.owner_scope(unit, o));
-            let sig = input.env.sig(unit, f, scope.as_ref());
+            let sig = input
+                .env
+                .sig(unit, f, input.env.item_scope(unit, f).as_ref());
             let tys: Vec<Ty> = sig
                 .receiver
                 .iter()
