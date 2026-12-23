@@ -108,6 +108,8 @@ For a queue, use `collections.Deque<T>`: `push_back`, `push_front`, `pop_front`,
 
 For a cache of bounded size, use `collections.Lru<K, V>`: `collections.Lru.sized(100)`, then `insert(key, value)`, which returns the entry it dropped as `Option<(K, V)>`. `get(key)` counts as a use, so the binding is a `var` or a `mut` parameter; `peek(key)` does not.
 
+For entries in key order, the smallest or largest key, or a range of keys, use `collections.SortedMap<K, V>` or `collections.SortedSet<T>` with `K: Ord`: `first()`, `last()`, and `between(low: a, high: b)`, which leaves `b` out. Walk one with `for (key, value) in map.seq()`. Do not rely on the order of a `Map` or a `Set`.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)

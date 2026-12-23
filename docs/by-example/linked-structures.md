@@ -236,6 +236,95 @@ None
 Lru(capacity: 2, entries: [(Point(x: 3, y: 3), 6), (Point(x: 1, y: 1), 0)])
 ```
 
+## Sorted maps and sets
+
+A `collections.SortedMap<K, V>` keeps its entries in key order, and a
+`collections.SortedSet<T>` its items. Both are ordered by the `Ord` of the
+key or item type.
+
+```rust title="AGL"
+module app
+
+import std.collections
+import std.string
+
+// The sum of the readings from minute `start` up to and not including `end`.
+fn total(log: collections.SortedMap<Int, Int>, start: Int; end: Int) -> Int {
+  var sum = 0
+  // `between` finds the first entry by search, and stops at `end`.
+  for (_, reading) in log.between(low: start, high: end) {
+    sum = sum + reading
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // The entries stay in key order, whatever order they are given in.
+  var log = collections.SortedMap.from([(30, 7), (10, 4), (20, 9)])
+  io.console.print(string.debug(log))?
+  io.console.print(f"{total(log, 10, end: 30)}")?
+  io.console.print(string.debug(log.first()))?
+
+  // A copy shares its storage. A change copies only the way to one entry.
+  let before = log
+  log.insert(15, 5)
+  let _ = log.remove(30)
+  io.console.print(string.debug(log.last()))?
+  io.console.print(f"{log.len()} {before.len()}")?
+
+  // A `SortedSet` holds each item once.
+  let names = collections.SortedSet.from(["cat", "ant", "bee", "ant"])
+  for name in names.seq() {
+    io.console.print(name)?
+  }
+  return Ok(())
+}
+```
+
+```text title="agl run"
+SortedMap.from([(10, 4), (20, 9), (30, 7)])
+13
+Some((10, 4))
+Some((20, 9))
+3 3
+ant
+bee
+cat
+```
+
+`between` takes `low` in and leaves `high` out. It is empty when `low` is not
+below `high`.
+
+A key type with no `Ord` is rejected:
+
+```rust title="AGL, rejected"
+module app
+
+import std.collections
+
+type Point = { x: Int, y: Int }
+
+fn name_of(names: collections.SortedMap<Point, String>, p: Point) -> Option<String> {
+  names.get(p)
+}
+```
+
+```text title="agl check"
+src/main.agl:7:41-7:46: error[type-bound-not-satisfied] `Point` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`
+  docs: agl explain type-bound-not-satisfied
+```
+
+Which map or set to use:
+
+| The program | Type |
+| --- | --- |
+| Looks up, adds and removes entries | `Map`, `Set` |
+| Reads entries in key order, the first or last one, or a range of keys | `SortedMap`, `SortedSet` |
+| Passes a large map or set around, where several holders each change their copy | `SortedMap`, `SortedSet` |
+
+`agl` keeps a `Map` and a `Set` in key order today, and the language does not
+promise it: a program that needs an order states it by using a sorted type.
+
 ## Notes
 
 - `get`, `replace` and `remove` return `None` for the id of a removed item,
@@ -258,8 +347,15 @@ Lru(capacity: 2, entries: [(Point(x: 3, y: 3), 6), (Point(x: 1, y: 1), 0)])
 - `Lru` needs a key type with `==`, and never asks for an order. Two `Lru`s are
   equal when they have the same capacity and hold equal entries in the same
   order of use. It has no `seq`.
-- `std.collections` is provisional: its names may change. `SortedMap` and
-  `SortedSet` are not built yet.
+- `SortedMap` and `SortedSet` take a time that grows with the logarithm of
+  their length to read, insert and remove an entry. The first change to one
+  that shares its storage with a copy copies only the path to that entry.
+- Two `SortedMap`s, or two `SortedSet`s, are equal when they hold equal entries
+  in the same order. When two keys are equal under `cmp`, the key stored first
+  stays and the later value replaces the earlier one.
+- `for` does not take a sorted type: `for (key, value) in map.seq()` walks one.
+  `SortedSet` has no `union`, `intersect` or `minus`.
+- `std.collections` is provisional: its names may change.
 - In Go or Java the nodes hold pointers to each other. In Rust the same
   shape is a slot map from a library, or indexes into a `Vec`, where an old
   index can reach a new item.

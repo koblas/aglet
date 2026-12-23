@@ -1,0 +1,145 @@
+module app
+
+import std.collections
+import std.string
+import std.time
+
+// The order of the keys is that of their `Ord`: built in, or the package's.
+type Rank = { n: Int, label: String }
+
+impl Ord for Rank {
+  // The largest first, and the label left out.
+  fn cmp(self, other: Rank) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+// An order that breaks the `Ord` laws. `agl run` and `agl build` compare the
+// same pairs, so they agree on what it gives.
+type Odd = { n: Int }
+
+impl Ord for Odd {
+  fn cmp(self, other: Odd) -> Ordering {
+    ((self.n * 7 + other.n * 3) % 5 - 2).cmp(0)
+  }
+}
+
+fn tally<K: Ord>(keys: List<K>) -> collections.SortedMap<K, Int> {
+  var m: collections.SortedMap<K, Int> = collections.SortedMap.empty()
+  for k in keys {
+    m.insert(k, m.get(k).or(0) + 1)
+  }
+  return m
+}
+
+fn within<K: Ord>(m: collections.SortedMap<K, Int>; low: K, high: K) -> List<(K, Int)> {
+  m.between(low: low, high: high).to_list()
+}
+
+fn key_of<K, V>(entry: (K, V)) -> K {
+  let (key, _) = entry
+  return key
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let words = tally(["pear", "fig", "", "fig", "apple", "Zoo", "é"])
+  io.console.print(string.debug(words))?
+  io.console.print(string.debug(within(words, low: "b", high: "g")))?
+  let bytes = collections.SortedSet.from([UInt8.max_value, UInt8.min_value, 7])
+  io.console.print(string.debug(bytes))?
+
+  // Floats in their total order. The stored key stays when an equal one
+  // comes (decision LNK-32).
+  let nan = 0.0 / 0.0
+  let floats = tally([1.5, nan, -0.0, 0.0, -1.0 / 0.0, nan])
+  io.console.print(string.debug(floats))?
+  io.console.print(f"{string.debug(floats.get(nan))} {string.debug(floats.last())}")?
+  let zeros = collections.SortedMap.from([(0.0, "a"), (-0.0, "b")])
+  io.console.print(string.debug(zeros))?
+  io.console.print(string.debug(collections.SortedSet.from([-0.0, 0.0])))?
+
+  let spans = collections.SortedSet.from([time.seconds(2), time.ms(5), time.seconds(2)])
+  io.console.print(f"{spans.len()} {spans.first() == Some(time.ms(5))}")?
+
+  // Keys that tie: the first stays, and the later value wins.
+  let ranks = [
+    (Rank(n: 1, label: "low"), 1),
+    (Rank(n: 9, label: "high"), 2),
+    (Rank(n: 1, label: "LOW"), 3),
+    (Rank(n: 5, label: "mid"), 4),
+    (Rank(n: 9, label: "HIGH"), 5),
+  ]
+  let made = collections.SortedMap.from(ranks)
+  var grown: collections.SortedMap<Rank, Int> = collections.SortedMap.empty()
+  for (k, v) in ranks {
+    grown.insert(k, v)
+  }
+  io.console.print(string.debug(made))?
+  let nine = Rank(n: 9, label: "?")
+  io.console.print(f"{made == grown} {string.debug(made.get(nine))}")?
+  io.console
+    .print(
+      string.debug(made.between(low: Rank(n: 9, label: ""), high: Rank(n: 1, label: "")).to_list()),
+    )?
+  io.console
+    .print(
+      string.debug(made.between(low: Rank(n: 1, label: ""), high: Rank(n: 9, label: "")).to_list()),
+    )?
+  var set = collections.SortedSet.from(ranks.map(fn(p) { key_of(p) }))
+  set.insert(Rank(n: 5, label: "MID"))
+  io.console.print(string.debug(set))?
+  set.remove(Rank(n: 5, label: "any"))
+  io.console
+    .print(
+      string.debug(
+        set.to_list()
+          .map(fn(r) { r.label }),
+      ),
+    )?
+
+  var odd = collections.SortedSet
+    .from(
+      Seq.range(from: 0, to: 12)
+        .to_list()
+        .map(fn(n) { Odd(n) }),
+    )
+  io.console
+    .print(
+      string.debug(
+        odd.to_list()
+          .map(fn(o) { o.n }),
+      ),
+    )?
+  for n in 0..<12 {
+    if n % 2 == 0 {
+      odd.insert(Odd(n * 3))
+    } else {
+      odd.remove(Odd(n))
+    }
+  }
+  io.console
+    .print(
+      string.debug(
+        odd.to_list()
+          .map(fn(o) { o.n }),
+      ),
+    )?
+  let part = odd.between(low: Odd(1), high: Odd(4))
+    .to_list()
+    .map(fn(o) { o.n })
+  io.console.print(f"{string.debug(part)} {odd.has(Odd(6))}")?
+  let pairs = Seq.range(from: 0, to: 12)
+    .to_list()
+    .map(fn(n) { (Odd(n * 5 % 12), n) })
+  let entries = collections.SortedMap.from(pairs).entries()
+  io.console
+    .print(
+      string.debug(
+        entries.map(fn(e) {
+          let (k, v) = e
+          return (k.n, v)
+        }),
+      ),
+    )?
+  return Ok(())
+}

@@ -1,0 +1,11 @@
+ok    app.test_a_generated_map_is_in_order
+ok    app.test_a_generated_set_is_in_order
+ok    app.test_a_package_order_is_kept
+ok    app.test_nested_in_a_record
+ok    app.test_between_is_a_filter
+ok    app.test_both_are_seen_to_be_filled
+ok    app.merged.contract
+ok    app.Rank.Ord.antisymmetric.law
+ok    app.Rank.Ord.transitive.law
+
+9 tests: 9 passed, 0 failed

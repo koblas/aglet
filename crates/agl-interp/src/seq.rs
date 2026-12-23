@@ -14,9 +14,10 @@ use crate::counted::Counted;
 use crate::eval::{Eval, Interp, internal, trap};
 use crate::natives::collections::{self, Table};
 use crate::natives::queues::Ring;
+use crate::natives::sorted;
 use crate::ordered::{Ordered, Pos};
 use crate::value::{Data, Value};
-use agl_ir::{IntTy, Loc, TypeId};
+use agl_ir::{IntTy, Loc, OrdBy, TypeId};
 use std::sync::Arc;
 
 /// A node of a sequence's tree. Each `src`, `more` and `other` is a
@@ -33,6 +34,15 @@ pub(crate) enum SeqNode {
     CountFrom(i128),
     /// `item, item, …`, unbounded.
     Repeat(Value),
+    /// The entries of `tree`, a [`Value::Map`] or [`Value::Set`], from key
+    /// `low` to before key `high`, in the order `ord` it is sorted by. The
+    /// bounds are searched for when a walk first pulls (design 961).
+    Between {
+        tree: Value,
+        low: Value,
+        high: Value,
+        ord: OrdBy,
+    },
     Unfold {
         start: Value,
         step: Value,
@@ -102,6 +112,9 @@ impl SeqNode {
             SeqNode::Empty | SeqNode::Range { .. } | SeqNode::CountFrom(_) => {}
             SeqNode::Resume(c) => c.take_values(work),
             SeqNode::Repeat(v) | SeqNode::Items(v) => work.push(v),
+            SeqNode::Between {
+                tree, low, high, ..
+            } => work.extend([tree, low, high]),
             SeqNode::Unfold { start: a, step: b }
             | SeqNode::Map { src: a, f: b }
             | SeqNode::Filter { src: a, f: b }
@@ -189,13 +202,25 @@ pub(crate) enum Cursor {
         items: Counted<Vec<Value>>,
         at: usize,
     },
+    /// `left` items from `at`.
     SetItems {
         items: Counted<Ordered<Value>>,
         at: Pos,
+        left: usize,
     },
+    /// `left` entries from `at`.
     Entries {
         entries: Counted<Ordered<(Value, Value)>>,
         at: Pos,
+        left: usize,
+    },
+    /// A [`SeqNode::Between`] not pulled from yet; the first pull makes it
+    /// one of the two above.
+    Between {
+        tree: Value,
+        low: Value,
+        high: Value,
+        ord: OrdBy,
     },
     /// A `collections.Slots`, walked along its chain of live entries: the
     /// slot of the next item, and the type of the ids it gives.
@@ -281,6 +306,9 @@ impl Cursor {
                 Cursor::Items { items, .. } => work.push(Value::List(items)),
                 Cursor::SetItems { items, .. } => work.push(Value::Set(items)),
                 Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
+                Cursor::Between {
+                    tree, low, high, ..
+                } => work.extend([tree, low, high]),
                 Cursor::Slots { table: d, .. } | Cursor::Deque { queue: d, .. } => {
                     work.push(Value::Data(d));
                 }
@@ -338,6 +366,17 @@ impl Interp<'_> {
             },
             SeqNode::CountFrom(n) => Cursor::Count(*n),
             SeqNode::Repeat(v) => Cursor::Repeat(v.clone()),
+            SeqNode::Between {
+                tree,
+                low,
+                high,
+                ord,
+            } => Cursor::Between {
+                tree: tree.clone(),
+                low: low.clone(),
+                high: high.clone(),
+                ord: *ord,
+            },
             SeqNode::Unfold { start, step } => Cursor::Unfold {
                 state: start.clone(),
                 step: step.clone(),
@@ -347,14 +386,7 @@ impl Interp<'_> {
                     items: xs.clone(),
                     at: 0,
                 },
-                Value::Set(xs) => Cursor::SetItems {
-                    items: xs.clone(),
-                    at: Pos::START,
-                },
-                Value::Map(es) => Cursor::Entries {
-                    entries: es.clone(),
-                    at: Pos::START,
-                },
+                Value::Set(_) | Value::Map(_) => ranks(v, 0, usize::MAX)?,
                 Value::Data(d) if self.linked.deque == Some(d.ty) => Cursor::Deque {
                     queue: d.clone(),
                     at: 0,
@@ -488,12 +520,30 @@ impl Interp<'_> {
                 *at += 1;
                 Ok(v)
             }
-            Cursor::SetItems { items, at } => {
+            Cursor::Between {
+                tree,
+                low,
+                high,
+                ord,
+            } => {
+                // The order of the map or set, not of the member that
+                // pulls, which may order by another.
+                let outer = self.ord.replace(*ord);
+                let found = sorted::ranks(self, tree, low, high, loc);
+                self.ord = outer;
+                let (from, to) = found?;
+                *c = ranks(tree, from, to.saturating_sub(from))?;
+                self.step(c, loc)
+            }
+            Cursor::SetItems { left: 0, .. } | Cursor::Entries { left: 0, .. } => Ok(None),
+            Cursor::SetItems { items, at, left } => {
+                *left -= 1;
                 let v = items.at(*at).cloned();
                 *at = items.next_pos(*at);
                 Ok(v)
             }
-            Cursor::Entries { entries, at } => {
+            Cursor::Entries { entries, at, left } => {
+                *left -= 1;
                 let v = entries
                     .at(*at)
                     .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])));
@@ -687,6 +737,30 @@ fn unpair(p: &Value) -> Eval<(Value, Value)> {
         },
         _ => internal("a pair that is no tuple"),
     }
+}
+
+/// A walk of at most `left` entries of `tree` from rank `from`; past its
+/// last there is none to give.
+fn ranks(tree: &Value, from: usize, left: usize) -> Eval<Cursor> {
+    Ok(match tree {
+        Value::Set(xs) => match xs.pos(from) {
+            Some(at) => Cursor::SetItems {
+                items: xs.clone(),
+                at,
+                left,
+            },
+            None => Cursor::Done,
+        },
+        Value::Map(es) => match es.pos(from) {
+            Some(at) => Cursor::Entries {
+                entries: es.clone(),
+                at,
+                left,
+            },
+            None => Cursor::Done,
+        },
+        _ => return internal("a walk over a value that is no tree"),
+    })
 }
 
 /// A new sequence of node `n`.

@@ -28,6 +28,7 @@ mod proc;
 mod rand;
 mod seq;
 mod slots;
+mod sorted;
 mod stream;
 mod sum;
 mod task;
@@ -331,9 +332,9 @@ struct Module<'p> {
     /// The expression being emitted, where a helper or printer it queues
     /// reports a refusal of its own.
     site: Option<Loc>,
-    /// Every `Seq` source and adapter by kind and types, its thunks
-    /// `@sq<k>s`, `@sq<k>n`, `@sq<k>c` ([`seq`]).
-    seqs: Vec<(&'static str, Vec<ValTy>)>,
+    /// Every `Seq` source and adapter, its thunks `@sq<k>s`, `@sq<k>n`,
+    /// `@sq<k>c` ([`seq`]).
+    seqs: Vec<seq::NodeKey>,
     /// `@agl_release_globals`, made once every constant read is known.
     globals: String,
     /// The spawn sites emitted, each with an entry `@task<k>` ([`task`]).
@@ -1185,6 +1186,8 @@ declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr)
 declare ptr @agl_rt_heap_from(ptr, ptr)
 declare void @agl_rt_heap_push(ptr, ptr, ptr)
 declare i1 @agl_rt_heap_pop(ptr, ptr, ptr)
+declare ptr @agl_rt_sorted_from(ptr, ptr)
+declare i64 @agl_rt_sorted_between(ptr, ptr, ptr, ptr, ptr)
 declare i64 @agl_rt_lru_find(ptr, ptr, i64, i64, ptr, ptr)
 declare void @agl_rt_lru_touch(ptr, i64, i64, ptr)
 declare i64 @agl_rt_lru_add(ptr, i64, i64, ptr)
@@ -2210,6 +2213,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 if let Some(ts) = self.m.lru(&ty) {
                     return self.print_lru(v, &ts);
+                }
+                if let Some(tree) = self.m.sorted(&ty) {
+                    return self.print_sorted(v, tree);
                 }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
@@ -4773,6 +4779,11 @@ impl<'m, 'p> Fn<'m, 'p> {
         divisor: Option<&Known>,
     ) -> R<V> {
         let a = self.expr(lhs, None)?;
+        // A call that never got its arguments. A constructor's payload that
+        // leaves stays refused below (design 783, `agl-run/0239`).
+        if matches!(a.ty, ValTy::Never) && !matches!(lhs, Expr::Construct { .. }) {
+            return Ok(a);
+        }
         let ha = if self.made(lhs, &a) {
             self.hold(&a)?
         } else {
@@ -5038,6 +5049,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
         let v = if owner == "Seq"
             || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots" | "Deque"))
+            || (matches!(name, "seq" | "between") && matches!(owner, "SortedMap" | "SortedSet"))
         {
             Some(self.seq_member(owner, name, args, loc, ord, want)?)
         } else if (owner, name) == ("Slots", "empty") {
@@ -5056,7 +5068,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             Some(self.lru_member(name, args, r.targs, loc)?)
         } else if matches!(owner, "List" | "list") {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
-        } else if matches!(owner, "Map" | "Set") {
+        } else if matches!(owner, "SortedMap" | "SortedSet") && matches!(name, "empty" | "from") {
+            Some(self.sorted_new(owner, args, r.targs, loc, ord)?)
+        } else if matches!(owner, "Map" | "Set" | "SortedMap" | "SortedSet") {
             Some(self.tree_member(owner, name, args, loc, ord, want)?)
         } else if matches!(
             (owner, name),
@@ -5928,8 +5942,11 @@ mod tests {
             assert_eq!(marks("Deque", push, "Int", "n", "x.b.s"), 1);
             assert_eq!(marks("Deque", push, "Int", "n", "x.s"), 0);
         }
-        assert_eq!(marks("Heap", "push", "String", text, "x.b.s"), 1);
-        assert_eq!(marks("Heap", "push", "String", text, "x.s"), 0);
+        // A `SortedSet`'s by `agl_rt_tree_insert`.
+        for (queue, push) in [("Heap", "push"), ("SortedSet", "insert")] {
+            assert_eq!(marks(queue, push, "String", text, "x.b.s"), 1);
+            assert_eq!(marks(queue, push, "String", text, "x.s"), 0);
+        }
     }
 
     #[test]
@@ -5961,7 +5978,8 @@ mod tests {
              rand.Seeded List<Int> Map<Int,String> Set<String> (Int,String) Option<Int> \
              Result<Int,Dog|Cat> Tree Pet Box<List<Float>> collections.Slots<Int> \
              collections.Id<Int> collections.Deque<Tree> collections.Heap<Int> \
-             collections.Lru<Tree,Pet> json.Value";
+             collections.Lru<Tree,Pet> collections.SortedMap<Int,Tree> \
+             collections.SortedSet<String> json.Value";
         for t in types.split_whitespace() {
             let of = |expr: &str| {
                 let (_, ir) = emit(&format!(

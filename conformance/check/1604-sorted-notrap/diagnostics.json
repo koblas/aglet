@@ -1,0 +1,648 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.empty`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`made` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.from`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`listed` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.has`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.get`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.len`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.is_empty`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`reads` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 61,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 53,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.first`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`ends` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.last`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`ends` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.has`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`ends` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.keys`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`lists` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.entries`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`lists` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.values`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`more` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.to_list`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`more` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.seq`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`walk` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 39
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 39
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.between`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`part` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.insert`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedMap.remove`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.insert`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `SortedSet.remove`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`changes` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 49
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 54
+      }
+    }
+  }
+]

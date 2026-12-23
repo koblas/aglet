@@ -1,0 +1,42 @@
+module app
+
+import std.collections
+
+// A walk of `between` searches by the order of its own keys, whatever the
+// member that pulls from it orders by: here a newtype of `Int` that orders
+// the other way, pulled by `min`, `max` and `to_set` of `Int`s.
+type Rank = new Int
+
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.value.cmp(self.value)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let up = collections.SortedSet.from([3, 1, 6, 2, 5, 4])
+  let down = collections.SortedSet.from([Rank(3), Rank(1), Rank(6), Rank(2), Rank(5), Rank(4)])
+  io.console.print(f"{up.between(low: 2, high: 5).count()}")?
+  io.console.print(f"{up.between(low: 5, high: 2).count()}")?
+  io.console.print(f"{down.between(low: Rank(5), high: Rank(2)).count()}")?
+  io.console.print(f"{down.between(low: Rank(2), high: Rank(5)).count()}")?
+
+  let ints = down.between(low: Rank(5), high: Rank(2))
+    .map(fn(r) { r.value })
+  io.console.print(f"{ints.first().or(0)} {ints.min().or(0)} {ints.max().or(0)}")?
+  for n in ints.chain(up.between(low: 2, high: 5)).to_set() {
+    io.console.print(f"{n}")?
+  }
+
+  // And one pulls from the other: each search is in its own order.
+  let both = up.between(low: 1, high: 3)
+    .flat_map(fn(n) {
+      down.between(low: Rank(n + 2), high: Rank(n))
+        .map(fn(r) { r.value * 10 + n })
+    })
+  for n in both {
+    io.console.print(f"{n}")?
+  }
+  io.console.print(f"{both.min().or(0)} {both.max().or(0)}")?
+  return Ok(())
+}

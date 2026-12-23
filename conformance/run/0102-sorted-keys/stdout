@@ -1,0 +1,18 @@
+SortedMap.from([("", 1), ("Zoo", 1), ("apple", 1), ("fig", 2), ("pear", 1), ("é", 1)])
+[("fig", 2)]
+SortedSet.from([0, 7, 255])
+SortedMap.from([(-math.inf, 1), (-0.0, 2), (1.5, 1), (math.nan, 2)])
+Some(2) Some((math.nan, 2))
+SortedMap.from([(0.0, "b")])
+SortedSet.from([-0.0])
+2 true
+SortedMap.from([(Rank(n: 9, label: "high"), 5), (Rank(n: 5, label: "mid"), 4), (Rank(n: 1, label: "low"), 3)])
+true Some(5)
+[(Rank(n: 9, label: "high"), 5), (Rank(n: 5, label: "mid"), 4)]
+[]
+SortedSet.from([Rank(n: 9, label: "high"), Rank(n: 5, label: "mid"), Rank(n: 1, label: "low")])
+["high", "low"]
+[8, 0, 1, 2, 3]
+[8, 18, 30, 12, 6]
+[8, 18] false
+[(11, 7), (6, 6), (1, 5), (8, 4), (3, 3), (10, 2), (5, 1), (0, 0), (7, 11), (2, 10), (9, 9), (4, 8)]

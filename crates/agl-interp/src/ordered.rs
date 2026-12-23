@@ -147,7 +147,7 @@ impl<T> Ordered<T> {
 
     /// The position of flat index `index`, found through `starts` with no
     /// comparison of items; `None` when `index >= len`.
-    fn pos(&self, index: usize) -> Option<Pos> {
+    pub(crate) fn pos(&self, index: usize) -> Option<Pos> {
         if index >= self.len {
             return None;
         }
@@ -528,6 +528,22 @@ mod tests {
             p = o.next_pos(p);
         }
         assert_eq!(c.at(p), None);
+    }
+
+    /// A `between` starts its walk at any rank, in any chunk.
+    #[test]
+    fn a_walk_from_a_rank_gives_every_item_from_it() {
+        let xs: Vec<usize> = (0..B * 3 + 5).collect();
+        let o = Ordered::from_sorted(xs.clone());
+        for from in 0..xs.len() {
+            let mut p = o.pos(from).unwrap();
+            for x in &xs[from..] {
+                assert_eq!(o.at(p), Some(x));
+                p = o.next_pos(p);
+            }
+            assert_eq!(o.at(p), None);
+        }
+        assert_eq!(o.pos(xs.len()), None);
     }
 
     #[test]

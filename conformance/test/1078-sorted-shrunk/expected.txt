@@ -1,0 +1,10 @@
+FAIL  app.test_a_map_is_shrunk
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:9:5: t.check: two entries
+      src/main_test.agl:8:3: t.forall: failed for SortedMap.from([("7L", 0), ("|i,", 0)]) after 2 shrinks
+FAIL  app.test_a_set_is_shrunk
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:15:5: t.check: a large item
+      src/main_test.agl:14:3: t.forall: failed for SortedSet.from([100]) after 65 shrinks
+
+2 tests: 0 passed, 2 failed

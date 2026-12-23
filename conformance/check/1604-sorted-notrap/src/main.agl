@@ -1,0 +1,55 @@
+module app
+
+import std.collections
+
+// No library function is marked `@notrap` until #933 is ruled (decision
+// NT-2), so each member of both types is reported in a marked body.
+@notrap
+fn made() -> collections.SortedMap<Int, Int> {
+  collections.SortedMap.empty()
+}
+
+@notrap
+fn listed(xs: List<Int>) -> collections.SortedSet<Int> {
+  collections.SortedSet.from(xs)
+}
+
+@notrap
+fn reads(m: collections.SortedMap<Int, Int>) -> Bool {
+  m.has(1) || m.get(1) == None || m.len() == 0 || m.is_empty()
+}
+
+@notrap
+fn ends(s: collections.SortedSet<Int>) -> Bool {
+  s.first() == s.last() || s.has(1)
+}
+
+@notrap
+fn lists(m: collections.SortedMap<Int, Int>) -> (List<Int>, List<(Int, Int)>) {
+  (m.keys(), m.entries())
+}
+
+@notrap
+fn more(m: collections.SortedMap<Int, Int>, s: collections.SortedSet<Int>)
+  -> (List<Int>, List<Int>)
+{
+  (m.values(), s.to_list())
+}
+
+@notrap
+fn walk(s: collections.SortedSet<Int>) -> Seq<Int> {
+  s.seq()
+}
+
+@notrap
+fn part(m: collections.SortedMap<Int, Int>) -> Seq<(Int, Int)> {
+  m.between(low: 1, high: 2)
+}
+
+@notrap
+fn changes(m: mut collections.SortedMap<Int, Int>, s: mut collections.SortedSet<Int>) {
+  m.insert(1, 1)
+  let _ = m.remove(1)
+  s.insert(1)
+  s.remove(1)
+}

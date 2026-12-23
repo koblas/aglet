@@ -1,0 +1,54 @@
+module app
+
+import std.collections
+
+// An argument that never gives a value ends the call before it changes the
+// map or set: the trap leaves nothing live, the key already made included.
+fn stop(n: Int) -> Never {
+  stop(n + 9223372036854775807)
+}
+
+fn made(n: Int) -> collections.SortedMap<String, String> {
+  collections.SortedMap.from([(f"a{n}", f"b{n}")])
+}
+
+fn from(n: Int) -> Natural {
+  let m: collections.SortedMap<String, String> = collections.SortedMap.from(stop(n))
+  return m.len()
+}
+
+fn keyed(n: Int) -> Natural {
+  var m = made(n)
+  let shared = m
+  m.insert(f"c{n}", stop(n))
+  return shared.len()
+}
+
+fn put(n: Int) -> Natural {
+  var s = collections.SortedSet.from([f"a{n}"])
+  s.insert(stop(n))
+  return s.len()
+}
+
+fn message(io: Io, f: fn() -> Bool) -> String {
+  match io.isolate(fn(inner) { f() }) {
+    Ok(b) => f"{b}",
+    Err(trap) => trap.message,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len() + 1
+  io.console.print(message(io, fn() { from(n) == 0 }))?
+  io.console.print(message(io, fn() { keyed(n) == 0 }))?
+  io.console.print(message(io, fn() { put(n) == 0 }))?
+  // The receiver, and a first bound, are values of their own.
+  io.console.print(message(io, fn() { made(n).has(stop(n)) }))?
+  io.console.print(message(io, fn() { made(n).get(stop(n)).is_some() }))?
+  io.console.print(message(io, fn() { made(n).between(low: stop(n), high: "z").count() == 0 }))?
+  io.console.print(message(io, fn() { made(n).between(low: f"a{n}", high: stop(n)).count() == 0 }))?
+  var m = made(n)
+  let _ = m.remove(stop(n))
+  io.console.print("not reached")?
+  return Ok(())
+}

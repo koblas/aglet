@@ -1,0 +1,17 @@
+module app
+
+import std.collections
+
+// Decision LNK-29: a failing property over either type is shrunk to a small
+// one, and printed as an expression that builds it.
+fn test_a_map_is_shrunk(t: Test) {
+  t.forall<collections.SortedMap<String, Int>>(fn(each, m) {
+    each.check(that: m.len() < 2, reason: "two entries")
+  })
+}
+
+fn test_a_set_is_shrunk(t: Test) {
+  t.forall<collections.SortedSet<Int>>(fn(each, s) {
+    each.check(that: s.last().or(0) < 100, reason: "a large item")
+  })
+}

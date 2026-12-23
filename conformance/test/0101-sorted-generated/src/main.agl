@@ -1,0 +1,31 @@
+module app
+
+import std.collections
+
+pub type Rank = { n: Int, label: String }
+
+// The largest first, and the label left out.
+impl Ord for Rank {
+  fn cmp(self, other: Rank) -> Ordering {
+    other.n.cmp(self.n)
+  }
+}
+
+pub type Book = {
+  pages: collections.SortedMap<Int, List<String>>,
+  tags: Option<collections.SortedSet<Int8>>,
+}
+
+// Decision LNK-29: a contract test makes both types.
+pub fn merged(m: collections.SortedMap<String, Int>, s: collections.SortedSet<String>)
+  -> collections.SortedMap<String, Int>
+  ensures result.len() >= m.len() && result.len() >= s.len()
+{
+  var all = m
+  for k in s.seq() {
+    if !all.has(k) {
+      all.insert(k, 0)
+    }
+  }
+  return all
+}
