@@ -24,6 +24,7 @@ mod net;
 mod proc;
 mod rand;
 mod seq;
+mod slots;
 mod stream;
 mod sum;
 mod task;
@@ -605,6 +606,50 @@ impl<'p> Module<'p> {
         matches!(t, ValTy::Named { ty, .. } if *ty == self.prog.prelude.result)
     }
 
+    /// The position in union `ms` of the member that is type `ty` with
+    /// type arguments `targs`; 0, none or not known, fits any (design
+    /// 034). [`ValTy`] holds a refinement as its base, so `Box<Pct>` and
+    /// `Box<Int>` in one union cannot be told apart: refused.
+    fn member_at(&self, ms: &[ValTy], ty: TypeId, targs: agl_ir::TypeArgs) -> R<usize> {
+        let want = match targs {
+            0 => None,
+            k => self.prog.type_arg_tys.get(k as usize),
+        };
+        let mut found = ms.iter().enumerate().filter(|(_, m)| {
+            matches!(m, ValTy::Named { ty: t, args }
+                if *t == ty && want.is_none_or(|a| a == args))
+        });
+        match (found.next(), found.next()) {
+            (Some((ix, _)), None) => Ok(ix),
+            (Some((_, m)), Some(_)) => no(
+                format!(
+                    "an `is` pattern on a union with two members that are both `{}` at run time",
+                    self.show_ty(m)
+                ),
+                None,
+            ),
+            (None, _) => no("this `is` pattern", None),
+        }
+    }
+
+    /// The position in union `ms` of the member that is type `t`, if one
+    /// is. Two that are, as `Box<Pct>` and `Box<Int>`, are refused: with
+    /// one tag for both, `==` would take a value of one for the other's.
+    fn member_of(&self, ms: &[ValTy], t: &ValTy, loc: Option<Loc>) -> R<Option<usize>> {
+        let mut found = ms.iter().enumerate().filter(|(_, m)| *m == t);
+        let first = found.next().map(|(ix, _)| ix);
+        if found.next().is_some() {
+            return no(
+                format!(
+                    "a value put in a union with two members that are both `{}` at run time",
+                    self.show_ty(t)
+                ),
+                loc,
+            );
+        }
+        Ok(first)
+    }
+
     /// The field types of variant `v` (or the record, `None`) of `t`.
     fn fields(&self, t: &ValTy, v: Option<usize>) -> R<Vec<ValTy>> {
         let ValTy::Named { ty, args } = t else {
@@ -1125,6 +1170,9 @@ declare void @agl_rt_list_unique(ptr, i64, ptr)
 declare i64 @agl_rt_list_passed(ptr, i64, i64, ptr)
 declare void @agl_rt_box_unique(ptr, i64, ptr)
 declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
+declare i1 @agl_rt_slots_live(ptr, i64, i64, i64)
+declare i64 @agl_rt_slots_insert(ptr, i64, ptr)
+declare void @agl_rt_slots_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
@@ -2132,6 +2180,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 })
             }
             ValTy::Named { ty: decl, .. } => {
+                if let Some(ts) = self.m.slots(&ty) {
+                    return self.print_slots(v, &ts);
+                }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
                     Shape::Record(_) | Shape::Newtype => {
@@ -2588,7 +2639,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             return Ok(v);
         }
         if let ValTy::Union(ms) = want
-            && let Some(ix) = ms.iter().position(|m| *m == v.ty)
+            && let Some(ix) = self.m.member_of(ms, &v.ty, loc)?
         {
             let ul = self.lty(want)?;
             let p = self.take(&ul);
@@ -2606,7 +2657,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let (ValTy::Union(from), ValTy::Union(to)) = (&v.ty, want) {
             let mut map = Vec::new();
             for m in from {
-                match to.iter().position(|t| t == m) {
+                match self.m.member_of(to, m, loc)? {
                     Some(ix) => map.push(ix),
                     None => break,
                 }
@@ -3274,10 +3325,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                     // the member it matched (how lowering dispatches a
                     // method of an error union).
                     let narrowed = match (&**scrutinee, pat, &s.ty) {
-                        (Expr::Local(slot), Pat::Is { ty, .. }, ValTy::Union(ms)) => ms
-                            .iter()
-                            .find(|m| matches!(m, ValTy::Named { ty: t, .. } if t == ty))
-                            .map(|m| (*slot, m.clone())),
+                        (Expr::Local(slot), Pat::Is { ty, targs, .. }, ValTy::Union(ms)) => {
+                            let ix = self.m.member_at(ms, *ty, *targs)?;
+                            ms.get(ix).map(|m| (*slot, m.clone()))
+                        }
                         _ => None,
                     };
                     if let Some((slot, m)) = &narrowed {
@@ -4065,16 +4116,15 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("store %trace {tv}, ptr %s{slot}"));
                 self.pat(pat, p, ty, fail)
             }
-            Pat::Is { ty: want, pat, .. } => {
+            Pat::Is {
+                ty: want,
+                targs,
+                pat,
+            } => {
                 let ValTy::Union(ms) = ty else {
                     return no("this `is` pattern", None);
                 };
-                let Some(ix) = ms
-                    .iter()
-                    .position(|m| matches!(m, ValTy::Named { ty: t, .. } if t == want))
-                else {
-                    return no("this `is` pattern", None);
-                };
+                let ix = self.m.member_at(ms, *want, *targs)?;
                 let Some(mt) = ms.get(ix).cloned() else {
                     return no("this `is` pattern", None);
                 };
@@ -4365,8 +4415,9 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// of a field declared as it. Refused when one stays unknown, as
     /// `Err(e) == r` leaves `Ok`'s. Only the prelude's generic sums
     /// (`Option`, `Result`, `Timed`) arrive here: lowering gives a package
-    /// type's arguments whenever they are concrete, no std type with a
-    /// body is generic, and each field of theirs is a bare parameter.
+    /// type's arguments whenever they are concrete, a generic std type
+    /// (`collections.Slots`) has no constructor, and each field of theirs
+    /// is a bare parameter.
     fn construct_inferred(&mut self, ty: TypeId, v: Option<usize>, args: &[Expr]) -> R<V> {
         let info = self.m.type_info(ty)?;
         let name = info.name.clone();
@@ -4953,8 +5004,14 @@ impl<'m, 'p> Fn<'m, 'p> {
             return no("a std member that does not exist", Some(loc));
         };
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
-        let v = if owner == "Seq" || (name == "seq" && matches!(owner, "List" | "Map" | "Set")) {
+        let v = if owner == "Seq"
+            || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots"))
+        {
             Some(self.seq_member(owner, name, args, loc, ord, want)?)
+        } else if (owner, name) == ("Slots", "empty") {
+            Some(self.slots_empty(r.targs, loc)?)
+        } else if owner == "Slots" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.slots_write(name, args, loc)?)
         } else if matches!(owner, "List" | "list") {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
         } else if matches!(owner, "Map" | "Set") {
@@ -5100,6 +5157,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.cap_member(owner, name, vals, loc)
             }
             ("Rand" | "Secure" | "Seeded", _) => self.rand_member(owner, name, vals, loc),
+            ("Slots", _) => self.slots_read(name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }
@@ -5788,6 +5846,22 @@ mod tests {
         );
         assert_eq!(marks("x.items.push(n)", list).0, 0);
         assert_eq!(marks("add(mut x.items, n)", " @f").0, 0);
+    }
+
+    #[test]
+    fn a_slots_write_marks_its_item_and_the_place_under_a_box() {
+        // `let _ = {on}.insert({item})`: an item that holds a count is
+        // marked when the entries are, and the table when its box is.
+        let marks = |t: &str, item: &str, on: &str| {
+            let (_, ir) = emit(&format!(
+                "import std.collections\n\ntype A = {{ b: B, s: collections.Slots<{t}> }}\n\ntype B = {{ a: Option<A>, s: collections.Slots<{t}> }}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, s: collections.Slots.empty()), s: collections.Slots.empty())\n  let _ = {on}.insert({item})\n  return x.b.s.len() + x.s.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("String", "f\"{n}\"", "x.b.s"), 2);
+        assert_eq!(marks("String", "f\"{n}\"", "x.s"), 1);
+        assert_eq!(marks("Int", "n", "x.b.s"), 1);
+        assert_eq!(marks("Int", "n", "x.s"), 0);
     }
 
     #[test]

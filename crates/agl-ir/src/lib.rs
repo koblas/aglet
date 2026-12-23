@@ -218,6 +218,9 @@ pub struct StdRef {
     /// in the form that takes the test's `Io` before the target's
     /// parameters (ruling #349).
     pub leading_io: bool,
+    /// For `Slots.empty`, the type arguments of the table it makes from
+    /// nothing (design 939); 0 for every other member.
+    pub targs: TypeArgs,
 }
 
 /// What `testing.handle<R>` makes (design 275).

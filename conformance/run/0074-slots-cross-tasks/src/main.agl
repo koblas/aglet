@@ -1,0 +1,63 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// DOC-SPEC 13, "Linked structures": a `Slots` and an `Id` are ordinary
+// values, so they cross tasks as a capture, a message and a result, and
+// are changed in place in a `Locked`.
+type Job = { name: String, after: Option<collections.Id<Job>> }
+
+fn name_of(entry: (collections.Id<Job>, Job)) -> String {
+  let (_, job) = entry
+  return job.name
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  var jobs: collections.Slots<Job> = collections.Slots.empty()
+  let one = jobs.insert(Job(name: "one", after: None))
+  let two = jobs.insert(Job(name: "two", after: Some(one)))
+  let sent = jobs
+  let (tx, rx) = task.channel<(collections.Slots<Job>, collections.Id<Job>)>(io, capacity: 1)
+  let cell = task.locked(io, jobs)
+
+  let names = io.group(fn(g) -> Result<List<String>, task.Closed | Cancelled> {
+    let reader = g.spawn(fn(t) -> Result<collections.Slots<Job>, Cancelled> {
+      guard let Some((got, id)) = rx.recv(t)? else {
+        return Ok(sent)
+      }
+      var mine = got
+      let _ = mine.remove(id)
+      return Ok(mine)
+    })
+    let writer = g.spawn(fn(t) -> Result<(), task.Closed | Cancelled> {
+      tx.send(t, (sent, two))?
+      cell.with(t, fn(mut s) {
+        let _ = s.remove(one)
+        let _ = s.insert(Job(name: "three", after: Some(two)))
+      })?
+      return Ok(())
+    })
+    writer.join()?
+    let left = reader.join()?
+    return Ok(
+      left.seq()
+        .map(fn(p) { name_of(p) })
+        .to_list(),
+    )
+  })?
+  io.console.print(string.debug(names))?
+
+  let end = cell.read(io)?
+  io.console
+    .print(
+      string.debug(
+        end.seq()
+          .map(fn(p) { name_of(p) })
+          .to_list(),
+      ),
+    )?
+  io.console.print(f"{end.has(one)} {end.has(two)} {jobs.has(one)} {jobs.len()}")?
+  return Ok(())
+}

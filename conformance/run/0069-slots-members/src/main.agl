@@ -1,0 +1,64 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": every member of `Slots`, and rule 1 of
+// `Id`: a removed item's id is dead, and stays dead when the slot is used
+// again.
+fn show(io: Io, s: collections.Slots<String>) -> Result<(), Cancelled> {
+  for (id, item) in s.seq() {
+    io.console.print(f"  {string.debug(id)} {item}")?
+  }
+  return io.console.print(f"  len {s.len()} empty {s.is_empty()}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  show(io, s)?
+  let x = "never stored"
+  let a = s.insert("a")
+  let b = s.insert("b")
+  let c = s.insert("c")
+  show(io, s)?
+
+  // A live id: `replace` gives the old item and keeps the id and its place.
+  io.console.print(f"{string.debug(s.get(b))} {s.has(b)}")?
+  io.console.print(string.debug(s.replace(b, "B")))?
+  io.console.print(string.debug(s.get(b)))?
+
+  // From the middle, then a dead id in every member that takes one.
+  io.console.print(string.debug(s.remove(b)))?
+  io.console.print(f"{string.debug(s.get(b))} {s.has(b)}")?
+  io.console.print(string.debug(s.replace(b, x)))?
+  io.console.print(string.debug(s.remove(b)))?
+  show(io, s)?
+
+  // The slot is used again: the old id does not reach the new item, and the
+  // new item comes last in the order.
+  let d = s.insert("d")
+  io.console.print(f"{string.debug(b)} {string.debug(d)} {b == d}")?
+  io.console.print(f"{string.debug(s.get(b))} {string.debug(s.get(d))}")?
+  io.console.print(string.debug(s.replace(b, x)))?
+  io.console.print(string.debug(s.remove(b)))?
+  show(io, s)?
+
+  // The first and the last of the order; the last slot freed is used first.
+  io.console.print(string.debug(s.remove(a)))?
+  io.console.print(string.debug(s.remove(d)))?
+  show(io, s)?
+  let e = s.insert("e")
+  let f = s.insert("f")
+  let g = s.insert("g")
+  io.console.print(f"{string.debug(e)} {string.debug(f)} {string.debug(g)}")?
+  show(io, s)?
+
+  // Down to none, and up again.
+  for id in [c, e, f, g] {
+    io.console.print(string.debug(s.remove(id)))?
+  }
+  show(io, s)?
+  let _ = s.insert("last")
+  show(io, s)?
+  return Ok(())
+}

@@ -102,6 +102,8 @@ Write the form on the right. Each form on the left is an error with the diagnost
 Also absent, with no replacement form: truthiness, implicit numeric conversion, type aliases,
 match guards, or-patterns, globals, ambient I/O, warnings, and any way to silence a diagnostic.
 
+For a graph, or a tree with parent links, keep the nodes in a `collections.Slots<Node>` (`import std.collections`) and link them by `collections.Id<Node>`: `insert` returns the id, `get(id)` an `Option`.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
@@ -134,7 +136,7 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 
 - [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
 - [Tour](https://koblas.github.io/aglet/tour/): short lessons, one idea each, with a program to run and a change to make
-- [AGL by Example](https://koblas.github.io/aglet/by-example/): short, complete programs with their output, one idea each: values, lists, maps, records, sum types, errors, refinements, contracts, capabilities, tasks, channels, tests
+- [AGL by Example](https://koblas.github.io/aglet/by-example/): short, complete programs with their output, one idea each: values, lists, maps, linked structures, records, sum types, errors, refinements, contracts, capabilities, tasks, channels, tests
 - [The language in brief](https://koblas.github.io/aglet/language/): orientation and the list of feature pages
 - [Keywords](https://koblas.github.io/aglet/language/keywords/): every reserved word, contextual word and attribute, with what it does, an example and what it is not
 - [Grammar](https://koblas.github.io/aglet/language/grammar/): lexical and syntactic rules with linked productions

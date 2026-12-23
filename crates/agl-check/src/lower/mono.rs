@@ -557,11 +557,13 @@ pub(super) fn member_key(cx: &Cx<'_>, t: &Ty) -> Option<(TypeId, TypeArgs)> {
             let ty = cx.ids.types.get(&(*module, name.to_string())).copied()?;
             Some((ty, type_args(cx, args)))
         }
-        // A std error type or a prelude member UN-10 allows (design 037,
-        // 750): no type arguments.
-        Ty::Named(Def::Std(m, n), _) => {
-            Some((cx.ids.std.get(&(*m, (*n).to_string())).copied()?, 0))
+        // A std error type (design 037), or `collections.Id` and `Slots`,
+        // which have type arguments (design 939).
+        Ty::Named(Def::Std(m, n), args) => {
+            let ty = cx.ids.std.get(&(*m, (*n).to_string())).copied()?;
+            Some((ty, type_args(cx, args)))
         }
+        // A prelude member UN-10 allows (design 750): no type arguments.
         Ty::Named(Def::Prelude(p @ ("Cancelled" | "Trap" | "Ordering" | "TrapKind")), _) => {
             Some((cx.ids.prelude.get(p).copied()?, 0))
         }

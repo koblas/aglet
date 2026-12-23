@@ -1,0 +1,40 @@
+  len 0 empty true
+  Id(slot: 0, generation: 0) a
+  Id(slot: 1, generation: 0) b
+  Id(slot: 2, generation: 0) c
+  len 3 empty false
+Some("b") true
+Some("b")
+Some("B")
+Some("B")
+None false
+None
+None
+  Id(slot: 0, generation: 0) a
+  Id(slot: 2, generation: 0) c
+  len 2 empty false
+Id(slot: 1, generation: 0) Id(slot: 1, generation: 1) false
+None Some("d")
+None
+None
+  Id(slot: 0, generation: 0) a
+  Id(slot: 2, generation: 0) c
+  Id(slot: 1, generation: 1) d
+  len 3 empty false
+Some("a")
+Some("d")
+  Id(slot: 2, generation: 0) c
+  len 1 empty false
+Id(slot: 1, generation: 2) Id(slot: 0, generation: 1) Id(slot: 3, generation: 0)
+  Id(slot: 2, generation: 0) c
+  Id(slot: 1, generation: 2) e
+  Id(slot: 0, generation: 1) f
+  Id(slot: 3, generation: 0) g
+  len 4 empty false
+Some("c")
+Some("e")
+Some("f")
+Some("g")
+  len 0 empty true
+  Id(slot: 3, generation: 1) last
+  len 1 empty false

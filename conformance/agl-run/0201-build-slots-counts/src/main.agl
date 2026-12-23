@@ -1,0 +1,89 @@
+module app
+
+import std.collections
+import std.string
+
+// A built program frees every item of a `Slots`: the one `replace` gives
+// back or turns away, the one `remove` moves out, those of a copied table,
+// of a walk left early, and of a table dropped full.
+type Item = { name: String, tags: List<String>, next: Option<collections.Id<Item>> }
+
+type Tree =
+  | Leaf
+  | Branch(left: Tree, right: Tree)
+
+fn item(n: Int) -> Item {
+  Item(name: f"item {n}", tags: [f"t{n}", f"u{n}"], next: None)
+}
+
+fn tree(n: Int) -> Tree {
+  if n == 0 {
+    Leaf
+  } else {
+    Branch(left: tree(n - 1), right: tree(n - 1))
+  }
+}
+
+fn first_name(s: collections.Slots<Item>) -> String {
+  for (_, x) in s.seq() {
+    return x.name
+  }
+  return "none"
+}
+
+fn name_of(entry: (collections.Id<Item>, Item)) -> String {
+  let (_, x) = entry
+  return x.name
+}
+
+fn tagged(entry: (collections.Id<Item>, Item)) -> Bool {
+  let (_, x) = entry
+  return x.tags.len() == 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s: collections.Slots<Item> = collections.Slots.empty()
+  var ids: List<collections.Id<Item>> = []
+  for n in 0..<20 {
+    ids.push(s.insert(item(n)))
+  }
+  let kept = s
+  for (n, id) in ids.enumerate() {
+    if n % 2 == 0 {
+      let _ = s.remove(id)
+      let _ = s.replace(id, item(100 + n))
+      let _ = s.remove(id)
+    } else {
+      let _ = s.replace(id, item(200 + n))
+    }
+  }
+  for n in 0..<5 {
+    let _ = s.insert(item(300 + n))
+  }
+  io.console.print(f"{kept.len()} {s.len()} {first_name(kept)}, {first_name(s)}")?
+  io.console.print(f"{s == kept} {string.debug(s).len() > 100}")?
+
+  let some = s.seq()
+    .filter(fn(p) { tagged(p) })
+    .limit(3)
+    .to_list()
+  io.console.print(string.debug(some.map(fn(p) { name_of(p) })))?
+
+  var trees: collections.Slots<Tree> = collections.Slots.empty()
+  let a = trees.insert(tree(3))
+  let _ = trees.insert(tree(4))
+  let was = trees.replace(a, tree(1))
+  io.console.print(f"{was == Some(tree(3))} {trees.get(a) == Some(tree(1))}")?
+
+  // The walk outlives the name it began from, and is never finished.
+  var walk = s.seq()
+  s = collections.Slots.empty()
+  let tenth = walk.skip(9)
+    .limit(1)
+    .map(fn(p) { name_of(p) })
+    .to_list()
+  io.console.print(f"{s.len()} {string.debug(tenth)}")?
+  walk = s.seq()
+  io.console.print(f"{walk.to_list().is_empty()}")?
+  return Ok(())
+}

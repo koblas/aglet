@@ -1,0 +1,19 @@
+module app
+
+import std.collections
+
+// A by-id member looks the id up before it makes the table its own: with
+// another name for the table, a dead id copies nothing.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  let gone = s.insert("gone")
+  let _ = s.insert("a")
+  let _ = s.remove(gone)
+  let kept = s
+  for n in 0..<10 {
+    let _ = s.replace(gone, f"turned away {n}")
+    let _ = s.remove(gone)
+  }
+  io.console.print(f"{s == kept} {s.len()}")?
+  return Ok(())
+}

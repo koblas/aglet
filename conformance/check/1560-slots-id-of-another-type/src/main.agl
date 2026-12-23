@@ -1,0 +1,21 @@
+module app
+
+import std.collections
+
+// DOC-SPEC 13, "Linked structures", rule 2: an id is typed by what it
+// names.
+type Node = { name: String }
+
+type Edge = { label: String, to: collections.Id<Node> }
+
+fn read(nodes: collections.Slots<Node>, id: collections.Id<Edge>) -> Option<Node> {
+  nodes.get(id)
+}
+
+fn write(nodes: mut collections.Slots<Node>, id: collections.Id<Edge>) {
+  let _ = nodes.replace(id, Node("n"))
+}
+
+fn point(id: collections.Id<Edge>) -> Edge {
+  Edge(label: "e", to: id)
+}

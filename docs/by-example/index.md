@@ -25,6 +25,8 @@ and every line of output here comes from running `agl`.
 - [Lists](lists.md): what Go writes as a slice.
 - [Maps](maps.md): keys to values, kept in key order.
 - [Sets](sets.md): values without repeats.
+- [Linked structures](linked-structures.md): trees and graphs of nodes that
+  name each other by id.
 - [Ranges](ranges.md): `a..<b` and `a..=b`.
 
 ## Functions

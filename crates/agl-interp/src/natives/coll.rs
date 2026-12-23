@@ -330,7 +330,7 @@ fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
 
 /// The receiver's buffer, to change: in place when the caller's value is
 /// its only owner, else a copy, which the work probe counts.
-fn owned<T: Stored>(buf: &mut Counted<T>) -> &mut T {
+pub(super) fn owned<T: Stored>(buf: &mut Counted<T>) -> &mut T {
     if !buf.sole() {
         crate::probe::copied();
     }

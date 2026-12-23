@@ -1,0 +1,65 @@
+module app
+
+import std.collections
+
+// DOC-SPEC 4, "Error unions": two instances of one generic type are two
+// members, told apart by their type arguments: a library type's here, and
+// a package type's.
+type Node = { name: String }
+
+type Edge = { label: String, weight: Int }
+
+type Box<T> = { value: T, tag: Int }
+
+fn missing(node: collections.Id<Node>, edge: collections.Id<Edge>, which: Int)
+  -> Result<(), collections.Id<Node> | collections.Id<Edge>>
+{
+  if which == 0 {
+    return Err(node)
+  }
+  if which == 1 {
+    return Err(edge)
+  }
+  return Ok(())
+}
+
+fn boxed(which: Int) -> Result<(), Box<Int> | Box<String>> {
+  if which == 0 {
+    return Err(Box(value: 4, tag: 0))
+  }
+  return Err(Box(value: "t", tag: 1))
+}
+
+fn name_at(nodes: collections.Slots<Node>, id: collections.Id<Node>) -> String {
+  guard let Some(node) = nodes.get(id) else {
+    return "missed"
+  }
+  return f"node {node.name}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var nodes: collections.Slots<Node> = collections.Slots.empty()
+  var edges: collections.Slots<Edge> = collections.Slots.empty()
+  let node = nodes.insert(Node("a"))
+  let edge = edges.insert(Edge(label: "e", weight: 1))
+  for which in 0..<3 {
+    let text = match missing(node, edge, which) {
+      Ok(_) => "none",
+      Err(n is collections.Id<Node>) => name_at(nodes, n),
+      Err(e is collections.Id<Edge>) => f"edge {edges.has(e)}",
+    }
+    io.console.print(text)?
+  }
+  // The two ids hold the same slot and generation, and are not equal.
+  let first = missing(node, edge, 0)
+  io.console.print(f"{first == missing(node, edge, 0)} {first == missing(node, edge, 1)}")?
+  for which in 0..<2 {
+    let text = match boxed(which) {
+      Ok(_) => "none",
+      Err(n is Box<Int>) => f"number {n.value}",
+      Err(t is Box<String>) => f"text {t.value}",
+    }
+    io.console.print(text)?
+  }
+  return Ok(())
+}

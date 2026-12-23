@@ -800,6 +800,11 @@ impl<'p> Interp<'p> {
         self.std_ref.is_some_and(|r| r.leading_io)
     }
 
+    /// The type arguments of what the running `Slots.empty` makes.
+    pub(crate) fn made_targs(&self) -> agl_ir::TypeArgs {
+        self.std_ref.map_or(0, |r| r.targs)
+    }
+
     // ---- foreign resources under simulation (design 275) ----
 
     /// The foreign slots `v` holds a handle of, in field order: records,
