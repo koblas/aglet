@@ -1,0 +1,53 @@
+module app
+
+import std.stream
+
+// One report for each call, whatever else is wrong with its base.
+pub type Config = { port: Int, host: String }
+
+pub type Box<T> = { item: T, name: String }
+
+pub resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
+
+// The label, not the base of another type beside it.
+pub fn label_and_type(s: String) -> Config {
+  Config(prot: [], ..s)
+}
+
+// The base's two values are of other types, and it goes with the fix.
+pub fn branches(n: Int; b: Bool) -> Config {
+  Config(port: 1, host: "h", ..if b { n } else { "s" })
+}
+
+// A lambda whose field is misspelled asks for no parameter type.
+pub fn lambda(o: Box<fn(Int) -> Int>) -> Box<fn(Int) -> Int> {
+  Box(itme: fn(s) { s }, ..o)
+}
+
+// The type cannot be updated, so the order of its fields does not matter.
+pub fn resource_order(r: take stream.Reader<stream.Memory>, c: take Conn) -> Conn {
+  Conn(name: "n", r: r, ..c)
+}
+
+// `Box` over a resource is reported where the type argument is given.
+pub fn over_resource(b: take Box<stream.Reader<stream.Memory>>) -> String {
+  let c = Box(name: "n", ..b)
+  return c.name
+}
+
+fn same(r: take stream.Reader<stream.Memory>) -> stream.Reader<stream.Memory> { r }
+
+// A base that holds a resource is not lost as well.
+pub fn function(r: take stream.Reader<stream.Memory>) -> stream.Reader<stream.Memory> {
+  same(1, ..r)
+}
+
+// No fix: it would take the comments with it.
+pub fn comments(c: Config) -> Config {
+  Config(
+    port: 1,
+    host: "h", // host
+    // the rest
+    ..c, // gone
+  )
+}

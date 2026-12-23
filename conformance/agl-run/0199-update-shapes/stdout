@@ -1,0 +1,12 @@
+h01 h02 3 h0-3 g0
+31211101 r01211101 31 1131211101 21211101
+t0 0 none 2 <<t0>>
+2 9
+n0 2 1
+zero0 f c0 f
+<t0> one0 c1 one0
+t0 f c2 f
+2 c0 7
+1 true false true 0 true
+true 1 c0
+m0 n0 a.agl:1:2 1

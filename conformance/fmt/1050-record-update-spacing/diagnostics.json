@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "port: 8080, ..base)\n  let b = Config(\n    port: 8080,\n    host: \"a.very.long.host.name.example.com\",\n    path: \"/a/long/path\",\n    ..defaults.config,\n  )\n  let c = Config(port: 1, ..Config(host: \"h\", ..make()))\n  return Config(\n    // the port\n    port: 1, // one\n    // the rest\n    ..base,",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 11
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 18,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 4
+      }
+    }
+  }
+]

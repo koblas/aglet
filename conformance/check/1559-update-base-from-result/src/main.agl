@@ -1,0 +1,52 @@
+module app
+
+import std.stream
+
+// `c?` is a plain record here, so the update is right and has no report of
+// its own. Only the error side of `c` holds a resource, and the rules for
+// `c` still apply (decision RU-3).
+pub type Config = { port: Int, host: String }
+
+pub resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
+
+pub resource type Sink requires finish = { name: String }
+
+impl Sink {
+  pub fn finish(take self) -> String {
+    self.name
+  }
+}
+
+pub fn lent(c: Result<Config, Conn>) -> Result<Config, Conn> {
+  Ok(Config(port: 1, ..c?))
+}
+
+pub fn twice(c: take Result<Config, Conn>) -> Result<Config, Conn> {
+  let a = Config(port: 1, ..c?)
+  let b = Config(port: a.port + 1, ..c?)
+  return Ok(b)
+}
+
+pub fn in_loop(c: take Result<Config, Conn>) -> Result<Int, Conn> {
+  var n = 0
+  for i in 0..<3 {
+    n = n + Config(port: i, ..c?).port
+  }
+  return Ok(n)
+}
+
+pub fn one_branch(c: take Result<Config, Sink>; b: Bool) -> Result<Config, Sink> {
+  if b {
+    return Ok(Config(port: 1, ..c?))
+  }
+  return Ok(Config(port: 1, host: "h"))
+}
+
+pub fn captured(c: Result<Config, Conn>) -> fn(Int) -> Result<Config, Conn> {
+  fn(n: Int) { Ok(Config(port: n, ..c?)) }
+}
+
+// Given away once: nothing to report.
+pub fn once(c: take Result<Config, Conn>) -> Result<Config, Conn> {
+  Ok(Config(port: 1, ..c?))
+}

@@ -1,0 +1,178 @@
+[
+  {
+    "code": "resource-loan-consumed",
+    "docs": "agl explain resource-loan-consumed",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "take ",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "take `c` with `take`"
+      }
+    ],
+    "message": "`c` (`Result<Config, Conn>`) is lent to this function, so it may be used but not finished or given away: take `c` with `take` to own it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`c` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`c` is given away here",
+        "span": {
+          "end": {
+            "col": 30,
+            "line": 25
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 29,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`c` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`c` is given away here, on an earlier pass of the loop",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "resource-value-not-finished",
+    "docs": "agl explain resource-value-not-finished",
+    "fixes": [],
+    "message": "`c` (`Result<Config, Sink>`) must be finished on every path that leaves normally, and is not: finish what it holds in a `match`, return it, or pass it on with `take`",
+    "related": [
+      {
+        "message": "`c` is still held when this path leaves",
+        "span": {
+          "end": {
+            "col": 40,
+            "line": 42
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 42
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `c`, a resource (`Result<Config, Conn>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 46
+      }
+    }
+  }
+]

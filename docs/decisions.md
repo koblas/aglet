@@ -1875,6 +1875,19 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | IC-3 | What removes old files | A write removes the checker's own files (`check-` and 16 hex digits, and the temporary file of one) in the directory not written for 30 days; any other name stays | `agl/tests/cli.rs` |
 | IC-4 | What kept results may change | Only the time a run takes: the report, its order, the exit status and the lowered program equal a run from scratch, and a missing, damaged or other-version file is an empty one | `agl-check/tests/cache.rs` |
 
+## Record update (design 934; #934, DOC-SPEC 2 and 7, rev 858)
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| RU-1 | `call-update-rest-unused`: DOC-SPEC 7 names it, the section 14 table does not have it (section 16 lists the gap), and nothing says what fixes it | Provisional code under the name section 7 gives. The fix removes `, ..base`. It is safe when the base is a variable or a field and the record is not generic; otherwise it needs review, since a computed base may have an effect and the base of a generic record may decide its type arguments. No fix when it would delete a comment. Any update of a one-field record is this error | `check/1553-update-rest-unused`, `check/1557-update-one-report`, `fix/0028-update-rest-unused` |
+| RU-2 | The code for a `..base` that is not last, is repeated, or has no field before it | `syntax-rest-pattern-misplaced`, the code of `..` in a constructor pattern: section 7 says `..` means the same in both. A mode on the base (`..mut b`) and a missing base are `syntax-token-unexpected` | `parse/1192-update-rest-misplaced` |
+| RU-3 | The code for `..base` where there is no update: a function, a method, a variant, a newtype, a conversion, `old`, a resource type | One `call-arguments-mismatch` at the `..base`, or at the arguments of `old`. The base is read, never given away; where it holds a resource, no `resource-*` or capture report about it follows the one that rejects the update, whether it is lent, owned or used again. A closure that also uses the resource outside the base still captures it | `check/1548-update-not-a-record`, `check/1551-update-resource`, `check/1555-update-old`, `check/1558-update-resource-base-one-report`, `check/1559-update-base-from-result` |
+| RU-4 | The order of the written fields | Declaration order, as at a constructor (section 4). An unknown, repeated, misordered or unlabelled field is one `call-arguments-mismatch` | `check/1549-update-fields` |
+| RU-5 | "`base` has the record's own type" for a generic record | The same type arguments: an update cannot change one. The base takes part in deciding them | `check/1550-update-base-type`, `check/1556-update-base-joins`, `check/0164-record-update` |
+| RU-6 | How the base counts for `call-arguments-overlapping` | As the last argument, passed by read | `check/1554-update-base-checks` |
+| RU-7 | Which mistake is reported when an update has several | One per call, the first of: no update form, a resource type, fields that do not fit, every field written, a base of another type | `check/1557-update-one-report` |
+| RU-8 | Whether std and prelude records have the form | Yes, where their constructor can be called: section 7 says "record types", with no exception | `check/0164-record-update`, `agl-run/0194-record-update` |
+
 ## No poisoned `Locked`, and `Trap.raise` (design 935; #935, DOC-SPEC 9 and 11, rev 858)
 
 DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name it no longer hold:

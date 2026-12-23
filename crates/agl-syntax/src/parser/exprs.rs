@@ -243,7 +243,9 @@ fn generic_call_ahead(p: &mut Parser<'_>) -> bool {
     }
 }
 
-/// `Args = "(" [ Arg { "," Arg } [ "," ] ] ")"`.
+/// `Args = "(" [ Arg { "," Arg } [ "," ".." Expr ] [ "," ] ] ")"`. A base
+/// `.. Expr` that is not last, or that no argument comes before, is kept and
+/// reported once for the call.
 fn args(p: &mut Parser<'_>) {
     let m = p.start();
     p.delimited(
@@ -251,7 +253,21 @@ fn args(p: &mut Parser<'_>) {
         TokenKind::Punct(Punct::RParen),
         Mode::Insensitive,
         |p| {
-            comma_list(p, |p| {
+            let mut base = None;
+            let mut reported = false;
+            let (count, _) = comma_list(p, |p| {
+                if let Some(at) = base.filter(|_| !reported) {
+                    reported = true;
+                    let why = "`..` stands for the remaining fields, so the base comes last";
+                    p.report(base_misplaced(p, at, why));
+                }
+                if p.at_p(Punct::DotDot) {
+                    let at = p.cur.current_index();
+                    if arg_rest(p) {
+                        base = Some(at);
+                    }
+                    return;
+                }
                 let m = p.start();
                 if p.at(TokenKind::Lower) && p.nth_p(1, Punct::Colon) {
                     p.bump();
@@ -266,9 +282,38 @@ fn args(p: &mut Parser<'_>) {
                 }
                 m.complete(p, SyntaxKind::Arg);
             });
+            if let Some(at) = base.filter(|_| count == 1) {
+                let why = "`..` stands for the remaining fields, so at least one field is \
+                           written before the base";
+                p.report(base_misplaced(p, at, why));
+            }
         },
     );
     m.complete(p, SyntaxKind::ArgList);
+}
+
+/// `".." Expr`, the base of a record update. It is only read, so a mode
+/// before it is reported and skipped. False when no expression follows.
+fn arg_rest(p: &mut Parser<'_>) -> bool {
+    let m = p.start();
+    p.bump();
+    let mode = p.at_kw(Keyword::Mut) || p.at_kw(Keyword::Take);
+    if mode {
+        p.error("expected a value after `..`, which takes no mode");
+        p.bump();
+    }
+    let found = at_expr_start(p);
+    if found {
+        expr(p);
+    } else if !mode {
+        p.error("expected a value after `..`");
+    }
+    m.complete(p, SyntaxKind::ArgRest);
+    found
+}
+
+fn base_misplaced(p: &Parser<'_>, at: usize, why: &str) -> Diagnostic {
+    Diagnostic::error("syntax-rest-pattern-misplaced", p.span_at(at), why)
 }
 
 /// Whether the current token can start an expression.

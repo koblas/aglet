@@ -1,0 +1,8 @@
+module app
+
+import app.lib
+
+// DOC-SPEC 7: "Outside its module a `pub opaque` type cannot be updated".
+pub fn reset(m: lib.Meter) -> lib.Meter {
+  lib.Meter(reading: 0, ..m)
+}

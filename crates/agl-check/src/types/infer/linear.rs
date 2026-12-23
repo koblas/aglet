@@ -105,6 +105,12 @@ pub(super) struct Facts {
     /// Bindings a closure captures with E0421 (or beside a callee that did
     /// not resolve): that is their error, so no E0500 or E0501 as well.
     pub(super) capture_errs: HashSet<usize>,
+    /// The places an update's base names, by root name, each with the value
+    /// taken from it (`c` and `c?`). When that value holds a resource the
+    /// update has a report, so nothing follows it: the place is neither used
+    /// nor given away, nor captured, and need not be finished (decision
+    /// RU-3).
+    pub(super) bases: HashMap<u32, (u32, u32)>,
 }
 
 /// One path's knowledge of one owned binding.
@@ -223,7 +229,8 @@ struct Owned {
     /// one that declares `requires`. Any other resource releases itself,
     /// and a task is its group's.
     must: bool,
-    /// Its binding already has E0161: no E0500.
+    /// Its binding already has E0161, or it is the base of an update that
+    /// has a report: no E0500.
     quiet: bool,
     /// The binding it belongs to (its first slot), and that binding's
     /// name: E0500 and E0501 are reported once per binding.
@@ -449,7 +456,7 @@ impl Flow<'_, '_, '_> {
         let mut out: Vec<(usize, u32, Ty)> = Vec::new();
         for ev in ast.tree().preorder_from(l) {
             let WalkEvent::Enter(n) = ev else { continue };
-            if ast.kind(n) != Some(SyntaxKind::NameExpr) {
+            if ast.kind(n) != Some(SyntaxKind::NameExpr) || self.refused_base(n).is_some() {
                 continue;
             }
             let found = if ast.has_keyword(n, Keyword::SelfValue) {
@@ -498,6 +505,7 @@ impl Flow<'_, '_, '_> {
     /// takes is given away there, and one it only uses is lent for the call
     /// (spec section 10, rule 7). A lent one it takes is E0503.
     fn scoped_literal(&mut self, l: u32, st: &mut State) {
+        self.captured_bases(l);
         let caps = self.captures_of(l);
         if caps.is_empty() {
             return;
@@ -1786,6 +1794,60 @@ impl Flow<'_, '_, '_> {
         self.note_moved(ids);
     }
 
+    /// The place of the update's base rooted at name `root`, when the value
+    /// taken from it holds a resource: such an update is always reported.
+    fn refused_base(&self, root: u32) -> Option<u32> {
+        let &(place, value) = self.w.lin.bases.get(&root)?;
+        self.w.base_refused(value).then_some(place)
+    }
+
+    /// Whether `e` is such a base: its slots need not be finished, and
+    /// nothing else follows.
+    fn drop_base(&mut self, e: u32) -> bool {
+        if self.w.lin.bases.is_empty() {
+            return false;
+        }
+        let Some((root, _)) = path_names(self.w.ast, e) else {
+            return false;
+        };
+        if self.refused_base(root) != Some(e) {
+            return false;
+        }
+        let ids = self.place(e);
+        self.quiet_slots(ids);
+        true
+    }
+
+    /// [`Self::drop_base`] for the bases inside scoped literal `l` that are
+    /// rooted at a surrounding binding.
+    fn captured_bases(&mut self, l: u32) {
+        if self.w.lin.bases.is_empty() {
+            return;
+        }
+        let ast = self.w.ast;
+        for ev in ast.tree().preorder_from(l) {
+            let WalkEvent::Enter(n) = ev else { continue };
+            let Some((root, names)) = self.refused_base(n).and_then(|e| path_names(ast, e)) else {
+                continue;
+            };
+            let key = if ast.has_keyword(root, Keyword::SelfValue) {
+                Some(SELF)
+            } else {
+                self.w.res.captures.get(&root).map(|&(id, _)| id)
+            };
+            let ids = key.and_then(|k| self.slots_at(k, &names));
+            self.quiet_slots(ids);
+        }
+    }
+
+    fn quiet_slots(&mut self, ids: Option<Vec<usize>>) {
+        for i in ids.unwrap_or_default() {
+            if let Some(o) = self.slots.get_mut(i) {
+                o.quiet = true;
+            }
+        }
+    }
+
     /// Whether place `r` is rooted at a capture that has E0421.
     fn captured_with_error(&self, r: u32) -> bool {
         let ast = self.w.ast;
@@ -1900,6 +1962,11 @@ impl Flow<'_, '_, '_> {
     /// none.
     fn place(&self, e: u32) -> Option<Vec<usize>> {
         let (key, names) = self.path_of(e)?;
+        self.slots_at(key, &names)
+    }
+
+    /// [`Self::place`] for the field path `names` from binding `key`.
+    fn slots_at(&self, key: usize, names: &[String]) -> Option<Vec<usize>> {
         if names.is_empty() {
             return self.by_bind.get(&key).cloned();
         }
@@ -1919,22 +1986,8 @@ impl Flow<'_, '_, '_> {
     /// from there (`self.inner.a` is `self` and `[inner, a]`), through
     /// parentheses.
     fn path_of(&self, e: u32) -> Option<(usize, Vec<String>)> {
-        let ast = self.w.ast;
-        let mut names = Vec::new();
-        let mut e = e;
-        loop {
-            match ast.kind(e)? {
-                SyntaxKind::ParenExpr => e = ast.nodes(e).next()?,
-                SyntaxKind::FieldExpr => {
-                    names.push(ast.text(ast.lower(e)?).to_string());
-                    e = ast.nodes(e).next()?;
-                }
-                SyntaxKind::NameExpr => break,
-                _ => return None,
-            }
-        }
-        names.reverse();
-        Some((self.key(e)?, names))
+        let (root, names) = path_names(self.w.ast, e)?;
+        Some((self.key(root)?, names))
     }
 
     /// The slots of place `e` when it is owned by its fields: a binding or
@@ -2449,6 +2502,9 @@ impl Flow<'_, '_, '_> {
         if st.is_none() {
             return;
         }
+        if self.drop_base(e) {
+            return;
+        }
         let span = ast.span(e);
         if self.w.lin.unused_values.contains(&span) {
             self.quiet_unused(e);
@@ -2609,10 +2665,12 @@ impl Flow<'_, '_, '_> {
     }
 
     /// Whether argument `a` of `call` gives its value away: `take`, or a
-    /// constructor's argument.
+    /// constructor's argument. So does an update's base, whose places that
+    /// hold a resource are dropped instead ([`Self::drop_base`]).
     fn gives(&self, a: u32, call: u32) -> bool {
         let ast = self.w.ast;
         ast.has_keyword(a, Keyword::Take)
+            || ast.kind(a) == Some(SyntaxKind::ArgRest)
             || ast
                 .nodes(call)
                 .next()
@@ -2698,6 +2756,26 @@ impl Flow<'_, '_, '_> {
             work.push(Item::Expr(r, Use::Read));
         }
     }
+}
+
+/// The name a place expression `e` is rooted at, and its field path from
+/// there, through parentheses. `None` when `e` is no place.
+pub(super) fn path_names(ast: Ast<'_>, e: u32) -> Option<(u32, Vec<String>)> {
+    let mut names = Vec::new();
+    let mut e = e;
+    loop {
+        match ast.kind(e)? {
+            SyntaxKind::ParenExpr => e = ast.nodes(e).next()?,
+            SyntaxKind::FieldExpr => {
+                names.push(ast.text(ast.lower(e)?).to_string());
+                e = ast.nodes(e).next()?;
+            }
+            SyntaxKind::NameExpr => break,
+            _ => return None,
+        }
+    }
+    names.reverse();
+    Some((e, names))
 }
 
 /// The place a given-away value `v` names, through parentheses: a name or

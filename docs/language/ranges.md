@@ -75,8 +75,8 @@ pub fn grade(score: Percent) -> String {
 The three arms cover every `Percent`, so the `match` needs no `_` arm.
 
 A refinement may leave the upper bound off: `type Backlog = Int in 0..` holds
-every `Int` from 0 up. This is the only place a bare `..` is legal, because
-there is no end to include or leave out.
+every `Int` from 0 up. This is the only range written with a bare `..`,
+because there is no end to include or leave out.
 
 ## What the compiler rejects
 

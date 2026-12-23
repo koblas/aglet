@@ -1,8 +1,8 @@
 //! Interpreter work pinned by counts, not by time (#370): a `mut self`
 //! member changes a collection in place, a chain of `chain`s costs linear
 //! pulls (#123, #133), and `split_first` down a chain copies no queue per
-//! step (IN-G3), and a `Map` or `Set` insert moves a bounded run of items
-//! (#377). Its own test binary, so no other test's runs share the
+//! step (IN-G3), a record update shares its base's list (#934), and a `Map`
+//! or `Set` insert moves a bounded run of items (#377). Its own test binary, so no other test's runs share the
 //! process-wide counts.
 
 // reason: a test reports a failure by panicking.
@@ -50,6 +50,21 @@ fn check() {
     assert!(
         few == 1 && many == 1,
         "10 items copy {few} buffers, 5,000 copy {many}"
+    );
+
+    // A record update shares the list of its base: no buffer is copied,
+    // however many updates there are, until a push changes one of them.
+    let update = |change: &str, want: usize| {
+        format!(
+            "module app\n\ntype Config = {{ port: Int, tags: List<Int> }}\n\nfn test_update(t: Test) {{\n  let base = Config(port: 0, tags: [1, 2, 3])\n  var c = base\n  for i in 0..<100 {{\n    c = Config(port: i, ..c)\n  }}\n{change}  t.equal(c.tags.len(), want: {want})\n  t.equal(base.tags.len(), want: 3)\n}}\n"
+        )
+    };
+    assert_eq!(work(&update("", 3)).0, 0, "an update copies no buffer");
+    let first = work(&update("  c.tags.push(4)\n", 4)).0;
+    let both = work(&update("  c.tags.push(4)\n  c.tags.push(5)\n", 5)).0;
+    assert!(
+        first == 1 && both == 1,
+        "the first push after an update copies {first} buffers, two pushes {both}"
     );
 
     // `s = s.chain(..)` nests to the left; a pull costs the same however

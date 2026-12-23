@@ -1,0 +1,560 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Task` is a task, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 69
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 82
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 82
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Sink` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Sink` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`area` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
+    "fixes": [],
+    "message": "`lib.Conn` cannot be used here: module `app.lib` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 122
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 122
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Box<stream.Reader<stream.Memory>>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 126
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 126
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `stream.Reader<stream.Memory>`, which holds a resource: only `Option` and `Result` may hold one; declare a resource type that holds it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 127
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 127
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 136
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 140
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `c`, a resource (`Conn`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 140
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 140
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 140
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Sink` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 148
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 148
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 77,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 74,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Conn` is a resource type, so it has no update: a resource has one owner, and the result would share it with the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 45,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`h` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`h` is given away here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 166
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 21,
+            "line": 166
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `h`, a resource (`Holder`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 171
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 171
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 171
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 171
+      }
+    }
+  }
+]

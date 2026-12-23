@@ -1,0 +1,76 @@
+module app
+
+import std.json
+import app.lib
+
+// DOC-SPEC 7, "Record update".
+pub type Percent = Int in 0..=100
+
+pub type Pair<T> = { left: T, right: T }
+
+pub type Tagged<T> = { label: String, items: List<T> }
+
+pub type Limits = { low: Percent, high: Percent, step: Int }
+
+pub fn local(base: lib.Config) -> lib.Config {
+  lib.Config(port: 8080, ..base)
+}
+
+// The base is read, so it can be used afterwards.
+pub fn both(base: lib.Config) -> (lib.Config, lib.Config) {
+  let changed = lib.Config(host: "h", ..base)
+  return (changed, base)
+}
+
+pub fn swap_left<T>(p: Pair<T>, x: T) -> Pair<T> {
+  Pair(left: x, ..p)
+}
+
+// `T` appears only in a field that the base gives.
+pub fn relabel(t: Tagged<Int>) -> Tagged<Int> {
+  let named = Tagged(label: "new", ..t)
+  return named
+}
+
+pub fn raise(l: Limits) -> Limits {
+  Limits(high: 100, ..l)
+}
+
+pub fn from_call(name: String) -> lib.Config {
+  lib.Config(port: 1, ..lib.Config(host: name, ..defaults()))
+}
+
+fn defaults() -> lib.Config {
+  lib.Config(port: 80, host: "localhost", tags: [])
+}
+
+pub fn count(base: lib.Config) -> fn(Int) -> lib.Config {
+  fn(n) { lib.Config(port: n, ..base) }
+}
+
+pub fn reworded(e: json.Error) -> json.Error {
+  json.Error(message: "bad input", ..e)
+}
+
+@noalloc
+pub fn wider(l: Limits) -> Limits {
+  Limits(low: 0, ..l)
+}
+
+// A `mut` place is updated from itself.
+pub fn bump(l: mut Limits) {
+  l = Limits(step: l.step + 1, ..l)
+}
+
+pub type Op<T> = { name: String, sample: T, run: fn(T) -> Int }
+
+// The base decides `T` for the lambda beside it.
+pub fn lengths(o: Op<String>) -> Op<String> {
+  let made = Op(run: fn(s) { s.len() }, ..o)
+  return made
+}
+
+// A prelude record.
+pub fn retitled(t: Trap) -> Trap {
+  Trap(message: "m", ..t)
+}

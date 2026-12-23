@@ -1,0 +1,67 @@
+module app
+
+// DOC-SPEC 7: "Only record types have the form in 0.1".
+pub type Point = { x: Int, y: Int }
+
+pub type Shape =
+  | Rect(w: Int, h: Int)
+  | Dot(size: Int)
+
+pub type Meters = new Int
+
+impl Point {
+  pub fn moved(self, by: Int; twice: Bool) -> Point {
+    let n = if twice { by * 2 } else { by }
+    return Point(x: self.x + n, y: self.y)
+  }
+}
+
+fn area(w: Int; h: Int) -> Int {
+  w * h
+}
+
+pub fn function(p: Point) -> Int {
+  area(1, ..p)
+}
+
+pub fn method(p: Point) -> Point {
+  p.moved(1, ..p)
+}
+
+pub fn variant(s: Shape) -> Shape {
+  Rect(w: 1, ..s)
+}
+
+pub fn one_field_variant(s: Shape) -> Shape {
+  Dot(1, ..s)
+}
+
+pub fn newtype(m: Meters) -> Meters {
+  Meters(1, ..m)
+}
+
+pub fn value(f: fn(Int) -> Int, p: Point) -> Int {
+  f(1, ..p)
+}
+
+pub fn prelude(o: Option<Int>) -> Option<Int> {
+  Some(1, ..o)
+}
+
+pub fn conversion(n: Int) -> Float {
+  Float(1, ..n)
+}
+
+pub fn unknown(p: Point) -> Int {
+  missing(1, ..p)
+}
+
+@deprecated
+pub fn old_area(w: Int) -> Int {
+  area(w, h: 1)
+}
+
+// No fix writes the call out, since it would lose the base.
+pub fn deprecated(p: Point) -> Int {
+  old_area(1, ..p)
+}

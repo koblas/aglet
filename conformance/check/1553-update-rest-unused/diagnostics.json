@@ -1,0 +1,322 @@
+[
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Name` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 29
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 90,
+                "line": 28
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 37
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 37
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Pair` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 43
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 40,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "call-update-rest-unused",
+    "docs": "agl explain call-update-rest-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 71,
+                "line": 55
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 55
+              }
+            }
+          }
+        ],
+        "title": "remove the base"
+      }
+    ],
+    "message": "every field of `Config` is written, so the base gives nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 71,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 55
+      }
+    }
+  }
+]

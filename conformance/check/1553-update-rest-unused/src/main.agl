@@ -1,0 +1,56 @@
+module app
+
+// DOC-SPEC 7: "writing every field makes the base useless".
+pub type Config = { port: Int, host: String }
+
+pub type Name = { text: String }
+
+fn load() -> Config {
+  Config(port: 1, host: "h")
+}
+
+pub fn every(c: Config) -> Config {
+  Config(port: 1, host: "h", ..c)
+}
+
+pub fn only_field(n: Name) -> Name {
+  Name("a", ..n)
+}
+
+// The base may have an effect, so removing it needs a review.
+pub fn computed() -> Config {
+  Config(port: 1, host: "h", ..load())
+}
+
+pub fn trailing(c: Config) -> Config {
+  Config(
+    port: 1,
+    host: "a host name long enough to keep this list on more than one line, at any width",
+    ..c,
+  )
+}
+
+pub type Pair<T> = { left: T, right: T }
+
+// The base decides `T`: without it the literals are `Int`.
+pub fn generic(p: Pair<Int32>) -> Bool {
+  let q = Pair(left: 1, right: 2, ..p)
+  return q == p
+}
+
+// Removing the base clears its type too: one report.
+pub fn other_type(n: Name) -> Config {
+  Config(port: 1, host: "h", ..n)
+}
+
+pub type Holder = { config: Config, on: Bool }
+
+// A field runs nothing either.
+pub fn field_base(h: Holder) -> Config {
+  Config(port: 1, host: "h", ..h.config)
+}
+
+// A field of a call's result runs the call.
+pub fn computed_field() -> Config {
+  Config(port: 1, host: "h", ..Holder(config: load(), on: true).config)
+}

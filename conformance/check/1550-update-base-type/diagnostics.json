@@ -1,0 +1,97 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Config`, found `Other`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Config`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Config`, found `Option<Config>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Tagged<String>`, found `Tagged<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Tagged<String>`, found `Tagged<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 27
+      }
+    }
+  }
+]

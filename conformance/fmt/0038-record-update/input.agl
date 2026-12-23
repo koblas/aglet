@@ -1,0 +1,18 @@
+module m
+
+fn f(base: Config) -> Config {
+  let a = Config(port: 8080, ..base)
+  let b = Config(
+    port: 8080,
+    host: "a.very.long.host.name.example.com",
+    path: "/a/long/path",
+    ..defaults.config,
+  )
+  let c = Config(port: 1, ..Config(host: "h", ..make()))
+  return Config(
+    // the port
+    port: 1, // one
+    // the rest
+    ..base, // kept
+  )
+}

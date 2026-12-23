@@ -1,0 +1,159 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower base",
+        "punct :",
+        ["PathType", "upper Config"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Config"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 8080"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              ["NameExpr", "lower base"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Config"],
+          ["ArgList",
+            "punct (",
+            "newline \n",
+            ["Arg",
+              "lower port",
+              "punct :",
+              ["Literal", "int 8080"]
+            ],
+            "punct ,",
+            "newline \n",
+            ["Arg",
+              "lower host",
+              "punct :",
+              ["StringLit", "string_start \"", "string_part h", "string_end \""]
+            ],
+            "punct ,",
+            "newline \n",
+            ["ArgRest",
+              "punct ..",
+              ["CallExpr",
+                ["NameExpr", "upper Config"],
+                ["ArgList",
+                  "punct (",
+                  ["Arg",
+                    "lower port",
+                    "punct :",
+                    ["Literal", "int 1"]
+                  ],
+                  "punct ,",
+                  ["ArgRest",
+                    "punct ..",
+                    ["FieldExpr",
+                      ["TryExpr",
+                        ["CallExpr",
+                          ["NameExpr", "lower make"],
+                          ["ArgList",
+                            "punct (",
+                            ["Arg",
+                              ["NameExpr", "lower base"]
+                            ],
+                            "punct )"
+                          ]
+                        ],
+                        "punct ?"
+                      ],
+                      "punct .",
+                      "lower config"
+                    ]
+                  ],
+                  "punct )"
+                ]
+              ]
+            ],
+            "punct ,",
+            "newline \n",
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower c"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower m"],
+            "punct .",
+            "upper Pair"
+          ],
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Int"],
+            "punct >"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              "lower left",
+              "punct :",
+              ["Literal", "int 1"]
+            ],
+            "punct ,",
+            ["ArgRest",
+              "punct ..",
+              ["FieldExpr",
+                ["NameExpr", "lower b"],
+                "punct .",
+                "lower pair"
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["NameExpr", "lower a"]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

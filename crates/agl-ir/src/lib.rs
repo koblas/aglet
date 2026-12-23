@@ -748,6 +748,16 @@ pub enum Expr {
         variant: Option<u32>,
         args: Vec<Expr>,
     },
+    /// A record update `R(f: x, ..base)` (DOC-SPEC 7): a new record `ty`
+    /// with `fields`, each its declaration index and value, evaluated in
+    /// order and then `base`, a value of the same type; every other field
+    /// is `base`'s, shared with it.
+    Update {
+        ty: TypeId,
+        targs: TypeArgs,
+        fields: Vec<(u32, Expr)>,
+        base: Box<Expr>,
+    },
     /// The built-in `cmp` of two integers, floats, strings or byte
     /// strings: an `Ordering`.
     Cmp {

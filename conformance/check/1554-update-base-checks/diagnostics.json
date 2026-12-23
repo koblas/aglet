@@ -1,0 +1,142 @@
+[
+  {
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
+    "fixes": [],
+    "message": "`c` is passed by read here, and passed as `mut` inside an argument earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is passed as `mut` inside an argument here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 32,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `copy`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`allocates` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` on an `Option` needs a function that returns an `Option`; this one returns `Config`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "call-arguments-overlapping",
+    "docs": "agl explain call-arguments-overlapping",
+    "fixes": [],
+    "message": "`c` is passed as `mut` inside an argument here, and passed by read earlier in the same call: an argument that changes a variable must be the only one in its call to use it, so that the order they run in cannot matter; bind the inner call with `let` first",
+    "related": [
+      {
+        "message": "`c` is passed by read here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 47
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 47
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 47
+      }
+    }
+  }
+]

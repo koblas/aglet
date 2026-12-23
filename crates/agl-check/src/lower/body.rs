@@ -1388,6 +1388,45 @@ impl<'c, 'a> Body<'c, 'a> {
         }
     }
 
+    /// The record update that writes the fields `args` over `base`, an
+    /// `ArgRest`, by the record constructor at node `callee` (design 934).
+    /// The only maker of [`Expr::Update`]: what every new record owes, its
+    /// type's invariant among it, is checked on this result.
+    fn record_update(&mut self, callee: u32, args: &[u32], base: u32) -> Expr {
+        let facts = self.facts();
+        let made = if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
+            self.construct(callee, owner, Vec::new())
+        } else if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&callee)).cloned() {
+            self.std_ctor(callee, m, &c, Some(Vec::new()))
+        } else {
+            self.unsupported(callee, "internal error: an update of no record".into())
+        };
+        let Expr::Construct { ty, targs, .. } = made else {
+            return made;
+        };
+        let names = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
+            Some(Shape::Record(names)) => names.clone(),
+            _ => return self.unsupported(callee, "internal error: an update of no record".into()),
+        };
+        let mut fields = Vec::with_capacity(args.len());
+        for &a in args {
+            let at = self
+                .label(a)
+                .and_then(|l| names.iter().position(|f| *f == l))
+                .and_then(|i| u32::try_from(i).ok());
+            let Some(at) = at else {
+                return self.unsupported(a, "internal error: an update of an unknown field".into());
+            };
+            fields.push((at, self.arg_value(a)));
+        }
+        Expr::Update {
+            ty,
+            targs,
+            fields,
+            base: Box::new(self.arg_value(base)),
+        }
+    }
+
     /// `value` as an `Err(...)` that starts or continues a return trace at
     /// `loc` when it builds the prelude `Result`'s `Err` (DOC-SPEC 9).
     fn err_at(&self, value: Expr, loc: Loc) -> Expr {
@@ -1437,6 +1476,11 @@ impl<'c, 'a> Body<'c, 'a> {
             })
             .unwrap_or_default();
         let loc = self.loc(n);
+        let base = (self.ast().node_of(n, SyntaxKind::ArgList))
+            .and_then(|l| self.ast().node_of(l, SyntaxKind::ArgRest));
+        if let Some(base) = base {
+            return self.record_update(callee, &args, base);
+        }
         let facts = self.facts();
         if let Some(op) = facts.and_then(|f| f.test_methods.get(&callee)) {
             return self.test_call(n, callee, op, &args);
