@@ -1,0 +1,41 @@
+module app
+
+import std.collections
+
+// DOC-SPEC 13, "Linked structures": `Slots` and `Id` in fields, in a type
+// that names itself, as type arguments, and where `Data` is wanted. The
+// reads never allocate (DOC-SPEC 10).
+pub type Node = {
+  name: String,
+  parent: Option<collections.Id<Node>>,
+  children: List<collections.Id<Node>>,
+}
+
+pub type Edge = { from: collections.Id<Node>, inner: collections.Slots<Edge> }
+
+pub type Graph = { nodes: collections.Slots<Node>, edges: collections.Slots<Edge> }
+
+fn link(g: mut Graph, from: collections.Id<Node>) -> collections.Id<Edge> {
+  g.edges.insert(Edge(from: from, inner: collections.Slots.empty()))
+}
+
+fn same<T>(a: collections.Id<T>; other: collections.Id<T>) -> Bool {
+  a == other
+}
+
+fn equal<T: Data>(a: collections.Slots<T>; other: collections.Slots<T>) -> Bool {
+  a == other
+}
+
+@noalloc
+fn count<T>(s: collections.Slots<T>, id: collections.Id<T>) -> Natural {
+  if s.has(id) && !s.is_empty() {
+    return s.len()
+  }
+  return 0
+}
+
+@noalloc
+fn peek(s: collections.Slots<Int>, id: collections.Id<Int>) -> Int {
+  s.get(id).or(0)
+}

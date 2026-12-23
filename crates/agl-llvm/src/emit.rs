@@ -24,6 +24,7 @@ mod net;
 mod proc;
 mod rand;
 mod seq;
+mod slots;
 mod stream;
 mod sum;
 mod task;
@@ -605,6 +606,50 @@ impl<'p> Module<'p> {
         matches!(t, ValTy::Named { ty, .. } if *ty == self.prog.prelude.result)
     }
 
+    /// The position in union `ms` of the member that is type `ty` with
+    /// type arguments `targs`; 0, none or not known, fits any (design
+    /// 034). [`ValTy`] holds a refinement as its base, so `Box<Pct>` and
+    /// `Box<Int>` in one union cannot be told apart: refused.
+    fn member_at(&self, ms: &[ValTy], ty: TypeId, targs: agl_ir::TypeArgs) -> R<usize> {
+        let want = match targs {
+            0 => None,
+            k => self.prog.type_arg_tys.get(k as usize),
+        };
+        let mut found = ms.iter().enumerate().filter(|(_, m)| {
+            matches!(m, ValTy::Named { ty: t, args }
+                if *t == ty && want.is_none_or(|a| a == args))
+        });
+        match (found.next(), found.next()) {
+            (Some((ix, _)), None) => Ok(ix),
+            (Some((_, m)), Some(_)) => no(
+                format!(
+                    "an `is` pattern on a union with two members that are both `{}` at run time",
+                    self.show_ty(m)
+                ),
+                None,
+            ),
+            (None, _) => no("this `is` pattern", None),
+        }
+    }
+
+    /// The position in union `ms` of the member that is type `t`, if one
+    /// is. Two that are, as `Box<Pct>` and `Box<Int>`, are refused: with
+    /// one tag for both, `==` would take a value of one for the other's.
+    fn member_of(&self, ms: &[ValTy], t: &ValTy, loc: Option<Loc>) -> R<Option<usize>> {
+        let mut found = ms.iter().enumerate().filter(|(_, m)| *m == t);
+        let first = found.next().map(|(ix, _)| ix);
+        if found.next().is_some() {
+            return no(
+                format!(
+                    "a value put in a union with two members that are both `{}` at run time",
+                    self.show_ty(t)
+                ),
+                loc,
+            );
+        }
+        Ok(first)
+    }
+
     /// The field types of variant `v` (or the record, `None`) of `t`.
     fn fields(&self, t: &ValTy, v: Option<usize>) -> R<Vec<ValTy>> {
         let ValTy::Named { ty, args } = t else {
@@ -1127,6 +1172,9 @@ declare void @agl_rt_list_unique(ptr, i64, ptr)
 declare i64 @agl_rt_list_passed(ptr, i64, i64, ptr)
 declare void @agl_rt_box_unique(ptr, i64, ptr)
 declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
+declare i1 @agl_rt_slots_live(ptr, i64, i64, i64)
+declare i64 @agl_rt_slots_insert(ptr, i64, ptr)
+declare void @agl_rt_slots_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
@@ -2134,6 +2182,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 })
             }
             ValTy::Named { ty: decl, .. } => {
+                if let Some(ts) = self.m.slots(&ty) {
+                    return self.print_slots(v, &ts);
+                }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
                     Shape::Record(_) | Shape::Newtype => {
@@ -2590,7 +2641,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             return Ok(v);
         }
         if let ValTy::Union(ms) = want
-            && let Some(ix) = ms.iter().position(|m| *m == v.ty)
+            && let Some(ix) = self.m.member_of(ms, &v.ty, loc)?
         {
             let ul = self.lty(want)?;
             let p = self.take(&ul);
@@ -2608,7 +2659,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         if let (ValTy::Union(from), ValTy::Union(to)) = (&v.ty, want) {
             let mut map = Vec::new();
             for m in from {
-                match to.iter().position(|t| t == m) {
+                match self.m.member_of(to, m, loc)? {
                     Some(ix) => map.push(ix),
                     None => break,
                 }
@@ -3052,6 +3103,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 variant,
                 args,
             } => self.construct(*ty, *targs, *variant, args, want),
+            Expr::Update {
+                ty,
+                targs,
+                fields,
+                base,
+            } => self.update(*ty, *targs, fields, base, want),
             Expr::Field { base, name, loc } => {
                 let b = self.expr(base, None)?;
                 if b.ty == ValTy::Test {
@@ -3270,10 +3327,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                     // the member it matched (how lowering dispatches a
                     // method of an error union).
                     let narrowed = match (&**scrutinee, pat, &s.ty) {
-                        (Expr::Local(slot), Pat::Is { ty, .. }, ValTy::Union(ms)) => ms
-                            .iter()
-                            .find(|m| matches!(m, ValTy::Named { ty: t, .. } if t == ty))
-                            .map(|m| (*slot, m.clone())),
+                        (Expr::Local(slot), Pat::Is { ty, targs, .. }, ValTy::Union(ms)) => {
+                            let ix = self.m.member_at(ms, *ty, *targs)?;
+                            ms.get(ix).map(|m| (*slot, m.clone()))
+                        }
                         _ => None,
                     };
                     if let Some((slot, m)) = &narrowed {
@@ -4061,16 +4118,15 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("store %trace {tv}, ptr %s{slot}"));
                 self.pat(pat, p, ty, fail)
             }
-            Pat::Is { ty: want, pat, .. } => {
+            Pat::Is {
+                ty: want,
+                targs,
+                pat,
+            } => {
                 let ValTy::Union(ms) = ty else {
                     return no("this `is` pattern", None);
                 };
-                let Some(ix) = ms
-                    .iter()
-                    .position(|m| matches!(m, ValTy::Named { ty: t, .. } if t == want))
-                else {
-                    return no("this `is` pattern", None);
-                };
+                let ix = self.m.member_at(ms, *want, *targs)?;
                 let Some(mt) = ms.get(ix).cloned() else {
                     return no("this `is` pattern", None);
                 };
@@ -4196,25 +4252,131 @@ impl<'m, 'p> Fn<'m, 'p> {
             self.line(&format!(
                 "{fp} = getelementptr {sl}, ptr {dest}, i32 0, i32 {i}"
             ));
-            let fl = self.lty(ft)?;
-            if self.m.boxed(*decl, ft) {
-                let b = self.t();
-                // A box is `{ i64 count, payload }`, owned by this field.
-                self.line(&format!(
-                    "{b} = call ptr @agl_rt_alloc(i64 {})",
-                    self.m.layout(ft, 0)?.1 + 8
-                ));
-                self.line(&format!("store i64 1, ptr {b}"));
-                let pay = self.t();
-                self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
-                self.line(&format!("store {fl} {}, ptr {pay}", val.op));
-                self.line(&format!("store ptr {b}, ptr {fp}"));
-            } else {
-                self.line(&format!("store {fl} {}, ptr {fp}", val.op));
-            }
+            self.store_field(&fp, *decl, ft, val)?;
         }
         let out = self.load(t.clone(), &p)?;
         self.give(l, p);
+        Ok(out)
+    }
+
+    /// Stores `val`, an owned value, at `fp`, a field of type `ft` of
+    /// declaration `decl`: in a new box when the field is boxed.
+    fn store_field(&mut self, fp: &str, decl: TypeId, ft: &ValTy, val: &V) -> R<()> {
+        let fl = self.lty(ft)?;
+        if !self.m.boxed(decl, ft) {
+            self.line(&format!("store {fl} {}, ptr {fp}", val.op));
+            return Ok(());
+        }
+        let b = self.t();
+        // A box is `{ i64 count, payload }`, owned by this field.
+        self.line(&format!(
+            "{b} = call ptr @agl_rt_alloc(i64 {})",
+            self.m.layout(ft, 0)?.1 + 8
+        ));
+        self.line(&format!("store i64 1, ptr {b}"));
+        let pay = self.t();
+        self.line(&format!("{pay} = getelementptr i8, ptr {b}, i64 8"));
+        self.line(&format!("store {fl} {}, ptr {pay}", val.op));
+        self.line(&format!("store ptr {b}, ptr {fp}"));
+        Ok(())
+    }
+
+    /// The type of a value of declaration `ty` built where `want` is
+    /// expected: by its type arguments `targs` when lowering gives them,
+    /// else by the position. `None` when neither says.
+    fn built_ty(&self, ty: TypeId, targs: u32, want: Option<&ValTy>) -> R<Option<ValTy>> {
+        if targs != 0 {
+            let Some(a) = self.m.prog.type_arg_tys.get(targs as usize) else {
+                return no("these type arguments", None);
+            };
+            return Ok(Some(ValTy::Named {
+                ty,
+                args: a.clone(),
+            }));
+        }
+        let is_it = |t: &&ValTy| matches!(t, ValTy::Named { ty: at, .. } if *at == ty);
+        let placed = match want {
+            Some(ValTy::Union(ms)) => ms.iter().find(is_it),
+            w => w.filter(is_it),
+        };
+        if placed.is_some() {
+            return Ok(placed.cloned());
+        }
+        let info = self.m.type_info(ty)?;
+        let has_params = info.field_tys.iter().flatten().any(has_param);
+        Ok((!has_params).then(|| ValTy::Named {
+            ty,
+            args: Vec::new(),
+        }))
+    }
+
+    /// [`Expr::Update`]: each written value is held until the record is
+    /// built, and so is a base made for it. The record starts as a copy of
+    /// the base's words; a written field takes its value and any other a
+    /// count of what it shares with the base, a box included.
+    fn update(
+        &mut self,
+        ty: TypeId,
+        targs: u32,
+        fields: &[(u32, Expr)],
+        base: &Expr,
+        want: Option<&ValTy>,
+    ) -> R<V> {
+        let Some(t) = self.built_ty(ty, targs, want)? else {
+            return no("a record update whose type arguments are not known", None);
+        };
+        let fs = self.m.fields(&t, None)?;
+        let mut vals: Vec<Option<V>> = fs.iter().map(|_| None).collect();
+        let mut held = Vec::new();
+        for (i, x) in fields {
+            let i = *i as usize;
+            let (Some(ft), Some(slot)) = (fs.get(i), vals.get_mut(i)) else {
+                return no("a record update of an unknown field", None);
+            };
+            let v = self.eval(x, Some(ft))?;
+            if matches!(v.ty, ValTy::Never) {
+                self.unhold_all(held, false)?;
+                return Ok(V::never());
+            }
+            let v = self.own(x, v)?;
+            held.push(self.hold(&v)?);
+            *slot = Some(v);
+        }
+        let b = self.eval(base, Some(&t))?;
+        if matches!(b.ty, ValTy::Never) {
+            self.unhold_all(held, false)?;
+            return Ok(V::never());
+        }
+        let base = if self.made(base, &b) {
+            self.hold(&b)?
+        } else {
+            None
+        };
+        let l = self.lty(&t)?;
+        let p = self.take(&l);
+        self.line(&format!("store {l} {}, ptr {p}", b.op));
+        for (i, (val, ft)) in vals.iter().zip(&fs).enumerate() {
+            if val.is_none() && !self.m.counted(ft) {
+                continue;
+            }
+            let fp = self.t();
+            self.line(&format!(
+                "{fp} = getelementptr {l}, ptr {p}, i32 0, i32 {i}"
+            ));
+            match val {
+                Some(v) => self.store_field(&fp, ty, ft, v)?,
+                None if self.m.boxed(ty, ft) => {
+                    let boxed = self.t();
+                    self.line(&format!("{boxed} = load ptr, ptr {fp}"));
+                    self.inc(&boxed);
+                }
+                None => self.retain_at(&fp, ft)?,
+            }
+        }
+        let out = self.load(t, &p)?;
+        self.give(l, p);
+        self.unhold(base, true)?;
+        self.unhold_all(held, false)?;
         Ok(out)
     }
 
@@ -4226,32 +4388,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         args: &[Expr],
         want: Option<&ValTy>,
     ) -> R<V> {
-        let info = self.m.type_info(ty)?;
-        let has_params = info.field_tys.iter().flatten().any(has_param);
-        let t = if targs != 0 {
-            let Some(a) = self.m.prog.type_arg_tys.get(targs as usize) else {
-                return no("these type arguments", None);
-            };
-            ValTy::Named {
-                ty,
-                args: a.clone(),
-            }
-        } else if let Some(w @ ValTy::Named { ty: wt, .. }) = want
-            && *wt == ty
-        {
-            w.clone()
-        } else if let Some(ValTy::Union(ms)) = want
-            && let Some(m) = ms
-                .iter()
-                .find(|m| matches!(m, ValTy::Named { ty: t, .. } if *t == ty))
-        {
-            m.clone()
-        } else if !has_params {
-            ValTy::Named {
-                ty,
-                args: Vec::new(),
-            }
-        } else {
+        let Some(t) = self.built_ty(ty, targs, want)? else {
             return self.construct_inferred(ty, variant.map(|v| v as usize), args);
         };
         let v = variant.map(|v| v as usize);
@@ -4280,8 +4417,9 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// of a field declared as it. Refused when one stays unknown, as
     /// `Err(e) == r` leaves `Ok`'s. Only the prelude's generic sums
     /// (`Option`, `Result`, `Timed`) arrive here: lowering gives a package
-    /// type's arguments whenever they are concrete, no std type with a
-    /// body is generic, and each field of theirs is a bare parameter.
+    /// type's arguments whenever they are concrete, a generic std type
+    /// (`collections.Slots`) has no constructor, and each field of theirs
+    /// is a bare parameter.
     fn construct_inferred(&mut self, ty: TypeId, v: Option<usize>, args: &[Expr]) -> R<V> {
         let info = self.m.type_info(ty)?;
         let name = info.name.clone();
@@ -4868,8 +5006,14 @@ impl<'m, 'p> Fn<'m, 'p> {
             return no("a std member that does not exist", Some(loc));
         };
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
-        let v = if owner == "Seq" || (name == "seq" && matches!(owner, "List" | "Map" | "Set")) {
+        let v = if owner == "Seq"
+            || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots"))
+        {
             Some(self.seq_member(owner, name, args, loc, ord, want)?)
+        } else if (owner, name) == ("Slots", "empty") {
+            Some(self.slots_empty(r.targs, loc)?)
+        } else if owner == "Slots" && matches!(args.first(), Some(Arg::Mut(_))) {
+            Some(self.slots_write(name, args, loc)?)
         } else if matches!(owner, "List" | "list") {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
         } else if matches!(owner, "Map" | "Set") {
@@ -5015,6 +5159,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.cap_member(owner, name, vals, loc)
             }
             ("Rand" | "Secure" | "Seeded", _) => self.rand_member(owner, name, vals, loc),
+            ("Slots", _) => self.slots_read(name, vals, loc),
             ("stream" | "Reader" | "Memory" | "Writer", _) => {
                 self.stream_member(owner, name, vals, loc, proof.stream)
             }
@@ -5703,6 +5848,22 @@ mod tests {
         );
         assert_eq!(marks("x.items.push(n)", list).0, 0);
         assert_eq!(marks("add(mut x.items, n)", " @f").0, 0);
+    }
+
+    #[test]
+    fn a_slots_write_marks_its_item_and_the_place_under_a_box() {
+        // `let _ = {on}.insert({item})`: an item that holds a count is
+        // marked when the entries are, and the table when its box is.
+        let marks = |t: &str, item: &str, on: &str| {
+            let (_, ir) = emit(&format!(
+                "import std.collections\n\ntype A = {{ b: B, s: collections.Slots<{t}> }}\n\ntype B = {{ a: Option<A>, s: collections.Slots<{t}> }}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, s: collections.Slots.empty()), s: collections.Slots.empty())\n  let _ = {on}.insert({item})\n  return x.b.s.len() + x.s.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("String", "f\"{n}\"", "x.b.s"), 2);
+        assert_eq!(marks("String", "f\"{n}\"", "x.s"), 1);
+        assert_eq!(marks("Int", "n", "x.b.s"), 1);
+        assert_eq!(marks("Int", "n", "x.s"), 0);
     }
 
     #[test]

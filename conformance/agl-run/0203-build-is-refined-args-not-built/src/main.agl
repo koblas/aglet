@@ -1,0 +1,23 @@
+module app
+
+// Type arguments are invariant (DOC-SPEC 4), so `Box<Pct>` and `Box<Int>`
+// are two members of a union. The build keeps a refinement as its base and
+// cannot tell them apart: it refuses the pattern, and takes neither. A
+// value put in the union is refused too:
+// `agl-run/0204-build-union-refined-args-not-built`.
+type Pct = Int in 0..=100
+
+type Box<T> = { value: T, tag: Int }
+
+fn told(r: Result<(), Box<Pct> | Box<Int>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(p is Box<Pct>) => f"percent {p.value}",
+    Err(n is Box<Int>) => f"number {n.value}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(told(Ok(())))?
+  return Ok(())
+}

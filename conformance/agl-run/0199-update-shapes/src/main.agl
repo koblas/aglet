@@ -1,0 +1,147 @@
+module app
+
+// Record updates of what the plain cases leave out: function values, boxed
+// fields, type parameters, contracts, a base that never gives a value.
+type Handler = { name: String, run: fn(Int) -> String, hits: Int }
+
+type Link =
+  | End
+  | More(node: Node)
+
+type Node = { label: String, next: Link, tags: List<String> }
+
+type Tagged<T> = { label: String, items: List<T>, first: Option<T> }
+
+type Kv<K, V> = { key: K, value: V, seen: List<K> }
+
+type Counter = { count: Int, name: String }
+
+type Shade =
+  | Dark
+  | Light(level: Int)
+
+type Paint = { shade: Shade, coats: Result<Int, String>, words: Map<String, List<String>> }
+
+fn handler(name: String) -> Handler {
+  Handler(name: name, run: fn(n) { f"{name}{n}" }, hits: 0)
+}
+
+fn retag<T>(t: Tagged<T>, x: T) -> Tagged<T> {
+  Tagged(items: [x, x], ..t)
+}
+
+fn rename<T>(t: Tagged<T>) -> Tagged<T> {
+  Tagged(label: f"<{t.label}>", ..t)
+}
+
+fn rekey<K, V>(p: Kv<K, V>, k: K) -> Kv<K, V> {
+  Kv(key: k, seen: [k], ..p)
+}
+
+fn chain(n: Int) -> Node {
+  var at = Node(label: "0", next: End, tags: ["t0"])
+  for i in 1..<n {
+    at = Node(label: f"{i}", next: More(at), tags: [f"t{i}"])
+  }
+  return at
+}
+
+fn walk(n: Node) -> String {
+  let rest = match n.next {
+    End => "",
+    More(node) => walk(node),
+  }
+  return f"{n.label}{n.tags.len()}{rest}"
+}
+
+fn step(c: mut Counter) -> Int
+  ensures Counter(count: result, ..c) == c
+  ensures old(Counter(count: 7, ..c)).name == c.name
+{
+  c.count = c.count + 1
+  return c.count
+}
+
+fn leaves_early(; go: Bool) -> Counter {
+  if go {
+    Counter(
+      name: f"held{go}",
+      ..match go {
+        true => return Counter(count: 7, name: "ret"),
+        false => return Counter(count: 8, name: "ret"),
+      },
+    )
+  } else {
+    Counter(count: 2, name: "x")
+  }
+}
+
+fn retitled(t: Trap; message: String) -> Trap {
+  Trap(message: message, ..t)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  // Function values.
+  let h = handler(f"h{k}")
+  let h2 = Handler(hits: 3, ..h)
+  let h3 = Handler(run: fn(n) { f"{h2.name}-{n}" }, ..handler(f"g{k}"))
+  io.console.print(f"{(h.run)(1)} {(h2.run)(2)} {h2.hits} {(h3.run)(3)} {h3.name}")?
+
+  // Boxed fields.
+  let c = chain(4)
+  let relabelled = Node(label: f"r{k}", ..c)
+  let cut = Node(next: End, ..c)
+  let longer = Node(next: More(c), ..chain(2))
+  var grown = Node(tags: [], ..chain(3))
+  grown.tags.push("a")
+  grown = Node(next: More(grown), ..grown)
+  io.console.print(f"{walk(c)} {walk(relabelled)} {walk(cut)} {walk(longer)} {walk(grown)}")?
+
+  // Generic, in a match arm and in a closure.
+  let t = Tagged(label: f"t{k}", items: [f"a{k}"], first: Some("f"))
+  let u = Tagged(items: [], ..t)
+  let v = Tagged(first: None, ..t)
+  let none = "none"
+  let two = retag(t, f"x{k}").items.len()
+  io.console.print(f"{u.label} {u.items.len()} {v.first.or(none)} {two} {rename(rename(t)).label}")?
+  let ints = retag(Tagged(label: "i", items: [], first: None), 5)
+  io.console.print(f"{ints.items.len()} {ints.first.or(9)}")?
+  let kv = rekey(Kv(key: "k", value: [1, 2], seen: ["z", "w"]), f"n{k}")
+  io.console.print(f"{kv.key} {kv.value.len()} {kv.seen.len()}")?
+  for i in 0..<3 {
+    let m = match i {
+      0 => Tagged(label: f"zero{k}", ..t),
+      1 => Tagged(first: Some(f"one{k}"), ..rename(t)),
+      _ => t,
+    }
+    let make = fn(s: String) { Tagged(label: s, ..m) }
+    let made = make(f"c{i}")
+    let no = ""
+    io.console.print(f"{m.label} {m.first.or(no)} {made.label} {made.first.or(no)}")?
+  }
+
+  var ctr = Counter(count: 1, name: f"c{k}")
+  let n = step(mut ctr)
+  io.console.print(f"{n} {ctr.name} {leaves_early(go: k == 0).count}")?
+
+  // Sums, a result and a map.
+  let p = Paint(shade: Light(3), coats: Err(f"e{k}"), words: Map.from([("a", [f"b{k}"])]))
+  let q = Paint(coats: Ok(2), ..p)
+  let r = Paint(shade: Dark, words: Map.from([]), ..q)
+  io.console
+    .print(
+      f"{q.words.len()} {q.coats.is_ok()} {p.coats.is_ok()} {r.shade == Dark} {r.words.len()} {r.coats.is_ok()}",
+    )?
+  // Discarded, compared, passed and chained.
+  let same = Counter(count: 1, ..Counter(count: 2, name: f"n{k}")) ==
+    Counter(count: 1, name: f"n{k}")
+  let len = Tagged(label: "q", ..t).items.len()
+  io.console.print(f"{same} {len} {Counter(count: 4, ..ctr).name}")?
+
+  // A prelude record.
+  let trap = Trap(kind: Overflow, message: f"m{k}", location: "a.agl:1:2", trace: [f"t{k}"])
+  let again = retitled(trap, message: f"n{k}")
+  io.console.print(f"{trap.message} {again.message} {again.location} {again.trace.len()}")?
+  return Ok(())
+}

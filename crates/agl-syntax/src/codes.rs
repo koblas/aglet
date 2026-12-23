@@ -212,8 +212,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "parser made no progress",
         "An internal guard: the parser stopped making progress at this point and the input after it was not parsed. It reports a defect in the compiler, not in the program.\n\nExample: none; no valid or invalid program is meant to reach it.\n\nFix: report the input that triggers it as a compiler bug. Fixing the other errors in the file may let the parse go on.";
     "syntax-rest-pattern-misplaced", true,
-        "`..` in a constructor pattern is misplaced",
-        "In a constructor pattern `..` stands for the remaining fields, so it comes last, and at least one field pattern comes before it.\n\nExample: `Point(.., y)`, or `Point(..)`.\n\nFix: move `..` to the end, `Point(y, ..)`; or drop it, or name the fields.";
+        "`..` in a constructor pattern or a record update is misplaced",
+        "`..` stands for the remaining fields, in a constructor pattern and in a record update `Config(port: 8080, ..base)`. So it comes last, once, and at least one field comes before it.\n\nExample: `Point(.., y)` or `Point(..)` as a pattern, `Config(..base, port: 1)` or `Config(..base)` as a call.\n\nFix: move it to the end, `Point(y, ..)` and `Config(port: 1, ..base)`. When no field comes before it, drop it, name the fields, or use the base itself.";
     "syntax-tuple-element-missing", true,
         "tuple with one element",
         "A tuple has two or more elements. A single element in parentheses takes no trailing comma, and a tuple pattern with one element is written without parentheses.\n\nExample: `(x,)` as an expression, or `let (a) = pair` as a pattern.\n\nFix: write `(x)` or `x`; in a pattern, write the pattern without parentheses. Add the missing element if a tuple was meant.";
@@ -495,7 +495,10 @@ Fix: join the delimiter onto the last content line (safe).";
         "A call may write its type arguments, as in `f<Int>(…)`, and then it gives as many as the function declares. A function that declares none takes none, and `find_cause` takes exactly one: the type to look for.\n\nExample: `first<Int, String>(xs)` where `first` has one type parameter, or `find_cause()` with no type argument.\n\nFix: write the right number of type arguments, or leave them out and let them be inferred.";
     "call-arguments-mismatch", false,
         "arguments do not match the callee's parameters",
-        "A call must match its function's parameters in number, label and position: each labeled parameter is named at the call, positional ones are given in order, and no argument is missing or extra. The diagnostic shows the signature the call is checked against.\n\nExample: `area(1, 2)` where `area(side: Int)`, or `area()` with the argument left out.\n\nFix: give one argument for each parameter, with its label if the parameter has one. A constructor with two or more fields takes each by label; when its arguments are all positional, one per field, the fix labels them.";
+        "A call must match its function's parameters in number, label and position: each labeled parameter is named at the call, positional ones are given in order, and no argument is missing or extra. The diagnostic shows the signature the call is checked against.\n\nExample: `area(1, 2)` where `area(side: Int)`, or `area()` with the argument left out.\n\nFix: give one argument for each parameter, with its label if the parameter has one. A constructor with two or more fields takes each by label; when its arguments are all positional, one per field, the fix labels them. A record update `Config(port: 8080, ..base)` writes some fields of a record, by label and in declaration order; a function, a variant, a newtype and a resource type take no `..base`.";
+    "call-update-rest-unused", true,
+        "record update writes every field",
+        "A record update `Config(port: 8080, ..base)` takes from `base` the fields that are not written. When every field is written there is nothing left to take, so the base has no use and the call is a plain constructor call. An update of a record with one field always writes every field.\n\nExample: `Config(port: 1, host: \"h\", ..base)` where `Config` has only the fields `port` and `host`.\n\nFix: remove `, ..base`; or remove the fields that should come from the base. The first is not applied by itself when the base is computed, because the computation may have an effect, or when the record is generic, because the base may decide its type arguments.";
     "call-attribute-arguments-mismatch", false,
         "wrong or missing attribute arguments",
         "Each attribute takes the arguments its table gives, as constants. `@deprecated` takes nothing or one plain string literal, its message. `@noalloc` takes nothing. `@budget` takes one or more of `time:` (a `Duration`), `allocs:`, `bytes:` and `copied:` (each an `Int`), each once, and a bench must have one. Empty parentheses are never written.\n\nExample: `@deprecated()`, `@budget(speed: 5)`, `@budget(time: 5)`, or a bench with no `@budget`.\n\nFix: write the arguments the attribute takes, as in `@budget(time: time.ms(5), allocs: 0)`.";
@@ -983,6 +986,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "type-argument-count-mismatch",
     "call-type-argument-mismatch",
     "call-arguments-mismatch",
+    "call-update-rest-unused",
     "call-mode-marker-mismatch",
     "call-value-not-callable",
     "type-operator-not-defined",

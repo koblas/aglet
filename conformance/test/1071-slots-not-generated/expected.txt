@@ -1,0 +1,5 @@
+FAIL  app.size.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:7:8: not built yet in the bootstrap interpreter: the JSON codec of `collections.Slots` (#149)
+
+1 test: 0 passed, 1 failed

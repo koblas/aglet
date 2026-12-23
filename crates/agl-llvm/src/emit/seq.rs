@@ -12,6 +12,7 @@
 
 use super::closure::FN_LTY;
 use super::helper::Helper;
+use super::slots::Types;
 use super::{Fn, Loop, R, V, loc_of, no};
 use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Pat, ValTy};
 use std::fmt::Write as _;
@@ -585,7 +586,7 @@ impl Fn<'_, '_> {
     }
 
     /// A tuple of `vs`.
-    fn tuple(&mut self, vs: &[V]) -> R<V> {
+    pub(super) fn tuple(&mut self, vs: &[V]) -> R<V> {
         let t = ValTy::Tuple(vs.iter().map(|v| v.ty.clone()).collect());
         let l = self.lty(&t)?;
         let mut acc = "undef".to_string();
@@ -711,9 +712,47 @@ impl Fn<'_, '_> {
 
     // ---- sources ----
 
-    /// `seq()` of a `List`, `Map` or `Set`: a traversal is an owner of
-    /// the collection (BK-15).
+    /// `seq()` of a `collections.Slots`, whose types are `ts`: its live
+    /// entries along their chain. The `Seq` owns the table, so a cursor
+    /// holds no count, and nothing is copied (design 939).
+    fn over_slots(&mut self, s: V, ts: Types) -> R<V> {
+        let pair = ts.pair();
+        self.node(
+            Node {
+                kind: "slots",
+                tys: vec![pair.clone()],
+                item: pair,
+                env: vec![s],
+                state: vec!["ptr".into(), "i64".into()],
+                subs: Vec::new(),
+                owned: Vec::new(),
+            },
+            |me, env| me.slots_start(&nth(env, 0)?),
+            move |me, s| {
+                let (lp, ip) = (nth(s, 0)?, nth(s, 1)?);
+                let (l, i, end) = (me.t(), me.t(), me.t());
+                me.line(&format!("{l} = load ptr, ptr {lp}"));
+                me.line(&format!("{i} = load i64, ptr {ip}"));
+                me.line(&format!("{end} = icmp slt i64 {i}, 0"));
+                me.stop_if(&end);
+                let (pair, next) = me.slots_pair(&l, &ts, &i)?;
+                let x = me.tuple(&pair)?;
+                me.retain(&x)?;
+                let xl = me.lty(&x.ty)?;
+                me.line(&format!("store {xl} {}, ptr %out", x.op));
+                me.line(&format!("store i64 {next}, ptr {ip}"));
+                me.line("ret i1 1");
+                Ok(())
+            },
+        )
+    }
+
+    /// `seq()` of a `List`, `Map`, `Set` or `Slots`: a traversal is an
+    /// owner of the collection (BK-15).
     fn over(&mut self, xs: V) -> R<V> {
+        if let Some(ts) = self.m.slots(&xs.ty) {
+            return self.over_slots(xs, ts);
+        }
         let (kind, e) = match &xs.ty {
             ValTy::List(e) => ("items", (**e).clone()),
             ValTy::Map(k, v) => ("tree", ValTy::Tuple(vec![(**k).clone(), (**v).clone()])),

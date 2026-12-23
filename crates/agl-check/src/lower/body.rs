@@ -1015,12 +1015,14 @@ impl<'c, 'a> Body<'c, 'a> {
             name: name.to_string(),
             made: None,
             leading_io: false,
+            targs: 0,
         })
     }
 
     /// [`Body::std_op`] of the member called or named at `callee`: with
-    /// what it makes for `testing.handle`, and for `testing.stand_in`
-    /// whether the checker took its replacement in the leading-`Io` form.
+    /// what it makes for `testing.handle`, for `testing.stand_in` whether
+    /// the checker took its replacement in the leading-`Io` form, and for
+    /// `Slots.empty` the type arguments of what it makes.
     fn std_op_at(&self, callee: u32, owner: &str, name: &str) -> u32 {
         let testing = owner == "testing";
         self.std_ref(ir::StdRef {
@@ -1030,7 +1032,22 @@ impl<'c, 'a> Body<'c, 'a> {
             leading_io: testing
                 && name == "stand_in"
                 && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
+            targs: match (owner, name) {
+                ("Slots", "empty") => self.targs_at(callee),
+                _ => 0,
+            },
         })
+    }
+
+    /// The interned type arguments of the generic item named at `n`, in
+    /// this instance (design 034).
+    fn targs_at(&self, n: u32) -> ir::TypeArgs {
+        let args: Vec<Ty> = self
+            .facts()
+            .and_then(|f| f.targs.get(&n))
+            .map(|ps| ps.iter().map(|(_, t)| self.ty(t)).collect())
+            .unwrap_or_default();
+        mono::type_args(self.cx, &args)
     }
 
     /// What `testing.handle` at callee `callee` makes, by its type argument
@@ -1361,14 +1378,7 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         // A package type's arguments name it as a union member (design 034).
         let targs = match owner {
-            Ty::Named(Def::Pkg { .. }, _) => {
-                let args: Vec<Ty> = self
-                    .facts()
-                    .and_then(|f| f.targs.get(&n))
-                    .map(|ps| ps.iter().map(|(_, t)| self.ty(t)).collect())
-                    .unwrap_or_default();
-                mono::type_args(self.cx, &args)
-            }
+            Ty::Named(Def::Pkg { .. }, _) => self.targs_at(n),
             _ => 0,
         };
         let variant = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
@@ -1385,6 +1395,45 @@ impl<'c, 'a> Body<'c, 'a> {
             targs,
             variant,
             args,
+        }
+    }
+
+    /// The record update that writes the fields `args` over `base`, an
+    /// `ArgRest`, by the record constructor at node `callee` (design 934).
+    /// The only maker of [`Expr::Update`]: what every new record owes, its
+    /// type's invariant among it, is checked on this result.
+    fn record_update(&mut self, callee: u32, args: &[u32], base: u32) -> Expr {
+        let facts = self.facts();
+        let made = if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
+            self.construct(callee, owner, Vec::new())
+        } else if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&callee)).cloned() {
+            self.std_ctor(callee, m, &c, Some(Vec::new()))
+        } else {
+            self.unsupported(callee, "internal error: an update of no record".into())
+        };
+        let Expr::Construct { ty, targs, .. } = made else {
+            return made;
+        };
+        let names = match self.cx.prog_types.get(ty as usize).map(|t| &t.shape) {
+            Some(Shape::Record(names)) => names.clone(),
+            _ => return self.unsupported(callee, "internal error: an update of no record".into()),
+        };
+        let mut fields = Vec::with_capacity(args.len());
+        for &a in args {
+            let at = self
+                .label(a)
+                .and_then(|l| names.iter().position(|f| *f == l))
+                .and_then(|i| u32::try_from(i).ok());
+            let Some(at) = at else {
+                return self.unsupported(a, "internal error: an update of an unknown field".into());
+            };
+            fields.push((at, self.arg_value(a)));
+        }
+        Expr::Update {
+            ty,
+            targs,
+            fields,
+            base: Box::new(self.arg_value(base)),
         }
     }
 
@@ -1437,6 +1486,11 @@ impl<'c, 'a> Body<'c, 'a> {
             })
             .unwrap_or_default();
         let loc = self.loc(n);
+        let base = (self.ast().node_of(n, SyntaxKind::ArgList))
+            .and_then(|l| self.ast().node_of(l, SyntaxKind::ArgRest));
+        if let Some(base) = base {
+            return self.record_update(callee, &args, base);
+        }
         let facts = self.facts();
         if let Some(op) = facts.and_then(|f| f.test_methods.get(&callee)) {
             return self.test_call(n, callee, op, &args);

@@ -36,6 +36,11 @@ const FILES: &[(Option<&str>, &str, bool)] = &[
         true,
     ),
     (Some("rand"), include_str!("../../std/rand.agli"), true),
+    (
+        Some("collections"),
+        include_str!("../../std/collections.agli"),
+        true,
+    ),
     (Some("c"), include_str!("../../std/c.agli"), false),
 ];
 

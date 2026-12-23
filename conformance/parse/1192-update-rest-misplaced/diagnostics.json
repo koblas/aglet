@@ -1,0 +1,192 @@
+[
+  {
+    "code": "syntax-rest-pattern-misplaced",
+    "docs": "agl explain syntax-rest-pattern-misplaced",
+    "fixes": [],
+    "message": "`..` stands for the remaining fields, so at least one field is written before the base",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "syntax-rest-pattern-misplaced",
+    "docs": "agl explain syntax-rest-pattern-misplaced",
+    "fixes": [],
+    "message": "`..` stands for the remaining fields, so the base comes last",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 22,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "syntax-rest-pattern-misplaced",
+    "docs": "agl explain syntax-rest-pattern-misplaced",
+    "fixes": [],
+    "message": "`..` stands for the remaining fields, so the base comes last",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 34,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-rest-pattern-misplaced",
+    "docs": "agl explain syntax-rest-pattern-misplaced",
+    "fixes": [],
+    "message": "`..` stands for the remaining fields, so the base comes last",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 31,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected a value after `..`, found `)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 33,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected a value after `..`, found `,`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 39,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "syntax-range-value-forbidden",
+    "docs": "agl explain syntax-range-value-forbidden",
+    "fixes": [],
+    "message": "a range is not a value: ranges appear only in `for` headers, patterns and refinements",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 30,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected a value after `..`, which takes no mode, found `mut`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 12
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 35,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected a value after `..`, which takes no mode, found `take`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 33,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "syntax-range-value-forbidden",
+    "docs": "agl explain syntax-range-value-forbidden",
+    "fixes": [],
+    "message": "a range is not a value: ranges appear only in `for` headers, patterns and refinements",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  }
+]

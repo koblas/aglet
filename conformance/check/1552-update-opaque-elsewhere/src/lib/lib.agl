@@ -1,0 +1,7 @@
+module app.lib
+
+pub opaque type Meter = { reading: Int, name: String }
+
+pub fn meter(name: String) -> Meter {
+  Meter(reading: 0, name: name)
+}

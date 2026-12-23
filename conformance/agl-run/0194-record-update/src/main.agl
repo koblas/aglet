@@ -1,0 +1,92 @@
+module app
+
+import std.json
+
+// DOC-SPEC 7, "Record update": the fields as written, then the base; the
+// base is not changed.
+type Config = { host: String, port: Int, tags: List<String>, parent: Option<String> }
+
+type Pair<T> = { left: T, right: T }
+
+type Outer = { name: String, inner: Config }
+
+let defaults: Config = Config(host: "localhost", port: 80, tags: ["a", "b"], parent: Some("root"))
+
+let secure: Config = Config(port: 443, ..defaults)
+
+fn show(c: Config) -> String {
+  let parent = c.parent.or("none")
+  return f"{c.host}:{c.port} {c.tags.len()} {parent}"
+}
+
+fn port(io: Io, n: Int) -> Result<Int, Cancelled> {
+  io.console.print(f"port {n}")?
+  return Ok(n)
+}
+
+fn tags(io: Io, n: Int) -> Result<List<String>, Cancelled> {
+  io.console.print(f"tags {n}")?
+  return Ok(["t", "t", f"t{n}"])
+}
+
+fn base(io: Io, host: String) -> Result<Config, Cancelled> {
+  io.console.print("base")?
+  return Ok(Config(host: f"{host}.example", port: 1, tags: [host], parent: Some(host)))
+}
+
+fn with_left<T>(p: Pair<T>, x: T) -> Pair<T> {
+  Pair(left: x, ..p)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // The written fields come after an unchanged one in the declaration.
+  let made = Config(port: port(io, 7)?, tags: tags(io, 3)?, ..base(io, "made")?)
+  io.console.print(show(made))?
+
+  // The base is not changed, and its fields outlive the update.
+  let start = Config(host: f"h{args.len()}", port: 1, tags: ["x"], parent: Some("p"))
+  let changed = Config(host: "new", ..start)
+  io.console.print(show(start))?
+  io.console.print(show(changed))?
+
+  // A written value takes its type from its field.
+  io.console.print(show(Config(tags: [], parent: None, ..start)))?
+
+  var c = start
+  for i in 0..<3 {
+    c = Config(port: c.port + i, ..c)
+  }
+  c = Config(tags: ["y", "z"], ..c)
+  io.console.print(show(c))?
+  io.console.print(show(start))?
+
+  // Unchanged fields are shared until one side changes them.
+  let shared = Config(port: 2, ..start)
+  var pushed = Config(port: 3, ..start)
+  pushed.tags.push("z")
+  var first = shared
+  first.tags.push("w")
+  first.tags.push("v")
+  io.console
+    .print(f"{start.tags.len()} {shared.tags.len()} {pushed.tags.len()} {first.tags.len()}")?
+
+  let outer = Outer(name: "o", inner: start)
+  let deep = Outer(name: "d", ..Outer(inner: Config(port: 9, ..outer.inner), ..outer))
+  io.console.print(f"{deep.name} {show(deep.inner)} {outer.name} {show(outer.inner)}")?
+
+  let p = with_left(Pair(left: "l", right: f"r{args.len()}"), "k")
+  let q = with_left(Pair(left: 1, right: 2), 5)
+  io.console.print(f"{p.left} {p.right} {q.left} {q.right}")?
+
+  io.console.print(show(secure))?
+  io.console.print(show(defaults))?
+
+  let e = json.Error(message: "bad", ..json.Error(message: "old", path: "a.b"))
+  io.console.print(f"{e.message} {e.path}")?
+
+  let ports = [1, 2].map(fn(n) { Config(port: n, ..start) })
+  for x in ports {
+    io.console.print(show(x))?
+  }
+  return Ok(())
+}

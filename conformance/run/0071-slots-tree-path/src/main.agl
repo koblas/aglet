@@ -1,0 +1,61 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": the section's `path` over a tree whose
+// nodes name their parent and children by id.
+pub type Node = {
+  name: String,
+  parent: Option<collections.Id<Node>>,
+  children: List<collections.Id<Node>>,
+}
+
+fn path(tree: collections.Slots<Node>, start: collections.Id<Node>) -> List<String> {
+  var names: List<String> = []
+  var at = Some(start)
+  while let Some(id) = at {
+    guard let Some(node) = tree.get(id) else {
+      break
+    }
+    names.push(node.name)
+    at = node.parent
+  }
+  return names.reverse()
+}
+
+fn add(tree: mut collections.Slots<Node>, name: String, parent: Option<collections.Id<Node>>)
+  -> collections.Id<Node>
+{
+  let id = tree.insert(Node(name: name, parent: parent, children: []))
+  guard let Some(up) = parent else {
+    return id
+  }
+  guard let Some(node) = tree.get(up) else {
+    return id
+  }
+  var changed = node
+  changed.children.push(id)
+  let _ = tree.replace(up, changed)
+  return id
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var tree: collections.Slots<Node> = collections.Slots.empty()
+  let root = add(mut tree, "root", None)
+  let usr = add(mut tree, "usr", Some(root))
+  let bin = add(mut tree, "bin", Some(usr))
+  let _ = add(mut tree, "etc", Some(root))
+  io.console.print(string.join(path(tree, bin), separator: "/"))?
+  for (_, node) in tree.seq() {
+    io.console.print(f"{node.name}: {node.children.len()}")?
+  }
+
+  // Without its parent the walk stops where the id is dead.
+  let _ = tree.remove(usr)
+  io.console.print(string.join(path(tree, bin), separator: "/"))?
+  let _ = add(mut tree, "opt", Some(root))
+  io.console.print(string.join(path(tree, bin), separator: "/"))?
+  io.console.print(string.debug(path(tree, usr)))?
+  return Ok(())
+}

@@ -1354,7 +1354,7 @@ impl Walk<'_, '_> {
     /// branch that leaves (`return`, `break`, `continue`, `todo`), is
     /// empty or ends in a statement holds none. `None` for an `if` with no
     /// `else`.
-    fn branch_values(&self, x: u32) -> Option<Vec<u32>> {
+    pub(super) fn branch_values(&self, x: u32) -> Option<Vec<u32>> {
         let branches: Vec<u32> = match self.ast.kind(x)? {
             SyntaxKind::IfExpr => {
                 let b: Vec<u32> = self.ast.nodes(x).skip(1).collect();
@@ -1421,6 +1421,11 @@ impl Walk<'_, '_> {
             return false;
         };
         if self.ast.node_of(x, SyntaxKind::TypeArgs).is_some() {
+            return false;
+        }
+        // An update takes values from its base, not built at the join.
+        let rest = |l| self.ast.node_of(l, SyntaxKind::ArgRest).is_some();
+        if (self.ast.node_of(x, SyntaxKind::ArgList)).is_some_and(rest) {
             return false;
         }
         let Some((result, params, tparams)) = self.static_callee(c) else {

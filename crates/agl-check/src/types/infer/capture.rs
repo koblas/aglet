@@ -1232,15 +1232,35 @@ impl Walk<'_, '_> {
     /// ([`RESULT_ID`], spec section 12), is used inside one: the outermost
     /// closure captures it.
     pub(super) fn check_outer_capture(&mut self, n: u32, t: &Ty, id: usize) {
-        let Some(lambda) = self
-            .lambdas
-            .first()
-            .and_then(|&i| self.frames.get(i))
-            .map(|f| f.node)
-        else {
+        let Some(lambda) = self.outer_lambda() else {
             return;
         };
         self.report_capture(n, t, id, lambda);
+    }
+
+    /// The outermost closure being typed.
+    fn outer_lambda(&self) -> Option<u32> {
+        let &i = self.lambdas.first()?;
+        self.frames.get(i).map(|f| f.node)
+    }
+
+    /// Lets a later use of what name `n` names, in the same closure, be
+    /// reported: the report at `n` was taken back.
+    pub(super) fn forget_capture(&mut self, n: u32) {
+        let key = match self.res.captures.get(&n) {
+            Some(&k) => Some(k),
+            None => {
+                let id = if self.ast.has_keyword(n, Keyword::SelfValue) {
+                    SELF_ID
+                } else {
+                    RESULT_ID
+                };
+                self.outer_lambda().map(|l| (id, l))
+            }
+        };
+        if let Some(k) = key {
+            self.capture_seen.remove(&k);
+        }
     }
 
     /// Whether every closure from `outer` (the outermost one that

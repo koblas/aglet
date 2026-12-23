@@ -1,0 +1,29 @@
+module app
+
+// The base takes part in deciding `T`, where nothing else gives the type.
+// One report for each function.
+pub type Percent = Int in 0..=100
+
+pub type Pair<T> = { left: T, right: T }
+
+pub type Tagged<T> = { label: String, items: List<T> }
+
+pub fn text_for_int(p: Pair<Int>) -> Int {
+  let q = Pair(left: "s", ..p)
+  return q.right
+}
+
+pub fn unproved(p: Pair<Percent>, n: Int) -> Int {
+  let q = Pair(left: n, ..p)
+  return q.right
+}
+
+pub fn no_record() -> Int {
+  let u = Tagged(label: "n", ..5)
+  return u.items.len()
+}
+
+pub fn unknown_base() -> Int {
+  let u = Tagged(label: "n", ..missing)
+  return u.items.len()
+}

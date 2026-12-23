@@ -47,6 +47,7 @@ mod rewrite;
 mod select;
 mod stand_in;
 mod undecided;
+mod update;
 mod wrapped;
 
 /// What a node's parent expects of it.
@@ -287,6 +288,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// A constructor call's arguments with their types, kept until the
     /// call is judged: each gives its value away (ruling #116).
     ctor_gives: HashMap<u32, Vec<(u32, Ty)>>,
+    /// The record updates whose calls are open, by call.
+    updates: HashMap<u32, update::Update>,
     /// Roots each call or sequence has its E0410 for, the parts' included
     /// for a sequence: not judged again above it.
     reported_roots: HashMap<u32, Vec<capture::Root>>,
@@ -772,6 +775,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             take_receivers: HashSet::new(),
             change_sites: Default::default(),
             ctor_gives: HashMap::new(),
+            updates: HashMap::new(),
             reported_roots: HashMap::new(),
             name_sites: Default::default(),
             never_calls: Vec::new(),
@@ -1636,6 +1640,10 @@ impl Walk<'_, '_> {
                     Expect::None
                 }
             }
+            SyntaxKind::ArgRest => match parent_arg_expect(&self.frames, pnode) {
+                Some(t) => Expect::Ty(t),
+                None => Expect::None,
+            },
             SyntaxKind::ExprStmt | SyntaxKind::ParenExpr | SyntaxKind::Arg => {
                 if pk == SyntaxKind::Arg {
                     if let Some(e) = self.stand_in_expect(pnode, n, kind) {
@@ -1998,7 +2006,12 @@ impl Walk<'_, '_> {
         }
         for p in self.frames.iter().rev() {
             match p.kind {
-                Some(SyntaxKind::Arg | SyntaxKind::ArgList | SyntaxKind::ParenExpr) => {}
+                Some(
+                    SyntaxKind::Arg
+                    | SyntaxKind::ArgRest
+                    | SyntaxKind::ArgList
+                    | SyntaxKind::ParenExpr,
+                ) => {}
                 Some(SyntaxKind::CallExpr) => return p.callee.is_none(),
                 _ => return false,
             }
@@ -2326,6 +2339,14 @@ impl Walk<'_, '_> {
                 self.error_fed(n, &t);
                 t
             }
+            // The base of an update is read, not given away.
+            SyntaxKind::ArgRest => {
+                let t = kid(0);
+                self.arg_reach(n, &t);
+                self.error_fed(n, &t);
+                self.note_base(n, f.errs_at);
+                t
+            }
             SyntaxKind::ParenExpr | SyntaxKind::MatchArm => kid(0),
             SyntaxKind::TupleExpr => {
                 self.sequence_overlap(n, capture::Seq::Tuple);
@@ -2413,8 +2434,12 @@ impl Walk<'_, '_> {
                 for (e, t) in self.ctor_gives.remove(&n).unwrap_or_default() {
                     self.implicit_give(e, &t);
                 }
+                let update = self.updates.remove(&n);
                 if let Some(c) = &f.callee {
-                    let params: Vec<Ty> = c.params.iter().map(|p| p.ty.clone()).collect();
+                    let params: Vec<Ty> = match update {
+                        Some(u) => u.fields,
+                        None => c.params.iter().map(|p| p.ty.clone()).collect(),
+                    };
                     self.expected_second_class(&expect, &params, &c.result);
                     self.lin.known_calls.insert(n);
                 }
@@ -2518,6 +2543,9 @@ impl Walk<'_, '_> {
                 self.judge_args_depth(n);
                 self.path_args(kids);
                 self.conversion_args(kids);
+                if let Some(call) = self.frames.last().map(|c| c.node) {
+                    self.close_update(call, f.errs_at);
+                }
                 Ty::Unit
             }
             SyntaxKind::Clause => {
@@ -2808,9 +2836,12 @@ impl Walk<'_, '_> {
                             .is_some_and(|k| k == SyntaxKind::ExprStmt || is_expr(k))
                     })
                 }
-                Some(SyntaxKind::ParenExpr | SyntaxKind::ExprStmt | SyntaxKind::Arg) => {
-                    self.ast.nodes(n).next()
-                }
+                Some(
+                    SyntaxKind::ParenExpr
+                    | SyntaxKind::ExprStmt
+                    | SyntaxKind::Arg
+                    | SyntaxKind::ArgRest,
+                ) => self.ast.nodes(n).next(),
                 _ => None,
             };
             match next {
@@ -3541,6 +3572,7 @@ impl Walk<'_, '_> {
             match self.ast.kind(e) {
                 Some(
                     SyntaxKind::Arg
+                    | SyntaxKind::ArgRest
                     | SyntaxKind::ParenExpr
                     | SyntaxKind::TupleExpr
                     | SyntaxKind::ListExpr,
@@ -4429,7 +4461,15 @@ impl Walk<'_, '_> {
         // against the target once typed (design 050).
         let conversion = self.conversions.contains_key(&call_node);
         let req_callee = self.req_callees.remove(&callee_node);
-        if self.shape_fits(&callee, &args) {
+        let (callee, shape) = self.call_shape((call_node, callee_node, list), callee, &args);
+        if shape == update::ArgShape::Reported {
+            // The base still decides the record's type arguments.
+            for (a, p) in arg_params(&self.ast, &callee.params, &args) {
+                if update::is_base(p) {
+                    expects.insert(a, p.ty.clone());
+                }
+            }
+        } else if shape == update::ArgShape::Fits {
             let mut req = req_callee.map(|(callee, recv)| {
                 let receiver = recv
                     .then(|| self.ast.nodes(callee_node).next())
@@ -4965,7 +5005,13 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// Whether `args` match `callee`'s parameters in number, label and
+    /// order. A base fits none of them: only an update takes one, which
+    /// [`Self::call_shape`] judges.
     fn shape_fits(&self, callee: &Callee, args: &[u32]) -> bool {
+        if args.iter().any(|&a| update::is_rest(&self.ast, a)) {
+            return false;
+        }
         let pos: Vec<&Param> = callee.params.iter().filter(|p| !p.labeled).collect();
         let lab: Vec<&Param> = callee.params.iter().filter(|p| p.labeled).collect();
         let mut seen_label = false;
@@ -5488,7 +5534,7 @@ impl Walk<'_, '_> {
         let parent = up.next();
         let list = up.next();
         let call = up.next();
-        parent.is_some_and(|f| f.kind == Some(SyntaxKind::Arg))
+        parent.is_some_and(|f| matches!(f.kind, Some(SyntaxKind::Arg | SyntaxKind::ArgRest)))
             && list.is_some_and(|f| f.kind == Some(SyntaxKind::ArgList))
             && call.is_some_and(|f| {
                 f.kind == Some(SyntaxKind::CallExpr)
@@ -7912,12 +7958,16 @@ fn params_in(t: &Ty, out: &mut Vec<ParamId>) {
     }
 }
 
+/// Each argument of `args` with the parameter that takes it: an update's
+/// base with the one made for it ([`update::is_base`]), the others in order.
 fn arg_params<'p>(ast: &Ast<'_>, params: &'p [Param], args: &[u32]) -> Vec<(u32, &'p Param)> {
-    let mut positional = params.iter().filter(|p| !p.labeled);
+    let mut positional = (params.iter()).filter(|p| !p.labeled && !update::is_base(p));
     let mut labeled = params.iter().filter(|p| p.labeled);
     args.iter()
         .filter_map(|&a| {
-            let p = if arg_label(ast, a).is_some() {
+            let p = if update::is_rest(ast, a) {
+                params.iter().find(|p| update::is_base(p))
+            } else if arg_label(ast, a).is_some() {
                 labeled.next()
             } else {
                 positional.next()

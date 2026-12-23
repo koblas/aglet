@@ -1,0 +1,1 @@
+agl: src/main.agl:15:12: a value put in a union with two members that are both `Id<Int>` at run time is not compiled yet

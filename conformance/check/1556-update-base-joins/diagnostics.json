@@ -1,0 +1,145 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 12
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 41,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 35,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Percent.of(n)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "check it with `Percent.of`, which returns an `Option<Percent>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Percent`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may lie outside 0..=100",
+    "needed": {
+      "for": "`Percent`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Tagged<_>`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 27
+      }
+    }
+  }
+]

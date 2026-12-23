@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
+    "fixes": [],
+    "message": "`lib.Meter` cannot be used here: module `app.lib` does not export the constructor, because its type is private or `pub opaque`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  }
+]

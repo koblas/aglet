@@ -308,8 +308,14 @@ pub(crate) enum Leaf {
 /// The opaque std types with no JSON codec: every other opaque std type
 /// is a handle, or `time.Instant` or `time.Duration`, which have one.
 /// `rand.Seeded` is Data, but an opaque std type has no codec outside its
-/// module (DOC-SPEC 4, design 040).
-const STD_NO_CODEC: &[(&str, &str)] = &[("c", "Str"), ("rand", "Seeded")];
+/// module (DOC-SPEC 4, design 040), and nor have `collections.Slots` and
+/// `collections.Id`: a decoded id would be a forged one (design 939).
+const STD_NO_CODEC: &[(&str, &str)] = &[
+    ("c", "Str"),
+    ("rand", "Seeded"),
+    ("collections", "Slots"),
+    ("collections", "Id"),
+];
 
 /// The prelude types that are capabilities or handles, never `Data`
 /// (decision GN-6).
@@ -1754,6 +1760,13 @@ impl<'a> Env<'a> {
             }
             acc
         };
+        // An id holds a slot number and a generation, and nothing of the
+        // type it names (spec section 13, "Linked structures").
+        if let Ty::Named(Def::Std("collections", "Id"), _) = t
+            && !matches!(leaf, Leaf::Discard | Leaf::NotJson { .. })
+        {
+            return Tri::No;
+        }
         if let Leaf::Unlockable | Leaf::Unsendable = leaf
             && let Some(r) = self.holds_handle(t, leaf, w, depth)
         {

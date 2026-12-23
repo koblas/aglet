@@ -9,6 +9,7 @@
 //! writes it back. Nothing here panics on a program.
 
 mod coll;
+pub(crate) mod collections;
 mod fs;
 mod http_real;
 mod json;
@@ -58,6 +59,7 @@ const TABLES: &[&[Entry]] = &[
     text::ENTRIES,
     coll::ENTRIES,
     coll::ORDERED,
+    collections::ENTRIES,
     opt::ENTRIES,
     seq::ENTRIES,
     seq::ORDERED,

@@ -47,6 +47,7 @@ mod rand;
 mod real_http;
 mod sched;
 mod sim;
+mod slots;
 mod stdin;
 mod stream;
 mod testing;

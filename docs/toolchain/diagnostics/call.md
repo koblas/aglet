@@ -2,7 +2,7 @@
 
 # `call` diagnostics
 
-The `call` area covers calls, arguments, `?`, unused values and union methods. It has 22 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `call` area covers calls, arguments, `?`, unused values and union methods. It has 23 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `call-method-receiver-missing` { #call-method-receiver-missing }
 
@@ -48,9 +48,23 @@ A call must match its function's parameters in number, label and position: each 
 
 **Example.** `area(1, 2)` where `area(side: Int)`, or `area()` with the argument left out.
 
-**Fix.** give one argument for each parameter, with its label if the parameter has one. A constructor with two or more fields takes each by label; when its arguments are all positional, one per field, the fix labels them.
+**Fix.** give one argument for each parameter, with its label if the parameter has one. A constructor with two or more fields takes each by label; when its arguments are all positional, one per field, the fix labels them. A record update `Config(port: 8080, ..base)` writes some fields of a record, by label and in declaration order; a function, a variant, a newtype and a resource type take no `..base`.
 
 **Look it up.** `agl explain call-arguments-mismatch`
+
+## `call-update-rest-unused` { #call-update-rest-unused }
+
+record update writes every field
+
+A record update `Config(port: 8080, ..base)` takes from `base` the fields that are not written. When every field is written there is nothing left to take, so the base has no use and the call is a plain constructor call. An update of a record with one field always writes every field.
+
+**Example.** `Config(port: 1, host: "h", ..base)` where `Config` has only the fields `port` and `host`.
+
+**Fix.** remove `, ..base`; or remove the fields that should come from the base. The first is not applied by itself when the base is computed, because the computation may have an effect, or when the record is generic, because the base may decide its type arguments.
+
+**Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
+
+**Look it up.** `agl explain call-update-rest-unused`
 
 ## `call-attribute-arguments-mismatch` { #call-attribute-arguments-mismatch }
 

@@ -1,0 +1,176 @@
+module app
+
+import std.stream
+import app.lib
+
+// Decision RU-3: a rejected update has its own report, and none about the
+// resource its base holds, whether that is lent, owned or used again.
+pub resource type Conn = { r: stream.Reader<stream.Memory>, name: String }
+
+pub resource type Outer = { conn: Conn, name: String }
+
+pub resource type Sink requires finish = { name: String, size: Int }
+
+pub type Box<T> = { item: T, name: String }
+
+pub type Job = { name: String, handle: Task<Int> }
+
+pub type Config = { port: Int, host: String }
+
+pub resource type Holder = { r: stream.Reader<stream.Memory>, cfg: Config }
+
+impl Conn {
+  pub fn renamed(self) -> Conn {
+    Conn(name: "n", ..self)
+  }
+}
+
+impl Sink {
+  pub fn finish(take self) -> Int {
+    self.size
+  }
+}
+
+fn close(c: take Conn) -> String {
+  c.name
+}
+
+fn shut(h: take Holder) -> Int {
+  h.cfg.port
+}
+
+fn area(w: Int; h: Int) -> Int {
+  w * h
+}
+
+// The base is lent.
+pub fn lent(c: Conn) -> Conn {
+  Conn(name: "n", ..c)
+}
+
+pub fn changed(c: mut Conn) {
+  c = Conn(name: "n", ..c)
+}
+
+pub fn lent_field(o: Outer) -> Conn {
+  Conn(name: "n", ..o.conn)
+}
+
+pub fn branches(c: Conn; d: Conn, b: Bool) -> Conn {
+  Conn(name: "n", ..if b { c } else { d })
+}
+
+pub fn tried(c: Option<Conn>) -> Option<Conn> {
+  Some(Conn(name: "n", ..c?))
+}
+
+// The base is owned, and used again.
+pub fn read_after(c: take Conn) -> String {
+  let d = Conn(name: "n", ..c)
+  return f"{c.name}{d.name}"
+}
+
+pub fn returned_after(c: take Conn) -> Conn {
+  let d = Conn(name: "n", ..c)
+  if d.name == "n" {
+    return d
+  }
+  return c
+}
+
+pub fn given_after(c: take Conn) -> String {
+  let d = Conn(name: "n", ..c)
+  return f"{d.name}{close(take c)}"
+}
+
+pub fn field_given(c: take Conn) -> Conn {
+  Conn(r: c.r, ..c)
+}
+
+pub fn in_loop(names: List<String>, c: take Conn) -> Int {
+  var n = 0
+  for name in names {
+    let d = Conn(name: name, ..c)
+    n = n + d.name.len()
+  }
+  return n
+}
+
+// The base must be finished: that is not a second report.
+pub fn unfinished(s: take Sink) -> Int {
+  Sink(name: "n", ..s).finish()
+}
+
+pub fn unfinished_in_loop(names: List<String>, s: take Sink) -> Int {
+  var n = 0
+  for name in names {
+    n = n + Sink(name: name, ..s).finish()
+  }
+  return n
+}
+
+// The callee has no update, or cannot be used here.
+pub fn function(c: Conn) -> Int {
+  area(1, ..c)
+}
+
+pub fn unknown(c: Conn) -> Int {
+  missing(1, ..c)
+}
+
+pub fn elsewhere(c: lib.Conn) -> lib.Conn {
+  lib.Conn(name: "n", ..c)
+}
+
+// The type is what is wrong.
+pub fn storage(b: Box<stream.Reader<stream.Memory>>) -> String {
+  Box(name: "n", ..b).name
+}
+
+pub fn task(j: Job) -> String {
+  Job(name: "n", ..j).name
+}
+
+// Closures: the base is no capture, but another use of it is one.
+pub fn closure(c: Conn) -> fn(String) -> String {
+  fn(n: String) { Conn(name: n, ..c).name }
+}
+
+pub fn closure_uses(c: Conn) -> fn(String) -> String {
+  fn(n: String) { f"{Conn(name: n, ..c).name}{c.name}" }
+}
+
+pub fn closure_job(j: Job) -> fn(String) -> String {
+  fn(n: String) { Job(name: n, ..j).name }
+}
+
+pub fn within(io: Io, s: take Sink) -> Result<Int, Cancelled> {
+  io.group(fn(g) { Ok(Sink(name: "n", ..s).finish()) })
+}
+
+pub fn used_after(io: Io, c: take Conn) -> Result<String, Cancelled> {
+  let n: Result<String, Cancelled> = io.group(fn(g) { Ok(Conn(name: "n", ..c).name) })
+  return Ok(f"{n?}{c.name}")
+}
+
+pub fn spawned(io: Io, c: Conn) -> Result<String, Cancelled> {
+  io.group(fn(g) {
+    let t = g.spawn(fn(t) { Conn(name: "n", ..c).name })
+    return Ok(t.join())
+  })
+}
+
+// A field that holds no resource is a base like any other: the use of a
+// value given away, and the capture, are reported.
+pub fn plain_after(h: take Holder) -> Config {
+  let n = shut(take h)
+  return Config(port: n, ..h.cfg)
+}
+
+pub fn plain_captured(h: Holder) -> fn(Int) -> Config {
+  fn(n: Int) { Config(port: n, ..h.cfg) }
+}
+
+pub fn plain(h: Holder) -> Config {
+  Config(port: 1, ..h.cfg)
+}

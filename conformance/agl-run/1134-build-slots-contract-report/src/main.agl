@@ -1,0 +1,20 @@
+module app
+
+import std.collections
+
+// A `requires` failure reports its arguments' debug text: a `Slots` shows
+// its items under their ids and the ids it gives next, the same in both
+// builds (decision LNK-3).
+fn f(s: collections.Slots<String>, id: collections.Id<String>) -> Bool
+  requires s.has(id)
+{ true }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  let a = s.insert("a")
+  let _ = s.insert("b")
+  io.console.print(f"{f(s, a)}")?
+  let _ = s.remove(a)
+  io.console.print(f"{f(s, a)}")?
+  return Ok(())
+}

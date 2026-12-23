@@ -1875,6 +1875,19 @@ Spike choices for the compiled backend, from the second G2 spike. No conformance
 | IC-3 | What removes old files | A write removes the checker's own files (`check-` and 16 hex digits, and the temporary file of one) in the directory not written for 30 days; any other name stays | `agl/tests/cli.rs` |
 | IC-4 | What kept results may change | Only the time a run takes: the report, its order, the exit status and the lowered program equal a run from scratch, and a missing, damaged or other-version file is an empty one | `agl-check/tests/cache.rs` |
 
+## Record update (design 934; #934, DOC-SPEC 2 and 7, rev 858)
+
+| ID | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| RU-1 | `call-update-rest-unused`: DOC-SPEC 7 names it, the section 14 table does not have it (section 16 lists the gap), and nothing says what fixes it | Provisional code under the name section 7 gives. The fix removes `, ..base`. It is safe when the base is a variable or a field and the record is not generic; otherwise it needs review, since a computed base may have an effect and the base of a generic record may decide its type arguments. No fix when it would delete a comment. Any update of a one-field record is this error | `check/1553-update-rest-unused`, `check/1557-update-one-report`, `fix/0028-update-rest-unused` |
+| RU-2 | The code for a `..base` that is not last, is repeated, or has no field before it | `syntax-rest-pattern-misplaced`, the code of `..` in a constructor pattern: section 7 says `..` means the same in both. A mode on the base (`..mut b`) and a missing base are `syntax-token-unexpected` | `parse/1192-update-rest-misplaced` |
+| RU-3 | The code for `..base` where there is no update: a function, a method, a variant, a newtype, a conversion, `old`, a resource type | One `call-arguments-mismatch` at the `..base`, or at the arguments of `old`. The base is read, never given away; where it holds a resource, no `resource-*` or capture report about it follows the one that rejects the update, whether it is lent, owned or used again. A closure that also uses the resource outside the base still captures it | `check/1548-update-not-a-record`, `check/1551-update-resource`, `check/1555-update-old`, `check/1558-update-resource-base-one-report`, `check/1559-update-base-from-result` |
+| RU-4 | The order of the written fields | Declaration order, as at a constructor (section 4). An unknown, repeated, misordered or unlabelled field is one `call-arguments-mismatch` | `check/1549-update-fields` |
+| RU-5 | "`base` has the record's own type" for a generic record | The same type arguments: an update cannot change one. The base takes part in deciding them | `check/1550-update-base-type`, `check/1556-update-base-joins`, `check/0164-record-update` |
+| RU-6 | How the base counts for `call-arguments-overlapping` | As the last argument, passed by read | `check/1554-update-base-checks` |
+| RU-7 | Which mistake is reported when an update has several | One per call, the first of: no update form, a resource type, fields that do not fit, every field written, a base of another type | `check/1557-update-one-report` |
+| RU-8 | Whether std and prelude records have the form | Yes, where their constructor can be called: section 7 says "record types", with no exception | `check/0164-record-update`, `agl-run/0194-record-update` |
+
 ## No poisoned `Locked`, and `Trap.raise` (design 935; #935, DOC-SPEC 9 and 11, rev 858)
 
 DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name it no longer hold:
@@ -1900,3 +1913,18 @@ DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name
 | MS-4 | A rejecting case for the loop over a changed collection and for a view that outlives its source | None: both are legal and have no code. A `run` case pins what the program sees | `run/0057-loop-walks-the-first-value`, `run/0059-view-outlives-its-source` |
 | MS-5 | The heap limit in the interpreter that always copies | Lifted: the limit counts bytes this mode spends by design. No `run` case expects `OutOfMemory` | `run/0051-task-charge-given-back-while-blocked` under `agl/tests/copy_suite.rs` |
 | MS-6 | Whether a case the compiler refuses counts for requirement 1 | No: a case `build-skip` lists has no program to run, and joins once it builds | `.claude/scripts/sanitize.sh` runs `agl/tests/build_suite.rs` |
+
+## `std.collections`: `Slots` and `Id` (design 939; #939, DOC-SPEC 13 "Linked structures", rev 858)
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| LNK-1 | Is `Id<T>` `Data` when `T` is not? | Yes: the listing says "Data" with no condition, and an id holds no `T` | `run/0073-slots-data`, `check/0165-slots` |
+| LNK-2 | When two `Slots` are equal | When no operation can tell them apart: the same ids, items and order, and the same free slots in the same order. Equal contents with another history are not equal, since the next `insert` would give different ids | `run/0073-slots-data` |
+| LNK-3 | What `string.debug` prints (#949) | `Id(slot: 0, generation: 0)`, and `Slots(items: [(Id(…), item), …], free: [Id(…), …])`: the items in order, then the ids the next inserts give. DOC-SPEC 13 wants an expression that builds the value, and an id has none. Default until ruled | `run/0073-slots-data`, `agl-run/1134-build-slots-contract-report` |
+| LNK-4 | Which slot is used again, and what happens when its generation runs out | The last freed is used first, under the next generation. A slot whose generation is the largest `Int` is retired on removal and never used again, so no id is given twice. No program reaches it (2^63 removals) | `run/0069-slots-members`; unit tests in `agl-rt/src/slots.rs` and `agl-interp/src/natives/collections.rs` |
+| LNK-5 | Whether `replace` moves the item in the order of `seq` | No: the id stays, and so does its place | `run/0069-slots-members` |
+| LNK-6 | JSON and generated values | No codec: opaque std types, as `rand.Seeded` (RN-8), and a decoded id would be a forged one. Generation by `t.forall` and contract tests is owed (TS-22) and not built (#948) | `check/1561-slots-rejected-uses`, `test/1071-slots-not-generated` |
+| LNK-7 | Whether an `Id` may be a `Map` key or a `Set` item | No: the listing gives it no `Ord`. A graph walk's set of visited ids wants it | `check/1561-slots-rejected-uses` |
+| LNK-8 | The module before it is whole | `Deque`, `Heap` and `Lru` are unknown names until they are built, not "not built" refusals | `check/1561-slots-rejected-uses` |
+| LNK-9 | **Spec defect.** The `path` example writes `Slots` and `Id` unqualified | No import form allows it. A program writes `collections.Slots`; a bare `Slots` is `name-type-unknown` | `run/0071-slots-tree-path`, `check/1561-slots-rejected-uses` |
+| LNK-10 | A union of one type at two arguments, in the build | The member is picked by type and arguments (DI-1), for `Id<Node> \| Id<Edge>` and for package types. Where the build cannot tell the arguments apart, as in `Box<Pct> \| Box<Int>` with `Pct` a refinement of `Int`, it refuses the pattern, and refuses to put a value in the union, since `==` would call two members equal; `agl run` tells them apart | `run/0076-slots-id-unions`, `agl-run/0203-build-is-refined-args-not-built`, `agl-run/0204-build-union-refined-args-not-built` |

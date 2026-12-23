@@ -34,13 +34,13 @@ An internal guard: the parser stopped making progress at this point and the inpu
 
 ## `syntax-rest-pattern-misplaced` { #syntax-rest-pattern-misplaced }
 
-`..` in a constructor pattern is misplaced
+`..` in a constructor pattern or a record update is misplaced
 
-In a constructor pattern `..` stands for the remaining fields, so it comes last, and at least one field pattern comes before it.
+`..` stands for the remaining fields, in a constructor pattern and in a record update `Config(port: 8080, ..base)`. So it comes last, once, and at least one field comes before it.
 
-**Example.** `Point(.., y)`, or `Point(..)`.
+**Example.** `Point(.., y)` or `Point(..)` as a pattern, `Config(..base, port: 1)` or `Config(..base)` as a call.
 
-**Fix.** move `..` to the end, `Point(y, ..)`; or drop it, or name the fields.
+**Fix.** move it to the end, `Point(y, ..)` and `Config(port: 1, ..base)`. When no field comes before it, drop it, name the fields, or use the base itself.
 
 **Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
 

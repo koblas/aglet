@@ -12,9 +12,10 @@
 
 use crate::counted::Counted;
 use crate::eval::{Eval, Interp, internal, trap};
+use crate::natives::collections::{self, Table};
 use crate::ordered::{Ordered, Pos};
-use crate::value::Value;
-use agl_ir::{IntTy, Loc};
+use crate::value::{Data, Value};
+use agl_ir::{IntTy, Loc, TypeId};
 use std::sync::Arc;
 
 /// A node of a sequence's tree. Each `src`, `more` and `other` is a
@@ -35,8 +36,9 @@ pub(crate) enum SeqNode {
         start: Value,
         step: Value,
     },
-    /// The items of a `List` or `Set`, or the `(key, value)` pairs of a
-    /// `Map`, as the value was when `seq()` was called.
+    /// The items of a `List` or `Set`, the `(key, value)` pairs of a `Map`
+    /// or the `(id, item)` pairs of a `collections.Slots`, as the value was
+    /// when `seq()` was called.
     Items(Value),
     Map {
         src: Value,
@@ -194,6 +196,13 @@ pub(crate) enum Cursor {
         entries: Counted<Ordered<(Value, Value)>>,
         at: Pos,
     },
+    /// A `collections.Slots`, walked along its chain of live entries: the
+    /// slot of the next item, and the type of the ids it gives.
+    Slots {
+        table: Counted<Data>,
+        at: i128,
+        id: TypeId,
+    },
     Map {
         src: Box<Cursor>,
         f: Value,
@@ -266,6 +275,7 @@ impl Cursor {
                 Cursor::Items { items, .. } => work.push(Value::List(items)),
                 Cursor::SetItems { items, .. } => work.push(Value::Set(items)),
                 Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
+                Cursor::Slots { table, .. } => work.push(Value::Data(table)),
                 Cursor::Map { src, f }
                 | Cursor::Filter { src, f }
                 | Cursor::FilterMap { src, f }
@@ -336,6 +346,14 @@ impl Interp<'_> {
                 Value::Map(es) => Cursor::Entries {
                     entries: es.clone(),
                     at: Pos::START,
+                },
+                Value::Data(d) => match (Table::of(d), self.prog().std_type(collections::ID)) {
+                    (Some(t), Some(id)) => Cursor::Slots {
+                        at: t.first(),
+                        table: d.clone(),
+                        id,
+                    },
+                    _ => return internal("`seq()` of a record that is no `Slots`"),
                 },
                 _ => return internal("`seq()` of a value that is no collection"),
             },
@@ -469,6 +487,18 @@ impl Interp<'_> {
                     .map(|(k, v)| Value::Tuple(Arc::new(vec![k.clone(), v.clone()])));
                 *at = entries.next_pos(*at);
                 Ok(v)
+            }
+            Cursor::Slots { table, at, id } => {
+                let Some(e) = Table::of(table).and_then(|t| t.entry(*at)) else {
+                    return Ok(None);
+                };
+                let Some(item) = e.item() else {
+                    return internal("a live entry of a `Slots` with no item");
+                };
+                let key = collections::id(*id, table.targs, *at, e.generation());
+                let pair = Value::Tuple(Arc::new(vec![key, item.clone()]));
+                *at = e.next();
+                Ok(Some(pair))
             }
             Cursor::Map { src, f } => {
                 let f = f.clone();

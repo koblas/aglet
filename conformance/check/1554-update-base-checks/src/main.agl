@@ -1,0 +1,48 @@
+module app
+
+// The base is checked as any other argument is.
+pub type Config = { port: Int, host: String }
+
+fn next(c: mut Config) -> Int {
+  c.port = c.port + 1
+  return c.port
+}
+
+fn copy(c: Config) -> Config {
+  Config(port: c.port, host: f"{c.host}!")
+}
+
+// The field changes the base that is read after it (decision RU-6).
+pub fn overlap(start: Config) -> Config {
+  var c = start
+  return Config(port: next(mut c), ..c)
+}
+
+@noalloc
+pub fn allocates(c: Config) -> Config {
+  Config(port: 1, ..copy(c))
+}
+
+pub fn captured(start: Config) -> fn(Int) -> Config {
+  var c = start
+  c.port = 2
+  return fn(n) { Config(port: n, ..c) }
+}
+
+pub fn unknown() -> Config {
+  Config(port: 1, ..missing)
+}
+
+pub fn propagates(c: Option<Config>) -> Config {
+  Config(port: 1, ..c?)
+}
+
+fn reset(c: mut Config) -> Config {
+  c.port = 0
+  return c
+}
+
+pub fn overlap_in_base(start: Config) -> Config {
+  var c = start
+  return Config(port: c.port, ..reset(mut c))
+}

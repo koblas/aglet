@@ -79,6 +79,7 @@ Write the form on the right. Each form on the left is an error with the diagnost
 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
 | `for (i = 0; …)`, `range(n)` | `for i in 0..<n` | `foreign-c-for-loop` |
 | `0..n` | `0..<n` or `0..=n` | `syntax-range-end-ambiguous` |
+| `{ ...base, port: 1 }`, `Config { port: 1, ..base }` | `Config(port: 1, ..base)`: the base last | `syntax-token-unexpected` |
 | `loop { }`, `while (true)` | `for { }` | `foreign-endless-loop` |
 | `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
 | `switch`, `case` | `match` | `foreign-switch-case` |
@@ -101,6 +102,8 @@ Write the form on the right. Each form on the left is an error with the diagnost
 Also absent, with no replacement form: truthiness, implicit numeric conversion, type aliases,
 match guards, or-patterns, globals, ambient I/O, warnings, and any way to silence a diagnostic.
 
+For a graph, or a tree with parent links, keep the nodes in a `collections.Slots<Node>` (`import std.collections`) and link them by `collections.Id<Node>`: `insert` returns the id, `get(id)` an `Option`.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
@@ -112,7 +115,7 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 7. Binding a name twice in one block. Choose a second name, or use `var` and assign. (`name-shadowing-forbidden`)
 8. Calling with positional arguments where the signature has labels. Parameters after `;` are labelled at every call: `string.join(found, separator: ",")`. (`call-arguments-mismatch`)
 9. Leaving `mut` off the call. `mut` is written at the parameter and at the argument: `bump(mut c)`. (`call-mode-marker-mismatch`)
-10. Building a record or variant of two or more fields without labels. Write every label, in declaration order: `Rect(width: 2, height: 3)`. (`call-arguments-mismatch`)
+10. Building a record or variant of two or more fields without labels. Write every label, in declaration order: `Rect(width: 2, height: 3)`. To copy a record with some fields changed, write those and end with the old one: `Config(port: 8080, ..base)`; never write every field and a base. (`call-arguments-mismatch`, `call-update-rest-unused`)
 11. Storing a capability (`Io`, `Clock`, `Fs`) in a field, a collection or a closure. Pass it as a parameter. (`capability-storage-forbidden`, `closure-capability-capture-forbidden`)
 12. Writing a range as a value (`let r = 0..<10`). A range appears only in a `for` header, a pattern or a refinement. (`syntax-range-value-forbidden`)
 13. Writing a number with a unit, or a float exponent with no dot. Write `time.ms(800)`, not `800ms`, and `1.0e9`, not `1e9`. (`lex-number-suffix-invalid`, `lex-number-invalid`)
@@ -133,7 +136,7 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 
 - [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
 - [Tour](https://koblas.github.io/aglet/tour/): short lessons, one idea each, with a program to run and a change to make
-- [AGL by Example](https://koblas.github.io/aglet/by-example/): short, complete programs with their output, one idea each: values, lists, maps, records, sum types, errors, refinements, contracts, capabilities, tasks, channels, tests
+- [AGL by Example](https://koblas.github.io/aglet/by-example/): short, complete programs with their output, one idea each: values, lists, maps, linked structures, records, sum types, errors, refinements, contracts, capabilities, tasks, channels, tests
 - [The language in brief](https://koblas.github.io/aglet/language/): orientation and the list of feature pages
 - [Keywords](https://koblas.github.io/aglet/language/keywords/): every reserved word, contextual word and attribute, with what it does, an example and what it is not
 - [Grammar](https://koblas.github.io/aglet/language/grammar/): lexical and syntactic rules with linked productions

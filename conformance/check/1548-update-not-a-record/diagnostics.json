@@ -1,0 +1,211 @@
+[
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`area` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`moved` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Rect` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Dot` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Meters` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Some` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`Float` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-function-deprecated",
+    "docs": "agl explain name-function-deprecated",
+    "fixes": [],
+    "message": "`old_area` is deprecated",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "`old_area` does not take a base: only the constructor of a record type takes `..base`, for the fields that are not written",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 66
+      }
+    }
+  }
+]

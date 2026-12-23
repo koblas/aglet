@@ -1,0 +1,29 @@
+module app
+
+type Config = { port: Int, host: String }
+
+type Name = { text: String }
+
+fn every(c: Config) -> Config {
+  Config(port: c.port + 1, host: "h", ..c)
+}
+
+fn only_field(n: Name) -> Name {
+  Name(f"{n.text}!", ..n)
+}
+
+type Holder = { config: Config, on: Bool }
+
+fn field_base(h: Holder) -> Config {
+  Config(port: h.config.port, host: "f", ..h.config)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(every(Config(port: 1, host: "a")).host)?
+  io.console.print(only_field(Name("a")).text)?
+  let h = Holder(config: Config(port: 1, host: "a"), on: true)
+  if h.on {
+    io.console.print(field_base(h).host)?
+  }
+  return Ok(())
+}

@@ -1,0 +1,69 @@
+module app
+
+import std.collections
+import std.string
+
+// `Slots.empty` makes a table from its type arguments alone: called
+// through a function value and in generic code, what it makes still gives
+// ids of its own type. A table is also changed in place in a boxed field.
+type Wrap = { inner: Option<Wrap>, table: collections.Slots<String> }
+
+type Box<T> = { value: T }
+
+impl<T: Show> Show for Box<T> {
+  fn show(self) -> String { f"<{self.value}>" }
+}
+
+fn made<T>(item: T) -> (collections.Slots<T>, collections.Id<T>) {
+  let empty: fn() -> collections.Slots<T> = collections.Slots.empty
+  var s = empty()
+  let id = s.insert(item)
+  return (s, id)
+}
+
+fn which(r: Result<(), collections.Id<Int> | collections.Id<String>>) -> String {
+  match r {
+    Ok(_) => "none",
+    Err(n is collections.Id<Int>) => f"an Int's, {string.debug(n)}",
+    Err(s is collections.Id<String>) => f"a String's, {string.debug(s)}",
+  }
+}
+
+fn boxed(n: Int) -> Result<(), Box<Int> | Box<String>> {
+  if n == 0 {
+    return Err(Box("text"))
+  }
+  return Err(Box(4))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (texts, text) = made("t")
+  let (numbers, number) = made(3)
+  io.console.print(f"{which(Err(text))} {which(Err(number))}")?
+  io.console.print(f"{string.debug(texts)} {string.debug(numbers)}")?
+
+  // A method on a union calls the one of the member it holds.
+  for n in 0..<2 {
+    match boxed(n) {
+      Ok(_) => io.console.print("none")?,
+      Err(e) => io.console.print(f"{e}")?,
+    }
+  }
+
+  var w = Wrap(inner: Some(Wrap(inner: None, table: texts)), table: texts)
+  let before = w
+  let _ = w.table.remove(text)
+  let _ = w.table.insert("u")
+  io.console.print(string.debug(w))?
+  io.console.print(string.debug(before))?
+
+  // An item that is an `Option` itself: `None` is an item, and is there.
+  var nested: collections.Slots<Option<Option<String>>> = collections.Slots.empty()
+  let none = nested.insert(None)
+  let some = nested.insert(Some(Some("in")))
+  io.console.print(f"{string.debug(nested.get(none))} {nested.has(none)}")?
+  io.console.print(string.debug(nested.remove(some)))?
+  io.console.print(string.debug(nested.replace(none, Some(None))))?
+  io.console.print(f"{string.debug(nested.get(some))} {string.debug(nested)}")?
+  return Ok(())
+}

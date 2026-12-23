@@ -1,0 +1,59 @@
+module app
+
+import std.collections
+import std.string
+
+// Decisions LNK-1, LNK-2 and LNK-3: an `Id` is `Data` whatever it names;
+// two `Slots` are equal when no operation can tell them apart; and
+// `string.debug` shows all that `==` compares.
+fn same<T>(a: collections.Id<T>; other: collections.Id<T>) -> Bool {
+  a == other
+}
+
+fn both(n: Int) -> collections.Slots<String> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  for i in 0..<n {
+    let _ = s.insert(f"i{i}")
+  }
+  return s
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var fns: collections.Slots<fn(Int) -> Int> = collections.Slots.empty()
+  let double = fns.insert(fn(x) { x * 2 })
+  let three = fns.insert(fn(x) { x * 3 })
+  io.console.print(f"{same(double, other: double)} {same(double, other: three)}")?
+  let tripled = fns.get(three)
+    .map(fn(f) { f(5) })
+  io.console.print(string.debug(tripled))?
+
+  var s = both(3)
+  io.console.print(f"{s == both(3)} {s == both(2)}")?
+  io.console.print(string.debug(both(0)))?
+  io.console.print(string.debug(s))?
+
+  // The same items under the same ids, and one more free slot.
+  let before = both(2)
+  for (id, item) in s.seq() {
+    if item == "i2" {
+      let _ = s.remove(id)
+    }
+  }
+  io.console.print(string.debug(s))?
+  io.console.print(string.debug(before))?
+  io.console.print(f"{s == before}")?
+
+  // The same steps give equal values again.
+  var again = both(3)
+  for (id, item) in again.seq() {
+    if item == "i2" {
+      let _ = again.remove(id)
+    }
+  }
+  io.console.print(f"{s == again}")?
+  let one = s.insert("n")
+  let two = again.insert("n")
+  io.console.print(f"{one == two} {s == again}")?
+  io.console.print(string.debug(Some((s, 1))))?
+  return Ok(())
+}

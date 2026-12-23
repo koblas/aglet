@@ -1,0 +1,40 @@
+module app
+
+// The written fields follow the constructor's rules: by label, each once,
+// in declaration order (decision RU-4).
+pub type Config = { port: Int, host: String, path: String }
+
+pub fn no_such(c: Config) -> Config {
+  Config(prot: 1, ..c)
+}
+
+pub fn repeated(c: Config) -> Config {
+  Config(port: 1, port: 2, ..c)
+}
+
+pub fn misordered(c: Config) -> Config {
+  Config(path: "/", port: 1, ..c)
+}
+
+pub fn no_label(c: Config) -> Config {
+  Config(1, ..c)
+}
+
+pub fn field_type(c: Config) -> Config {
+  Config(port: "1", ..c)
+}
+
+pub fn missing(c: Config) -> Config {
+  Config(port: 1, host: "h")
+}
+
+pub type One = { n: Int }
+
+// A record of one field takes it without a label, once.
+pub fn one_labelled(o: One) -> One {
+  One(n: 1, ..o)
+}
+
+pub fn one_twice(o: One) -> One {
+  One(1, 2, ..o)
+}

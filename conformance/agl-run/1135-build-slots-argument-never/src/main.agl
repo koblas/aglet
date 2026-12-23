@@ -1,0 +1,21 @@
+module app
+
+import std.collections
+
+// An argument that never gives a value ends the call before it changes the
+// table: the trap leaves nothing live, with another name on the table.
+fn stop(n: Int) -> Never {
+  stop(n + 9223372036854775807)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  let a = s.insert("a")
+  let kept = s
+  io.console.print(f"{kept.len()}")?
+  if s.has(a) {
+    let _ = s.replace(a, stop(s.len()))
+  }
+  io.console.print("not reached")?
+  return Ok(())
+}

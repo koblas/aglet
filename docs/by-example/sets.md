@@ -68,4 +68,4 @@ Set.from([2])
 More: [Closures and iteration](../language/closures.md) covers loops over a
 collection.
 
-Next: [Ranges](ranges.md)
+Next: [Linked structures](linked-structures.md)
