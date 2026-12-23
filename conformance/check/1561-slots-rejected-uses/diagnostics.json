@@ -246,18 +246,37 @@
     "code": "name-member-unknown",
     "docs": "agl explain name-member-unknown",
     "fixes": [],
-    "message": "module `std.collections` has no type `Lru`",
+    "message": "module `std.collections` has no type `SortedMap`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 28,
+        "col": 35,
         "line": 60
       },
       "file": "src/main.agl",
       "start": {
-        "col": 13,
+        "col": 14,
         "line": 60
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "module `std.collections` has no type `SortedSet`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 62
       }
     }
   },
@@ -273,12 +292,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 62
+                "line": 64
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 62
+                "line": 64
               }
             }
           }
@@ -292,12 +311,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 62
+        "line": 64
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 62
+        "line": 64
       }
     }
   }

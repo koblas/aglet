@@ -1026,8 +1026,8 @@ impl<'c, 'a> Body<'c, 'a> {
     /// [`Body::std_op`] of the member called or named at `callee`: with
     /// what it makes for `testing.handle`, for `testing.stand_in` whether
     /// the checker took its replacement in the leading-`Io` form, and for
-    /// a member that makes a `collections` value from nothing or a `List`
-    /// the type arguments of what it makes.
+    /// a member that makes a `collections` value the type arguments of
+    /// what it makes.
     fn std_op_at(&self, callee: u32, owner: &str, name: &str) -> u32 {
         let testing = owner == "testing";
         self.std_ref(ir::StdRef {
@@ -1038,7 +1038,9 @@ impl<'c, 'a> Body<'c, 'a> {
                 && name == "stand_in"
                 && self.facts().is_some_and(|f| f.leading_io.contains(&callee)),
             targs: match (owner, name) {
-                ("Slots", "empty") | ("Deque" | "Heap", "empty" | "from") => self.targs_at(callee),
+                ("Slots", "empty") | ("Deque" | "Heap", "empty" | "from") | ("Lru", "sized") => {
+                    self.targs_at(callee)
+                }
                 _ => 0,
             },
         })

@@ -69,7 +69,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["List"], "contains", |i, _, a, _| {
         let item = arg(a, 1)?;
-        let found = list(a, 0)?.iter().any(|x| equal(x, item, i.deque));
+        let found = list(a, 0)?.iter().any(|x| equal(x, item, i.linked));
         Ok(Value::Bool(found))
     }),
     Entry(&["List"], "map", map),

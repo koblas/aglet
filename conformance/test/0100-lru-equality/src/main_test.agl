@@ -1,0 +1,11 @@
+module app
+
+// Decision LNK-21 wherever values are compared: `t.equal`, `t.not_equal`
+// and `List.contains` ask for one order of use, as `==` does.
+fn test_an_lru_is_compared_by_its_order_of_use(t: Test) {
+  let plain = filled([1, 2])
+  t.equal(filled([3, 1, 2]), want: plain)
+  t.not_equal(filled([2, 1]), unwanted: plain)
+  t.equal([plain].contains(filled([1, 1, 2])), want: true)
+  t.equal([plain].contains(filled([2])), want: false)
+}

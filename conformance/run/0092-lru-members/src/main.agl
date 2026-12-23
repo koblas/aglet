@@ -1,0 +1,160 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": every member of `Lru`. `get` of a key it
+// holds and `insert` count as a use, `peek` and `has` do not (LNK-20), and
+// the entry used longest ago leaves to make room.
+let start: collections.Lru<String, Int> = one("start", 1)
+
+fn one(key: String, value: Int) -> collections.Lru<String, Int> {
+  var c: collections.Lru<String, Int> = collections.Lru.sized(2)
+  let _ = c.insert(key, value)
+  return c
+}
+
+// What an `Lru` does, over a list with the entry used longest ago first.
+type Plain = { capacity: Int, entries: List<(Int, Int)> }
+
+fn place(p: Plain, key: Int) -> Option<Int> {
+  for (i, (k, _)) in p.entries.enumerate() {
+    if k == key {
+      return Some(i)
+    }
+  }
+  return None
+}
+
+fn plain_get(p: mut Plain, key: Int) -> Option<Int> {
+  guard let Some(i) = place(p, key) else {
+    return None
+  }
+  guard let Some((k, v)) = p.entries.remove(i) else {
+    return None
+  }
+  p.entries.push((k, v))
+  return Some(v)
+}
+
+fn plain_insert(p: mut Plain, key: Int; value: Int) -> Option<(Int, Int)> {
+  var dropped: Option<(Int, Int)> = None
+  match place(p, key) {
+    Some(i) => {
+      let _ = p.entries.remove(i)
+    },
+    None => {
+      if p.entries.len() == p.capacity {
+        dropped = p.entries.remove(0)
+      }
+    },
+  }
+  p.entries.push((key, value))
+  return dropped
+}
+
+fn plain_remove(p: mut Plain, key: Int) -> Option<Int> {
+  guard let Some(i) = place(p, key) else {
+    return None
+  }
+  guard let Some((_, v)) = p.entries.remove(i) else {
+    return None
+  }
+  return Some(v)
+}
+
+// The calls whose results differ between the two, out of `steps`.
+fn differ(capacity: Positive; keys: Positive, steps: Int) -> Int {
+  var c: collections.Lru<Int, Int> = collections.Lru.sized(capacity)
+  var p = Plain(capacity: capacity, entries: [])
+  var bad = 0
+  var x = 12345
+  for n in 0..<steps {
+    x = (x * 1103 + 12289) % 1000003
+    let key = x % keys
+    let what = x / 7 % 8
+    let same = if what < 3 {
+      c.insert(key, n) == plain_insert(mut p, key, value: n)
+    } else if what < 6 {
+      c.get(key) == plain_get(mut p, key)
+    } else if what < 7 {
+      c.remove(key) == plain_remove(mut p, key)
+    } else {
+      c.has(key) == place(p, key).is_some()
+    }
+    if !same || c.len() != p.entries.len() {
+      bad = bad + 1
+    }
+  }
+  return bad
+}
+
+fn filled(names: List<String>) -> collections.Lru<String, Int> {
+  var c: collections.Lru<String, Int> = collections.Lru.sized(3)
+  for (i, name) in names.enumerate() {
+    let _ = c.insert(name, i)
+  }
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var out: List<String> = []
+  var c: collections.Lru<String, Int> = collections.Lru.sized(2)
+  out.push(string.debug((c.len(), c.has("a"), c.peek("a"))))
+  out.push(string.debug(c.get("a")))
+  out.push(string.debug(c.remove("a")))
+  out.push(string.debug(c.insert("a", 1)))
+  out.push(string.debug(c.insert("b", 2)))
+
+  // `get` keeps "a", so "b" makes room. `peek` and `has` do not keep it.
+  out.push(string.debug(c.get("a")))
+  out.push(string.debug(c.insert("c", 3)))
+  out.push(string.debug((c.peek("a"), c.has("a"), c.has("b"), c.len())))
+  out.push(string.debug(c.insert("d", 4)))
+  io.console.print(string.join(out, separator: " "))?
+
+  // A key already there: its value changes, nothing leaves (LNK-19).
+  out = []
+  out.push(string.debug(c.insert("c", 30)))
+  out.push(string.debug((c.peek("c"), c.len())))
+  out.push(string.debug(c.insert("e", 5)))
+  out.push(string.debug(c.remove("c")))
+  out.push(string.debug(c.remove("c")))
+  out.push(string.debug((c.peek("c"), c.len())))
+  io.console.print(string.join(out, separator: " "))?
+
+  // The stored key stays.
+  var z: collections.Lru<Float, Int> = collections.Lru.sized(1)
+  let _ = z.insert(0.0, 1)
+  let _ = z.insert(-0.0, 2)
+  io.console.print(string.debug(z.insert(1.0, 3)))?
+
+  // An entry taken from the front, the middle or the end leaves room.
+  for name in ["a", "b", "c"] {
+    var f = filled(["a", "b", "c"])
+    let gone = f.remove(name)
+    let first = f.insert("d", 3)
+    let second = f.insert("e", 4)
+    io.console.print(string.debug((gone, first, second, f.len())))?
+  }
+
+  // Room for the most entries an `Lru` may be given reserves nothing.
+  var big: collections.Lru<Int, Int> = collections.Lru.sized(9223372036854775807)
+  let _ = big.insert(1, 1)
+  io.console.print(f"{big.len()} {start.len()} {string.debug(start)}")?
+
+  let sized: fn(Positive) -> collections.Lru<Int, Int> = collections.Lru.sized
+  var small = sized(1)
+  let _ = small.insert(1, 1)
+  let first = small.insert(2, 2)
+  let second = small.insert(2, 3)
+  io.console.print(string.debug((first, second, small)))?
+
+  let (tiny, some, many) = (
+    differ(1, keys: 3, steps: 400),
+    differ(5, keys: 9, steps: 2000),
+    differ(40, keys: 60, steps: 4000),
+  )
+  io.console.print(f"{tiny} {some} {many}")?
+  return Ok(())
+}

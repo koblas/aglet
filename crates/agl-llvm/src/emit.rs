@@ -22,6 +22,7 @@ mod http;
 mod json;
 mod konst;
 mod list;
+mod lru;
 mod net;
 mod proc;
 mod rand;
@@ -1168,6 +1169,7 @@ declare i1 @agl_rt_tree_remove(ptr, ptr, ptr, ptr)
 declare ptr @agl_rt_tree_from(ptr, ptr)
 declare ptr @agl_rt_tree_list(ptr, i64, i64, ptr)
 declare i1 @agl_rt_tree_eq(ptr, ptr, ptr)
+declare i64 @agl_rt_tree_hash(ptr, ptr)
 declare ptr @agl_rt_tree_union(ptr, ptr, ptr)
 declare ptr @agl_rt_tree_filter(ptr, ptr, ptr, i1)
 declare ptr @agl_rt_list_new(i64, i64)
@@ -1183,9 +1185,14 @@ declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr)
 declare ptr @agl_rt_heap_from(ptr, ptr)
 declare void @agl_rt_heap_push(ptr, ptr, ptr)
 declare i1 @agl_rt_heap_pop(ptr, ptr, ptr)
+declare i64 @agl_rt_lru_find(ptr, ptr, i64, i64, ptr, ptr)
+declare void @agl_rt_lru_touch(ptr, i64, i64, ptr)
+declare i64 @agl_rt_lru_add(ptr, i64, i64, ptr)
+declare void @agl_rt_lru_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
+declare i64 @agl_rt_str_hash(ptr)
 declare i32 @agl_rt_str_cmp(ptr, ptr)
 declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1)
 
@@ -2200,6 +2207,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 if let Some(item) = self.m.heap(&ty) {
                     return self.print_heap(v, item);
+                }
+                if let Some(ts) = self.m.lru(&ty) {
+                    return self.print_lru(v, &ts);
                 }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
@@ -5042,6 +5052,8 @@ impl<'m, 'p> Fn<'m, 'p> {
             Some(self.heap_new(args, r.targs, loc, ord)?)
         } else if owner == "Heap" && matches!(args.first(), Some(Arg::Mut(_))) {
             Some(self.heap_write(name, args, loc, ord)?)
+        } else if owner == "Lru" {
+            Some(self.lru_member(name, args, r.targs, loc)?)
         } else if matches!(owner, "List" | "list") {
             Some(self.list_member(owner, name, args, loc, ord, want)?)
         } else if matches!(owner, "Map" | "Set") {
@@ -5918,6 +5930,49 @@ mod tests {
         }
         assert_eq!(marks("Heap", "push", "String", text, "x.b.s"), 1);
         assert_eq!(marks("Heap", "push", "String", text, "x.s"), 0);
+    }
+
+    #[test]
+    fn an_lru_write_marks_its_item_and_the_place_under_a_box() {
+        // `{on}.{call}`: `insert` marks the item it stores when the entries
+        // are, for a key it holds and for a new one, and each write the
+        // value when its box is.
+        let marks = |t: &str, call: &str, on: &str| {
+            let c = format!("collections.Lru<{t}, Int>");
+            let (_, ir) = emit(&format!(
+                "import std.collections\n\ntype A = {{ b: B, s: {c} }}\n\ntype B = {{ a: Option<A>, s: {c} }}\n\nfn none() -> {c} {{\n  collections.Lru.sized(2)\n}}\n\nfn run(n: Int) -> Int {{\n  var x = A(b: B(a: None, s: none()), s: none())\n  let _ = {on}.{call}\n  return x.b.s.len() + x.s.len()\n}}\n\n{MAIN}"
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        assert_eq!(marks("String", "insert(f\"{n}\", n)", "x.b.s"), 3);
+        assert_eq!(marks("String", "insert(f\"{n}\", n)", "x.s"), 2);
+        assert_eq!(marks("Int", "insert(n, n)", "x.b.s"), 1);
+        assert_eq!(marks("Int", "insert(n, n)", "x.s"), 0);
+        for call in ["get(f\"{n}\")", "remove(f\"{n}\")"] {
+            assert_eq!(marks("String", call, "x.b.s"), 1);
+            assert_eq!(marks("String", call, "x.s"), 0);
+        }
+    }
+
+    #[test]
+    fn the_hash_helper_takes_each_type_the_eq_helper_takes() {
+        // One of each arm of `eq_body` and `eq_at`, as a key and by `==`.
+        let types = "Int UInt8 Bool Float Float32 String Bytes () time.Duration time.Instant \
+             rand.Seeded List<Int> Map<Int,String> Set<String> (Int,String) Option<Int> \
+             Result<Int,Dog|Cat> Tree Pet Box<List<Float>> collections.Slots<Int> \
+             collections.Id<Int> collections.Deque<Tree> collections.Heap<Int> \
+             collections.Lru<Tree,Pet> json.Value";
+        for t in types.split_whitespace() {
+            let of = |expr: &str| {
+                let (_, ir) = emit(&format!(
+                    "import std.collections\nimport std.json\nimport std.rand\nimport std.time\n\ntype Dog = {{ name: String }}\n\ntype Cat = {{ name: String }}\n\ntype Tree =\n  | Leaf(n: Int)\n  | Branch(subs: List<Tree>)\n\ntype Pet = {{ tree: Tree, tag: Option<(Int, Bool)>, at: Option<time.Instant> }}\n\ntype Box<T> = {{ item: T }}\n\ntype Two<T> = {{ x: T, y: T }}\n\ntype Uses = {{ a: json.Value, b: rand.Seeded, c: time.Instant }}\n\nfn same(c: collections.Lru<{t}, Int>, p: Two<{t}>) -> Bool {{\n  {expr}\n}}\n\nfn held(f: fn(collections.Lru<{t}, Int>, Two<{t}>) -> Bool) -> Int {{ 1 }}\n\nfn run(n: Int) -> Int {{\n  n + held(same)\n}}\n\n{MAIN}"
+                ));
+                ir.map(|ir| ir.contains("call i64 @agl_rt_lru_find("))
+            };
+            let hash = of("c.has(p.x)");
+            assert!(matches!(hash, Ok(true)), "{t}: no lookup");
+            assert!(of("p.x == p.y").is_ok(), "{t}: no ==");
+        }
     }
 
     #[test]

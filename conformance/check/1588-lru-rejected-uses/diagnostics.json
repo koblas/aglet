@@ -1,0 +1,724 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Data`, which `collections.Lru`'s parameter `K` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 49,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`Sender<Int>` does not implement `Data`, which `collections.Lru`'s parameter `K` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`K` does not implement `Data`, which `collections.Lru`'s parameter `K` needs: add the bound `K: Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.Lru<fs.File, Int>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.Lru<Int, fs.File>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 27
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`0` is a literal",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 25,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Positive.of(0)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "check it with `Positive.of`, which returns an `Option<Positive>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "0.max(1)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Positive`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "0",
+        "range": "0..=0"
+      }
+    ],
+    "message": "this value is 0",
+    "needed": {
+      "for": "`Positive`",
+      "range": "1.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 30
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Positive.of(n)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "check it with `Positive.of`, which returns an `Option<Positive>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.max(1)",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Positive`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may be less than 1",
+    "needed": {
+      "for": "`Positive`",
+      "range": "1.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `collections.Lru<Int, fn() -> Int>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "type-json-not-satisfied",
+    "docs": "agl explain type-json-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Lru<Int, Int>` does not implement `Json`, which `json.encode`'s parameter `T` needs: `collections.Lru<Int, Int>` is an opaque type of another module, which only its own module can encode or decode",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Lru<Int, Int>` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`collections.Lru<Int, Int>` does not implement `Show`, so `{…}` cannot embed it: embed a value that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 54,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.get`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`used` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 51
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 51
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.insert`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`stored` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.remove`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`taken` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.sized`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`fresh` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 66
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 66
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`c` cannot be changed by `get`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 71
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "name-constructor-private",
+    "docs": "agl explain name-constructor-private",
+    "fixes": [],
+    "message": "`collections.Lru` cannot be built here: module `std.collections` exports the type `Lru` but no constructor for it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Lru<Int, Int>` has no field or method `capacity`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Lru<Int, Int>` has no field or method `is_empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Lru<Int, Int>` has no field or method `seq`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 88
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`collections.Lru<fs.File, Int>` gives a resource as a type argument: only `Option` and `Result` may hold one; keep it in a `let` binding or a field of a resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fs.File` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 63,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which `collections.Lru`'s parameter `K` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 99
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 99
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 105
+      }
+    }
+  }
+]

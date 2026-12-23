@@ -1,0 +1,135 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `collections.Heap.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `collections.Heap.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `Shelf.of` needs of its `K`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Ord`, which the `impl` behind `Set.from` needs of its `T`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which `collections.Lru`'s parameter `K` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn() -> Int` does not implement `Data`, which the `impl` behind `collections.Lru.sized` needs of its `K`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 45
+      }
+    }
+  }
+]

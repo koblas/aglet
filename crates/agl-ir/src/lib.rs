@@ -242,9 +242,9 @@ pub struct StdRef {
     /// in the form that takes the test's `Io` before the target's
     /// parameters (ruling #349).
     pub leading_io: bool,
-    /// For `empty` of `Slots`, `Deque` and `Heap` and `from` of the last
-    /// two, the type arguments of what it makes (design 939); 0 for every
-    /// other member.
+    /// For `empty` of `Slots`, `Deque` and `Heap`, `from` of the last two
+    /// and `Lru.sized`, the type arguments of what it makes (design 939);
+    /// 0 for every other member.
     pub targs: TypeArgs,
 }
 

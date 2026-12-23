@@ -750,6 +750,66 @@ pub extern "C" fn agl_rt_tree_eq(
             .all(|(x, y)| eq(x, y))
 }
 
+/// The hash of tree `h`, its entries hashed by `hash` in key order: one for
+/// two trees [`agl_rt_tree_eq`] calls equal.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_hash(h: *mut u8, hash: extern "C" fn(*const u8) -> i64) -> i64 {
+    Walk::new(head(h).root).fold(list::mix(0, head(h).len), |acc, e| list::mix(acc, hash(e)))
+}
+
+extern "C" fn by_int(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
+    // SAFETY: the entries of an `INDEX` tree start with their key, an `i64`.
+    let (a, b) = unsafe { (*a.cast::<i64>(), *b.cast::<i64>()) };
+    a.cmp(&b) as i32
+}
+
+/// What the tree calls need to know of a `Map<Int, Int>`: the `index` of a
+/// `collections.Lru` (design 939), which only [`crate::lru`] searches.
+const INDEX: Desc = Desc {
+    esize: 16,
+    voff: 8,
+    cmp: by_int,
+    ctx: core::ptr::null_mut(),
+    retain: None,
+    release_key: None,
+    release_val: None,
+};
+
+/// Drops an owner of an index, and at the last its nodes, as an emitted
+/// drop does.
+#[cfg(test)]
+pub(crate) fn index_release(h: *mut u8) {
+    extern "C" fn drop_node(n: *mut u8) {
+        count::release(node(n).left, Some(drop_node));
+        count::release(node(n).right, Some(drop_node));
+    }
+    extern "C" fn drop_head(h: *mut u8) {
+        count::release(head(h).root, Some(drop_node));
+    }
+    count::release(h, Some(drop_head));
+}
+
+/// What the `Map<Int, Int>` `h` holds for `key`.
+pub(crate) fn index_get(h: *mut u8, key: i64) -> Option<i64> {
+    let e = find(h, &INDEX, (&raw const key).cast());
+    // SAFETY: an entry is two `i64`s, the value the second.
+    (!e.is_null()).then(|| unsafe { *e.cast::<i64>().add(1) })
+}
+
+/// Sets what the `Map<Int, Int>` in `slot` holds for `key`.
+pub(crate) fn index_put(slot: &mut *mut u8, key: i64, value: i64) {
+    let e = [key, value];
+    put(slot, &INDEX, e.as_ptr().cast());
+}
+
+/// Takes `key` out of the `Map<Int, Int>` in `slot`.
+pub(crate) fn index_remove(slot: &mut *mut u8, key: i64) {
+    if let Ok(i) = search(*slot, &INDEX, (&raw const key).cast()) {
+        let mut out = [0i64; 2];
+        take(slot, &INDEX, i, out.as_mut_ptr().cast());
+    }
+}
+
 /// `Set.union`: `a`'s items, then each of `b`'s whose key `a` lacks.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_union(a: *mut u8, b: *mut u8, d: *const Desc) -> *mut u8 {
@@ -809,6 +869,45 @@ mod tests {
     #[test]
     fn an_empty_walk_yields_nothing() {
         assert_eq!(Walk::new(core::ptr::null_mut()).count(), 0);
+    }
+
+    extern "C" fn hash_ints(e: *const u8) -> i64 {
+        // SAFETY: the entries are `[i64; 2]`.
+        let [k, v] = unsafe { *e.cast::<[i64; 2]>() };
+        list::mix(list::mix(0, k), v)
+    }
+
+    #[test]
+    fn equal_trees_of_other_shapes_have_one_hash() {
+        let _g = count::serial();
+        let of = |keys: &mut dyn Iterator<Item = i64>| {
+            let mut h = agl_rt_tree_new();
+            for k in keys {
+                index_put(&mut h, k, 0);
+                index_put(&mut h, k, k * k);
+            }
+            h
+        };
+        let up = of(&mut (0..20));
+        let mut down = of(&mut (0..25).rev());
+        for k in 20..30 {
+            index_remove(&mut down, k);
+        }
+        let shape = |h| (key_at_root(h), agl_rt_tree_hash(h, hash_ints));
+        let ((a, one), (b, other)) = (shape(up), shape(down));
+        assert_ne!(a, b, "the trees have one shape");
+        assert_eq!(one, other);
+        assert_eq!((index_get(up, 7), index_get(up, 20)), (Some(49), None));
+        index_put(&mut down, 7, 0);
+        assert_ne!(agl_rt_tree_hash(down, hash_ints), one);
+        for h in [up, down] {
+            index_release(h);
+        }
+    }
+
+    fn key_at_root(h: *mut u8) -> i64 {
+        // SAFETY: `h` holds entries, `[i64; 2]`, the key first.
+        unsafe { *entry(head(h).root).cast::<i64>() }
     }
 
     use std::collections::{BTreeMap, HashMap, HashSet};

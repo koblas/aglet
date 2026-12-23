@@ -1,0 +1,29 @@
+module app
+
+import std.collections
+
+// What a shared `Lru` copies: nothing for a read, for a call that finds no
+// key, or for a `get` of the entry used last, which stays where it is.
+fn filled() -> collections.Lru<Int, Int> {
+  var c: collections.Lru<Int, Int> = collections.Lru.sized(3)
+  for n in 0..<10 {
+    let _ = c.insert(n, n)
+    let _ = c.get(n - 1)
+    let _ = c.get(n)
+  }
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var c = filled()
+  let kept = c
+  for n in 0..<10 {
+    let _ = c.peek(n)
+    let _ = c.has(n)
+    let _ = c.get(100 + n)
+    let _ = c.remove(100 + n)
+    let _ = c.get(9)
+  }
+  io.console.print(f"{c.len()} {kept.len()} {c == kept}")?
+  return Ok(())
+}

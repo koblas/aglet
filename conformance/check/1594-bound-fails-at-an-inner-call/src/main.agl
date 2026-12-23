@@ -1,0 +1,47 @@
+module app
+
+import std.collections
+
+// A call that makes a value of a bounded type is judged by the bound of its
+// `impl` wherever it stands, its type written nowhere.
+type Shelf<K: Data> = { keys: List<K> }
+
+impl<K: Data> Shelf<K> {
+  fn of(key: K) -> Shelf<K> {
+    Shelf([key])
+  }
+
+  fn size(self) -> Natural {
+    self.keys.len()
+  }
+}
+
+fn same<T>(x: T) -> T { x }
+
+fn receiver(f: fn() -> Int) -> Natural {
+  collections.Heap.from([f]).len()
+}
+
+fn payload(f: fn() -> Int) -> Bool {
+  Some(Set.from([f])).is_some()
+}
+
+fn argument(f: fn() -> Int) -> Natural {
+  same(collections.Heap.from([f])).len()
+}
+
+fn package(f: fn() -> Int) -> Natural {
+  same(Shelf.of(f)).size()
+}
+
+fn result(fs: List<fn() -> Int>) -> Natural {
+  fs.map(fn(f) { Set.from([f]) })
+    .len()
+}
+
+// A type written with a bad argument and the call that makes it are two
+// sites (decision SB-3); the calls on it are quiet.
+fn written() -> Natural {
+  let c: collections.Lru<fn() -> Int, Int> = collections.Lru.sized(2)
+  return c.len() + c.len()
+}

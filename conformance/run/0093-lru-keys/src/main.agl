@@ -1,0 +1,221 @@
+module app
+
+import std.collections
+import std.rand
+import std.time
+
+// DOC-SPEC 13: `K: Data`, and DOC-SPEC 4: keys are found by `==`, whatever
+// made them. A package `Ord` is not asked (decision LNK-25).
+type Loose = { name: String }
+
+impl Ord for Loose {
+  fn cmp(self, other: Loose) -> Ordering { Equal }
+}
+
+type Tree =
+  | Leaf(n: Int)
+  | Branch(subs: List<Tree>)
+
+type Dog = { name: String }
+
+type Cat = { name: String }
+
+type Pet = { owner: Result<Int, Dog | Cat>, tag: Option<(Int, Bool)> }
+
+type Box<T> = { items: List<T> }
+
+fn all_found<K: Data>(keys: List<K>; again: List<K>, absent: List<K>) -> String {
+  var c: collections.Lru<K, Int> = collections.Lru.sized(100)
+  for (i, k) in keys.enumerate() {
+    let _ = c.insert(k, i)
+  }
+  var found = 0
+  for (i, k) in again.enumerate() {
+    if c.peek(k) == Some(i) {
+      found = found + 1
+    }
+  }
+  var wrong = 0
+  for k in absent {
+    if c.has(k) {
+      wrong = wrong + 1
+    }
+  }
+  return f"{c.len()} {found} {wrong}"
+}
+
+fn branch(n: Int) -> Tree {
+  Branch([Leaf(n), Branch([Leaf(n + 1), Branch([])])])
+}
+
+fn turned(items: List<Int>) -> collections.Deque<Int> {
+  var d = collections.Deque.from([0, 0])
+  for x in items {
+    d.push_back(x)
+  }
+  while d.len() > items.len() {
+    let _ = d.pop_front()
+  }
+  return d
+}
+
+fn popped(items: List<Int>) -> collections.Heap<Int> {
+  var h = collections.Heap.from(items)
+  h.push(-100)
+  let _ = h.pop()
+  return h
+}
+
+fn cache(keys: List<Int>) -> collections.Lru<Int, String> {
+  var c: collections.Lru<Int, String> = collections.Lru.sized(2)
+  for k in keys {
+    let _ = c.insert(k, f"{k}")
+  }
+  return c
+}
+
+// An error passed on by `?` is equal to one just made.
+fn first(r: Result<Int, Dog | Cat>) -> Result<Int, Dog | Cat> { r }
+
+fn passed(r: Result<Int, Dog | Cat>) -> Result<Int, Dog | Cat> {
+  let n = first(r)?
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let nan = 0.0 / 0.0
+  let b = "b"
+  io.console.print(all_found([1, -1, 0], again: [1, -1, 0], absent: [2, -2]))?
+  io.console.print(all_found([true, false], again: [true, false], absent: []))?
+  io.console.print(all_found([nan, 0.0, 1.5], again: [-nan, -0.0, 1.5], absent: [-1.5]))?
+  io.console.print(all_found(["", "a", "ab"], again: ["", "a", f"a{b}"], absent: ["b", "ba"]))?
+  io.console
+    .print(
+      all_found(
+        [("a", "bc"), ("ab", "c")],
+        again: [("a", "bc"), ("ab", "c")],
+        absent: [("abc", "")],
+      ),
+    )?
+  io.console.print(all_found([[1], [], [1, 1]], again: [[1], [], [1, 1]], absent: [[1, 1, 1]]))?
+  io.console
+    .print(
+      all_found([Loose("a"), Loose("b")], again: [Loose("a"), Loose("b")], absent: [Loose("c")]),
+    )?
+  io.console
+    .print(
+      all_found([branch(1), Leaf(1)], again: [branch(1), Leaf(1)], absent: [branch(2), Branch([])]),
+    )?
+  io.console
+    .print(
+      all_found(
+        [
+          Pet(owner: Err(Dog("x")), tag: None),
+          Pet(owner: Err(Cat("x")), tag: None),
+          Pet(owner: Ok(1), tag: Some((1, true))),
+        ],
+        again: [
+          Pet(owner: Err(Dog("x")), tag: None),
+          Pet(owner: Err(Cat("x")), tag: None),
+          Pet(owner: Ok(1), tag: Some((1, true))),
+        ],
+        absent: [
+          Pet(owner: Err(Dog("y")), tag: None),
+          Pet(owner: Ok(1), tag: Some((1, false))),
+          Pet(owner: Ok(1), tag: None),
+        ],
+      ),
+    )?
+  io.console
+    .print(
+      all_found(
+        [Map.from([(1, "a"), (2, "b")]), Map.from([(1, "b"), (2, "a")])],
+        again: [Map.from([(2, "b"), (1, "a")]), Map.from([(2, "a"), (1, "b")])],
+        absent: [Map.from([(1, "a")])],
+      ),
+    )?
+  io.console
+    .print(
+      all_found(
+        [Set.from([1, 2, 3]), Set.from([4])],
+        again: [Set.from([3, 1, 2, 1]), Set.from([4])],
+        absent: [Set.from([1, 2])],
+      ),
+    )?
+  io.console
+    .print(
+      all_found(
+        [collections.Deque.from([1, 2, 3]), collections.Deque.from([3, 2, 1])],
+        again: [turned([1, 2, 3]), turned([3, 2, 1])],
+        absent: [turned([1, 2])],
+      ),
+    )?
+  io.console
+    .print(
+      all_found(
+        [collections.Heap.from([1, 2]), collections.Heap.from([5])],
+        again: [popped([2, 1]), popped([5])],
+        absent: [popped([1])],
+      ),
+    )?
+  io.console
+    .print(all_found([Box([1]), Box([2])], again: [Box([1]), Box([2])], absent: [Box([3])]))?
+
+  var table: collections.Slots<String> = collections.Slots.empty()
+  let empty = table
+  let one = table.insert("a")
+  let two = table.insert("b")
+  io.console.print(all_found([one, two], again: [one, two], absent: []))?
+  io.console.print(all_found([table, empty], again: [table, empty], absent: []))?
+
+  // An `Lru` as a key: by capacity, entries and their order of use.
+  var used = cache([2, 1])
+  let _ = used.get(2)
+  io.console
+    .print(
+      all_found([cache([1, 2]), cache([])], again: [used, cache([])], absent: [cache([2, 1])]),
+    )?
+
+  // The kinds `==` compares by their own bits.
+  let text = "xabcx".to_bytes()
+  io.console
+    .print(
+      all_found(
+        ["abc".to_bytes(), "".to_bytes()],
+        again: [text.slice(from: 1, to: 4), text.slice(from: 2, to: 2)],
+        absent: [text],
+      ),
+    )?
+  io.console.print(all_found([()], again: [()], absent: []))?
+  let small: List<Int8> = [-1, 0, 127]
+  let wide: List<UInt64> = [18446744073709551615, 0]
+  let single: List<Float32> = [0.0, 1.5]
+  let negative: List<Float32> = [-0.0, 1.5]
+  io.console.print(all_found(small, again: small, absent: [1]))?
+  io.console.print(all_found(wide, again: wide, absent: [1]))?
+  io.console.print(all_found(single, again: negative, absent: [-1.5]))?
+  io.console
+    .print(
+      all_found(
+        [time.seconds(60), time.seconds(0)],
+        again: [time.minutes(1), time.minutes(0)],
+        absent: [time.seconds(1)],
+      ),
+    )?
+  let now = io.clock.now()
+  io.console.print(all_found([now], again: [now], absent: [now.plus(time.seconds(1))]))?
+  io.console
+    .print(
+      all_found(
+        [rand.Seeded.from(1), rand.Seeded.from(2)],
+        again: [rand.Seeded.from(1), rand.Seeded.from(2)],
+        absent: [rand.Seeded.from(3)],
+      ),
+    )?
+  let bad: Result<Int, Dog | Cat> = Err(Dog("x"))
+  io.console
+    .print(
+      all_found([bad, Err(Cat("x"))], again: [passed(bad), passed(Err(Cat("x")))], absent: [Ok(1)]),
+    )?
+  return Ok(())
+}

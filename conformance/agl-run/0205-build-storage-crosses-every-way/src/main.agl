@@ -529,6 +529,54 @@ fn heaped_there(io: Io, heap: collections.Heap<String>) -> Result<String, Cancel
   return Ok(f"{seen} {ours}")
 }
 
+// Inserted into an `Lru` that crossed before; then each task uses, drops and
+// adds entries of a copy, which copies the nodes of the index they share.
+fn cached(io: Io, n: Int) -> Result<(), Cancelled> {
+  var cache: collections.Lru<Int, List<String>> = collections.Lru.sized(3)
+  let _ = cache.insert(1, [f"v{n}"])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { cache.len() })
+    return Ok(cache.len() + t.join())
+  })?
+  let _ = cache.insert(2, [f"v{n}", f"w{n}"])
+  let all = cache
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { cached_there(t, all) })
+    let here = cached_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"cached {a} {b}")?
+  return Ok(())
+}
+
+fn reused(io: Io, cache: collections.Lru<Int, List<String>>, add: Int) -> Result<Int, Cancelled> {
+  var seen = 0
+  for i in 0..<3 {
+    var mine = cache
+    let _ = mine.get(1)
+    let _ = mine.insert(add + i, [f"{i}"])
+    let dropped = mine.insert(add - i - 1, [])
+    let _ = mine.remove(1)
+    io.checkpoint()?
+    if dropped.is_some() {
+      seen = seen + mine.len() * 10 + cache.len()
+    }
+  }
+  return Ok(seen)
+}
+
+fn cached_here(io: Io, cache: collections.Lru<Int, List<String>>) -> Result<String, Cancelled> {
+  let seen = words(io, cache.peek(2).or([]), "x")?
+  let ours = reused(io, cache, 100)?
+  return Ok(f"{seen} {ours}")
+}
+
+fn cached_there(io: Io, cache: collections.Lru<Int, List<String>>) -> Result<String, Cancelled> {
+  let seen = words(io, cache.peek(2).or([]), "y")?
+  let ours = reused(io, cache, 200)?
+  return Ok(f"{seen} {ours}")
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let routes = [
     ("spawned", spawned),
@@ -547,6 +595,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("grown", grown),
     ("queued", queued),
     ("heaped", heaped),
+    ("cached", cached),
   ]
   for (name, route) in routes {
     if chosen(args, name) {

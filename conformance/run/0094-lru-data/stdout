@@ -1,0 +1,10 @@
+Lru(capacity: 3, entries: [(1, "v1"), (2, "v2"), (3, "v3")])
+Lru(capacity: 3, entries: [])
+true true true
+true
+false false false
+false true false
+Lru(capacity: 3, entries: [(2, "v2"), (3, "v3"), (1, "v1")])
+true
+[Page(title: "p", cache: Lru(capacity: 2, entries: [(1, ["a", "b"])])), Page(title: "q", cache: Lru(capacity: 2, entries: [(1, ["a", "b"]), (2, [])]))]
+true false true

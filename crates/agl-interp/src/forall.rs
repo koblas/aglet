@@ -1922,7 +1922,10 @@ mod tests {
                 None => break,
             }
         }
-        assert!(value::equal(&v, &ints(&[0]), None), "{v:?}");
+        assert!(
+            value::equal(&v, &ints(&[0]), value::Linked::default()),
+            "{v:?}"
+        );
         assert!(steps >= 3);
     }
 

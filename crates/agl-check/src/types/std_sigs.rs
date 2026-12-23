@@ -1320,6 +1320,7 @@ mod tests {
             "List.contains",
             "List.sort",
             "List.sort_by",
+            "Lru.sized",
             "Map.from",
             "Seq.max",
             "Seq.min",

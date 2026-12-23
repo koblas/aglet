@@ -1,0 +1,106 @@
+module app
+
+import std.collections
+import std.fs
+import std.json
+
+// Decisions LNK-23 and LNK-26, the bound `Lru` puts on its key, and the
+// rules it shares with every other std type: no resource inside, no `==` on
+// functions, no codec, no `Ord`, no `Show`, no constructor or field, and a
+// change, `get` included, allocates.
+fn wrong_key(c: mut collections.Lru<Int, Int>) {
+  let _ = c.get("one")
+}
+
+fn wrong_value(c: mut collections.Lru<Int, Int>) {
+  let _ = c.insert(1, "one")
+}
+
+fn by_function(c: collections.Lru<fn(Int) -> Int, Int>) -> Natural { 0 }
+
+fn by_sender(c: collections.Lru<Sender<Int>, Int>) -> Natural { 0 }
+
+fn unbounded<K, V>(c: collections.Lru<K, V>) -> Natural { 0 }
+
+fn by_file(c: collections.Lru<fs.File, Int>) -> Natural { 0 }
+
+fn of_files(c: collections.Lru<Int, fs.File>) -> Natural { 0 }
+
+fn no_room() -> collections.Lru<Int, Int> {
+  collections.Lru.sized(0)
+}
+
+fn unproved(n: Int) -> collections.Lru<Int, Int> {
+  collections.Lru.sized(n)
+}
+
+fn equal(a: collections.Lru<Int, fn() -> Int>; other: collections.Lru<Int, fn() -> Int>) -> Bool {
+  a == other
+}
+
+fn encode(c: collections.Lru<Int, Int>) -> String {
+  json.encode(c)
+}
+
+fn members(s: Set<collections.Lru<Int, Int>>) -> Natural {
+  s.len()
+}
+
+fn text(c: collections.Lru<Int, Int>) -> String { f"{c}" }
+
+@noalloc
+fn used(c: mut collections.Lru<Int, Int>) -> Option<Int> {
+  c.get(1)
+}
+
+@noalloc
+fn stored(c: mut collections.Lru<Int, Int>) {
+  let _ = c.insert(1, 1)
+}
+
+@noalloc
+fn taken(c: mut collections.Lru<Int, Int>) -> Option<Int> {
+  c.remove(1)
+}
+
+@noalloc
+fn fresh() -> collections.Lru<Int, Int> {
+  collections.Lru.sized(1)
+}
+
+fn fixed(c: collections.Lru<Int, Int>) -> Option<Int> {
+  c.get(1)
+}
+
+fn forge() -> collections.Lru<Int, Int> {
+  collections.Lru(capacity: 1)
+}
+
+fn held(c: collections.Lru<Int, Int>) -> Int {
+  c.capacity
+}
+
+fn none(c: collections.Lru<Int, Int>) -> Bool {
+  c.is_empty()
+}
+
+fn walk(c: collections.Lru<Int, Int>) -> Seq<(Int, Int)> {
+  c.seq()
+}
+
+// A type written with a bad key and the call that makes it are two sites, each
+// with its report (decision SB-3).
+fn made_by_file() {
+  let c: collections.Lru<fs.File, Int> = collections.Lru.sized(2)
+  let _ = c.len()
+}
+
+fn made_by_function() {
+  let c: collections.Lru<fn() -> Int, Int> = collections.Lru.sized(2)
+  let _ = c.len()
+}
+
+// With no type written, the call is where the bound is not met.
+fn inferred(f: fn() -> Int) -> Option<Int> {
+  collections.Lru.sized(2).peek(f)
+}

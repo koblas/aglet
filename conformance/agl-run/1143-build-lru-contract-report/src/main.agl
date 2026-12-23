@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// A `requires` failure reports its arguments' debug text: an `Lru` with its
+// capacity and its entries, the one used longest ago first (LNK-22).
+fn f(c: collections.Lru<String, Int>) -> Natural
+  requires c.has("a")
+{
+  c.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var c: collections.Lru<String, Int> = collections.Lru.sized(2)
+  let _ = c.insert("a", 1)
+  let _ = c.insert("b", 2)
+  io.console.print(f"{f(c)}")?
+  let _ = c.insert("c", 3)
+  let _ = c.get("b")
+  io.console.print(f"{f(c)}")?
+  return Ok(())
+}

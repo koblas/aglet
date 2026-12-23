@@ -106,6 +106,8 @@ For a graph, or a tree with parent links, keep the nodes in a `collections.Slots
 
 For a queue, use `collections.Deque<T>`: `push_back`, `push_front`, `pop_front`, `pop_back`. For a priority queue, use `collections.Heap<T>` with `T: Ord`: `push`, and `pop` gives the smallest. Each `pop` returns an `Option`. Do not use `List` with `remove(0)`.
 
+For a cache of bounded size, use `collections.Lru<K, V>`: `collections.Lru.sized(100)`, then `insert(key, value)`, which returns the entry it dropped as `Option<(K, V)>`. `get(key)` counts as a use, so the binding is a `var` or a `mut` parameter; `peek(key)` does not.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)

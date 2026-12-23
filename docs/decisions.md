@@ -1938,6 +1938,14 @@ DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name
 | LNK-16 | JSON, `Ord`, `Show` and generated values of the two | None, as LNK-6 and LNK-7: the listing gives only `Data`. Generation by contract tests is owed and not built (#948) | `check/1562-queues-rejected-uses`, `test/1072-queues-not-generated` |
 | LNK-17 | Amends LNK-8: which types are still unknown names | Only `Lru` | `check/1561-slots-rejected-uses` |
 | LNK-18 | The cost and the storage of a `Deque` | O(1) at both ends, amortised for a push. Popping keeps the storage, as `List` does; a copy made by a change has room for the items, and for growth when the change is a push | `agl-run/0206-build-queues-copies-stats`; unit tests in `agl-rt/src/deque.rs` and `agl-interp/src/natives/queues.rs` |
+| LNK-19 | What `Lru.insert` does with a key already there | Replaces the value, counts as a use, drops nothing and gives `None`: the result is "the entry dropped to make room". The stored key stays, as in `Map`, which `-0.0` and `0.0` make visible | `run/0092-lru-members` |
+| LNK-20 | What counts as a use of an `Lru`'s entry | A `get` that finds the key, and `insert`. Not `peek` (the listing), nor `has`, which takes `self` | `run/0092-lru-members`, `run/0094-lru-data` |
+| LNK-21 | When two `Lru`s are equal | When no operation can tell them apart: equal capacities, and equal entries in the same order of use (as LNK-2) | `run/0094-lru-data`, `test/0100-lru-equality` |
+| LNK-22 | What `string.debug` prints of an `Lru` (#949) | `Lru(capacity: 2, entries: [(k, v), …])`, the entry used longest ago first. No expression builds one, as for `Slots`. Default until ruled | `run/0094-lru-data`, `agl-run/1143-build-lru-contract-report` |
+| LNK-23 | JSON, `Ord`, `Show` and generated values of an `Lru` | None, as LNK-16. Generation by contract tests is owed and not built (#948) | `check/1588-lru-rejected-uses`, `test/1077-lru-not-generated` |
+| LNK-24 | Amends LNK-17: which types are still unknown names | `Lru` is built. `SortedMap` and `SortedSet`, new in rev 862, are unknown names | `check/1561-slots-rejected-uses` |
+| LNK-25 | How an `Lru` finds a key | By a structural hash and `==`, never by a package `Ord`, which may call two different keys equal. The hash has no seed: no program can see it, but many keys chosen to share one hash make a lookup slow. The seed comes with hashed `Map` and `Set` (rev 862) | `run/0093-lru-keys`, `api/0045-lru-dispatch`; unit tests in `agl-rt/src/lru.rs`, `agl-interp/src/natives/lru.rs` and `agl-interp/src/value.rs` |
+| LNK-26 | Members the listing does not give `Lru` | `is_empty`, `seq` and a constructor from a list are not added: each is an unknown member | `check/1588-lru-rejected-uses` |
 
 ## `@notrap` bodies (design 938; #938, DOC-SPEC 5 "No-trap contract", rev 858)
 

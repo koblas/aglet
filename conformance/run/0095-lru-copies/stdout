@@ -1,0 +1,9 @@
+Lru(capacity: 3, entries: [("a", 0), ("b", 1), ("c", 2)])
+Lru(capacity: 3, entries: [("b", 1), ("c", 2), ("a", 0)])
+Lru(capacity: 3, entries: [("a", 0), ("c", 2), ("b", 10)])
+Lru(capacity: 3, entries: [("b", 1), ("c", 2), ("d", 3)])
+Lru(capacity: 3, entries: [("a", 0), ("c", 2)])
+true Some(("a", 0))
+Lru(capacity: 3, entries: [("a", 0), ("c", 2), ("l", 1)]) Lru(capacity: 3, entries: [("c", 2), ("r", 2), ("s", 3)]) 2
+Some(1) false
+Lru(capacity: 3, entries: [("c", 2), ("e", 5), ("b", 1)]) true

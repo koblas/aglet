@@ -1,0 +1,64 @@
+module app
+
+import std.collections
+
+// An argument that never gives a value ends the call before it changes the
+// `Lru`: the trap leaves nothing live, the key already made included.
+fn stop(n: Int) -> Never {
+  stop(n + 9223372036854775807)
+}
+
+fn sized(n: Int) -> collections.Lru<String, String> {
+  collections.Lru.sized(stop(n))
+}
+
+fn keyed(n: Int) -> Natural {
+  var c: collections.Lru<String, String> = collections.Lru.sized(1)
+  let _ = c.insert(f"a{n}", f"b{n}")
+  let shared = c
+  let _ = c.insert(f"c{n}", stop(n))
+  return shared.len()
+}
+
+fn read(n: Int) -> Bool {
+  var c: collections.Lru<String, String> = collections.Lru.sized(1)
+  let _ = c.insert(f"a{n}", f"b{n}")
+  return c.get(stop(n)).is_some()
+}
+
+fn made(n: Int) -> collections.Lru<String, String> {
+  var c: collections.Lru<String, String> = collections.Lru.sized(1)
+  let _ = c.insert(f"a{n}", f"b{n}")
+  return c
+}
+
+// The receiver is a value of its own, which the trap must free.
+fn unnamed(io: Io, n: Int) -> String {
+  let a = io.isolate(fn(inner) { made(n).has(stop(n)) })
+  let b = io.isolate(fn(inner) { made(n).peek(stop(n)).is_some() })
+  return match (a, b) {
+    (Err(x), Err(y)) => f"{x.message}, {y.message}",
+    _ => "no trap",
+  }
+}
+
+fn missing(io: Io, n: Int) -> String {
+  let a = io.isolate(fn(inner) { sized(n).len() })
+  let b = io.isolate(fn(inner) { keyed(n) })
+  let c = io.isolate(fn(inner) { read(n) })
+  return match (a, b, c) {
+    (Err(x), Err(y), Err(z)) => f"{x.message}, {y.message}, {z.message}",
+    _ => "no trap",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len() + 1
+  var c: collections.Lru<String, String> = collections.Lru.sized(1)
+  let _ = c.insert(f"a{n}", f"b{n}")
+  io.console.print(missing(io, n))?
+  io.console.print(unnamed(io, n))?
+  let _ = c.remove(stop(n))
+  io.console.print("not reached")?
+  return Ok(())
+}

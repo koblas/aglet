@@ -1,0 +1,3 @@
+Lru(capacity: 2, entries: [("one", ["one", "one!"]), ("three", [])])
+Lru(capacity: 2, entries: [("k5", ["v5"]), ("k4", ["v4"])])
+Lru(capacity: 2, entries: [("one", ["one", "one!"]), ("two", ["two", "two!"])])

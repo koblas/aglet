@@ -1,0 +1,64 @@
+module app
+
+import std.collections
+import std.string
+
+// A built program frees every key and value of an `Lru`: those dropped to
+// make room, replaced, removed, handed out, copied for a shared value, given
+// as a key it holds already, and held by a value dropped full.
+type Name = { parts: List<String> }
+
+type Page = { title: String, sub: Option<collections.Lru<Name, Page>> }
+
+fn name(n: Int) -> Name {
+  Name([f"n{n}", f"m{n}"])
+}
+
+fn page(n: Int) -> Page {
+  Page(title: f"page {n}", sub: None)
+}
+
+fn title(p: Option<Page>) -> String {
+  p.map(fn(x) { x.title })
+    .or("none")
+}
+
+fn nested(depth: Int) -> collections.Lru<Name, Page> {
+  var c: collections.Lru<Name, Page> = collections.Lru.sized(2)
+  for n in 0..<3 {
+    let sub = if depth > 0 { Some(nested(depth - 1)) } else { None }
+    let _ = c.insert(name(n), Page(title: f"{depth}.{n}", sub: sub))
+  }
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var c: collections.Lru<Name, Page> = collections.Lru.sized(5)
+  var dropped = 0
+  for n in 0..<40 {
+    if c.insert(name(n % 9), page(n)).is_some() {
+      dropped = dropped + 1
+    }
+    let _ = c.get(name(n % 4))
+    let _ = c.get(name(100))
+    if n % 5 == 0 {
+      let _ = c.remove(name(n % 9))
+      let _ = c.remove(name(100))
+    }
+  }
+  io.console.print(f"{c.len()} {dropped}")?
+
+  let kept = c
+  let last = c.insert(name(50), page(50))
+  let again = c.insert(name(50), page(51))
+  io.console.print(f"{last.is_some()} {again.is_some()} {c.len()} {kept.len()}")?
+  io.console.print(f"{title(c.peek(name(50)))} {title(kept.peek(name(50)))} {c == kept}")?
+
+  var tree = nested(2)
+  let copy = tree
+  let gone = tree.remove(name(2))
+  io.console.print(f"{title(gone)} {tree.len()} {copy.len()} {copy == nested(2)}")?
+  tree = nested(1)
+  io.console.print(f"{tree == copy} {string.debug(tree).len() > 100}")?
+  return Ok(())
+}

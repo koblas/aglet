@@ -13,6 +13,7 @@ pub(crate) mod collections;
 mod fs;
 mod http_real;
 mod json;
+pub(crate) mod lru;
 pub(crate) mod net;
 mod num;
 mod opt;
@@ -63,6 +64,7 @@ const TABLES: &[&[Entry]] = &[
     collections::ENTRIES,
     queues::ENTRIES,
     queues::ORDERED,
+    lru::ENTRIES,
     opt::ENTRIES,
     seq::ENTRIES,
     seq::ORDERED,

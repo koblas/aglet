@@ -597,9 +597,9 @@ fn args_meet_bounds(
     let name = env.def_name(sc.unit, d);
     let params = param_bounds(env, d, args);
     // A second-class argument has its E0440, and a resource in a prelude
-    // collection or a `Heap` its E0422: each is the root cause, so no bound
-    // is judged.
-    let container = matches!(d, Def::Prelude(_) | Def::Std("collections", "Heap"));
+    // collection, a `Heap` or an `Lru` its E0422: each is the root cause,
+    // so no bound is judged.
+    let container = matches!(d, Def::Prelude(_) | Def::Std("collections", "Heap" | "Lru"));
     for ((arg, node), (pname, bounds)) in args.iter().zip(arg_nodes).zip(&params) {
         if env.lost_param(arg)
             || super::infer::second_class(arg)

@@ -1,0 +1,61 @@
+module app
+
+import std.collections
+import std.string
+
+// Decisions LNK-21 and LNK-22: two `Lru`s are equal when no call can tell
+// them apart: one capacity, and equal entries in one order of use. The text
+// shows that order, the entry used longest ago first.
+type Page = { title: String, cache: collections.Lru<Int, List<String>> }
+
+fn made(capacity: Positive, keys: List<Int>) -> collections.Lru<Int, String> {
+  var c: collections.Lru<Int, String> = collections.Lru.sized(capacity)
+  for k in keys {
+    let _ = c.insert(k, f"v{k}")
+  }
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let plain = made(3, [1, 2, 3])
+  io.console.print(string.debug(plain))?
+  io.console.print(string.debug(made(3, [])))?
+
+  // Equal, by other calls: an entry dropped, one removed, one used again.
+  let dropped = made(3, [9, 1, 2, 3])
+  var removed = made(3, [8, 1, 2])
+  let _ = removed.remove(8)
+  let _ = removed.insert(3, "v3")
+  var used = made(3, [3, 1, 2])
+  let _ = used.get(3)
+  io.console.print(f"{plain == dropped} {plain == removed} {plain == used}")?
+  io.console.print(f"{string.debug(plain) == string.debug(removed)}")?
+
+  // Not equal: another order of use, capacity, value or length.
+  var order = plain
+  let _ = order.get(1)
+  var value = plain
+  let _ = value.insert(3, "other")
+  let shorter = made(3, [2, 3])
+  io.console.print(f"{plain == order} {plain == made(4, [1, 2, 3])} {plain == value}")?
+  io.console.print(f"{plain == shorter} {plain != shorter} {made(1, []) == made(2, [])}")?
+  io.console.print(string.debug(order))?
+
+  // A read is no use, nor is a `get` that finds nothing.
+  var read = plain
+  let _ = read.peek(1)
+  let _ = read.has(1)
+  let _ = read.get(7)
+  let _ = read.remove(7)
+  io.console.print(f"{plain == read}")?
+
+  var cache: collections.Lru<Int, List<String>> = collections.Lru.sized(2)
+  let _ = cache.insert(1, ["a", "b"])
+  let page = Page(title: "p", cache: cache)
+  let same = Page(title: "p", cache: cache)
+  let _ = cache.insert(2, [])
+  let later = Page(title: "p", cache: cache)
+  io.console.print(string.debug([page, Page(title: "q", cache: cache)]))?
+  io.console.print(f"{page == same} {page == later} {[plain, order] == [used, order]}")?
+  return Ok(())
+}
