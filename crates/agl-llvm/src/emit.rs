@@ -829,9 +829,11 @@ impl<'p> Module<'p> {
         } else {
             String::new()
         };
+        // `showtrap` is a block of its own because clang `-O0` may hand a pad
+        // a value from before its `invoke` unreloaded (`save_depth`).
         let _ = write!(
             self.out,
-            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  %io = call ptr @agl_rt_root()\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} @f{main}({params}{extra}) to label %back unwind label %caught\nback:\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = invoke %str @f{show}({el} %e) to label %shown unwind label %showfail\nshown:\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void {rel_args}(ptr %ap)\n  ret i32 101\nshowfail:\n  %lp2 = landingpad {{ ptr, i32 }} catch ptr null\n{rel_ret}  ret i32 101\n}}\n\n"
+            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %r = alloca {rl}\n  %s = alloca %str\n  %ap = alloca ptr\n  %args = call ptr @agl_rt_args()\n  store ptr %args, ptr %ap\n  %io = call ptr @agl_rt_root()\n  %deep = call i1 @agl_rt_push(i32 {at})\n  br i1 %deep, label %trapped, label %go\ngo:\n  %v = invoke {rl} @f{main}({params}{extra}) to label %back unwind label %caught\nback:\n  store {rl} %v, ptr %r\n  call void {rel_args}(ptr %ap)\n  %tag = load i32, ptr %r\n  %ok = icmp eq i32 %tag, 0\n  br i1 %ok, label %done, label %failed\ndone:\n  ret i32 0\nfailed:\n  %p = getelementptr {rl}, ptr %r, i32 0, i32 1\n  %ep = getelementptr {pl}, ptr %p, i32 0, i32 0\n  %e = load {el}, ptr %ep\n  %text = invoke %str @f{show}({el} %e) to label %shown unwind label %showfail\nshown:\n  store %str %text, ptr %s\n  %t = getelementptr {rl}, ptr %r, i32 0, i32 2\n  %cp = getelementptr %trace, ptr %t, i32 0, i32 1\n  %c = load i32, ptr %cp\n  call void @agl_rt_report_err(ptr %s, ptr %t, i32 %c)\n{rel_text}{rel_ret}  ret i32 1\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  call void {rel_args}(ptr %ap)\n  ret i32 101\nshowfail:\n  %lp2 = landingpad {{ ptr, i32 }} catch ptr null\n  br label %showtrap\nshowtrap:\n{rel_ret}  ret i32 101\n}}\n\n"
         );
         let _ = self.func(show)?;
         Ok(())
@@ -924,7 +926,7 @@ impl<'p> Module<'p> {
             );
         }
         Ok(format!(
-            "define void @agl_release_globals() {{\nentry:\n{body}  ret void\n}}\n\n"
+            "define void @agl_release_globals() #0 {{\nentry:\n{body}  ret void\n}}\n\n"
         ))
     }
 }

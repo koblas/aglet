@@ -598,9 +598,11 @@ impl Fn<'_, '_> {
         self.line(&format!("{fp} = extractvalue {FN_LTY} {f}, 0"));
         self.line(&format!("{env} = extractvalue {FN_LTY} {f}, 1"));
         let rl = self.lty(ret)?;
-        // In memory for the pad, as `save_depth`'s value is.
-        let cell = self.take("ptr");
+        // In memory for the pad, as `save_depth`'s value is: `out` too,
+        // whose address the sanitizer computes.
+        let (cell, value) = (self.take("ptr"), self.take("ptr"));
         self.line(&format!("store volatile ptr {c}, ptr {cell}"));
+        self.line(&format!("store volatile ptr {out}, ptr {value}"));
         let put = format!("call void @agl_rt_with_put(ptr {c}, ptr {out})");
         self.push_or(&at, Some(&put))?;
         let (r, ok, pad) = (self.t(), self.label("withok"), self.label("withpad"));
@@ -611,14 +613,16 @@ impl Fn<'_, '_> {
         self.start(&pad);
         let lp = self.t();
         self.line(&format!("{lp} = landingpad {{ ptr, i32 }} cleanup"));
-        let back = self.t();
+        let (back, left) = (self.t(), self.t());
         self.line(&format!("{back} = load volatile ptr, ptr {cell}"));
+        self.line(&format!("{left} = load volatile ptr, ptr {value}"));
         self.line(&format!(
-            "call void @agl_rt_with_put(ptr {back}, ptr {out})"
+            "call void @agl_rt_with_put(ptr {back}, ptr {left})"
         ));
         self.release_frame()?;
         self.line(&format!("resume {{ ptr, i32 }} {lp}"));
         self.give("ptr".into(), cell);
+        self.give("ptr".into(), value);
         self.start(&ok);
         if matches!(ret, ValTy::Never) {
             return Ok(V::never());

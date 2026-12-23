@@ -1,0 +1,18 @@
+// `main` returns an error whose own `show` traps while it is reported: the
+// trap ends the program, and the error is still released.
+module app
+
+pub type Bad =
+  | Bad(s: String)
+
+impl Show for Bad {
+  fn show(self) -> String {
+    match self {
+      Bad(s) => f"{s} {9223372036854775807 + s.len()}",
+    }
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Bad> {
+  Err(Bad(f"bad {args.len()}"))
+}

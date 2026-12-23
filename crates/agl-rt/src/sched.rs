@@ -337,6 +337,9 @@ pub(crate) fn map_stack(len: usize) -> Option<*mut u8> {
 /// Unmaps a stack [`map_stack`] made of `len` bytes, which nothing runs
 /// on; false when the host refuses.
 pub(crate) fn unmap_stack(p: *mut u8, len: usize) -> bool {
+    let Some((p, len)) = crate::fiber::hold_back(p, len) else {
+        return true;
+    };
     // SAFETY: a mapping `map_stack` made, unmapped once.
     unsafe { munmap(p, len) == 0 }
 }
@@ -389,7 +392,9 @@ pub(crate) mod run {
     use crate::sys::{alloc, die, err};
     use crate::view::View;
     use crate::wake::{Board, Heap, Node, Siblings, Waiters};
-    use crate::{Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, free, stack_size, trap_with};
+    use crate::{
+        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, fiber, free, stack_size, trap_with,
+    };
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
@@ -1233,8 +1238,10 @@ pub(crate) mod run {
             (*next).regs.load();
             (*next).state = State::Running;
             world().running = next;
+            fiber::leave((*next).stack, (*next).stack_len);
             arch::switch(&raw mut (*me).sp, (*next).sp);
         }
+        fiber::arrive();
         reap();
     }
 
@@ -1642,6 +1649,7 @@ pub(crate) mod run {
 
     /// The first code a spawned task runs, on its own stack.
     extern "C" fn start(arg: *mut u8) -> ! {
+        fiber::arrive();
         reap();
         let t: *mut Task = arg.cast();
         // SAFETY: the record `agl_rt_spawn` made.
@@ -1707,6 +1715,7 @@ pub(crate) mod run {
             (*next).regs.load();
             (*next).state = State::Running;
             world().running = next;
+            fiber::leave((*next).stack, (*next).stack_len);
             arch::switch(&raw mut gone, (*next).sp);
         }
         internal(b"an ended task ran again")

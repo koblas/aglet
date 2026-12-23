@@ -358,7 +358,26 @@ fn leak(ran: &Output, stats: &Path) -> Option<String> {
 /// `conformance/run` case.
 #[test]
 fn a_native_stack_fault_writes_the_trace() {
-    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_fault");
+    native_stack_fault(
+        "sim_fault",
+        "  io.group(fn(g) -> Result<(), Cancelled> {\n    let a = g.spawn(fn(t) { hello(t) })\n    let b = g.spawn(fn(t) { hello(t) })\n    a.join()?\n    b.join()?\n    return Ok(())\n  })?\n  io.console.print(f\"{deep(49000)}\")?\n",
+    );
+}
+
+/// As on `main`'s own stack: a task's has its guard, and the message is
+/// the same.
+#[test]
+fn a_native_stack_fault_in_a_task_writes_the_trace() {
+    native_stack_fault(
+        "sim_fault_task",
+        "  io.group(fn(g) -> Result<(), Cancelled> {\n    let a = g.spawn(fn(t) { t.console.print(f\"{deep(49000)}\") })\n    a.join()?\n    return Ok(())\n  })?\n",
+    );
+}
+
+/// Builds a program with 1 MiB of stack whose `main` is `body`, which
+/// must run out of it: the message, the status and the trace.
+fn native_stack_fault(name: &str, body: &str) {
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(name);
     std::fs::create_dir_all(dir.join("src")).unwrap();
     std::fs::write(
         dir.join("agl.toml"),
@@ -367,7 +386,9 @@ fn a_native_stack_fault_writes_the_trace() {
     .unwrap();
     std::fs::write(
         dir.join("src/main.agl"),
-        "module app\n\nfn deep(n: Int) -> Int {\n  if n == 0 {\n    return 0\n  }\n  return deep(n - 1) + 1\n}\n\nfn hello(io: Io) -> Result<(), Cancelled> {\n  return io.console.print(\"hello\")\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.group(fn(g) -> Result<(), Cancelled> {\n    let a = g.spawn(fn(t) { hello(t) })\n    let b = g.spawn(fn(t) { hello(t) })\n    a.join()?\n    b.join()?\n    return Ok(())\n  })?\n  io.console.print(f\"{deep(49000)}\")?\n  return Ok(())\n}\n",
+        format!(
+            "module app\n\nfn deep(n: Int) -> Int {{\n  if n == 0 {{\n    return 0\n  }}\n  return deep(n - 1) + 1\n}}\n\nfn hello(io: Io) -> Result<(), Cancelled> {{\n  return io.console.print(\"hello\")\n}}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n{body}  return Ok(())\n}}\n"
+        ),
     )
     .unwrap();
     let (report, prog) = driver::load(&dir).expect("the program loads");

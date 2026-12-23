@@ -125,11 +125,7 @@ fn empty() -> Str {
 
 /// The bytes of `s`.
 fn view<'a>(s: &Str) -> &'a [u8] {
-    if s.ptr.is_null() || s.len <= 0 {
-        return &[];
-    }
-    // SAFETY: a live `Str` whose buffer an owner holds while it is read.
-    unsafe { core::slice::from_raw_parts(s.ptr.offset(s.off as isize), s.len as usize) }
+    crate::sys::bytes(s)
 }
 
 /// `n` bytes of `s` from `from`, sharing its buffer (one more owner).
@@ -1448,7 +1444,7 @@ mod tests {
         let inner = agl_rt_reader_package(b, None, 3);
         let r = if nested {
             let r = agl_rt_reader_reader(inner, 4);
-            agl_rt_reader_drop(inner.cast());
+            count::release(inner.cast(), Some(agl_rt_reader_drop));
             r
         } else {
             inner

@@ -30,6 +30,7 @@ mod arch;
 mod cap;
 mod chan;
 mod count;
+mod fiber;
 mod float;
 mod grow;
 mod host_fs;
@@ -295,7 +296,8 @@ mod sys {
         unsafe { exit(code) }
     }
 
-    /// The bytes of `s`.
+    /// The bytes of `s`: the one way to read a `Str`, so that a sanitizer
+    /// build checks them all.
     pub(super) fn bytes<'a>(s: *const Str) -> &'a [u8] {
         // SAFETY: the emitted code passes a live `Str`, whose buffer its
         // caller holds an owner of while the bytes are read.
@@ -304,7 +306,9 @@ mod sys {
             if s.ptr.is_null() || s.len <= 0 {
                 return &[];
             }
-            core::slice::from_raw_parts(s.ptr.offset(s.off as isize), s.len as usize)
+            let (p, len) = (s.ptr.offset(s.off as isize), s.len as usize);
+            fiber::check(p, len);
+            core::slice::from_raw_parts(p, len)
         }
     }
 
@@ -396,9 +400,9 @@ mod sys {
 #[cfg(not(test))]
 use count::text_buf;
 
-/// The unit tests' allocator: std's, never freed, counting per thread the
-/// blocks made and the blocks still held, so a test can catch a leak or a
-/// double free.
+/// The unit tests' allocator: libc's, freed only under the sanitizer,
+/// counting per thread the blocks made and the blocks still held, so a
+/// test can catch a leak or a double free.
 #[cfg(test)]
 mod sys {
     use core::cell::Cell;
@@ -413,12 +417,17 @@ mod sys {
         (MADE.with(Cell::get), LIVE.with(Cell::get))
     }
 
+    // reason: as in `poll.rs`.
+    #[allow(suspicious_runtime_symbol_definitions)]
+    unsafe extern "C" {
+        fn malloc(n: usize) -> *mut u8;
+        #[cfg(agl_sanitize)]
+        fn free(p: *mut u8);
+    }
+
     pub(super) fn alloc(n: usize) -> *mut u8 {
-        let Ok(layout) = std::alloc::Layout::from_size_align(n.max(1), 16) else {
-            out_of_memory();
-        };
-        // SAFETY: `layout` has a nonzero size.
-        let p = unsafe { std::alloc::alloc(layout) };
+        // SAFETY: libc `malloc`.
+        let p = unsafe { malloc(n.max(1)) };
         if p.is_null() {
             out_of_memory();
         }
@@ -435,10 +444,23 @@ mod sys {
     pub(super) static LAST_FREED: core::sync::atomic::AtomicPtr<u8> =
         core::sync::atomic::AtomicPtr::new(core::ptr::null_mut());
 
-    /// Never frees, so the tests do not reuse memory; notes the block.
+    /// Notes the block. Only the sanitizer's build frees it: elsewhere the
+    /// tests must not reuse memory, which its quarantine sees to.
     pub(super) fn free_raw(p: *mut u8) {
         LAST_FREED.store(p, core::sync::atomic::Ordering::Relaxed);
+        gone(p);
+    }
+
+    /// Block `p` is held no more.
+    fn gone(p: *mut u8) {
         LIVE.with(|c| c.set(c.get() - 1));
+        #[cfg(not(agl_sanitize))]
+        let _ = p;
+        // SAFETY: a block `malloc` returned, freed once.
+        #[cfg(agl_sanitize)]
+        unsafe {
+            free(p);
+        }
     }
 
     pub(super) fn block_size(_: *mut u8) -> usize {
@@ -450,7 +472,7 @@ mod sys {
         if !p.is_null() {
             // SAFETY: `p` holds `old` bytes and `q` at least as many.
             unsafe { core::ptr::copy_nonoverlapping(p, q, old.min(n)) };
-            LIVE.with(|c| c.set(c.get() - 1));
+            gone(p);
         }
         q
     }
@@ -467,7 +489,9 @@ mod sys {
             if s.ptr.is_null() || s.len <= 0 {
                 return &[];
             }
-            core::slice::from_raw_parts(s.ptr.offset(s.off as isize), s.len as usize)
+            let (p, len) = (s.ptr.offset(s.off as isize), s.len as usize);
+            crate::fiber::check(p, len);
+            core::slice::from_raw_parts(p, len)
         }
     }
 
@@ -1483,6 +1507,11 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
         flags: 0,
         size: ALT_STACK,
     };
+    fiber::never_freed(ss.sp);
+    // SAFETY: an emitted constant.
+    fiber::main_stack(stack_size(unsafe { agl_stack_bytes }));
+    #[cfg(agl_sanitize_bug)]
+    fiber::bug::at_start();
     // SAFETY: `ss` names a live block of `ALT_STACK` bytes, never freed;
     // then the emitted entry point.
     let status = unsafe {
@@ -1552,6 +1581,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
             flags: os::SA_ONSTACK,
             ..core::mem::zeroed()
         };
+        let act = fiber::watch_faults(act);
         sigaction(SIGSEGV, &act, core::ptr::null_mut());
         sigaction(os::SIGBUS, &act, core::ptr::null_mut());
         let mut attr = [0u64; 16];
@@ -1567,6 +1597,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         pthread_join(thread, core::ptr::null_mut());
     }
     write_stats();
+    fiber::check_raw_blocks();
     die(STATUS.load(Ordering::Relaxed) as i32)
 }
 

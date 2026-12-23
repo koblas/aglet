@@ -463,6 +463,11 @@ pub(crate) struct Poller {
     tokens: u32,
     /// The tokens reported ready and not yet taken.
     ready: Grow<u32>,
+    /// The records its helper threads hold, or the wake pipe does, where
+    /// the leak check cannot see that one not yet back when the program
+    /// ends still has an owner.
+    #[cfg(agl_sanitize)]
+    out: Grow<*mut Job>,
     done: Grow<Finished>,
     /// Jobs given up while they ran, each with the drop its record gets
     /// when it arrives.
@@ -512,6 +517,8 @@ impl Poller {
             fds: Grow::new(),
             tokens: 0,
             ready: Grow::new(),
+            #[cfg(agl_sanitize)]
+            out: Grow::new(),
             done: Grow::new(),
             abandoned: Grow::new(),
             next_job: 0,
@@ -644,6 +651,8 @@ impl Poller {
         // SAFETY: the thread just made.
         unsafe { pthread_detach(thread) };
         self.next_job += 1;
+        #[cfg(agl_sanitize)]
+        self.out.push(job);
         Some(id)
     }
 
@@ -714,6 +723,10 @@ impl Poller {
             }
             for w in words.iter().take(got / core::mem::size_of::<usize>()) {
                 let job = *w as *mut Job;
+                #[cfg(agl_sanitize)]
+                if let Some(at) = self.out.as_slice().iter().position(|j| *j == job) {
+                    remove(&mut self.out, at);
+                }
                 // SAFETY: a record `submit` made, handed back by its
                 // thread, which no longer touches it.
                 let (id, arg) = unsafe { ((*job).id, (*job).arg) };
@@ -1121,6 +1134,26 @@ mod tests {
         p.abandon(k, drop_bump);
         assert_eq!(v.load(Ordering::SeqCst), 202);
         assert!(!p.finished(k));
+    }
+
+    #[cfg(agl_sanitize)]
+    #[test]
+    fn a_job_given_up_is_the_pollers_until_its_record_is_back() {
+        use std::sync::atomic::AtomicU64;
+        let mut p = Poller::new().unwrap();
+        let v = Box::new(AtomicU64::new(0));
+        let arg = (&raw const *v).cast_mut().cast::<u8>();
+        let j = p.submit(bump, arg).unwrap();
+        p.abandon(j, drop_bump);
+        // The thread may be done, its record in the pipe: still held.
+        while v.load(Ordering::SeqCst) == 0 {
+            std::thread::yield_now();
+        }
+        assert_eq!(p.out.len(), 1);
+        while v.load(Ordering::SeqCst) < 100 {
+            assert!(p.wait(Some(10_000_000_000)));
+        }
+        assert_eq!(p.out.len(), 0);
     }
 
     #[test]

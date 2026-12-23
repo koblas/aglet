@@ -21,6 +21,7 @@ fn main() {
         Ok("debug") => &["--cfg", "agl_audit"],
         _ => &[],
     };
+    // Keep these flags in step with `runtime` in .claude/scripts/sanitize.sh.
     let status = Command::new(rustc)
         .args(audit)
         .args([

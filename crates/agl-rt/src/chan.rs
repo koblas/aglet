@@ -13,8 +13,8 @@
 //! is left in its buffer when it goes.
 
 use crate::count::{self, Drop};
-use crate::sys;
 use crate::wake::{Heap, NOWHERE, Timed, Waiters};
+use crate::{fiber, sys};
 
 /// A channel (`agl-interp` `sched.rs` `Chan`). What may end a wait on it
 /// changes only here, where each change wakes the tasks it may let go on
@@ -30,7 +30,8 @@ pub(crate) struct Chan {
     head: usize,
     /// Bytes of one message.
     size: usize,
-    /// The ring buffer, `room` messages, grown on demand up to `cap`.
+    /// The ring buffer, `room` messages, grown on demand up to `cap`. A
+    /// slot with no message is hidden ([`fiber::hide`]).
     buf: *mut u8,
     room: usize,
     closed: bool,
@@ -109,6 +110,7 @@ impl Chan {
         let cap = cap.max(1);
         let room = cap.min(FIRST_ROOM);
         let buf = sys::alloc(room * size.max(1));
+        fiber::hide(buf, room * size);
         // SAFETY: a fresh block the size of a `Chan`.
         unsafe {
             c.write(Chan {
@@ -204,10 +206,19 @@ impl Chan {
                 );
             }
         }
-        sys::free_raw(self.buf);
+        self.free_buf();
         self.buf = buf;
         self.room = room;
         self.head = 0;
+        // SAFETY: the slots past those just filled, inside the new block.
+        let free = unsafe { buf.add(self.len * self.size) };
+        fiber::hide(free, (room - self.len) * self.size);
+    }
+
+    /// Frees the ring buffer, whose messages were moved out or released.
+    fn free_buf(&mut self) {
+        fiber::show(self.buf, self.room * self.size);
+        sys::free_raw(self.buf);
     }
 
     /// Queues the `size`-byte message at `m`; the channel owns it now.
@@ -217,6 +228,7 @@ impl Chan {
             self.grow();
         }
         let to = self.at(self.head + self.len);
+        fiber::show(to, self.size);
         // SAFETY: a free slot of `size` bytes; `m` holds a message.
         unsafe { core::ptr::copy_nonoverlapping(m, to, self.size) };
         self.len += 1;
@@ -236,6 +248,7 @@ impl Chan {
         let from = self.at(self.head);
         // SAFETY: a queued message of `size` bytes; `out` holds as many.
         unsafe { core::ptr::copy_nonoverlapping(from, out, self.size) };
+        fiber::hide(from, self.size);
         self.head = (self.head + 1) % self.room;
         self.len -= 1;
         self.to_send.wake();
@@ -252,6 +265,7 @@ impl Chan {
             if let Some(r) = self.release {
                 r(m);
             }
+            fiber::hide(m, self.size);
         }
     }
 
@@ -298,7 +312,7 @@ pub(crate) fn unhold(c: *mut Chan) {
             return;
         }
         (*c).drop_queued();
-        sys::free_raw((*c).buf);
+        (*c).free_buf();
         count::free_obj(c.cast());
     }
 }
@@ -873,6 +887,101 @@ mod tests {
         assert!(ch.pop((&raw mut out).cast()));
         assert_eq!(out, 9, "the ring still works");
         unhold(c);
+    }
+
+    /// Queues `queued` more messages of the channel, then takes `taken`,
+    /// checking each: message `n` is `size` bytes of `n`.
+    fn pass(ch: &mut Chan, next: &mut (u8, u8), queued: u8, taken: u8) {
+        for _ in 0..queued {
+            ch.push(vec![next.0; ch.size].as_ptr());
+            next.0 += 1;
+        }
+        for _ in 0..taken {
+            let mut out = vec![0; ch.size];
+            assert!(ch.pop(out.as_mut_ptr()));
+            assert_eq!(out, vec![next.1; ch.size]);
+            next.1 += 1;
+        }
+        check_slots(ch);
+    }
+
+    /// In a sanitizer build, each slot of the ring may be read just when
+    /// it holds a message. One under 8 bytes shares an aligned 8 with
+    /// others, so without a message it may stay readable.
+    fn check_slots(ch: &Chan) {
+        #[cfg(not(agl_sanitize))]
+        let _ = ch;
+        #[cfg(agl_sanitize)]
+        for i in 0..ch.room {
+            let readable = fiber::first_hidden(ch.at(ch.head + i), ch.size).is_null();
+            if i < ch.len || ch.size >= 8 {
+                assert_eq!(readable, i < ch.len, "slot {i} of {} bytes", ch.size);
+            }
+        }
+    }
+
+    #[test]
+    fn messages_of_any_size_pass_through_a_ring_that_wraps_and_grows() {
+        let _serial = crate::count::serial();
+        for size in [0, 1, 4, 8, 12, 24] {
+            // A capacity of 0 has room for one.
+            for cap in [0, 1, 3, 10] {
+                let c = Chan::make(0, cap, size, None);
+                // SAFETY: a fresh record, kept until the `unhold` below.
+                let ch = unsafe { &mut *c };
+                check_slots(ch);
+                let mut next = (1, 1);
+                for _ in 0..3 {
+                    pass(ch, &mut next, 1, 1);
+                }
+                if cap >= 3 {
+                    // Wrapped, and for 10 grown while wrapped, to 8 and 10.
+                    pass(ch, &mut next, 3, 2);
+                    pass(ch, &mut next, 2, 1);
+                }
+                if cap == 10 {
+                    pass(ch, &mut next, 4, 1);
+                    pass(ch, &mut next, 5, 2);
+                    assert_eq!(ch.room, 10);
+                }
+                ch.drop_queued();
+                check_slots(ch);
+                next.1 = next.0;
+                pass(ch, &mut next, 1, 0);
+                unhold(c);
+            }
+        }
+    }
+
+    /// The faults the script needs the unit tests to report.
+    #[cfg(agl_sanitize_bug)]
+    mod bug {
+        use super::*;
+
+        /// Reads the first slot of a ring after `empty` took its message,
+        /// given a place for it.
+        fn read_after(empty: impl FnOnce(&mut Chan, *mut u8)) {
+            let _serial = crate::count::serial();
+            let c = Chan::make(0, 1, 8, None);
+            // SAFETY: a fresh record, never freed.
+            let ch = unsafe { &mut *c };
+            let mut m = 1i64;
+            ch.push((&raw const m).cast());
+            let slot = ch.at(0);
+            empty(ch, (&raw mut m).cast());
+            // SAFETY: none: the slot is empty, though its block is live.
+            unsafe { slot.read_volatile() };
+        }
+
+        #[test]
+        fn seeded_load_of_a_taken_message() {
+            read_after(|ch, out| assert!(ch.pop(out)));
+        }
+
+        #[test]
+        fn seeded_load_of_a_dropped_message() {
+            read_after(|ch, _| ch.drop_queued());
+        }
     }
 
     #[test]

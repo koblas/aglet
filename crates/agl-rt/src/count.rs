@@ -129,7 +129,8 @@ pub(crate) fn free_obj(p: *mut u8) {
     #[cfg(test)]
     held();
     LIVE.fetch_sub(1, Ordering::Relaxed);
-    if CHECKED.load(Ordering::Relaxed) {
+    // The sanitizer's own quarantine also sees a read of what is freed.
+    if CHECKED.load(Ordering::Relaxed) && !cfg!(agl_sanitize) {
         // SAFETY: `p` is a live object; its count word is dead now.
         unsafe { p.cast::<i64>().write(POISON) };
         quarantine(p);
@@ -452,6 +453,10 @@ fn text_obj(b: *const u8) -> *mut u8 {
 
 /// Adds an owner to the string buffer whose bytes start at `b`; null-safe.
 pub(crate) fn text_retain(b: *const u8) {
+    #[cfg(all(agl_sanitize_bug, not(test)))]
+    if crate::fiber::bug::seeded(b"string-retain") {
+        return;
+    }
     retain(text_obj(b));
 }
 
