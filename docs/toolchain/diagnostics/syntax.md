@@ -64,7 +64,7 @@ A tuple has two or more elements. A single element in parentheses takes no trail
 
 attribute where it cannot sit
 
-An attribute sits only on the declarations its table names: `@deprecated` on a function, a method or a type, `@noalloc` on a function or a method, `@budget` on a bench. It never sits on a statement, an expression, a field, a variant, an interface member, an `impl`, an interface, a `let` constant or a `foreign` item, and a declaration carries each attribute once.
+An attribute sits only on the declarations its table names: `@deprecated` on a function, a method or a type, `@noalloc` and `@notrap` on a function or a method, `@budget` on a bench. It never sits on a statement, an expression, a field, a variant, an interface member, an `impl`, an interface, a `let` constant or a `foreign` item, and a declaration carries each attribute once.
 
 **Example.** `@noalloc` above `type Pair = { a: Int }`, or `@deprecated` written twice above one function.
 

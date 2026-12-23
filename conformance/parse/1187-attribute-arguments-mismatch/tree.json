@@ -324,5 +324,51 @@
       "punct }"
     ]
   ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    ["Attribute",
+      "punct @",
+      "lower notrap",
+      "punct (",
+      ["AttrArg",
+        ["Literal", "int 1"]
+      ],
+      "punct )"
+    ],
+    "comment // error: call-attribute-arguments-mismatch (notrap takes nothing)",
+    "newline \n",
+    "keyword fn",
+    "lower m",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    ["Attribute", "punct @", "lower notrap", "punct (", "punct )"],
+    "comment // error: call-attribute-arguments-mismatch (empty parens)",
+    "newline \n",
+    "keyword fn",
+    "lower n",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
   "newline \n"
 ]

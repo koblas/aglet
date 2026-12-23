@@ -1,0 +1,13 @@
+module app
+
+import safe.ops
+
+// The dependency does not check, which is the one report: what its members
+// run is unknown because of it (decision NT-11).
+@notrap
+pub fn imported(b: Byte) -> Int {
+  ops.low(b)
+}
+
+@notrap
+pub fn shown(m: ops.Mark) -> String { f"{m}" }

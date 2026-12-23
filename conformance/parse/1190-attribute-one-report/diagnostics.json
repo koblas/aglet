@@ -3,7 +3,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@Budget` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@budget`?",
+    "message": "`@Budget` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`; did you mean `@budget`?",
     "related": [],
     "severity": "error",
     "span": {

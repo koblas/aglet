@@ -1,0 +1,22 @@
+module app
+
+@notrap
+pub fn guarded(n: Int) -> Int
+  traps Assertion, Contract, Todo
+
+@notrap
+pub fn imported(b: Byte) -> Int
+  traps Assertion, Contract, Todo
+
+pub let limit: Int
+
+@notrap
+pub fn limited() -> Int
+
+@notrap
+pub fn shown(m: ops.Mark) -> String
+  traps Assertion, Contract, Todo
+
+@notrap
+pub fn through(b: Byte) -> Int
+  traps Assertion, Contract, Todo

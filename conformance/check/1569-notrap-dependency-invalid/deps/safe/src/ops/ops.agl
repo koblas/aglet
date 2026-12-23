@@ -1,0 +1,15 @@
+module safe.ops
+
+@notrap
+pub fn low(b: Byte) -> Int {
+  b + 1
+}
+
+pub type Mark = { n: Int }
+
+impl Show for Mark {
+  @notrap
+  fn show(self) -> String { "mark" }
+}
+
+pub fn broken() -> Int { nope }

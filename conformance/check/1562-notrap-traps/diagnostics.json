@@ -1,0 +1,738 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `assert` can trap with `Assertion`, and `asserted` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`asserted` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `todo` can trap with `Todo`, and `unfinished` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`unfinished` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `todo` can trap with `Todo`, and `unfinished` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`unfinished` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `sums` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`sums` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `-` can trap with `Overflow`: its result is not proved to fit `Int`, and `others` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`others` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `*` can trap with `Overflow`: its result is not proved to fit `Int`, and `others` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`others` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `-` can trap with `Overflow`: its result is not proved to fit `Int`, and `others` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`others` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `/` can trap with `Overflow`: its result is not proved to fit `Int`, and `divided` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`divided` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `UInt8`, and `small` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`small` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `requires` clause can trap with `Contract`, and `needs` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`needs` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 50
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `requires` clause can trap with `Contract`, and `certain` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`certain` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 56
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `ensures` clause can trap with `Contract`, and `promises` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`promises` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `positive`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`proved` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 71
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 71
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `held` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`held` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 77
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 77
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `up` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`up` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 83
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 83
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 85
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`n` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 91
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 91
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Pct.of(n)",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 91
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 91
+              }
+            }
+          }
+        ],
+        "title": "check it with `Pct.of`, which returns an `Option<Pct>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n.clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 91
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 91
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Pct`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "n",
+        "range": ".."
+      }
+    ],
+    "message": "`n` may lie outside 0..=100",
+    "needed": {
+      "for": "`Pct`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `missing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 101
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 101
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `todo` can trap with `Todo`, and `many` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`many` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 105
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `+` can trap with `Overflow`: its result is not proved to fit `Int`, and `many` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`many` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 105
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 108
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 108
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `assert` can trap with `Assertion`, and `test_loud` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`test_loud` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 7
+          },
+          "file": "src/main_test.agl",
+          "start": {
+            "col": 1,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 9
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  }
+]

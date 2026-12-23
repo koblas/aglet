@@ -7,11 +7,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "deprecated(\"use b\")\n@noalloc\npub fn a() -> Int { 1 }\n\n@deprecated(\"use c\")\ntype Old = { n: Int }\n\n@budget(time: time.ms(5), allocs: 0)\nbench \"adds\" {\n  let _ = 1 + 1\n}\n\n@budget(time: time.ms(1), bytes: 1024",
+            "replace": "deprecated(\"use b\")\n@noalloc\npub fn a() -> Int { 1 }\n\n@deprecated(\"use c\")\ntype Old = { n: Int }\n\n@budget(time: time.ms(5), allocs: 0)\nbench \"adds\" {\n  let _ = 1 + 1\n}\n\n@budget(time: time.ms(1), bytes: 1024)\nbench \"bytes\" {\n  let _ = 1\n}\n\n@noalloc\n@notrap",
             "span": {
               "end": {
-                "col": 41,
-                "line": 19
+                "col": 9,
+                "line": 25
               },
               "file": "input.agl",
               "start": {

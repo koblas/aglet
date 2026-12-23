@@ -1,0 +1,21 @@
+[
+  {
+    "code": "package-dependency-invalid",
+    "docs": "agl explain package-dependency-invalid",
+    "fixes": [],
+    "message": "dependency `path+deps/safe` does not check: 1 diagnostic, the first `name-value-unknown` at `deps/safe/src/ops/ops.agl:15:26`; run `agl check` in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 7
+      },
+      "file": "agl.toml",
+      "start": {
+        "col": 1,
+        "line": 7
+      }
+    }
+  }
+]

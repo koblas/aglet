@@ -1,0 +1,8 @@
+module mid.m
+
+import low.l
+
+@notrap
+pub fn go(b: Byte) -> Int {
+  l.go(b)
+}

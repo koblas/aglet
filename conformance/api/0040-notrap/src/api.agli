@@ -1,0 +1,37 @@
+module app
+
+pub type Money = { cents: Int }
+
+@deprecated
+@notrap
+fn whole(self) -> Int {
+  self.cents
+}
+
+impl Show for Money {
+  fn show(self) -> String
+    traps Assertion
+}
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+pub fn caller() -> Int
+
+@notrap
+pub fn dropped(s: take Stream) -> Int
+  reaches Stream
+  foreign
+
+pub let limit: Int
+
+@notrap
+pub fn limited() -> Int
+
+@notrap
+pub fn passed(m: Money) -> Money
+
+@notrap
+pub fn same<T: Show>(x: T) -> T
+
+pub fn unmarked(m: Money) -> Money
+  traps Assertion

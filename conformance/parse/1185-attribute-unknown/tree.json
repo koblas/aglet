@@ -119,5 +119,24 @@
     ]
   ],
   "comment // error: name-attribute-unknown, hint `budget`, no argument error",
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    ["Attribute", "punct @", "lower notraps"],
+    "newline \n",
+    "keyword fn",
+    "lower f",
+    ["ParamList", "punct (", "punct )"],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      ["ExprStmt",
+        ["Literal", "int 1"]
+      ],
+      "punct }"
+    ]
+  ],
+  "comment // error: name-attribute-unknown, hint `notrap`",
   "newline \n"
 ]

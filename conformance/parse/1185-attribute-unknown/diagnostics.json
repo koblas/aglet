@@ -3,7 +3,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@deprecate` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@deprecated`?",
+    "message": "`@deprecate` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`; did you mean `@deprecated`?",
     "related": [],
     "severity": "error",
     "span": {
@@ -22,7 +22,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`",
+    "message": "`@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`",
     "related": [],
     "severity": "error",
     "span": {
@@ -41,7 +41,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@pure` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`",
+    "message": "`@pure` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`",
     "related": [],
     "severity": "error",
     "span": {
@@ -60,7 +60,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@Deprecated` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@deprecated`?",
+    "message": "`@Deprecated` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`; did you mean `@deprecated`?",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,7 +79,7 @@
     "code": "name-attribute-unknown",
     "docs": "agl explain name-attribute-unknown",
     "fixes": [],
-    "message": "`@bugdet` is not an attribute; the attributes are `@deprecated`, `@noalloc` and `@budget`; did you mean `@budget`?",
+    "message": "`@bugdet` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`; did you mean `@budget`?",
     "related": [],
     "severity": "error",
     "span": {
@@ -91,6 +91,25 @@
       "start": {
         "col": 2,
         "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-attribute-unknown",
+    "docs": "agl explain name-attribute-unknown",
+    "fixes": [],
+    "message": "`@notraps` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`; did you mean `@notrap`?",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 24
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 2,
+        "line": 24
       }
     }
   }

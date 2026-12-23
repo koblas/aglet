@@ -1,0 +1,51 @@
+module app
+
+// A `@notrap` function shows its attribute and never a `traps` line
+// (DOC-SPEC 5 and 14; decision NT-8).
+fn checked(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n
+}
+
+pub let limit: Int = checked(3)
+
+@notrap
+pub fn limited() -> Int { limit }
+
+pub type Money = { cents: Int }
+
+impl Show for Money {
+  fn show(self) -> String { f"{checked(self.cents)}" }
+}
+
+@notrap
+pub fn same<T: Show>(x: T) -> T { x }
+
+// The bound's `impl` traps, but `same` never calls it.
+@notrap
+pub fn passed(m: Money) -> Money {
+  same(m)
+}
+
+// An unmarked caller of a marked function.
+pub fn caller() -> Int {
+  limited()
+}
+
+impl Money {
+  @deprecated
+  @notrap
+  pub fn whole(self) -> Int {
+    self.cents
+  }
+}
+
+pub foreign resource type Stream = "ZSTD_freeCStream"
+
+// `foreign` still shows: dropping `s` runs C.
+@notrap
+pub fn dropped(s: take Stream) -> Int { 1 }
+
+pub fn unmarked(m: Money) -> Money {
+  same(m)
+}

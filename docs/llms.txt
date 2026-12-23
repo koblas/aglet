@@ -131,6 +131,7 @@ For a graph, or a tree with parent links, keep the nodes in a `collections.Slots
 23. Leaving `io` out of a channel operation, or `capacity` out of a channel. Write `inbox.recv(io)`, `out.send(io, message)`, `out.close(io)` and `task.channel<T>(io, capacity: n)`. (`call-arguments-mismatch`)
 24. Giving `select` a `default` arm to poll. There is none: add a timer arm. (`foreign-arrow-lambda`, at the `=>` after `default`, which is read as a name. An `else` arm beside an arm with no guard is `select-else-unreachable`)
 25. Writing a sleep, or a helper that receives, as a `select` arm. An arm is a direct `recv` or `send`; a timeout is `_ = io.clock.after(time.ms(200)).recv(io) => …`. (`select-arm-invalid`)
+26. Marking a function `@notrap` whose body has an `assert`, a `todo`, a `requires`, a library call or integer arithmetic of unknown size. Give the parameters refined types, or guard the value with `if`, and mark each function it calls; else leave the mark off. (`contract-trap-forbidden`)
 
 ## Docs
 

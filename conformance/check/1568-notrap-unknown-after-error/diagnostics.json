@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 3
+      },
+      "file": "src/a/a.agl",
+      "start": {
+        "col": 22,
+        "line": 3
+      }
+    }
+  }
+]

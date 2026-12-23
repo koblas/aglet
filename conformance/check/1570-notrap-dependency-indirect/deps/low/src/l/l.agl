@@ -1,0 +1,8 @@
+module low.l
+
+@notrap
+pub fn go(b: Byte) -> Int {
+  b + 1
+}
+
+pub fn broken() -> Int { nope }

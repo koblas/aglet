@@ -302,6 +302,7 @@ foreign fn c_abs(n: Int32) -> Int32 = f"abs{n}"      // rejected: syntax-literal
 bench "double" { }                                   // rejected: call-attribute-arguments-mismatch
 bench "double" budget(allocs: 0) { }                 // rejected: syntax-attribute-spelling-stale
 @noalloc fn double(n: Int) -> Int { n * 2 }          // ok
+@notrap fn half(n: Int) -> Int { n / 2 }             // ok
 @deprecated("use twice") fn double(n: Int) -> Int { n * 2 }   // ok
 @deprecated("use Money") type Cents = { amount: Int }   // ok
 @inline fn double(n: Int) -> Int { n * 2 }           // rejected: name-attribute-unknown
@@ -318,15 +319,15 @@ Constraints:
   unlike a `let` statement.
 - A `ModPath` segment is a `lower` name, so a module is never named in
   `Upper` form.
-- The attributes are a closed list: `@deprecated`, `@noalloc` and `@budget`.
-  Any other name is
+- The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget` and
+  `@notrap`. Any other name is
   [`name-attribute-unknown`](../toolchain/diagnostics/name.md#name-attribute-unknown).
-- `@deprecated` sits on a function, a method or a type, `@noalloc` on a
-  function or a method, and `@budget` on a bench. Anywhere else, or twice on
-  one declaration, an attribute is
+- `@deprecated` sits on a function, a method or a type, `@noalloc` and
+  `@notrap` on a function or a method, and `@budget` on a bench. Anywhere
+  else, or twice on one declaration, an attribute is
   [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden).
 - `@deprecated` takes no arguments or one plain string literal. `@noalloc`
-  takes none. `@budget` takes one or more of `time:`, `allocs:`, `bytes:` and
+  and `@notrap` take none. `@budget` takes one or more of `time:`, `allocs:`, `bytes:` and
   `copied:`, and a bench must have one. Empty parentheses, a wrong argument
   and a bench with no `@budget` are
   [`call-attribute-arguments-mismatch`](../toolchain/diagnostics/call.md#call-attribute-arguments-mismatch).

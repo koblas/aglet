@@ -1,0 +1,109 @@
+module app
+
+// DOC-SPEC 5, "No-trap contract": contract-trap-forbidden at each
+// operation of a `@notrap` function that could trap.
+pub type Pct = Int in 0..=100
+
+// The `assert` is reported; the `+` it proves is not (decision NT-5).
+@notrap
+pub fn asserted(n: Int) -> Int {
+  assert n < 100 && n > 0, f"bad {n}"
+  return n + 1
+}
+
+@notrap
+pub fn unfinished(n: Int) -> Int {
+  if n > 0 {
+    todo("later")
+  } else {
+    todo
+  }
+}
+
+@notrap
+pub fn sums(a: Int; b: Int) -> Int {
+  a + b
+}
+
+@notrap
+pub fn others(a: Int; b: Int) -> List<Int> {
+  [a - b, a * b, -a]
+}
+
+// `Int.min_value / -1` is the one division that overflows.
+@notrap
+pub fn divided(a: Int; b: Int) -> Int {
+  if b != 0 {
+    a / b
+  } else {
+    0
+  }
+}
+
+// Sized integers check against their own range.
+@notrap
+pub fn small(a: UInt8; b: UInt8) -> UInt8 {
+  a + b
+}
+
+// The function's own clauses (decision NT-3).
+@notrap
+pub fn needs(n: Int) -> Int
+  requires n > 0
+{ n }
+
+// True for every `Pct`, and still checked on entry.
+@notrap
+pub fn certain(p: Pct) -> Int
+  requires p >= 0
+{ p }
+
+@notrap
+pub fn promises(n: Int) -> Int
+  ensures result == n
+{ n }
+
+fn positive(n: Int) -> Int
+  requires n > 0
+{ n }
+
+// A call that proves the clause is still a call of an unmarked function.
+@notrap
+pub fn proved() -> Int {
+  positive(1)
+}
+
+// A function literal's body counts for the function that holds it.
+@notrap
+pub fn held() -> fn(Int) -> Int {
+  fn(k: Int) -> Int { k + 1 }
+}
+
+impl Pct {
+  @notrap
+  pub fn up(self, by: Int) -> Int {
+    self + by
+  }
+}
+
+// One report: contract-refinement-not-proved (decision NT-4).
+@notrap
+pub fn entered(n: Int) -> Pct { n }
+
+// Recovery: an unknown name and a mismatched operand are reported once.
+@notrap
+pub fn unknown(n: Int) -> Int {
+  missing(n)
+}
+
+@notrap
+pub fn mixed(n: Int) -> Int {
+  n + true
+}
+
+// A marked and an unmarked cause in one function: one report each.
+@notrap
+pub fn many(a: Int; b: Int) -> Int {
+  todo
+  return a + b
+}

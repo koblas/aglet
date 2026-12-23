@@ -18,7 +18,7 @@ use crate::token::{Keyword, Punct, StrForm, Token, TokenKind};
 use crate::tree::{Child, Tree};
 
 /// The attributes, in table order: the order the formatter prints them.
-pub const KNOWN: [&str; 3] = ["deprecated", "noalloc", "budget"];
+pub const KNOWN: [&str; 4] = ["deprecated", "noalloc", "budget", "notrap"];
 
 /// The labels `@budget` takes.
 pub const BUDGET_LABELS: [&str; 4] = ["time", "allocs", "bytes", "copied"];
@@ -187,8 +187,8 @@ impl Cx<'_> {
         }
         if !KNOWN.contains(&name.as_str()) {
             let mut message = format!(
-                "`@{name}` is not an attribute; the attributes are `@deprecated`, `@noalloc` \
-                 and `@budget`"
+                "`@{name}` is not an attribute; the attributes are `@deprecated`, `@noalloc`, \
+                 `@budget` and `@notrap`"
             );
             if let Some(near) = nearest(&name) {
                 message.push_str(&format!("; did you mean `@{near}`?"));
@@ -265,7 +265,7 @@ impl Cx<'_> {
                 }
                 None
             }
-            "noalloc" if parens => Some("`@noalloc` takes no arguments".into()),
+            "noalloc" | "notrap" if parens => Some(format!("`@{name}` takes no arguments")),
             "budget" if args.is_empty() => Some(
                 "`@budget` takes one or more of `time:`, `allocs:`, `bytes:` and `copied:`".into(),
             ),
@@ -521,7 +521,7 @@ fn forbidden_place(host: SyntaxKind, followed: bool, name: &str) -> Option<&'sta
         return Some("here: no declaration follows it");
     }
     let fits = match host {
-        K::FnDecl => name == "noalloc" || name == "deprecated",
+        K::FnDecl => matches!(name, "noalloc" | "notrap" | "deprecated"),
         K::TypeDecl => name == "deprecated",
         K::BenchDecl => name == "budget",
         _ => false,
@@ -550,7 +550,7 @@ fn forbidden_place(host: SyntaxKind, followed: bool, name: &str) -> Option<&'sta
 fn hosts(name: &str) -> &'static str {
     match name {
         "deprecated" => "a function, a method or a type",
-        "noalloc" => "a function or a method",
+        "noalloc" | "notrap" => "a function or a method",
         _ => "a bench",
     }
 }

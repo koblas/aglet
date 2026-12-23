@@ -1,0 +1,220 @@
+module app
+
+import safe.ops
+
+// DOC-SPEC 5, "No-trap contract": a `@notrap` function whose checks the
+// interval rules all prove away, and that calls only marked functions.
+pub type Pct = Int in 0..=100
+
+pub type Point = { x: Pct, y: Pct }
+
+// Refined operands prove `+`, `-` and `*`.
+@notrap
+pub fn area(p: Point) -> Int {
+  p.x * p.y + p.x - p.y
+}
+
+// A guard proves what follows it.
+@notrap
+pub fn next(n: Int) -> Int {
+  if n < 1000 && n > -1000 {
+    return n + 1
+  }
+  return n
+}
+
+// Division by a positive number and negation of a bounded one.
+@notrap
+pub fn halved(n: Int, p: Pct) -> Int {
+  n / 2 + -p
+}
+
+// A negative literal is one value, the smallest included.
+@notrap
+pub fn lowest() -> Int8 {
+  -128
+}
+
+@notrap
+pub fn lowest_int() -> Int {
+  -9223372036854775808
+}
+
+@notrap
+pub fn floats(a: Float; b: Float) -> Float {
+  a * b + a / b - a
+}
+
+// Recursion and allocation stay outside the promise: `StackOverflow` and
+// `OutOfMemory` are not traps this attribute speaks of (decision NT-9).
+@notrap
+pub fn forever(n: Int) -> Int {
+  forever(n)
+}
+
+@notrap
+pub fn listed(n: Int) -> List<Int> {
+  [n, n]
+}
+
+// A plain placeholder runs no package code.
+@notrap
+pub fn text(n: Int, s: String) -> String { f"{s}: {n}" }
+
+impl Point {
+  @notrap
+  pub fn sum(self) -> Int {
+    self.x + self.y
+  }
+}
+
+@notrap
+pub fn called(p: Point) -> Bool {
+  p.sum() > area(p)
+}
+
+// Operators and placeholders whose `impl` method is marked.
+pub type Flag = { on: Bool }
+
+impl Add for Flag {
+  @notrap
+  fn add(self, other: Flag) -> Flag {
+    Flag(self.on || other.on)
+  }
+}
+
+impl Show for Flag {
+  @notrap
+  fn show(self) -> String {
+    if self.on {
+      "on"
+    } else {
+      "off"
+    }
+  }
+}
+
+@notrap
+pub fn joined(a: Flag; b: Flag) -> String { f"{a + b}" }
+
+// A call on a concrete package type runs its `impl` method.
+@notrap
+pub fn summed(a: Flag; b: Flag) -> Flag {
+  a.add(b)
+}
+
+// The function called is `Box.show`, which is marked; `Loud.show` never runs.
+pub type Loud = { n: Int }
+
+impl Show for Loud {
+  fn show(self) -> String {
+    assert self.n > 0, "loud"
+    return "loud"
+  }
+}
+
+pub type Box<T> = { item: T }
+
+impl<T> Show for Box<T> {
+  @notrap
+  fn show(self) -> String { "box" }
+}
+
+@notrap
+pub fn boxed(b: Box<Loud>) -> String { f"{b}" }
+
+// `==` is structural: a `Set` never runs its item's `cmp` for it.
+impl Ord for Loud {
+  fn cmp(self, other: Loud) -> Ordering {
+    assert self.n > 0, "loud"
+    return Equal
+  }
+}
+
+@notrap
+pub fn equal(a: Set<Loud>; b: Set<Loud>) -> Bool {
+  a == b
+}
+
+// `%` cannot overflow, and a record update runs no code.
+@notrap
+pub fn rest(p: Point, n: Int) -> Point {
+  if n % -1 == 0 {
+    return p
+  }
+  return Point(x: 1, ..p)
+}
+
+// A dependency's marked function counts (decision NT-1).
+@notrap
+pub fn imported(b: Byte) -> Int {
+  ops.low(b)
+}
+
+// A generic function that does nothing with `T` but pass it on.
+@notrap
+pub fn same<T>(x: T) -> T { x }
+
+@notrap
+pub fn generic(n: Int) -> Int {
+  same(n)
+}
+
+// A constant's initializer ran at compile time (decision NT-7).
+fn checked(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n
+}
+
+pub let limit: Int = checked(3)
+
+@notrap
+pub fn limited() -> Int { limit }
+
+pub type Fail = | Fail
+
+pub type UserId = new Int
+
+@notrap
+pub fn forms(r: Result<Int, Fail>, small: Int32) -> Result<Option<Pct>, Fail> {
+  let n = r?
+  let id = UserId(n)
+  let wide = Int(small)
+  if wide == 0 {
+    return Err(Fail)
+  }
+  return match Pct.of(id.value) {
+    Some(p) => Ok(Some(p)),
+    None => Ok(None),
+  }
+}
+
+@notrap
+pub fn loops(xs: List<Pct>, a: Point; b: Point) -> Bool {
+  var last: Pct = 0
+  for x in xs {
+    last = x
+  }
+  for _ in 0..<3 {
+    last = 1
+  }
+  return a == b && last == 1
+}
+
+// A function literal's body is proved like the rest.
+@notrap
+pub fn picker() -> fn(Pct) -> Int {
+  fn(p: Pct) -> Int { p + 1 }
+}
+
+// An unmarked function may trap.
+pub fn free(n: Int) -> Int {
+  assert n > 0, "positive"
+  return n + 1
+}
+
+// `notrap` is an ordinary name everywhere but after `@`.
+pub fn named(notrap: Int) -> Int { notrap }
+
+@notrap
+pub fn literals() -> String { f"{1} {true}" }

@@ -1,7 +1,7 @@
 module m
 
 // Pins DOC-SPEC 5 rule 4 and 14: attributes print after the doc lines, one per
-// line, in table order (deprecated, noalloc, budget); arguments laid out as a call's.
+// line, in table order (deprecated, noalloc, budget, notrap); arguments laid out as a call's.
 
 /// Doc line.
 @noalloc
@@ -20,3 +20,7 @@ bench "adds" {
 bench "bytes" {
   let _ = 1
 }
+
+@notrap
+@noalloc
+fn b() -> Int { 1 }
