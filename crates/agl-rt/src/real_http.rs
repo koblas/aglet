@@ -21,7 +21,7 @@ pub(crate) mod run {
         conn_sock, connect_sock, release_sock, sock_finish, sock_read, sock_write, take_sock,
     };
     use crate::sched::run::{Scope, agl_rt_scope_child, internal, running_scope};
-    use crate::sim::net::run::{empty, marked_obj, text};
+    use crate::sim::net::run::{empty, text};
     use crate::sim::net::{CANCELLED, DENIED, OK, PROTOCOL, RESET, decimal, url_target};
     use crate::sys;
     use crate::view::allows;
@@ -258,7 +258,7 @@ pub(crate) mod run {
         if code != OK {
             return code;
         }
-        let it: *mut Item = marked_obj(core::mem::size_of::<Item>()).cast();
+        let it: *mut Item = count::new_marked(core::mem::size_of::<Item>()).cast();
         let mut digits = [0; 20];
         // SAFETY: a fresh block the size of an `Item`, its count written;
         // `out` is a slot.

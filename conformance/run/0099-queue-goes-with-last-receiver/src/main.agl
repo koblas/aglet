@@ -1,0 +1,91 @@
+module app
+
+import std.task
+import std.time
+
+// What is queued goes with the last `Receiver`, not with the channel: no one
+// can take it any more. A message may hold a `Sender` of its own channel, or
+// of one whose queue holds a `Sender` of this one. Neither may keep the
+// other alive (DOC-SPEC 10, "No cycles"; design 940, MS-12).
+type Req =
+  | Ask(key: String, reply: Sender<String>)
+  | Again(to: Sender<Req>)
+
+fn worker(t: Io, inbox: Receiver<Req>) -> Result<(), task.Closed | Cancelled> {
+  match inbox.recv(t)? {
+    Some(Ask(key, reply)) => reply.send(t, f"got {key}")?,
+    _ => {},
+  }
+  return Ok(())
+}
+
+// A request that holds its own channel is still queued at the end.
+fn own(io: Io) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Req>(io, capacity: 4)
+  tx.send(io, Again(tx))?
+  tx.send(io, Again(tx))?
+  match rx.recv(io)? {
+    Some(_) => io.console.print("own")?,
+    None => {},
+  }
+  return Ok(())
+}
+
+// Two channels, each with a request queued that holds the other.
+fn pair(io: Io) -> Result<(), task.Closed | Cancelled> {
+  let (atx, arx) = task.channel<Req>(io, capacity: 2)
+  let (btx, brx) = task.channel<Req>(io, capacity: 2)
+  atx.send(io, Again(btx))?
+  atx.send(io, Again(btx))?
+  btx.send(io, Again(atx))?
+  btx.send(io, Again(atx))?
+  match (arx.recv(io)?, brx.recv(io)?) {
+    (Some(_), Some(_)) => io.console.print("pair")?,
+    _ => {},
+  }
+  return Ok(())
+}
+
+// The service stops after one request. The second one's `reply` goes with
+// its inbox, though the asker still has a `Sender` of it, so the asker gets
+// `None` and does not wait for ever.
+fn unanswered(io: Io) -> Result<(), task.Closed | Cancelled> {
+  io.group(fn(g) -> Result<(), task.Closed | Cancelled> {
+    let (out, address) = task.channel<Sender<Req>>(g.io, capacity: 1)
+    let s = g.spawn(fn(t) { service(t, out) })
+    match address.recv(g.io)? {
+      Some(to) => asks(g.io, to)?,
+      None => {},
+    }
+    return s.join()
+  })
+}
+
+fn service(io: Io, out: Sender<Sender<Req>>) -> Result<(), task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Req>(io, capacity: 4)
+  out.send(io, tx)?
+  io.clock.sleep(time.ms(5))?
+  return worker(io, rx)
+}
+
+fn asks(io: Io, to: Sender<Req>) -> Result<(), task.Closed | Cancelled> {
+  let first = ask(io, to, "a")?
+  let second = ask(io, to, "b")?
+  let one = first.recv(io)?.or("none")
+  let two = second.recv(io)?.or("none")
+  io.console.print(f"{one}, {two}")?
+  return Ok(())
+}
+
+fn ask(io: Io, to: Sender<Req>, key: String) -> Result<Receiver<String>, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<String>(io, capacity: 1)
+  to.send(io, Ask(key: key, reply: tx))?
+  return Ok(rx)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  own(io)?
+  pair(io)?
+  unanswered(io)?
+  return Ok(())
+}

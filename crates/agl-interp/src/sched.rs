@@ -310,14 +310,22 @@ impl Sched {
     }
 
     /// Frees each channel and cell no handle reaches, with what it holds,
-    /// as a built program does at the last handle's drop. Whether there
-    /// was one: what it held may have reached another.
+    /// and what is queued in a channel with no `Receiver` left (MS-12), as
+    /// a built program does at the last handle's drop. Whether there was
+    /// any: what it held may have reached another.
     pub(crate) fn free_unheld(&mut self) -> bool {
+        let mut untaken = VecDeque::new();
+        for c in self.chans.values_mut() {
+            if c.receivers.strong_count() == 0 {
+                untaken.append(&mut c.buf);
+                c.bytes = 0;
+            }
+        }
         let chans = self
             .chans
             .take_where(|c| c.senders.strong_count() + c.receivers.strong_count() == 0);
         let cells = self.cells.take_where(|c| c.handle.strong_count() == 0);
-        !chans.is_empty() || !cells.is_empty()
+        !untaken.is_empty() || !chans.is_empty() || !cells.is_empty()
     }
 
     pub(crate) fn task(&mut self, id: u32) -> Eval<&mut TaskRec> {
@@ -1472,12 +1480,13 @@ mod tests {
     #[test]
     fn a_select_wakes_on_any_channel() {
         let mut w = World::new(1);
-        let tx = Arc::new(End { chan: 0 });
+        let (tx, rx) = (Arc::new(End { chan: 0 }), Arc::new(End { chan: 0 }));
         let a = chan(&mut w, None);
         let b = chan(&mut w, None);
         for c in [a, b] {
             if let Some(c) = w.sched.chans.get_mut(c as usize) {
                 c.senders = Arc::downgrade(&tx);
+                c.receivers = Arc::downgrade(&rx);
             }
         }
         let t = blocked(&mut w, Wait::Select);
@@ -1500,7 +1509,7 @@ mod tests {
             c.buf.push_back(Value::Unit);
         }
         assert!(matches!(w.decide(), Decision::Run(x) if x == t));
-        drop(tx);
+        drop((tx, rx));
     }
 
     // A select's `send` arm wakes when its full channel drains, and any
@@ -1858,19 +1867,28 @@ mod tests {
         let mut ends = Vec::new();
         for _ in 0..2 {
             let id = chan(&mut w, None);
-            let tx = Arc::new(End { chan: id });
+            let (tx, rx) = (Arc::new(End { chan: id }), Arc::new(End { chan: id }));
             if let Some(c) = w.sched.chans.get_mut(id as usize) {
                 c.senders = Arc::downgrade(&tx);
+                c.receivers = Arc::downgrade(&rx);
             }
-            ends.push(tx);
+            ends.push((tx, rx));
         }
-        let inner = ends.pop().map(Value::Sender);
+        let inner = ends.pop().map(|(tx, _)| Value::Sender(tx));
         if let Some(c) = w.sched.chans.get_mut(0) {
             c.buf.extend(inner);
         }
         w.sweep();
         assert_eq!(w.sched.chans.held(), 2);
-        drop(ends);
+        // The queue goes with the `Receiver`, though a `Sender` is left,
+        // and one look is enough: a second finds nothing to do.
+        let (tx, rx) = ends.pop().unwrap();
+        drop(rx);
+        w.sweep();
+        let left: Vec<u32> = w.sched.chans.iter().map(|(id, _)| id).collect();
+        assert_eq!(left, [0]);
+        assert!(!w.sched.free_unheld());
+        drop(tx);
         w.sweep();
         assert_eq!(w.sched.chans.held(), 0);
     }

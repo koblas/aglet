@@ -1,0 +1,21 @@
+module app
+
+// A test that a trap or `t.fail` stops leaves the narrowed capabilities
+// of its frames, and one that returns has none; a build frees the first
+// and counts none against either (design 940, MS-9).
+
+fn test_trap_leaves_a_view(t: Test) {
+  let d = t.io.fs.dir("a").read_only()
+  assert there(d), "no file"
+}
+
+fn test_fail_leaves_a_view(t: Test) {
+  let d = t.io.fs.dir("a")
+  t.check(that: !there(d), reason: "none yet")
+  t.fail("stopped here")
+}
+
+fn test_return_leaves_none(t: Test) {
+  let d = t.io.fs.dir("a")
+  t.check(that: !there(d), reason: "none yet")
+}

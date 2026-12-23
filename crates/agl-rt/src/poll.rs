@@ -872,8 +872,11 @@ pub(crate) fn free_watch(w: *mut Watch) {
     crate::sys::free_raw(w.cast());
 }
 
-/// Takes item `at` out of `g`, the last item moving into its place.
+/// Takes item `at` out of `g`, the last item moving into its place. The
+/// list is the poller's own, which only the worker touches, whichever task
+/// it runs.
 fn remove<T: Copy>(g: &mut Grow<T>, at: usize) {
+    let _mine = crate::races::mine();
     let last = g.len().saturating_sub(1);
     g.as_mut_slice().swap(at, last);
     g.truncate(last);

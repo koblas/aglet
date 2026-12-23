@@ -1,0 +1,30 @@
+module app
+
+import std.task
+
+// The longest chain of channels a program can make: each one's queue holds
+// a `Sender` of the one before. A message holds no `Receiver` (DOC-SPEC
+// 10), so a queue that goes ends no other channel's last `Receiver`, and
+// all of them going together takes neither stack nor a pass over every
+// channel for each (design 940, MS-12).
+type Link =
+  | End
+  | Next(to: Sender<Link>)
+
+fn chain(io: Io, n: Int) -> Result<List<Receiver<Link>>, task.Closed | Cancelled> {
+  var inboxes: List<Receiver<Link>> = []
+  var last = End
+  for _ in 0..<n {
+    let (tx, rx) = task.channel<Link>(io, capacity: 1)
+    tx.send(io, last)?
+    last = Next(tx)
+    inboxes.push(rx)
+  }
+  return Ok(inboxes)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let made = chain(io, 100000)?.len()
+  io.console.print(f"{made} made, none left")?
+  return Ok(())
+}

@@ -630,7 +630,7 @@ pub(crate) mod run {
     use crate::sched::run::{
         Scope, agl_rt_io_point, agl_rt_sleep, block, blocked, internal, running_scope,
     };
-    use crate::sim::net::run::{boxed, empty, give, marked_obj, text};
+    use crate::sim::net::run::{boxed, empty, give, text};
     use crate::sim::net::{
         CANCELLED, DENIED, FAILED, OK, REFUSED, RESET, UNREACHABLE, decimal, host_name,
     };
@@ -806,7 +806,7 @@ pub(crate) mod run {
     }
 
     fn new_conn(sock: *mut Sock) -> *mut Conn {
-        let c: *mut Conn = marked_obj(core::mem::size_of::<Conn>()).cast();
+        let c: *mut Conn = count::new_marked(core::mem::size_of::<Conn>()).cast();
         // SAFETY: a fresh block the size of a `Conn`, its count written.
         unsafe { (*c).sock = sock };
         c
@@ -1145,7 +1145,7 @@ pub(crate) mod run {
                 return give_fault(fault(e), why);
             }
         };
-        let l: *mut Listener = marked_obj(core::mem::size_of::<Listener>()).cast();
+        let l: *mut Listener = count::new_marked(core::mem::size_of::<Listener>()).cast();
         // SAFETY: a fresh block the size of a `Listener`, its count
         // written; `out` is a slot.
         unsafe {

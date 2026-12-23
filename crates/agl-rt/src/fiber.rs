@@ -300,7 +300,8 @@ pub(crate) mod bug {
         if seeded(b"double-free") {
             let p = black_box(count::new_obj(16));
             count::free_obj(p);
-            count::free_obj(p);
+            // Its block alone: the ledger would read the object first.
+            sys::free_raw(count::ledger::block(p));
         }
         // Two reads that only `core` makes, of a string of `len` bytes in
         // a buffer of 40.

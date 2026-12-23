@@ -1,0 +1,10 @@
+[
+{"kind":"task","at":0,"ready":[0,1],"ran":1},
+{"kind":"task","at":0,"ready":[0,1],"ran":0},
+{"kind":"task","at":0,"ready":[0,1],"ran":0},
+{"kind":"task","at":0,"ready":[0,1],"ran":1},
+{"kind":"task","at":5000000,"ready":[0,2],"ran":0},
+{"kind":"task","at":5000000,"ready":[0,2],"ran":2},
+{"kind":"task","at":10000000,"ready":[0,3],"ran":0},
+{"kind":"task","at":11000000,"ready":[0,4],"ran":0}
+]

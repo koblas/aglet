@@ -1,0 +1,5 @@
+module app
+
+pub fn there(f: Fs) -> Bool {
+  f.dir("d").read_only().stat("f").is_ok()
+}
