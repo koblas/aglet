@@ -71,7 +71,7 @@ src/main.agl:10:3-10:31: error[contract-requires-violated] this call makes `requ
   false, which is `contract-requires-violated`; certainly true, which
   costs nothing at run time; or unknown, which is checked when the call
   runs.
-- An `ensures` clause is never proved. `agl test` checks it: for each
+- An `ensures` clause of a function is never proved. `agl test` checks it: for each
   pure function that has one, it calls the function with 100 generated
   argument sets that satisfy `requires`.
 - A clause is pure. It reads plain values, and it cannot use `io`

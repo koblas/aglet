@@ -1,0 +1,25 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 6 lets the interval rules read a
+// field compared with a constant. aglet does not: a `Locked` cell can keep a
+// value whose invariant is false, and a check dropped on it would divide by
+// zero (decision TI-1).
+pub type Rate = { total: Int, parts: Int }
+  ensures parts > 0
+
+pub fn each(r: Rate) -> Int {
+  r.total / r.parts
+}
+
+fn count(n: Natural) -> Int { n }
+
+pub fn counted(r: Rate) -> Int {
+  count(r.parts)
+}
+
+// A refined field says the same, and is read.
+pub type Split = { total: Int, parts: Positive }
+
+pub fn split(r: Split) -> Int {
+  r.total / r.parts
+}

@@ -1,0 +1,5 @@
+module app
+
+fn test_other(t: Test) {
+  t.equal(1 + 1, want: 2)
+}

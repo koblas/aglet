@@ -1,0 +1,4 @@
+src/main.agl:19:23: trap Contract: `requires d.first() == Some(1)` is false; d = Deque.from([2, 3, 4]), h = Heap.from(["a", "b"])
+  src/main.agl:19:23
+  src/main.agl:19:23
+  src/main.agl:13:1

@@ -1,0 +1,63 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 3: certainly false is
+// contract-invariant-violated.
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Level = { n: Int, name: String }
+  ensures n >= 1 && n <= 9
+
+pub type Outer = { level: Level, top: Int }
+  ensures top > 0
+
+pub fn built() -> Span {
+  Span(low: 5, high: 1)
+}
+
+pub fn updated(l: Level) -> Level {
+  Level(n: 0, ..l)
+}
+
+pub fn assigned(l: mut Level) {
+  l.n = 10
+}
+
+pub fn nested(o: mut Outer) {
+  o.level.n = 0
+  o.top = -1
+}
+
+pub fn guarded(n: Int) -> Int {
+  if n > 9 {
+    return Level(n: n, name: "high").n
+  }
+  return 0
+}
+
+// One report, and no type-constant-traps for the same cause.
+let wrong: Span = Span(low: 2, high: 1)
+
+// Accepted: neither certainly true nor certainly false.
+pub fn unknown(a: Int; b: Int) -> Span {
+  Span(low: a, high: b)
+}
+
+// Each field at its type's interval makes the clause false: any call that
+// takes the value as `mut` leaves it so.
+pub type Below = { n: Natural }
+  ensures n < 0
+
+pub fn passed(b: mut Below) {
+  touch(mut b)
+}
+
+fn touch(b: mut Below) {}
+
+// No field decides the clause.
+pub type Nothing = { n: Int }
+  ensures false
+
+pub fn nothing(n: Int) -> Nothing {
+  Nothing(n)
+}

@@ -633,6 +633,9 @@ impl Walk<'_, '_> {
                     self.declare_pattern(n, t, Fix::None, None);
                 }
             }
+            // The clause of a type is over its fields: `result` and `old`
+            // mean nothing there (DOC-SPEC 12, "Type invariants").
+            SyntaxKind::Clause if self.in_type_decl() => self.open_fields(),
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
                 self.ensures += 1;
             }
@@ -640,6 +643,8 @@ impl Walk<'_, '_> {
             SyntaxKind::NameExpr => {
                 if let Some(t) = self.ast.lower(n) {
                     self.use_name(n, t);
+                } else if self.ast.has_keyword(n, Keyword::SelfValue) {
+                    self.self_in_type(n);
                 } else if let Some(t) = self.ast.upper(n) {
                     let name = self.ast.text(t);
                     // A name that is a constructor is a value; one that is
@@ -772,6 +777,7 @@ impl Walk<'_, '_> {
                     }
                 }
             }
+            SyntaxKind::Clause if self.in_type_decl() => self.pop_scope(self.ast.span(n).end),
             SyntaxKind::Clause if self.ast.has_keyword(n, Keyword::Ensures) => {
                 self.ensures = self.ensures.saturating_sub(1);
             }
@@ -812,6 +818,44 @@ impl Walk<'_, '_> {
             b.mutable = mutable;
         }
         self.activate(id);
+    }
+
+    /// Whether the innermost open node is a type declaration.
+    fn in_type_decl(&self) -> bool {
+        self.parent()
+            .is_some_and(|p| self.ast.kind(p) == Some(SyntaxKind::TypeDecl))
+    }
+
+    /// `name-value-unknown` for `self`, node `n`, in the clause of a type: the
+    /// value has no name there, only its fields do.
+    fn self_in_type(&mut self, n: u32) {
+        let in_type = (self.open.iter()).any(|&o| self.ast.kind(o) == Some(SyntaxKind::TypeDecl));
+        if in_type {
+            self.out.push(Diagnostic::error(
+                "name-value-unknown",
+                self.ast.span(n),
+                "`self` names no value in a type's `ensures`: write the field alone, `low` for `self.low`"
+                    .to_string(),
+            ));
+        }
+    }
+
+    /// Opens a scope that holds the fields of the open type declaration, for
+    /// its clause. Of a field declared twice, the first one stands.
+    fn open_fields(&mut self) {
+        self.scopes.push(Vec::new());
+        let Some(form) = self.parent() else { return };
+        let Some(record) = self.ast.node_of(form, SyntaxKind::RecordDef) else {
+            return;
+        };
+        let mut seen: HashSet<&str> = HashSet::new();
+        for f in self.ast.nodes(record) {
+            if let Some(t) = self.ast.lower(f)
+                && seen.insert(self.ast.text(t))
+            {
+                self.declare_param(f, t, false, form);
+            }
+        }
     }
 
     /// The owner of a pattern name: the nearest enclosing binding form.

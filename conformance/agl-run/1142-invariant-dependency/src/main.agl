@@ -1,0 +1,28 @@
+module app
+
+import std.string
+import geo.shapes
+
+// A type of another package: its clause is judged at each site here, and
+// calls what is private there.
+@notrap
+fn unit() -> shapes.Span {
+  shapes.Span(low: 0, high: 1)
+}
+
+fn raise(n: mut Int; by: Int) {
+  n = n + by
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+  var s = unit()
+  raise(mut s.high, by: one)
+  io.console.print(string.debug(s))?
+  let made = io.isolate(fn(inner) { shapes.Span(low: one + 1, high: one) })
+  io.console.print(string.debug(made.is_err()))?
+  let ring = io.isolate(fn(inner) { shapes.Ring(inner: one, outer: one) })
+  io.console.print(string.debug(ring.is_err()))?
+  raise(mut s.low, by: 100)
+  return Ok(())
+}

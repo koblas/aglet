@@ -1,0 +1,42 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " low: Int, high: Int }\n  ensures low <= high\n\ntype Pair<T> = { left: List<T>, right: List<T> }\n  // They grow together.\n  ensures left.len() == right.len() // checked\n\ntype Config = {\n  host: String,\n  port: Int,\n  retries: Int,\n  timeout: Int,\n  name: String,\n  path: String,\n  x: Int,\n",
+            "span": {
+              "end": {
+                "col": 105,
+                "line": 9
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 14,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 14,
+        "line": 3
+      }
+    }
+  }
+]

@@ -1,0 +1,33 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 5: generated values satisfy it.
+fn test_span(t: Test) {
+  t.forall<Span>(fn(each, s) { each.check(that: s.low <= s.high, reason: "low is above high") })
+}
+
+fn test_nested(t: Test) {
+  t.forall<List<Outer<String>>>(fn(each, xs) {
+    for x in xs {
+      each.check(that: x.items.len() <= x.cap, reason: "past the cap")
+      each.check(that: x.span.low <= x.span.high, reason: "low is above high")
+    }
+  })
+}
+
+fn test_near(t: Test) {
+  t.forall<Near>(fn(each, n) { each.check(that: n.low <= n.high, reason: "low is above high") })
+}
+
+fn test_window(t: Test) {
+  t.forall<Window>(fn(each, w) { each.check(that: w.start + w.len <= 100, reason: "past the end") })
+}
+
+fn test_chain(t: Test) {
+  t.forall<Chain0>(fn(each, c) {
+    each.check(that: c.n % 5 == 0 && c.inner.inner.n % 5 == 0, reason: "not a multiple of 5")
+  })
+}
+
+fn test_tree(t: Test) {
+  t.forall<Tree>(fn(each, x) { each.check(that: x.kids.len() <= 8, reason: "too many") })
+}

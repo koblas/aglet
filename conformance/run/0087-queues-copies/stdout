@@ -1,0 +1,15 @@
+Deque.from(["a", "b", "c", "d"])
+Deque.from(["z", "a", "b", "c", "d"])
+Deque.from(["a", "b", "c", "d", "e"])
+Deque.from(["b", "c", "d"])
+Deque.from(["a", "b", "c"])
+Heap.from([2, 4, 6])
+Heap.from([2, 4, 5, 6])
+Heap.from([4, 6])
+Wrap(line: Deque.from(["front", "a", "b", "c", "d", "back"]), heap: Heap.from([2, 4, 6, 9]), inner: Some(Wrap(line: Deque.from(["a", "b", "c", "d"]), heap: Heap.from([2, 4, 6]), inner: None)))
+Wrap(line: Deque.from(["a", "b", "c", "d"]), heap: Heap.from([2, 4, 6]), inner: Some(Wrap(line: Deque.from(["a", "b", "c", "d"]), heap: Heap.from([2, 4, 6]), inner: None)))
+false true true
+abcd Deque.from(["aa", "bb", "cc", "dd"])
+[Deque.from(["a", "b", "c", "d"]), Deque.from(["b", "c", "d", "0"]), Deque.from(["c", "d", "0", "1"])]
+[Heap.from([2, 4, 6]), Heap.from([3, 4, 6]), Heap.from([4, 4, 6])]
+Deque.from(["d", "0", "1", "2"]) Heap.from([4, 5, 6])

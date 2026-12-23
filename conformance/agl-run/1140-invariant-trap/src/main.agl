@@ -1,0 +1,14 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 3: an uncaught false clause ends the
+// program, and the report names the place that made or changed the value.
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s = Span(low: 0, high: 1)
+  io.console.print(f"{s.low}")?
+  s.low = args.len() + 7
+  io.console.print("not reached")?
+  return Ok(())
+}

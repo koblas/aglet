@@ -405,7 +405,7 @@ pub(crate) mod tests {
             assert_eq!((from.len(), to.len()), (10, 10));
             assert!(from.iter().all(|at| !to.contains(at)));
             assert_eq!(counts(), (before + 10, 0));
-            assert!(equal(&v, &c));
+            assert!(equal(&v, &c, None));
             let sites = |v: &Value| match v {
                 Value::Data(d) => d.trace.as_ref().map(|t| t.sites().len()),
                 _ => None,
@@ -526,7 +526,7 @@ pub(crate) mod tests {
             }
             let mut c = v.clone();
             assert_eq!(counts(), (1_000_000, 0));
-            assert!(equal(&v, &c));
+            assert!(equal(&v, &c, None));
             let Value::Map(es) = &mut c else {
                 panic!("no map")
             };

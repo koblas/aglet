@@ -11,6 +11,7 @@
 
 use super::body::Cx;
 use crate::items::Item;
+use crate::types::invariant::Invariant;
 use crate::types::{Def, ParamId, Prim, StdShape, Ty, fit, subst};
 use agl_ir::{
     self as ir, BinOp, Expr, FieldKey, FuncId, Loc, Overflow, Pat, Shape, Stmt, TypeArgs, TypeId,
@@ -34,11 +35,26 @@ const MAX_TYPE_NODES: usize = 4_096;
 /// `OutOfMemory` trap (DOC-SPEC 9; decision DI-F3).
 const PAST_A_LIMIT: &str = "more generic instances than the interpreter holds";
 
+/// Which function of a declaration an instance is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub(super) enum Role {
+    /// A function or method, as written.
+    Decl,
+    /// What checks the invariant of a record type (design 937).
+    Invariant,
+    /// Whether the invariant of such a type holds, for a decode and a
+    /// generator.
+    Holds,
+    /// The checked constructor of such a type, as a value.
+    Make,
+}
+
 /// A function body still to lower for an instance.
 pub(super) struct Pending {
     pub(super) id: FuncId,
     pub(super) unit: usize,
     pub(super) node: u32,
+    pub(super) role: Role,
     pub(super) name: String,
     pub(super) map: Vec<(ParamId, Ty)>,
 }
@@ -58,7 +74,7 @@ pub(super) struct Mono {
     pub(super) base: u32,
     /// The functions made here, in id order.
     pub(super) funcs: Vec<ir::Func>,
-    instances: HashMap<(usize, u32, Vec<Ty>), FuncId>,
+    instances: HashMap<(usize, u32, Role, Vec<Ty>), FuncId>,
     /// Each instance in [`Mono::instances`], in the order made.
     made: Vec<Made>,
     /// How many instances each declaration has.
@@ -320,6 +336,56 @@ pub(super) fn instance(
             .copied()
             .ok_or_else(|| not_built("a call of a foreign function", "foreign code"));
     }
+    let base = cx.ids.names.get(&(unit, node)).cloned().unwrap_or_default();
+    queued(cx, (unit, node, Role::Decl), pairs, |targs| {
+        format!("{base}{targs}")
+    })
+}
+
+/// What each type parameter of the record type with invariant `inv` stands
+/// for in its instance `ty`.
+pub(super) fn type_pairs(cx: &Cx<'_>, inv: Invariant, ty: &Ty) -> Vec<(ParamId, Ty)> {
+    let Ty::Named(_, args) = ty else {
+        return Vec::new();
+    };
+    let params = (cx.env.module_of(inv.unit)).map(|m| cx.env.decl_type(m, inv.unit, inv.decl).1);
+    (params.into_iter().flatten())
+        .zip(args.iter().cloned())
+        .collect()
+}
+
+/// The function `role` of record type `ty`, whose invariant is `inv`: made
+/// on first use for each instance of the type, a plain one included, with
+/// type arguments `pairs`.
+pub(super) fn record_fn(
+    cx: &Cx<'_>,
+    inv: Invariant,
+    ty: &Ty,
+    role: Role,
+    pairs: Vec<(ParamId, Ty)>,
+) -> Result<FuncId, String> {
+    let base = member_key(cx, ty)
+        .and_then(|(id, _)| cx.prog_types.get(id as usize))
+        .map_or("", |t| t.name.as_str());
+    let member = match role {
+        Role::Make => "make",
+        Role::Holds => "holds",
+        Role::Invariant | Role::Decl => "invariant",
+    };
+    queued(cx, (inv.unit, inv.decl, role), pairs, |targs| {
+        format!("{base}{targs}.{member}")
+    })
+}
+
+/// The one function of `(unit, node, role)` with type arguments `pairs`,
+/// queued to be lowered on first use. `name` gives its name from its type
+/// arguments as text, empty for none.
+fn queued(
+    cx: &Cx<'_>,
+    (unit, node, role): (usize, u32, Role),
+    pairs: Vec<(ParamId, Ty)>,
+    name: impl Fn(&str) -> String,
+) -> Result<FuncId, String> {
     let tys: Vec<Ty> = pairs.iter().map(|(_, t)| t.clone()).collect();
     if tys.iter().any(too_big) {
         return Err(too_many());
@@ -327,7 +393,7 @@ pub(super) fn instance(
     if !tys.iter().all(concrete) {
         return Err("internal error: a generic call whose type arguments are not known".into());
     }
-    let key = (unit, node, tys);
+    let key = (unit, node, role, tys);
     let mut m = cx.mono.borrow_mut();
     if let Some(&id) = m.instances.get(&key) {
         return Ok(id);
@@ -337,20 +403,26 @@ pub(super) fn instance(
         return Err(too_many());
     }
     *made += 1;
-    let base = cx.ids.names.get(&(unit, node)).cloned().unwrap_or_default();
-    let shown: Vec<String> = key.2.iter().map(|t| cx.env.show_ty(unit, t)).collect();
-    let name = format!("{base}<{}>", shown.join(", "));
+    let shown: Vec<String> = key.3.iter().map(|t| cx.env.show_ty(unit, t)).collect();
+    let name = if shown.is_empty() {
+        name("")
+    } else {
+        name(&format!("<{}>", shown.join(", ")))
+    };
     let id = m.alloc(placeholder(name.clone()))?;
     m.instances.insert(key, id);
-    m.made.push(Made {
-        unit,
-        node,
-        pairs: pairs.clone(),
-    });
+    if role == Role::Decl {
+        m.made.push(Made {
+            unit,
+            node,
+            pairs: pairs.clone(),
+        });
+    }
     m.queue.push(Pending {
         id,
         unit,
         node,
+        role,
         name,
         map: pairs,
     });

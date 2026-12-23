@@ -1,0 +1,97 @@
+module app
+
+import std.collections
+import std.string
+
+// A built program frees every item of a `Deque` and a `Heap`: those moved
+// when the storage grows, copied for a shared value, popped, left in a walk
+// that ends early, and held by a value dropped full.
+type Job = { rank: Int, name: String, tags: List<String> }
+
+impl Ord for Job {
+  fn cmp(self, other: Job) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+type Tree =
+  | Leaf
+  | Branch(sub: collections.Deque<Tree>)
+
+fn job(n: Int) -> Job {
+  Job(rank: n % 4, name: f"job {n}", tags: [f"t{n}", f"u{n}"])
+}
+
+fn tree(n: Int) -> Tree {
+  if n == 0 {
+    return Leaf
+  }
+  return Branch(collections.Deque.from([tree(n - 1), tree(n - 1)]))
+}
+
+fn name_of(job: Option<Job>) -> String {
+  job.map(fn(j) { j.name })
+    .or("none")
+}
+
+fn first_name(d: collections.Deque<Job>) -> String {
+  for j in d.seq() {
+    return j.name
+  }
+  return "none"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var d: collections.Deque<Job> = collections.Deque.empty()
+  var h: collections.Heap<Job> = collections.Heap.empty()
+  for n in 0..<30 {
+    d.push_back(job(n))
+    d.push_front(job(100 + n))
+    h.push(job(n))
+    if n % 3 == 0 {
+      let _ = d.pop_front()
+      let _ = d.pop_back()
+      let _ = h.pop()
+    }
+  }
+  let (line, heap) = (d, h)
+  for n in 0..<5 {
+    d.push_back(job(200 + n))
+    let _ = d.pop_front()
+    h.push(job(200 + n))
+    let _ = h.pop()
+  }
+  io.console.print(f"{line.len()} {d.len()} {heap.len()} {h.len()}")?
+  io.console.print(f"{name_of(line.first())}, {name_of(d.first())}, {name_of(d.last())}")?
+  io.console.print(f"{name_of(heap.peek())}, {name_of(h.peek())}, {first_name(d)}")?
+  io.console.print(f"{d == line} {h == heap} {string.debug(d).len() > 100}")?
+
+  var all: List<Job> = d.seq().to_list()
+  all.push(job(7))
+  let again = collections.Heap.from(all)
+  let copied = collections.Deque.from(all)
+  io.console.print(f"{again.len()} {copied.len()} {name_of(again.peek())}")?
+
+  // The walk outlives the name it began from, and is never finished.
+  let walk = d.seq()
+  d = collections.Deque.empty()
+  let some = walk.skip(9)
+    .limit(2)
+    .map(fn(j) { j.name })
+    .to_list()
+  io.console.print(f"{d.len()} {string.debug(some)}")?
+
+  var trees = tree(4)
+  match trees {
+    Leaf => (),
+    Branch(sub) => {
+      var changed = sub
+      changed.push_front(tree(2))
+      let _ = changed.pop_back()
+      io.console.print(f"{changed == sub} {changed.last() == sub.first()}")?
+      trees = Branch(changed)
+    },
+  }
+  io.console.print(f"{trees == tree(4)}")?
+  return Ok(())
+}

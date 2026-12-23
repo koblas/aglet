@@ -1,0 +1,32 @@
+module app
+
+import std.json
+
+// DOC-SPEC 6, "Generics": code is made for each set of type arguments, and
+// each `Box<T>` made here needs a `Box<Box<T>>` for its clause.
+type Box<T> = { v: T }
+  ensures ok(Box(Box(v)))
+
+fn ok<T>(b: Box<T>) -> Bool { true }
+
+// The same through the constructor as a value.
+type Cup<T> = { v: T }
+  ensures poured(v)
+
+fn poured<T>(v: T) -> Bool {
+  by<T>(Cup)
+}
+
+fn by<T>(make: fn(Cup<T>) -> Cup<Cup<T>>) -> Bool { true }
+
+// And through a decode.
+type Jar<T: Json> = { v: T }
+  ensures opened(v)
+
+fn opened<T: Json>(v: T) -> Bool {
+  json.decode<Jar<Jar<T>>>("1").is_ok()
+}
+
+pub fn made() -> Int {
+  Box(1).v
+}

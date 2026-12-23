@@ -239,6 +239,8 @@ const ORDERS: &[(&str, &str, &str)] = &[
     ("Seq", "to_set", "T"),
     ("Seq", "min", "T"),
     ("Seq", "max", "T"),
+    ("Heap", "from", "T"),
+    ("Heap", "push", "T"),
 ];
 
 /// One function of a std interface: its name and signature.
@@ -1313,6 +1315,8 @@ mod tests {
             "http.upload",
         ];
         let mut want: Vec<&str> = [
+            "Heap.empty",
+            "Heap.from",
             "List.contains",
             "List.sort",
             "List.sort_by",
@@ -1594,11 +1598,11 @@ mod tests {
     fn ordering_members_name_their_parameter() {
         let std = StdSigs::load();
         for (owner, name, param) in ORDERS {
-            let o = Owner::named(owner).expect("an ordering member's owner is a prelude owner");
             let sig = std
                 .members
-                .get(&o)
-                .and_then(|ms| ms.get(*name))
+                .iter()
+                .find(|(o, ms)| o.name() == *owner && ms.contains_key(*name))
+                .and_then(|(_, ms)| ms.get(*name))
                 .unwrap_or_else(|| panic!("{owner}.{name} is not a std member"));
             let named = |p: &ParamId| &*p.name == *param;
             let tys = sig

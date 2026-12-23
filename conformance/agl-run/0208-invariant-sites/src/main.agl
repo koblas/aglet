@@ -1,0 +1,194 @@
+module app
+
+import std.string
+import app.shapes
+
+// DOC-SPEC 12, "Type invariants" rules 2 to 4: the clause is checked
+// wherever a value is made or changed, and a false one is a `Contract`
+// trap that names the type, the clause and the field values.
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Outer = { name: String, span: Span, limit: Int }
+  ensures span.high <= limit
+
+type Bag<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+type Even = { n: Int }
+  ensures n % 2 == 0
+
+resource type Lease = { count: Int, tag: String }
+  ensures count >= 0
+
+interface Widen {
+  fn widen(mut self, by: Int)
+}
+
+impl Widen for Span {
+  fn widen(mut self, by: Int) {
+    self.high = self.high + by
+  }
+}
+
+impl Span {
+  fn slide(mut self, by: Int) {
+    self = Span(low: self.low + by, high: self.high + by)
+  }
+}
+
+fn add(n: mut Int; by: Int) {
+  n = n + by
+}
+
+// Two values change in one call, and each is judged after it.
+fn both(a: mut Int; b: mut Int, by: Int) {
+  a = a + by
+  b = b + by
+}
+
+fn widen_any<T: Widen>(x: mut T, by: Int) {
+  x.widen(by)
+}
+
+fn replace<T>(x: mut T; to: T) {
+  x = to
+}
+
+// A deferred call is judged when it runs, after the body.
+fn deferred(by: Int) -> Int {
+  var s = Span(low: 0, high: 1)
+  defer add(mut s.low, by: by)
+  return s.low
+}
+
+fn ok(io: Io, what: String; text: String) -> Result<(), Cancelled> {
+  io.console.print(f"{what}: {text}")
+}
+
+fn trapped<T>(io: Io, what: String, run: fn() -> T) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(_) => io.console.print(f"{what}: no trap"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+
+  // Every site, holding.
+  var s = Span(low: one, high: one + 1)
+  s.low = s.low - 1
+  s = Span(high: 9, ..s)
+  add(mut s.low, by: 2)
+  var pair = s
+  both(mut s.high, b: mut pair.high, by: 100)
+  s.slide(one)
+  s.widen(one)
+  widen_any(mut s, one)
+  replace(mut s, to: Span(low: s.low, high: s.high + 1))
+  let change: fn(mut Int) -> () = fn(mut n) { n = n - 1 }
+  change(mut s.low)
+  ok(io, "span", text: string.debug(s))?
+
+  var o = Outer(name: "o", span: s, limit: 1000)
+  o.span.low = 0
+  o.name = "renamed"
+  ok(io, "outer", text: string.debug(o))?
+
+  var b = Bag(items: ["a"], cap: 2)
+  b.items.push(f"b{one}")
+  ok(io, "bag", text: string.debug(b))?
+
+  let evens = [2, 4 * one].map(Even)
+  ok(io, "evens", text: string.debug(evens))?
+
+  let lease = Lease(count: one, tag: "t")
+  ok(io, "lease", text: f"{lease.count} {lease.tag}")?
+
+  // Every site, false.
+  trapped(io, "constructor", fn() { Span(low: one + 1, high: one) })?
+  trapped(io, "update", fn() { Span(high: one - 5, ..s) })?
+  trapped(io, "assignment", fn() {
+    var x = s
+    x.low = one + 1000
+    return x
+  })?
+  trapped(io, "mut argument", fn() {
+    var x = s
+    add(mut x.low, by: 1000)
+    return x
+  })?
+  trapped(io, "second place", fn() {
+    var x = s
+    var y = s
+    both(mut x.high, b: mut y.low, by: 1000)
+    return (x, y)
+  })?
+  trapped(io, "function value", fn() {
+    var x = s
+    let f: fn(mut Int) -> () = fn(mut n) { n = one + 2000 }
+    f(mut x.low)
+    return x
+  })?
+  trapped(io, "method", fn() {
+    var x = s
+    x.widen(-1000)
+    return x
+  })?
+  trapped(io, "through a bound", fn() {
+    var x = s
+    widen_any(mut x, -1000)
+    return x
+  })?
+  trapped(io, "library method", fn() {
+    var x = b
+    x.items.push("c")
+    return x
+  })?
+  trapped(io, "constructor as a value", fn() { [2, one].map(Even) })?
+  ok(io, "deferred", text: f"{deferred(1)}")?
+  trapped(io, "deferred", fn() { deferred(one + 1) })?
+  trapped(io, "resource", fn() { Lease(count: one - 2, tag: "t").count })?
+
+  // The generic function does not see the record; its caller does.
+  trapped(io, "generic argument", fn() {
+    var x = s
+    replace(mut x.low, to: 1000)
+    return x
+  })?
+
+  // Rule 4: two assignments are judged half way, one update is not.
+  trapped(io, "half way", fn() {
+    var x = s
+    x.low = one + 1000
+    x.high = one + 2000
+    return x
+  })?
+  trapped(io, "together", fn() { Span(low: one + 1000, high: one + 2000) })?
+
+  // The innermost record first; the outer one when the inner one holds.
+  trapped(io, "inner", fn() {
+    var x = o
+    x.span.high = one - 9
+    return x
+  })?
+  trapped(io, "outer", fn() {
+    var x = o
+    x.span.high = one + 5000
+    return x
+  })?
+  trapped(io, "outer field", fn() {
+    var x = o
+    x.limit = one
+    return x
+  })?
+
+  // Another module's type, whose clause calls a private function there.
+  ok(io, "shapes", text: string.debug(shapes.Ring(inner: one, outer: one + 1)))?
+  trapped(io, "ring", fn() { shapes.Ring(inner: one, outer: one) })?
+
+  // A clause that traps itself passes its own trap on.
+  trapped(io, "clause", fn() { shapes.Ratio(top: 1, bottom: one - 1) })?
+  return Ok(())
+}

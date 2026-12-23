@@ -1,0 +1,24 @@
+module m
+
+// DOC-SPEC 12, "Type invariants" rule 1: only a record type may have one.
+type Shape = Dot | Line(n: Int)
+  ensures true
+
+type Meters = new Int
+  ensures value > 0
+
+type Pct = Int in 0..=100
+  ensures true
+
+// One clause: two facts are joined with `&&`.
+type Twice = { low: Int, high: Int }
+  ensures low > 0
+  ensures low <= high
+
+type Wrong = { low: Int }
+  requires low > 0
+
+type Empty = { low: Int }
+  ensures
+
+fn after() -> Int { 1 }

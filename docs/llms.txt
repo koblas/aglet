@@ -104,6 +104,8 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 
 For a graph, or a tree with parent links, keep the nodes in a `collections.Slots<Node>` (`import std.collections`) and link them by `collections.Id<Node>`: `insert` returns the id, `get(id)` an `Option`.
 
+For a queue, use `collections.Deque<T>`: `push_back`, `push_front`, `pop_front`, `pop_back`. For a priority queue, use `collections.Heap<T>` with `T: Ord`: `push`, and `pop` gives the smallest. Each `pop` returns an `Option`. Do not use `List` with `remove(0)`.
+
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
@@ -132,6 +134,7 @@ For a graph, or a tree with parent links, keep the nodes in a `collections.Slots
 24. Giving `select` a `default` arm to poll. There is none: add a timer arm. (`foreign-arrow-lambda`, at the `=>` after `default`, which is read as a name. An `else` arm beside an arm with no guard is `select-else-unreachable`)
 25. Writing a sleep, or a helper that receives, as a `select` arm. An arm is a direct `recv` or `send`; a timeout is `_ = io.clock.after(time.ms(200)).recv(io) => …`. (`select-arm-invalid`)
 26. Marking a function `@notrap` whose body has an `assert`, a `todo`, a `requires`, a library call or integer arithmetic of unknown size. Give the parameters refined types, or guard the value with `if`, and mark each function it calls; else leave the mark off. (`contract-trap-forbidden`)
+27. Checking a relation between two fields of a record in each function that takes it. Write it once on the type, `type Span = { low: Int, high: Int } ensures low <= high`; when both fields change, build the record again in one call instead of two assignments. (`contract-invariant-violated` for a value known to break it, a `Contract` trap for one that does at run time)
 
 ## Docs
 
@@ -162,7 +165,7 @@ For a graph, or a tree with parent links, keep the nodes in a `collections.Slots
 - [Closures and iteration](https://koblas.github.io/aglet/language/closures/): `fn(x) { … }`, captures, `seq()`
 - [Interfaces and generics](https://koblas.github.io/aglet/language/interfaces/): `impl`, bounds, operators
 - [Capabilities](https://koblas.github.io/aglet/language/capabilities/): `Io` and its parts, purity from the signature
-- [Contracts and refinements](https://koblas.github.io/aglet/language/contracts/): `requires`, `ensures`, interval proofs
+- [Contracts and refinements](https://koblas.github.io/aglet/language/contracts/): `requires`, `ensures` on a function or a record type, interval proofs
 - [Tests](https://koblas.github.io/aglet/language/tests/): `_test.agl` files, `Test`, `agl test`
 - [Modules and packages](https://koblas.github.io/aglet/language/modules/): `module`, `import`, `pub`, `agl.toml`
 - [Values and resources](https://koblas.github.io/aglet/language/resources/): `resource type`, linearity, `defer`

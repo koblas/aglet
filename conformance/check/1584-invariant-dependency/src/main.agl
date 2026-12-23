@@ -1,0 +1,30 @@
+module app
+
+import geo.shapes
+
+// `agl check` loads the dependency, so its types' clauses are judged here
+// as a package's own are.
+@notrap
+pub fn made() -> shapes.Span {
+  shapes.Span(low: 0, high: 1)
+}
+
+@notrap
+pub fn built(a: Int; b: Int) -> shapes.Span {
+  shapes.Span(low: a, high: b)
+}
+
+@notrap
+pub fn assigned(s: mut shapes.Span, n: Int) {
+  s.low = n
+}
+
+pub fn wrong() -> shapes.Span {
+  shapes.Span(low: 2, high: 1)
+}
+
+// `thicker` is the dependency's own, and not marked.
+@noalloc
+pub fn ring(a: Int; b: Int) -> shapes.Ring {
+  shapes.Ring(inner: a, outer: b)
+}

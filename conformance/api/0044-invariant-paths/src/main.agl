@@ -1,0 +1,28 @@
+module app
+
+import std.json
+
+type Strict = { n: Int }
+  ensures positive(n)
+
+fn positive(n: Int) -> Bool {
+  assert n != 0, "never zero"
+  return n > 0
+}
+
+// `T` may be any record of the package: what its clause calls can trap.
+pub fn decoded<T: Json>(text: String, like: T) -> Bool {
+  let r: Result<T, json.Error> = json.decode<T>(text)
+  return r.is_ok()
+}
+
+// The constructor is a function that checks what it makes.
+pub fn mapped(ns: List<Int>) -> Int {
+  ns.map(Strict).len()
+}
+
+// Naming the type runs nothing.
+pub fn empty() -> Int {
+  let none: List<Strict> = []
+  return none.len()
+}

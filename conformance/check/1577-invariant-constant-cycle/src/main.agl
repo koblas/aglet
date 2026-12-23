@@ -1,0 +1,27 @@
+module app
+
+// DOC-SPEC 5, "Constants": making a value runs its type's clause, so what
+// the clause reads belongs to the constant's cycle and its foreign calls.
+type Span = { low: Int, high: Int }
+  ensures high <= limit.high
+
+let limit: Span = Span(low: 1, high: 2)
+
+type Cell = { n: Int }
+  ensures n < cap || n > 0
+
+let flag: Bool = false
+
+// The check is static: a branch evaluation would not take counts.
+let cap: Int = if flag { Cell(1).n } else { 9 }
+
+foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
+
+type Buffer = { size: Int }
+  ensures bound(size) > 0
+
+let buffer: Buffer = Buffer(8)
+
+pub fn used() -> Int {
+  limit.low + cap + buffer.size
+}

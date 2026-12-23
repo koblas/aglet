@@ -1,0 +1,52 @@
+module app
+
+// DOC-SPEC 12 rule 3 and DOC-SPEC 5, "No-trap contract": a check that is
+// not proved can trap `Contract`.
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Outer = { span: Span, n: Int }
+  ensures n > span.low
+
+pub type Named = { name: String, other: String }
+  ensures f"{name}!" != other
+
+@notrap
+pub fn built(a: Int; b: Int) -> Span {
+  Span(low: a, high: b)
+}
+
+@notrap
+pub fn updated(s: Span, n: Int) -> Span {
+  Span(low: n, ..s)
+}
+
+// Two records are judged, one report for each.
+@notrap
+pub fn assigned(o: mut Outer, n: Int) {
+  o.span.low = n
+}
+
+@notrap
+fn reset(n: mut Int) {
+  n = 0
+}
+
+@notrap
+pub fn passed(s: mut Span) {
+  reset(mut s.low)
+}
+
+@notrap
+fn whole(s: mut Span) {}
+
+@notrap
+pub fn lent(s: mut Span) {
+  whole(mut s)
+}
+
+// An unproved clause runs here, and this one allocates.
+@noalloc
+pub fn named(a: String; b: String) -> Named {
+  Named(name: a, other: b)
+}

@@ -1591,15 +1591,11 @@ impl Walk<'_, '_> {
     /// `R.of` does (DOC-SPEC 13): it reaches each, so a constant read in
     /// their bounds is E0260 when it reaches the call (decision TL-11d).
     /// A type parameter `T` holds is recorded too: each instance of the
-    /// function decodes its type argument (decision TL-11e).
+    /// function decodes its type argument (decision TL-11e). It also runs
+    /// the clause of each record type it holds, as `t.forall<T>` does
+    /// (design 937).
     pub(super) fn decode_reach(&mut self) {
-        let mut calls: Vec<u32> = self
-            .facts
-            .std
-            .iter()
-            .filter(|(_, f)| f.owner == "json" && f.name == "decode" && !f.method)
-            .map(|(&n, _)| n)
-            .collect();
+        let mut calls: Vec<u32> = self.facts.makers().collect();
         calls.sort_unstable();
         for n in calls {
             let Some(t) = self
@@ -1612,13 +1608,18 @@ impl Walk<'_, '_> {
                 continue;
             };
             let span = self.ast.span(n);
-            let (refines, params) = decode_refines(self.env, t);
-            for (unit, decl) in refines {
+            let held = decode_refines(self.env, t);
+            for (unit, decl) in held.refines {
                 let taken = false;
                 self.reach
                     .push((span, super::Reach::Refine { unit, decl, taken }));
             }
-            for p in params {
+            for inv in held.records.iter().filter_map(|t| self.env.invariant(t)) {
+                let (unit, decl, how) = (inv.unit, inv.decl, super::How::Decoded);
+                self.reach
+                    .push((span, super::Reach::Record { unit, decl, how }));
+            }
+            for p in held.params {
                 self.reach.push((span, super::Reach::DecodeParam(p)));
             }
         }
@@ -1663,16 +1664,21 @@ impl Walk<'_, '_> {
     }
 }
 
-/// What a `json.decode` of `t` checks (DOC-SPEC 13): the package
-/// refinements it holds, by declaration, through its fields, variants,
-/// bases and type arguments, and the type parameters it holds, whose
-/// instances' arguments it decodes too.
-pub(crate) fn decode_refines(
-    env: &crate::types::Env<'_>,
-    t: Ty,
-) -> (Vec<(usize, u32)>, Vec<ParamId>) {
-    let mut refines: Vec<(usize, u32)> = Vec::new();
-    let mut params: Vec<ParamId> = Vec::new();
+/// What a decoded type holds, through its fields, variants, bases and type
+/// arguments: declarations by unit and node.
+#[derive(Default)]
+pub(crate) struct Held {
+    /// The package refinements.
+    pub(crate) refines: Vec<(usize, u32)>,
+    /// The records with an invariant, one instance of each declaration.
+    pub(crate) records: Vec<Ty>,
+    /// The type parameters: each instance decodes their arguments too.
+    pub(crate) params: Vec<ParamId>,
+}
+
+/// What a `json.decode` of `t` checks (DOC-SPEC 13).
+pub(crate) fn decode_refines(env: &crate::types::Env<'_>, t: Ty) -> Held {
+    let mut held = Held::default();
     // A package type is walked once per declaration: its type arguments
     // are walked on their own, and a type that nests itself at growing
     // arguments (`B<List<T>>` in `B<T>`) would otherwise never end.
@@ -1694,7 +1700,7 @@ pub(crate) fn decode_refines(
         match &t {
             Ty::Named(Def::Pkg { module, name }, args) => {
                 if let Some(base) = env.refinement_base(&t) {
-                    refines.extend(env.type_decl(*module, name));
+                    held.refines.extend(env.type_decl(*module, name));
                     // A package refinement base is reached through this
                     // refinement's own edge to it.
                     let pkg = matches!(&base, Ty::Named(Def::Pkg { .. }, _))
@@ -1703,6 +1709,9 @@ pub(crate) fn decode_refines(
                         parts.push(base);
                     }
                 } else {
+                    if env.invariant(&t).is_some() {
+                        held.records.push(t.clone());
+                    }
                     let fields = env.fields(&t).into_iter().flatten();
                     parts.extend(fields.map(|(_, ft)| ft));
                     parts.extend(env.payloads(&t).into_iter().flatten());
@@ -1710,12 +1719,12 @@ pub(crate) fn decode_refines(
                 parts.extend(args.iter().cloned());
             }
             Ty::Named(_, args) | Ty::Tuple(args) => parts.extend(args.iter().cloned()),
-            Ty::Param(p) => params.push(p.clone()),
+            Ty::Param(p) => held.params.push(p.clone()),
             _ => {}
         }
         work.extend(parts.into_iter().map(|p| (p, depth + 1)));
     }
-    (refines, params)
+    held
 }
 
 impl Walk<'_, '_> {

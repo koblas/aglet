@@ -1,0 +1,114 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": every member of `Heap`. The smallest
+// item leaves first, and equal items leave in the order pushed, or in the
+// order of the list for `from` (decision LNK-14).
+type Job = { rank: Int, name: String }
+
+impl Ord for Job {
+  fn cmp(self, other: Job) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+// A `cmp` that breaks the `Ord` laws. Which items it compares, and in which
+// argument order, decides what leaves when: the same in both builds.
+type Odd = { n: Int }
+
+impl Ord for Odd {
+  fn cmp(self, other: Odd) -> Ordering {
+    ((self.n * 7 + other.n * 3) % 5).cmp(2)
+  }
+}
+
+let jobs: List<Job> = [
+  Job(rank: 2, name: "a"),
+  Job(rank: 1, name: "b"),
+  Job(rank: 2, name: "c"),
+  Job(rank: 3, name: "d"),
+  Job(rank: 2, name: "e"),
+  Job(rank: 1, name: "f"),
+  Job(rank: 2, name: "g"),
+  Job(rank: 0, name: "h"),
+  Job(rank: 2, name: "i"),
+]
+
+let start: collections.Heap<Int> = collections.Heap.from([3, 1, 2])
+
+fn drained<T: Ord>(heap: collections.Heap<T>) -> List<T> {
+  var h = heap
+  var out: List<T> = []
+  while let Some(x) = h.pop() {
+    out.push(x)
+  }
+  return out
+}
+
+fn sorted<T: Ord>(items: List<T>) -> List<T> {
+  let empty: fn() -> collections.Heap<T> = collections.Heap.empty
+  var h = empty()
+  for x in items {
+    h.push(x)
+  }
+  return drained(h)
+}
+
+fn names(items: List<Job>) -> String {
+  let each = items.map(fn(j) { f"{j.rank}{j.name}" })
+  return string.join(each, separator: " ")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var h: collections.Heap<Int> = collections.Heap.empty()
+  let gone = h.pop()
+  io.console.print(f"{h.len()} {h.is_empty()} {string.debug(h.peek())} {string.debug(gone)}")?
+  for n in [5, 3, 8, 1, 9, 2] {
+    h.push(n)
+  }
+  io.console.print(f"{h.len()} {h.is_empty()} {string.debug(h.peek())} {h.len()}")?
+  let least = h.pop()
+  let next = h.pop()
+  io.console.print(f"{string.debug(least)} {string.debug(next)} {string.debug(h.peek())}")?
+  h.push(4)
+  h.push(0)
+  io.console.print(string.debug(drained(h)))?
+
+  io.console.print(names(sorted(jobs)))?
+  io.console.print(names(drained(collections.Heap.from(jobs))))?
+
+  // Items pushed after some left still go after their equals.
+  var mixed = collections.Heap.from(jobs)
+  let _ = mixed.pop()
+  let _ = mixed.pop()
+  mixed.push(Job(rank: 2, name: "j"))
+  mixed.push(Job(rank: 1, name: "k"))
+  io.console.print(names(drained(mixed)))?
+
+  var many: List<Int> = []
+  for n in 0..<200 {
+    many.push(n * 37 % 101)
+  }
+  io.console
+    .print(f"{sorted(many) == many.sort()} {drained(collections.Heap.from(many)) == many.sort()}")?
+
+  io.console.print(string.debug(sorted([2.5, -1.0, 0.0])))?
+  io.console.print(string.debug(sorted(["pear", "fig", "apple"])))?
+  let none: List<String> = []
+  io.console.print(f"{collections.Heap.from(none).len()} {sorted(none).len()}")?
+  let from: fn(List<Int>) -> collections.Heap<Int> = collections.Heap.from
+  io.console.print(f"{string.debug(from([2, 1]).peek())} {string.debug(drained(start))}")?
+
+  var odds: List<Odd> = []
+  for n in 0..<24 {
+    odds.push(Odd(n * 5 % 24))
+  }
+  var odd = collections.Heap.from(odds)
+  for n in 24..<48 {
+    odd.push(Odd(n))
+  }
+  io.console.print(string.debug(drained(odd).map(fn(o) { o.n })))?
+  return Ok(())
+}

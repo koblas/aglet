@@ -1,0 +1,11 @@
+module geo.shapes
+
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Ring = { inner: Int, outer: Int }
+  ensures thicker(inner, than: outer)
+
+fn thicker(n: Int; than: Int) -> Bool {
+  n < than
+}

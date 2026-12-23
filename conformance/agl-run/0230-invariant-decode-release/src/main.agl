@@ -1,0 +1,53 @@
+module app
+
+import std.json
+import std.string
+
+// DOC-SPEC 12, "Type invariants" rule 2, and decision TI-7: what a decode
+// made before a clause was false, or trapped, is released with the error.
+type Item = { name: String, tags: List<String>, low: Int, high: Int }
+  ensures high - low >= 0
+
+type Shape =
+  | Dot(at: Item)
+  | Line(from: Item, to: Item)
+
+type Page = { title: String, items: List<Item>, by_name: Map<String, Item>, shape: Option<Shape> }
+  ensures items.len() == by_name.len()
+
+type Numbers = { all: List<Int>, sum: Int }
+  ensures all.len() < 20
+
+fn item(; low: String, high: String) -> String {
+  f"\{\"name\":\"one\",\"tags\":[\"a\",\"b\"],\"low\":{low},\"high\":{high}\}"
+}
+
+fn show(io: Io; items: String, by_name: String, shape: String) -> Result<(), Cancelled> {
+  let text = f"\{\"title\":\"p\",\"items\":[{items}],\"by_name\":\{{by_name}\},\"shape\":{shape}\}"
+  let r = io.isolate(fn(inner) { json.decode<Page>(text) })
+  match r {
+    Ok(p) => io.console.print(string.debug(p))?,
+    Err(t) => io.console.print(string.debug(t.kind))?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let good = item(low: "1", high: "2")
+  let bad = item(low: "2", high: "1")
+  let traps = item(low: "-9223372036854775808", high: "1")
+  show(io, items: "", by_name: "", shape: "null")?
+  show(io, items: f"{good},{bad}", by_name: "", shape: "null")?
+  show(io, items: f"{good},{traps}", by_name: "", shape: "null")?
+  show(io, items: good, by_name: f"\"k\":{bad}", shape: "null")?
+  show(io, items: good, by_name: f"\"j\":{good},\"k\":{traps}", shape: "null")?
+  show(io, items: good, by_name: "", shape: "null")?
+  let half = f"\{\"tag\":\"Line\",\"from\":{good},\"to\":"
+  show(io, items: "", by_name: "", shape: f"{half}{bad}\}")?
+  show(io, items: "", by_name: "", shape: f"{half}{traps}\}")?
+
+  // A list of many items is not shown.
+  let long = "1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1"
+  io.console.print(string.debug(json.decode<Numbers>(f"\{\"all\":[{long}],\"sum\":25\}")))?
+  return Ok(())
+}

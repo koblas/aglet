@@ -1,0 +1,118 @@
+[
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `Priv` is private to this module, but type `Span` is `pub` and shows it to modules that cannot name it: mark `Priv` `pub`, or make type `Span` private",
+    "related": [
+      {
+        "message": "`Priv` is declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 7
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`5` is a literal",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 11
+          }
+        }
+      },
+      {
+        "message": "`1` is a literal",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 11
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "code": "contract-invariant-violated",
+    "docs": "agl explain contract-invariant-violated",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "5",
+        "range": "5..=5"
+      },
+      {
+        "expr": "1",
+        "range": "1..=1"
+      }
+    ],
+    "message": "this value makes `ensures low <= high` of `Span` false: `low` is 5 and `high` is 1 here; guard it, or write values the clause allows",
+    "needed": {
+      "clause": "low <= high",
+      "for": "the `ensures` of `Span`"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 50,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 15
+      }
+    }
+  }
+]

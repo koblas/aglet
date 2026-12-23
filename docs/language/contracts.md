@@ -336,7 +336,7 @@ rules, with every argument at its interval.
 | Certainly true, and no operation in it can trap | Accepted, with no check at run time |
 | Anything else | Checked at each call under `agl run` and `agl test`; false is a `Contract` trap |
 
-An `ensures` clause is never proved. `agl test` checks it: for each pure
+An `ensures` clause of a function is never proved. `agl test` checks it: for each pure
 function that has one, the test runner generates 100 argument sets that
 satisfy `requires`, calls the function and checks the clause. The test is
 named after the function, and needs no source. For `withdraw` above:
@@ -377,6 +377,90 @@ When over 90% of the generated argument sets fail `requires`, the test fails
 with `test-inputs-unsatisfiable` and names the clause most often false. The
 parameter types then let in far more values than the function accepts, and
 the fix is a refinement type that holds what `requires` checks.
+
+## A record's `ensures`
+
+A record type may end with one `ensures` clause: a pure `Bool` expression over
+its fields, which every value of the type satisfies. It states what a refined
+field cannot, a relation between two fields.
+
+```rust title="AGL"
+module app
+
+import std.json
+
+type Booking = { first: Int, last: Int }
+  ensures first <= last
+
+fn moved(b: Booking; to: Int) -> Booking {
+  Booking(first: to, last: to + b.last - b.first)
+}
+
+fn read(text: String) -> String {
+  let found: Result<Booking, json.Error> = json.decode<Booking>(text)
+  return match found {
+    Ok(b) => f"{b.first} to {b.last}",
+    Err(e) => f"{e}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var stay = moved(Booking(first: 3, last: 5), to: 10)
+  io.console.print(f"{stay.first} to {stay.last}")?
+  io.console.print(read("{\"first\":9,\"last\":7}"))?
+  stay.last = stay.last - args.len() * 5
+  io.console.print(f"{stay.first} to {stay.last}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+10 to 12
+Error(message: "first = 9, last = 7 is not a Booking: `ensures first <= last` is false", path: "")
+10 to 12
+```
+
+With one argument the assignment to `stay.last` makes the clause false:
+
+```text title="agl run -- extra"
+10 to 12
+Error(message: "first = 9, last = 7 is not a Booking: `ensures first <= last` is false", path: "")
+src/main.agl:24:3: trap Contract: `ensures first <= last` of `Booking` is false; first = 10, last = 7
+  src/main.agl:24:3
+  src/main.agl:24:3
+  src/main.agl:20:1
+```
+
+The clause holds wherever a value of the type is made or changed. The checker
+judges it there as it judges a `requires`: a clause it proves costs nothing at
+run time. A clause that names a constant or calls a function of the program is
+never proved.
+
+| Where | A false clause |
+| --- | --- |
+| A constructor call, a [record update](types.md#record-update) included | `contract-invariant-violated` when the checker knows it is false, otherwise a `Contract` trap |
+| An assignment to a field, or to a place inside one | The same |
+| A call that is given the value, or a field of it, as a `mut` argument or a `mut self` receiver, after it returns | The same |
+| `json.decode` | An `Err` that names the clause and the path of the record |
+| A value generated for a [test](tests.md) | The value is drawn again, and shrinking keeps to values the clause allows |
+
+Five limits follow from what the checker does not do:
+
+- The clause is checked after each assignment, so two fields that move
+  together are written in one constructor call or record update, as `moved`
+  does. Two assignments pass through a value the clause may not allow.
+- The clause adds nothing to the [interval rules](#the-interval-rules). A
+  field that is always from 0 to 63 states it in its own type,
+  `index: Place` with `type Place = Int in 0..=63`; the clause states only the
+  relation.
+- A trap does not undo the change. After a trap in a task, a `Locked` cell
+  keeps the value that broke the clause.
+- A clause that itself traps passes its trap on, out of `json.decode` too: with
+  `ensures last - first <= 100`, a text whose numbers overflow the subtraction
+  traps `Overflow` instead of giving an `Err`. Refined fields that bound both
+  numbers prevent it, since `json.decode` checks them first.
+- A clause that few generated values satisfy ends a test with a generation
+  failure. Refined fields bring the values nearer.
 
 ## What the compiler rejects
 
@@ -459,6 +543,31 @@ src/main.agl:10:3-10:31: error[contract-requires-violated] this call makes `requ
 
 Pass a value the clause allows, or guard the call.
 
+### A value that makes a record's `ensures` false
+
+```rust title="AGL, rejected"
+module app
+
+pub type Booking = { first: Int, last: Int }
+  ensures first <= last
+
+pub fn weekend() -> Booking {
+  Booking(first: 7, last: 6)
+}
+```
+
+```text title="agl check"
+src/main.agl:7:3-7:29: error[contract-invariant-violated] this value makes `ensures first <= last` of `Booking` false: `first` is 7 and `last` is 6 here; guard it, or write values the clause allows
+  known:    `7` is 7
+            `6` is 6
+  needed:   `first <= last`, for the `ensures` of `Booking`
+  because:  `7` is a literal
+            `6` is a literal
+  docs: agl explain contract-invariant-violated
+```
+
+Write values the clause allows, or test them with `if` first.
+
 ### A clause that is not pure
 
 ```rust title="AGL, rejected"
@@ -526,7 +635,8 @@ not a run-time panic here, it is `contract-divisor-zero`.
 ## Look it up
 
 - `agl explain contract-refinement-not-proved`, `contract-divisor-zero`,
-  `contract-requires-violated`, `contract-matching-pattern-invalid`,
+  `contract-requires-violated`, `contract-invariant-violated`,
+  `contract-matching-pattern-invalid`,
   `contract-impl-requires-forbidden` and `test-inputs-unsatisfiable` print
   each rule with an example and its fix.
   [`contract` diagnostics](../toolchain/diagnostics/contract.md) lists the

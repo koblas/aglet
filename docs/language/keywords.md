@@ -1159,7 +1159,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 
 It is not a test: it holds for every call, not for the inputs a test chose.
 An `ensures` clause that is false when the function returns is a `Contract`
-trap. A method in an `impl` does not add a `requires` to the one its
+trap. After the fields of a record type, `ensures` states what every value of
+the type satisfies ([A record's `ensures`](contracts.md#a-records-ensures)).
+A method in an `impl` does not add a `requires` to the one its
 interface states: [`contract-impl-requires-forbidden`](../toolchain/diagnostics/contract.md#contract-impl-requires-forbidden).
 
 In full: [Contracts and refinements](contracts.md#requires-and-ensures).
@@ -1681,7 +1683,8 @@ pub fn area(width: Int; height: Int) -> Int {
 <!-- agl: run check -->
 
 A body that builds a `List`, an f-string, a closure that captures or a value
-of a recursive sum type, or that calls a function not marked `@noalloc`, is
+of a recursive sum type, that calls a function not marked `@noalloc`, or that
+runs a record's `ensures` that does any of these, is
 [`contract-allocation-forbidden`](../toolchain/diagnostics/contract.md#contract-allocation-forbidden). On a type it is [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden). The earlier
 spelling, a `noalloc` clause after the result type, is
 [`syntax-attribute-spelling-stale`](../toolchain/diagnostics/syntax.md#syntax-attribute-spelling-stale). It is not a hint to an optimiser, as
@@ -1754,8 +1757,8 @@ src/main.agl:5:5-5:6: error[contract-trap-forbidden] this `+` can trap with `Ove
 
 Parameters of a refined type, such as `type Percent = Int in 0..=100`, prove
 the sum. An `assert`, a
-`todo`, a `requires` or `ensures` clause, and a call of a function not marked
-`@notrap` are
+`todo`, a `requires` or `ensures` clause, a record whose own `ensures` is not
+proved, and a call of a function not marked `@notrap` are
 [`contract-trap-forbidden`](../toolchain/diagnostics/contract.md#contract-trap-forbidden)
 too. It does not catch a trap, as Go's `recover` does: it promises that there
 is none. `OutOfMemory` and `StackOverflow` are outside the promise.

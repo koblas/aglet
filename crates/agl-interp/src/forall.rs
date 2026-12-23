@@ -21,15 +21,17 @@ use crate::value::{self, Text, Value};
 use crate::world::{Draw as _, SplitMix64, World, WorldRef};
 use agl_ir::pattern::{Draws, Pattern};
 use agl_ir::{
-    Codec, CodecId, ContractTest, FloatTy, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy, Program,
-    Refine, TestKind, TypeId,
+    Codec, CodecId, ContractTest, FloatTy, Holds, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy,
+    Program, Refine, TestKind, TypeId,
 };
+use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
 /// How many runs a `t.forall` makes before it passes.
 const RUNS: u64 = 100;
-/// How many body runs shrinking may spend.
+/// How many body runs, and values a false invariant refuses, shrinking may
+/// spend.
 const SHRINK_RUNS: u32 = 1_000;
 /// From this depth on, a generator takes the shortest way out: `None`, the
 /// smallest length, a variant with the fewest fields.
@@ -37,6 +39,16 @@ const DEEP: u32 = 8;
 /// Past this many nodes in one value, the generator takes the shortest way
 /// out too, so a sum with many recursive fields stays small.
 const MAX_NODES: u32 = 2_000;
+/// How many times a record's fields are drawn for its invariant to hold.
+const RECORD_DRAWS: u64 = 100;
+/// Past this many nodes thrown away by false invariants in one value, the
+/// generator takes the shortest way out as well: a recursive record whose
+/// clause names the records inside would else draw them again at every
+/// level, 100 times each.
+const MAX_WASTED: u32 = 20_000;
+/// Past this many, no value is found. A record whose clause names the
+/// record inside it draws that one again with it, at every level.
+const MAX_THROWN: u32 = 1_000_000;
 /// Past this depth a value is not generated: its type has none that
 /// shallow.
 const MAX_DEPTH: u32 = 64;
@@ -74,14 +86,51 @@ enum GenError {
     Internal(String),
     /// A type the generators do not reach: the test is not built.
     NotBuilt(String),
-    /// No value met refinement `name` (TG-5).
+    /// No value met the refinement (TG-5) or the invariant of type `name`.
     Unmet(String),
-    /// A package `cmp` ordering a `Set` or a `Map` stopped.
+    /// A package `cmp` ordering a `Set` or a `Map`, or an invariant,
+    /// stopped.
     Stopped(eval::Failure),
 }
 
-/// How a generator orders two items of a `Set` or keys of a `Map`.
-type Order<'o> = dyn FnMut(OrdBy, &Value, &Value) -> Result<Ordering, GenError> + 'o;
+/// The package code a generator runs.
+trait Asks {
+    /// How two items of a `Set` or keys of a `Map` are ordered.
+    fn order(&mut self, ord: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError>;
+    /// Whether a record made of `fields` holds its invariant `h`; one whose
+    /// clause traps does not, since no program can build it (TI-7).
+    fn holds(&mut self, h: &Holds, fields: &[Value]) -> Result<bool, GenError>;
+}
+
+/// [`Asks`] answered by the interpreter, for a value drawn at `loc`.
+struct Runner<'i, 'p> {
+    interp: &'i mut Interp<'p>,
+    loc: Loc,
+}
+
+/// `r`'s value, or the stop that ends the draw.
+fn asked<T>(r: Eval<T>) -> Result<T, GenError> {
+    match r {
+        Ok(v) => Ok(v),
+        Err(Flow::Fail(f)) => Err(GenError::Stopped(f)),
+        Err(_) => Err(GenError::Internal(
+            "internal error: a generator's call that left by a jump".into(),
+        )),
+    }
+}
+
+impl Asks for Runner<'_, '_> {
+    fn order(&mut self, ord: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError> {
+        let outer = self.interp.ord.replace(ord);
+        let r = self.interp.order(a, b, self.loc);
+        self.interp.ord = outer;
+        asked(r)
+    }
+
+    fn holds(&mut self, h: &Holds, fields: &[Value]) -> Result<bool, GenError> {
+        asked(self.interp.keeps(h, fields, self.loc))
+    }
+}
 
 /// The bounds refinements push down onto a generator.
 #[derive(Clone, Copy, Debug, Default)]
@@ -168,13 +217,14 @@ fn nonempty(r: (i128, i128)) -> Result<(i128, i128), GenError> {
 }
 
 /// The generator of one `t.forall` run: the program's codecs, the stream,
-/// how many nodes the value has so far, and the order `Set` items and
-/// `Map` keys are sorted by.
+/// how many nodes the value has so far, how many a false invariant threw
+/// away, and what runs the package code it needs.
 struct Gen<'a, 'o> {
     prog: &'a Program,
     rng: SplitMix64,
     nodes: u32,
-    order: &'o mut Order<'o>,
+    wasted: u32,
+    asks: &'o mut (dyn Asks + 'o),
 }
 
 impl Draws for Gen<'_, '_> {
@@ -206,7 +256,7 @@ impl Gen<'_, '_> {
             return Err(no_value("a type with no value this shallow"));
         }
         self.nodes = self.nodes.saturating_add(1);
-        let deep = depth >= DEEP || self.nodes > MAX_NODES;
+        let deep = depth >= DEEP || self.nodes > MAX_NODES || self.wasted > MAX_WASTED;
         let half = s / 2;
         let prog = self.prog;
         let Some(codec) = prog.codecs.get(c as usize) else {
@@ -256,11 +306,16 @@ impl Gen<'_, '_> {
                 }
                 Value::Tuple(Arc::new(xs))
             }
-            Codec::Record { ty, targs, fields } => {
-                let mut xs = Vec::with_capacity(fields.len());
-                for &c in fields {
-                    xs.push(self.value(c, s, edge, Bounds::default(), depth + 1)?);
-                }
+            Codec::Record {
+                ty,
+                targs,
+                fields,
+                holds,
+            } => {
+                let xs = match holds {
+                    Some(h) => self.holding(h, fields, s, edge, depth)?,
+                    None => self.fields(fields, s, edge, depth)?,
+                };
                 Value::built(*ty, *targs, None, xs)
             }
             Codec::Newtype { ty, targs, inner } => {
@@ -369,6 +424,90 @@ impl Gen<'_, '_> {
             Codec::Unsupported(why) => return Err(GenError::NotBuilt(why.clone())),
         };
         Ok(v)
+    }
+
+    /// A value for each of a record's `fields`, at size `s`.
+    fn fields(
+        &mut self,
+        fields: &[CodecId],
+        s: u64,
+        edge: Option<Edge>,
+        depth: u32,
+    ) -> Result<Vec<Value>, GenError> {
+        (fields.iter())
+            .map(|&c| self.value(c, s, edge, Bounds::default(), depth + 1))
+            .collect()
+    }
+
+    /// The value of a field of codec `c` of a record with invariant `h`,
+    /// and its nodes. Past [`MAX_THROWN`] the outermost record is the one
+    /// with no value: the clauses inside it may each be easy to meet.
+    fn field(
+        &mut self,
+        h: &Holds,
+        c: CodecId,
+        s: u64,
+        edge: Option<Edge>,
+        depth: u32,
+    ) -> Result<(Value, u32), GenError> {
+        let before = self.nodes;
+        match self.value(c, s, edge, Bounds::default(), depth + 1) {
+            Ok(v) => Ok((v, self.nodes.saturating_sub(before))),
+            Err(GenError::Unmet(_)) if self.wasted > MAX_THROWN => {
+                Err(GenError::Unmet(h.name.clone()))
+            }
+            Err(e) => Err(e),
+        }
+    }
+
+    /// The fields of a record that hold its invariant `h`: all drawn once,
+    /// then those the clause names drawn again until it holds,
+    /// [`RECORD_DRAWS`] draws at most (design 937). The other fields are
+    /// kept, so that records inside records add their draws up rather than
+    /// multiply them. Only the first draw takes `edge` and `s`. The sizes of
+    /// the rest fall to 0 from the largest a run has, faster at first: a
+    /// clause may need a value larger than an early run's size gives, and
+    /// many hold only for small ones.
+    fn holding(
+        &mut self,
+        h: &Holds,
+        fields: &[CodecId],
+        s: u64,
+        edge: Option<Edge>,
+        depth: u32,
+    ) -> Result<Vec<Value>, GenError> {
+        let mut xs = Vec::with_capacity(fields.len());
+        // The nodes of each field the clause names.
+        let mut sizes = Vec::with_capacity(h.reads.len());
+        for (i, &c) in fields.iter().enumerate() {
+            let (x, n) = self.field(h, c, s, edge, depth)?;
+            xs.push(x);
+            if h.reads.contains(&i) {
+                sizes.push(n);
+            }
+        }
+        for left in (0..RECORD_DRAWS).rev() {
+            if self.asks.holds(h, &xs)? {
+                return Ok(xs);
+            }
+            let thrown = sizes.drain(..).fold(0u32, u32::saturating_add);
+            self.wasted = self.wasted.saturating_add(thrown);
+            self.nodes = self.nodes.saturating_sub(thrown);
+            // The clause is pure: with no field to draw again it stays false.
+            if left == 0 || h.reads.is_empty() || self.wasted > MAX_THROWN {
+                break;
+            }
+            let whole = (RECORD_DRAWS - 1).pow(2).max(1);
+            let s = (RUNS - 1) * (left - 1).pow(2) / whole;
+            for &i in &h.reads {
+                if let (Some(slot), Some(&c)) = (xs.get_mut(i), fields.get(i)) {
+                    let (x, n) = self.field(h, c, s, None, depth)?;
+                    *slot = x;
+                    sizes.push(n);
+                }
+            }
+        }
+        Err(GenError::Unmet(h.name.clone()))
     }
 
     /// An integer in `lo..=hi`: an edge on the edge runs; else one in ten
@@ -505,7 +644,7 @@ impl Gen<'_, '_> {
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
             let Some(y) = xs.get(mid) else { break };
-            match (self.order)(ord, &x, y)? {
+            match self.asks.order(ord, &x, y)? {
                 Ordering::Equal => return Ok(false),
                 Ordering::Less => hi = mid,
                 Ordering::Greater => lo = mid + 1,
@@ -808,12 +947,19 @@ type Try<'t> = dyn FnMut(Value) -> Eval<bool> + 't;
 /// values.
 type Smaller<'t, T> = dyn Fn(&T, &mut dyn FnMut(T) -> Eval<bool>) -> Eval<bool> + 't;
 
+/// What a shrink walk reads: the program's codecs, and whether a record of
+/// given fields holds its invariant.
+struct Shrink<'a> {
+    prog: &'a Program,
+    holds: &'a dyn Fn(&Holds, &[Value]) -> Eval<bool>,
+}
+
 /// Offers `f`, in order, each smaller value shrinking tries in place of
 /// `v`, of codec `c`, until `f` stops the walk; each holds every refinement
-/// on the way. Candidates are made one at a time, as `f` asks. Whether `f`
+/// and every record invariant on the way. Candidates are made one at a time, as `f` asks. Whether `f`
 /// stopped it.
 fn shrink_each(
-    prog: &Program,
+    sh: &Shrink<'_>,
     c: CodecId,
     v: &Value,
     b: Bounds,
@@ -823,6 +969,7 @@ fn shrink_each(
     if depth > MAX_DEPTH {
         return Ok(false);
     }
+    let prog = sh.prog;
     let Some(codec) = prog.codecs.get(c as usize) else {
         return Ok(false);
     };
@@ -869,12 +1016,12 @@ fn shrink_each(
         (Codec::List(item), Value::List(xs)) => {
             let item = *item;
             let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
-                shrink_each(prog, item, x, Bounds::default(), depth + 1, g)
+                shrink_each(sh, item, x, Bounds::default(), depth + 1, g)
             };
             seq_each(xs, &b, &Value::list, &smaller, f)
         }
         (Codec::Tuple(cs), Value::Tuple(xs)) => {
-            parts_each(prog, cs, xs, depth, &|xs| Value::Tuple(Arc::new(xs)), f)
+            parts_each(sh, cs, xs, depth, &|xs| Value::Tuple(Arc::new(xs)), f)
         }
         (Codec::Option { some, .. }, Value::Data(d)) if d.variant == Some(0) => {
             if f(Value::data(d.ty, Some(1), Vec::new()))? {
@@ -884,19 +1031,28 @@ fn shrink_each(
                 return Ok(false);
             };
             let ty = d.ty;
-            shrink_each(prog, *some, x, Bounds::default(), depth + 1, &mut |y| {
+            shrink_each(sh, *some, x, Bounds::default(), depth + 1, &mut |y| {
                 f(Value::data(ty, Some(0), vec![y]))
             })
         }
-        (Codec::Record { fields, .. }, Value::Data(d)) => {
+        (Codec::Record { fields, holds, .. }, Value::Data(d)) => {
             let (ty, targs, variant) = (d.ty, d.targs, d.variant);
             let make = |xs| Value::built(ty, targs, variant, xs);
-            parts_each(prog, fields, &d.fields, depth, &make, f)
+            let Some(h) = holds else {
+                return parts_each(sh, fields, &d.fields, depth, &make, f);
+            };
+            parts_each(sh, fields, &d.fields, depth, &make, &mut |y| {
+                let whole = match &y {
+                    Value::Data(d) => (sh.holds)(h, &d.fields)?,
+                    _ => false,
+                };
+                if whole { f(y) } else { Ok(false) }
+            })
         }
         (Codec::Newtype { inner, .. }, Value::Data(d)) => {
             let (ty, targs, variant) = (d.ty, d.targs, d.variant);
             let make = |xs| Value::built(ty, targs, variant, xs);
-            parts_each(prog, &[*inner], &d.fields, depth, &make, f)
+            parts_each(sh, &[*inner], &d.fields, depth, &make, f)
         }
         (Codec::Sum { variants, .. }, Value::Data(d)) => {
             let fields = d
@@ -906,7 +1062,7 @@ fn shrink_each(
                 .unwrap_or_default();
             let (ty, targs, variant) = (d.ty, d.targs, d.variant);
             let make = |xs| Value::built(ty, targs, variant, xs);
-            parts_each(prog, fields, &d.fields, depth, &make, f)
+            parts_each(sh, fields, &d.fields, depth, &make, f)
         }
         (Codec::Refine { .. }, v) => {
             // The levels are folded here, so a refinement does not count
@@ -914,7 +1070,7 @@ fn shrink_each(
             let Some((root, within, levels)) = refine_chain(prog, c, b) else {
                 return Ok(false);
             };
-            shrink_each(prog, root, v, within, depth + 1, &mut |y| {
+            shrink_each(sh, root, v, within, depth + 1, &mut |y| {
                 if levels.iter().all(|(_, k)| refine_holds(k, &y)) {
                     f(y)
                 } else {
@@ -932,7 +1088,7 @@ fn shrink_each(
                 if ord != OrdBy::Builtin {
                     return Ok(false);
                 }
-                shrink_each(prog, item, x, Bounds::default(), depth + 1, g)
+                shrink_each(sh, item, x, Bounds::default(), depth + 1, g)
             };
             seq_each(&items, &b, &make, &smaller, &mut |cand| match &cand {
                 Value::Set(s) if ord == OrdBy::Builtin && !strictly_sorted(s.iter()) => Ok(false),
@@ -945,7 +1101,7 @@ fn shrink_each(
             let make = |v: Vec<(Value, Value)>| Value::Map(Counted::new(Ordered::from_sorted(v)));
             let smaller =
                 |(k, x): &(Value, Value), g: &mut dyn FnMut((Value, Value)) -> Eval<bool>| {
-                    shrink_each(prog, value, x, Bounds::default(), depth + 1, &mut |y| {
+                    shrink_each(sh, value, x, Bounds::default(), depth + 1, &mut |y| {
                         g((k.clone(), y))
                     })
                 };
@@ -963,7 +1119,7 @@ fn shrink_each(
             }
             let variant = d.variant;
             let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
-                shrink_each(prog, c, x, Bounds::default(), depth + 1, g)
+                shrink_each(sh, c, x, Bounds::default(), depth + 1, g)
             };
             match d.fields.first() {
                 Some(Value::List(xs)) => {
@@ -999,7 +1155,7 @@ fn shrink_each(
                 .iter()
                 .find(|&&m| codec_type(prog, m) == Some((d.ty, d.targs)));
             match member {
-                Some(&m) => shrink_each(prog, m, v, Bounds::default(), depth + 1, f),
+                Some(&m) => shrink_each(sh, m, v, Bounds::default(), depth + 1, f),
                 None => Ok(false),
             }
         }
@@ -1119,7 +1275,7 @@ fn seq_each<T: Clone>(
 /// `cs`, each made whole by `make`: each part shrunk in turn, the others
 /// kept.
 fn parts_each(
-    prog: &Program,
+    sh: &Shrink<'_>,
     cs: &[CodecId],
     xs: &[Value],
     depth: u32,
@@ -1127,7 +1283,7 @@ fn parts_each(
     f: &mut Try<'_>,
 ) -> Eval<bool> {
     for (k, (&c, x)) in cs.iter().zip(xs).enumerate() {
-        let stop = shrink_each(prog, c, x, Bounds::default(), depth + 1, &mut |y| {
+        let stop = shrink_each(sh, c, x, Bounds::default(), depth + 1, &mut |y| {
             let mut v = xs.to_vec();
             if let Some(slot) = v.get_mut(k) {
                 *slot = y;
@@ -1187,12 +1343,8 @@ impl Interp<'_> {
         let mut shrinks = 0u32;
         while budget > 0 {
             let mut moved = None;
-            shrink_each(prog, codec, &v, Bounds::default(), 0, &mut |cand| {
-                if budget == 0 {
-                    return Ok(true);
-                }
-                budget -= 1;
-                if let Run::Failed(_) = self.forall_run(&body, cand.clone(), seed, loc, false)? {
+            self.shrink((codec, &v), &mut budget, loc, |me, cand| {
+                if let Run::Failed(_) = me.forall_run(&body, cand.clone(), seed, loc, false)? {
                     moved = Some(cand);
                     return Ok(true);
                 }
@@ -1227,6 +1379,57 @@ impl Interp<'_> {
             Some(stop) => Err(stop),
             None => Ok(Value::Unit),
         }
+    }
+
+    /// Whether a generated record made of `fields` holds its invariant `h`:
+    /// not when the clause traps (TI-7). The call spends none of the test's
+    /// steps, and leaves no report.
+    fn keeps(&mut self, h: &Holds, fields: &[Value], loc: Loc) -> Eval<bool> {
+        let (steps, before) = (self.world.sched.steps, self.reports.len());
+        let r = self.holds(h, fields, loc);
+        self.world.sched.steps = steps;
+        self.reports.truncate(before);
+        match r {
+            Err(Flow::Fail(f)) if matches!(f.stop, Stop::Trap(..)) => Ok(false),
+            r => r,
+        }
+    }
+
+    /// The walk over the values shrinking tries in place of `v`, of codec
+    /// `codec`: `run` tries one and says whether it takes it. A run, and a
+    /// value a false invariant refuses, each spend one of `budget`; the walk
+    /// ends when none is left.
+    fn shrink(
+        &mut self,
+        (codec, v): (CodecId, &Value),
+        budget: &mut u32,
+        loc: Loc,
+        mut run: impl FnMut(&mut Self, Value) -> Eval<bool>,
+    ) -> Eval<()> {
+        let prog = self.program();
+        let left = Cell::new(*budget);
+        let spend = || left.replace(left.get().saturating_sub(1)) > 0;
+        // The walk asks one thing at a time, so the two never overlap.
+        let me = RefCell::new(self);
+        let holds = |h: &Holds, fields: &[Value]| {
+            let ok = left.get() > 0 && me.borrow_mut().keeps(h, fields, loc)?;
+            if !ok {
+                spend();
+            }
+            Ok(ok)
+        };
+        let sh = Shrink {
+            prog,
+            holds: &holds,
+        };
+        let r = shrink_each(&sh, codec, v, Bounds::default(), 0, &mut |cand| {
+            if !spend() {
+                return Ok(true);
+            }
+            run(&mut me.borrow_mut(), cand)
+        });
+        *budget = left.get();
+        r.map(|_| ())
     }
 
     /// One run of `body` over `v`, with its own `Test` and a fresh world
@@ -1270,23 +1473,12 @@ impl Interp<'_> {
         let mut rng = self.world.forall.clone();
         let seed = rng.next();
         let made = {
-            let mut order = |ord: OrdBy, a: &Value, b: &Value| {
-                let outer = self.ord.replace(ord);
-                let r = self.order(a, b, loc);
-                self.ord = outer;
-                match r {
-                    Ok(o) => Ok(o),
-                    Err(Flow::Fail(f)) => Err(GenError::Stopped(f)),
-                    Err(_) => Err(GenError::Internal(
-                        "internal error: an order that left by a jump".into(),
-                    )),
-                }
-            };
             let mut generator = Gen {
                 prog,
                 rng,
                 nodes: 0,
-                order: &mut order,
+                wasted: 0,
+                asks: &mut Runner { interp: self, loc },
             };
             let made = generator.value(codec, s, edge, Bounds::default(), 0);
             rng = generator.rng;
@@ -1398,12 +1590,8 @@ impl Interp<'_> {
         let mut shrinks = 0u32;
         while budget > 0 {
             let mut moved = None;
-            shrink_each(prog, ct.args, &args, Bounds::default(), 0, &mut |cand| {
-                if budget == 0 {
-                    return Ok(true);
-                }
-                budget -= 1;
-                match self.contract_run(ct, &cand)? {
+            self.shrink((ct.args, &args), &mut budget, ct.loc, |me, cand| {
+                match me.contract_run(ct, &cand)? {
                     Call::Failed(s) => moved = Some((cand, Some(s))),
                     Call::False => moved = Some((cand, None)),
                     Call::Passed | Call::Discarded(_) | Call::Overflowed => return Ok(false),
@@ -1493,10 +1681,32 @@ pub(crate) enum Contracted {
 mod tests {
     use super::*;
 
+    /// Whether the first of `fields` is an `Int` of at least 20: the
+    /// invariant of every record of these tests that has one.
+    fn at_least_20(fields: &[Value]) -> bool {
+        matches!(fields.first(), Some(Value::Int(n, _)) if *n >= 20)
+    }
+
+    fn some_holds() -> Option<Holds> {
+        Some(Holds {
+            func: 0,
+            reads: vec![0],
+            name: "Big".into(),
+            text: "ensures n >= 20".into(),
+        })
+    }
+
+    fn shrink_of(prog: &Program) -> Shrink<'_> {
+        Shrink {
+            prog,
+            holds: &|_, fields| Ok(at_least_20(fields)),
+        }
+    }
+
     /// Every candidate `shrink_each` offers for `v` of codec `c`.
     fn all(prog: &Program, c: CodecId, v: &Value) -> Vec<Value> {
         let mut out = Vec::new();
-        let _ = shrink_each(prog, c, v, Bounds::default(), 0, &mut |x| {
+        let _ = shrink_each(&shrink_of(prog), c, v, Bounds::default(), 0, &mut |x| {
             out.push(x);
             Ok(false)
         });
@@ -1510,9 +1720,17 @@ mod tests {
             .collect()
     }
 
-    /// The built-in order, for values with one.
-    fn builtin_order(_: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError> {
-        value::compare(a, b).ok_or_else(|| GenError::Internal("no built-in order".into()))
+    /// The built-in order, for values with one, and [`at_least_20`].
+    struct Stub;
+
+    impl Asks for Stub {
+        fn order(&mut self, _: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError> {
+            value::compare(a, b).ok_or_else(|| GenError::Internal("no built-in order".into()))
+        }
+
+        fn holds(&mut self, _: &Holds, fields: &[Value]) -> Result<bool, GenError> {
+            Ok(at_least_20(fields))
+        }
     }
 
     fn gen_of(prog: &Program) -> Gen<'_, 'static> {
@@ -1524,7 +1742,8 @@ mod tests {
             prog,
             rng: SplitMix64::new(seed),
             nodes: 0,
-            order: Box::leak(Box::new(builtin_order)),
+            wasted: 0,
+            asks: Box::leak(Box::new(Stub)),
         }
     }
 
@@ -1599,6 +1818,7 @@ mod tests {
                     ty: 2,
                     targs: 0,
                     fields: vec![1],
+                    holds: None,
                 },
                 Codec::Newtype {
                     ty: 3,
@@ -1687,7 +1907,7 @@ mod tests {
         let mut steps = 0;
         loop {
             let mut moved = None;
-            let _ = shrink_each(&prog, 0, &v, Bounds::default(), 0, &mut |c| {
+            let _ = shrink_each(&shrink_of(&prog), 0, &v, Bounds::default(), 0, &mut |c| {
                 if matches!(&c, Value::List(xs) if !xs.is_empty()) {
                     moved = Some(c);
                     return Ok(true);
@@ -1702,7 +1922,7 @@ mod tests {
                 None => break,
             }
         }
-        assert!(value::equal(&v, &ints(&[0])), "{v:?}");
+        assert!(value::equal(&v, &ints(&[0]), None), "{v:?}");
         assert!(steps >= 3);
     }
 
@@ -1856,6 +2076,81 @@ mod tests {
             assert!(g.value(0, 99, None, Bounds::default(), 0).is_ok());
             assert!(g.nodes < MAX_NODES + 8 * DEEP * 8);
         }
+    }
+
+    /// A recursive record whose clause holds for few draws ends, at any
+    /// size, and every record in the value holds it.
+    #[test]
+    fn a_recursive_record_with_an_invariant_ends() {
+        // `type Big = { n: Int, next: Option<Big> } ensures n >= 20`.
+        let prog = Program {
+            codecs: vec![
+                Codec::Record {
+                    ty: 0,
+                    targs: 0,
+                    fields: vec![1, 2],
+                    holds: some_holds(),
+                },
+                Codec::Int(IntTy::Int),
+                Codec::Option {
+                    some: 0,
+                    wrap: false,
+                },
+            ],
+            ..Program::default()
+        };
+        for s in 0..RUNS {
+            for edge in [None, Some(Edge::Low)] {
+                let mut v = gen_seeded(&prog, s + 1)
+                    .value(0, s, edge, Bounds::default(), 0)
+                    .unwrap();
+                for _ in 0..=MAX_DEPTH {
+                    let Value::Data(d) = &v else {
+                        panic!("no record")
+                    };
+                    assert!(at_least_20(&d.fields));
+                    match d.fields.get(1) {
+                        Some(Value::Data(o)) if o.variant == Some(0) => {
+                            v = o.fields.first().unwrap().clone();
+                        }
+                        _ => break,
+                    }
+                }
+            }
+        }
+    }
+
+    /// Shrinking stops at the smallest value that holds the clause, inside
+    /// a list as well.
+    #[test]
+    fn a_shrunk_record_holds_its_invariant_at_every_depth() {
+        let prog = Program {
+            codecs: vec![
+                Codec::List(1),
+                Codec::Record {
+                    ty: 0,
+                    targs: 0,
+                    fields: vec![2],
+                    holds: some_holds(),
+                },
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        };
+        let big = |n| Value::built(0, 0, None, vec![int(n)]);
+        let got = all(&prog, 0, &Value::list(vec![big(45)]));
+        let first = |v: &Value| match v {
+            Value::List(xs) => match xs.first() {
+                Some(Value::Data(d)) => match d.fields.first() {
+                    Some(Value::Int(n, _)) => Some(*n),
+                    _ => None,
+                },
+                _ => None,
+            },
+            _ => None,
+        };
+        let ns: Vec<i128> = got.iter().filter_map(first).collect();
+        assert!(ns.contains(&23) && ns.iter().all(|n| *n >= 20), "{ns:?}");
     }
 
     #[test]
@@ -2040,11 +2335,13 @@ mod tests {
                     ty: 0,
                     targs: 0,
                     fields: vec![3],
+                    holds: None,
                 },
                 Codec::Record {
                     ty: 1,
                     targs: 0,
                     fields: vec![3],
+                    holds: None,
                 },
                 Codec::Int(IntTy::Int),
             ],

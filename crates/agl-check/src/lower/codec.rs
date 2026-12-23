@@ -7,10 +7,10 @@
 //! (designs 037 and 427), error unions included.
 
 use super::body::Cx;
-use super::mono::{self, Target, not_built};
+use super::mono::{self, Role, Target, not_built};
 use crate::std_lib;
 use crate::types::{Def, Prim, StdShape, Ty, prelude_ctor, subst, trap_fields};
-use agl_ir::{Codec, CodecId, FloatTy, IntTy, OrdBy, Refine, Shape, TypeArgs, TypeId};
+use agl_ir::{Codec, CodecId, FloatTy, Holds, IntTy, OrdBy, Refine, Shape, TypeArgs, TypeId};
 use agl_syntax::SyntaxKind;
 
 /// The most codecs one package may need, counted over every call in it: a type whose codec does not
@@ -223,6 +223,7 @@ fn prelude(cx: &Cx<'_>, name: &str, args: &[Ty]) -> Codec {
                 ty,
                 targs: 0,
                 fields: trap_fields().iter().map(|(_, t)| codec(cx, t)).collect(),
+                holds: None,
             },
             None => unsupported("the prelude `Trap`"),
         },
@@ -378,14 +379,33 @@ fn package(cx: &Cx<'_>, module: usize, name: &str, args: &[Ty], t: &Ty) -> Codec
     let Some(fields) = cx.env.fields(t) else {
         return unsupported("a package type with no body");
     };
-    let fields: Vec<CodecId> = fields.iter().map(|(_, ft)| codec(cx, ft)).collect();
+    let (names, fields): (Vec<String>, Vec<CodecId>) = (fields.into_iter())
+        .map(|(name, ft)| (name, codec(cx, &ft)))
+        .unzip();
     if ast.node_of(decl, SyntaxKind::NewtypeDef).is_some() {
         return match fields.first() {
             Some(&inner) => Codec::Newtype { ty, targs, inner },
             None => unsupported("a newtype with no value"),
         };
     }
-    Codec::Record { ty, targs, fields }
+    let holds = match cx.env.invariant(t) {
+        Some(inv) => match mono::record_fn(cx, inv, t, Role::Holds, mono::type_pairs(cx, inv, t)) {
+            Ok(func) => Some(Holds {
+                func,
+                reads: super::body::fields_read(&ast, inv.clause, &names),
+                name: name.to_string(),
+                text: ast.one_line(ast.span(inv.clause)),
+            }),
+            Err(why) => return Codec::Unsupported(why),
+        },
+        None => None,
+    };
+    Codec::Record {
+        ty,
+        targs,
+        fields,
+        holds,
+    }
 }
 
 fn std_type(cx: &Cx<'_>, m: &'static str, n: &'static str) -> Codec {
@@ -415,6 +435,7 @@ fn std_type(cx: &Cx<'_>, m: &'static str, n: &'static str) -> Codec {
             ty,
             targs: 0,
             fields: fs.iter().map(|(_, ft)| codec(cx, ft)).collect(),
+            holds: None,
         },
         StdShape::Newtype(inner) => Codec::Newtype {
             ty,

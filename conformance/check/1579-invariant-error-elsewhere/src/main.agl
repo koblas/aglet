@@ -1,0 +1,19 @@
+module app
+
+import app.other
+
+// The clause of `Bad` has an error, in another file. That is the one
+// report: no site of the type is judged.
+pub fn broken() -> other.Bad {
+  other.Bad(0)
+}
+
+@notrap
+pub fn unproved(n: Int) -> other.Bad {
+  other.Bad(n)
+}
+
+@notrap
+pub fn assigned(b: mut other.Bad, n: Int) {
+  b.n = n
+}

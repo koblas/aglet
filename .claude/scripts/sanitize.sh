@@ -387,18 +387,21 @@ END
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
 	control no-bug-trap none trapped seeded none trap
-	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown; do
+	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped; do
 		control "no-bug-$name" none seeded none routes "$name"
 	done
 
 	# 1. Storage that crosses with no shared mark: by each route, by a push into
-	# marked storage, and by a copy that takes the place of marked storage.
+	# marked storage (a list, a `Deque`, a `Heap`), and by a copy that takes the
+	# place of marked storage.
 	for name in spawned sent locked nested; do
 		route unmarked "$name"
 	done
 	there=$(frame each_there)
 	route unmarked each "$there.*$there"
 	route unmarked-into written
+	route unmarked-into queued
+	route unmarked-into heaped
 	route unmarked-copy copied
 	# 6 and 7. What a dead task did is remembered, and a timer orders nothing.
 	route unmarked forgotten

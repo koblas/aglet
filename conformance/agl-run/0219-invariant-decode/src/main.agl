@@ -1,0 +1,54 @@
+module app
+
+import std.json
+import std.string
+
+// DOC-SPEC 12, "Type invariants" rule 2: a decoded value whose clause is
+// false is a decode error, at the record it belongs to.
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Doc = { name: String, spans: List<Span>, main: Span }
+  ensures spans.len() < 3
+
+type Bag<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+// A clause that overflows for some values.
+type Near = { low: Int, high: Int }
+  ensures high - low >= 0
+
+fn span(io: Io, text: String) -> Result<(), Cancelled> {
+  io.console.print(string.debug(json.decode<Span>(text)))
+}
+
+fn doc(io: Io, text: String) -> Result<(), Cancelled> {
+  io.console.print(string.debug(json.decode<Doc>(text)))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  span(io, "{\"low\":1,\"high\":2}")?
+  span(io, "{\"low\":3,\"high\":2}")?
+  span(io, "{\"low\":3}")?
+  doc(io, "{\"name\":\"a\",\"spans\":[{\"low\":1,\"high\":1}],\"main\":{\"low\":0,\"high\":0}}")?
+  doc(
+    io,
+    "{\"name\":\"b\",\"spans\":[{\"low\":1,\"high\":1},{\"low\":9,\"high\":1}],\"main\":{\"low\":0,\"high\":0}}",
+  )?
+  doc(
+    io,
+    "{\"name\":\"c\",\"spans\":[{\"low\":1,\"high\":1},{\"low\":1,\"high\":1},{\"low\":1,\"high\":1}],\"main\":{\"low\":0,\"high\":0}}",
+  )?
+  io.console.print(string.debug(json.decode<Bag<String>>("{\"items\":[\"x\"],\"cap\":1}")))?
+  io.console.print(string.debug(json.decode<Bag<Int>>("{\"items\":[1,2],\"cap\":1}")))?
+
+  // A clause that traps passes its trap on (decision TI-7).
+  let near = io.isolate(fn(inner) {
+    json.decode<Near>("{\"low\":-9223372036854775808,\"high\":1}")
+  })
+  match near {
+    Ok(_) => io.console.print("no trap")?,
+    Err(t) => io.console.print(string.debug(t.kind))?,
+  }
+  return Ok(())
+}

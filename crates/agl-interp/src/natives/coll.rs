@@ -67,9 +67,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         let to = to.clamp(from, xs.len());
         Ok(Value::list(xs.get(from..to).unwrap_or_default().to_vec()))
     }),
-    Entry(&["List"], "contains", |_, _, a, _| {
+    Entry(&["List"], "contains", |i, _, a, _| {
         let item = arg(a, 1)?;
-        Ok(Value::Bool(list(a, 0)?.iter().any(|x| equal(x, item))))
+        let found = list(a, 0)?.iter().any(|x| equal(x, item, i.deque));
+        Ok(Value::Bool(found))
     }),
     Entry(&["List"], "map", map),
     // Sequential: the functions it takes are pure, so the order of the
@@ -400,7 +401,7 @@ fn by_key(e: &(Value, Value)) -> &Value {
     &e.0
 }
 
-fn itself(v: &Value) -> &Value {
+pub(super) fn itself(v: &Value) -> &Value {
     v
 }
 

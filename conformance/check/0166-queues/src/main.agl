@@ -1,0 +1,57 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": `Deque` and `Heap` in fields, in a type
+// that names itself, as type arguments, and where `Data` is wanted. The
+// reads never allocate (DOC-SPEC 10).
+pub type Job = { rank: Int, after: collections.Deque<Job> }
+
+impl Ord for Job {
+  fn cmp(self, other: Job) -> Ordering {
+    self.rank.cmp(other.rank)
+  }
+}
+
+pub type Plan = { jobs: collections.Heap<Job>, lines: Map<String, collections.Deque<Int>> }
+
+fn add(p: mut Plan, rank: Int) -> Option<Job> {
+  p.jobs.push(Job(rank: rank, after: collections.Deque.empty()))
+  return p.jobs.pop()
+}
+
+fn equal<T: Data>(a: collections.Deque<T>; other: collections.Deque<T>) -> Bool {
+  a == other
+}
+
+fn text<T: Ord + Data>(h: collections.Heap<T>) -> String {
+  string.debug(h)
+}
+
+fn rotate<T>(d: mut collections.Deque<T>) {
+  guard let Some(x) = d.pop_front() else {
+    return
+  }
+  d.push_back(x)
+}
+
+fn moved<T: Ord>(d: collections.Deque<T>) -> collections.Heap<T> {
+  collections.Heap.from(d.seq().to_list())
+}
+
+@noalloc
+fn ends(d: collections.Deque<Int>) -> Int {
+  if d.is_empty() {
+    return d.len()
+  }
+  return d.first().or(0) + d.last().or(0)
+}
+
+@noalloc
+fn top(h: collections.Heap<Int>) -> Int {
+  if h.is_empty() {
+    return h.len()
+  }
+  return h.peek().or(0)
+}

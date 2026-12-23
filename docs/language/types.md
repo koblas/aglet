@@ -103,6 +103,11 @@ A field is read with `.`. A field of a `var` is assigned with `=`; a field of
 a `let` is not, as [Bindings](bindings.md) describes. A record is a value: an
 assignment or a call copies it, and no two names share one mutable record.
 
+A record type may end with an `ensures` clause over its fields, such as
+`type Span = { low: Int, high: Int } ensures low <= high`. It is checked wherever
+a value of the type is made or changed:
+[A record's `ensures`](contracts.md#a-records-ensures) covers each place.
+
 #### Record update
 
 `Config(port: 8080, ..base)` builds a new record: it has the fields written,

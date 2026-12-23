@@ -17,6 +17,7 @@ pub(crate) mod net;
 mod num;
 mod opt;
 mod order;
+pub(crate) mod queues;
 mod rand;
 mod seq;
 pub(crate) mod stream;
@@ -52,7 +53,7 @@ pub(crate) const INTS: &[&str] = &[
 
 /// The natives that order through `Interp::order`; being here is the
 /// tag [`ordering_members`] reads.
-const ORDERED: &[&[Entry]] = &[coll::ORDERED, seq::ORDERED];
+const ORDERED: &[&[Entry]] = &[coll::ORDERED, queues::ORDERED, seq::ORDERED];
 
 const TABLES: &[&[Entry]] = &[
     num::ENTRIES,
@@ -60,6 +61,8 @@ const TABLES: &[&[Entry]] = &[
     coll::ENTRIES,
     coll::ORDERED,
     collections::ENTRIES,
+    queues::ENTRIES,
+    queues::ORDERED,
     opt::ENTRIES,
     seq::ENTRIES,
     seq::ORDERED,

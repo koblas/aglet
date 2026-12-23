@@ -1,0 +1,26 @@
+module app
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+pub type Cell<T> = { item: T, count: Natural }
+
+impl<T: Data> Sized for Cell<T> {
+  fn size(self) -> Int {
+    self.count
+  }
+}
+
+// Only the clause makes a `Cell<String>`, so its law runs for that instance
+// (DOC-SPEC 6).
+pub type Held = { n: Natural }
+  ensures Cell(item: "x", count: n).size() < 5
+
+pub fn made(n: Natural) -> Held {
+  Held(n)
+}

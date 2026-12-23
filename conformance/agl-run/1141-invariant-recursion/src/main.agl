@@ -1,0 +1,10 @@
+module app
+
+// A clause that makes a value of its own type checks that value too, and so
+// never ends (decision TI-3).
+type Loop = { n: Int }
+  ensures Loop(n / 2).n <= n
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{Loop(args.len()).n}")
+}

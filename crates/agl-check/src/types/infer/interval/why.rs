@@ -196,7 +196,7 @@ impl Prover<'_, '_, '_> {
     }
 
     /// The source of node `n` on one line, clipped.
-    fn quote(&self, n: u32) -> String {
+    pub(super) fn quote(&self, n: u32) -> String {
         quote(self.w.ast.src, self.w.ast.span(n))
     }
 
@@ -212,7 +212,7 @@ impl Prover<'_, '_, '_> {
     }
 
     /// The range and name of the root type of `t`.
-    fn root_of(&self, t: Option<&Ty>) -> (Iv, String) {
+    pub(super) fn root_of(&self, t: Option<&Ty>) -> (Iv, String) {
         let w = self.w;
         let root = t.and_then(|t| w.root_range(t)).unwrap_or(ALL);
         let name = t.map_or_else(|| "Int".to_string(), |t| w.name_of(&w.env.root(t)));

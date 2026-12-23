@@ -1,0 +1,61 @@
+module app
+
+import std.json
+
+// DOC-SPEC 12, "Type invariants" rule 5: `api.agli` shows the clause.
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Box<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+// An opaque type shows no field, and so no clause.
+pub opaque type Secret = { n: Int }
+  ensures n > 0
+
+type Strict = { n: Int }
+  ensures positive(n)
+
+fn positive(n: Int) -> Bool {
+  assert n != 0, "never zero"
+  return n > 0
+}
+
+// No `traps` line: the check is proved.
+pub fn unit() -> Span {
+  Span(low: 0, high: 1)
+}
+
+pub fn built(a: Int; b: Int) -> Span {
+  Span(low: a, high: b)
+}
+
+pub fn assigned(s: mut Span, n: Int) {
+  s.low = n
+}
+
+pub fn pushed(b: mut Box<Int>, n: Int) {
+  b.items.push(n)
+}
+
+// A clause passes on what it calls.
+pub fn strict(n: Int) -> Int {
+  Strict(n).n
+}
+
+// A decode gives an error for a false clause, and passes on what the
+// clause can raise.
+pub fn decoded(text: String) -> Bool {
+  let r: Result<Strict, json.Error> = json.decode<Strict>(text)
+  return r.is_ok()
+}
+
+// Decoding a `Span` cannot trap. The `wire` block shows the whole type, an
+// opaque one too: its clause says which JSON is accepted.
+pub fn spans(text: String) -> Bool {
+  json.decode<List<Span>>(text).is_ok()
+}
+
+pub fn secret(text: String) -> Bool {
+  json.decode<Secret>(text).is_ok()
+}

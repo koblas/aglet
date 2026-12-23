@@ -1,0 +1,32 @@
+module app
+
+import std.fs
+import std.stream
+
+// DOC-SPEC 12, "Type invariants" rule 1: a pure `Bool` expression over the
+// field names.
+type Sum = { n: Int }
+  ensures n + 1
+
+type Unknown = { n: Int }
+  ensures missing > 0
+
+// `result` and `old` mean nothing here, and there is no `self`.
+type Result1 = { n: Int }
+  ensures result > 0
+
+type Old = { n: Int }
+  ensures old(n) == n
+
+type Self1 = { n: Int }
+  ensures self.n > 0
+
+fn open(r: stream.Reader<fs.File>) -> Bool { true }
+
+resource type Source = { reader: stream.Reader<fs.File>, n: Int }
+  ensures open(reader) && n > 0
+
+// No site of a type whose clause is wrong is judged.
+pub fn made() -> Int {
+  Sum(1).n + Unknown(0).n
+}

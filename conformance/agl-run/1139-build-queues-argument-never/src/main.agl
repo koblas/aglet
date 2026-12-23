@@ -1,0 +1,46 @@
+module app
+
+import std.collections
+
+// An argument that never gives a value ends the call before it changes the
+// queue: the trap leaves nothing live, with another name on each queue.
+fn stop(n: Int) -> Never {
+  stop(n + 9223372036854775807)
+}
+
+fn line_of(n: Int) -> collections.Deque<String> {
+  collections.Deque.from(stop(n))
+}
+
+fn heap_of(n: Int) -> collections.Heap<String> {
+  collections.Heap.from(stop(n))
+}
+
+fn pushed(n: Int) -> Natural {
+  var d = collections.Deque.from([f"b{n}"])
+  let shared = d
+  d.push_back(stop(n))
+  return shared.len()
+}
+
+fn missing(io: Io, n: Int) -> String {
+  let line = io.isolate(fn(inner) { line_of(n).len() })
+  let heap = io.isolate(fn(inner) { heap_of(n).len() })
+  let push = io.isolate(fn(inner) { pushed(n) })
+  return match (line, heap, push) {
+    (Err(a), Err(b), Err(c)) => f"{a.message}, {b.message}, {c.message}",
+    _ => "no trap",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len() + 1
+  var d = collections.Deque.from([f"a{n}"])
+  var h = collections.Heap.from([f"a{n}"])
+  let (line, heap) = (d, h)
+  io.console.print(f"{line.len()} {heap.len()} {missing(io, n)}")?
+  d.push_front(f"b{n}")
+  h.push(stop(n))
+  io.console.print("not reached")?
+  return Ok(())
+}

@@ -1,0 +1,4 @@
+src/main.agl:11:3: trap Contract: `ensures low <= high` of `Span` is false; low = 7, high = 1
+  src/main.agl:11:3
+  src/main.agl:11:3
+  src/main.agl:8:1

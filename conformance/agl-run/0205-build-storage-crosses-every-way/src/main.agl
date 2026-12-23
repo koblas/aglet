@@ -1,5 +1,6 @@
 module app
 
+import std.collections
 import std.task
 import std.time
 
@@ -459,6 +460,58 @@ fn grown(io: Io, n: Int) -> Result<(), Cancelled> {
   return Ok(())
 }
 
+// Pushed into a `Deque` that crossed before.
+fn queued(io: Io, n: Int) -> Result<(), Cancelled> {
+  var line = collections.Deque.from([[f"q{n}"]])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { line.len() })
+    return Ok(line.len() + t.join())
+  })?
+  line.push_back([f"r{n}", f"s{n}"])
+  let all = line
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { queued_there(t, all) })
+    let here = queued_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"queued {a} {b}")?
+  return Ok(())
+}
+
+fn queued_here(io: Io, line: collections.Deque<List<String>>) -> Result<String, Cancelled> {
+  words(io, line.last().or([]), "x")
+}
+
+fn queued_there(io: Io, line: collections.Deque<List<String>>) -> Result<String, Cancelled> {
+  words(io, line.last().or([]), "y")
+}
+
+// Pushed into a `Heap` that crossed before.
+fn heaped(io: Io, n: Int) -> Result<(), Cancelled> {
+  var heap = collections.Heap.from([f"u{n}"])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { heap.len() })
+    return Ok(heap.len() + t.join())
+  })?
+  heap.push(f"t{n}")
+  let all = heap
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { heaped_there(t, all) })
+    let here = heaped_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"heaped {a} {b}")?
+  return Ok(())
+}
+
+fn heaped_here(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
+  words(io, [heap.peek().or("")], "x")
+}
+
+fn heaped_there(io: Io, heap: collections.Heap<String>) -> Result<String, Cancelled> {
+  words(io, [heap.peek().or("")], "y")
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let routes = [
     ("spawned", spawned),
@@ -475,6 +528,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("handles", handles),
     ("worked", worked),
     ("grown", grown),
+    ("queued", queued),
+    ("heaped", heaped),
   ]
   for (name, route) in routes {
     if chosen(args, name) {

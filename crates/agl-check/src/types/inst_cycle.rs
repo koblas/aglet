@@ -14,7 +14,8 @@
 //! generic item (`Facts::targs`), and a call through an interface, an
 //! operator, an `f` placeholder or a std member's bound (`List.sort`'s
 //! `T: Ord`) at a type that is not a bare parameter, through the package
-//! `impl` that covers it.
+//! `impl` that covers it. The clause of a generic record type is a body too
+//! (design 937): each site that runs it uses it.
 //!
 //! A call through a bound on a bare parameter adds no edge: which impl
 //! runs is not known until the parameter is, and its arguments are parts
@@ -24,8 +25,10 @@
 
 use super::consts::components;
 use super::env::PRELUDE_IFACE_METHODS;
+use super::infer::decode_refines;
+use super::invariant::{Proof, clause_of, site_span};
 use super::std_sigs::is_std_param;
-use super::ty::any_sub;
+use super::ty::{any_sub, subst};
 use super::{Def, Env, Facts, MAX_DEPTH, Ty, fit};
 use crate::Unit;
 use agl_syntax::{Diagnostic, Span, SyntaxKind};
@@ -996,15 +999,49 @@ fn operator(ast: &crate::syntax::Ast<'_>, n: u32) -> Option<(&'static str, &'sta
     }
 }
 
-/// The innermost function or method body around each node of `ast`,
-/// indexed by node.
+/// The record instances whose clause node `n` of `unit` runs, each with
+/// where it is reported: what a site makes or changes and does not prove,
+/// and what a decode, a generator or a constructor as a value may make
+/// (design 937).
+fn records(env: &Env<'_>, ast: &crate::syntax::Ast<'_>, f: &Facts) -> Vec<(u32, Span, Ty)> {
+    let mut out = Vec::new();
+    for (&n, checks) in &f.invariants {
+        for r in checks.records.iter().filter(|r| r.proof == Proof::Checked) {
+            out.push((n, site_span(ast, n), r.ty.clone()));
+        }
+    }
+    for (&n, owner) in f
+        .ctor_values
+        .iter()
+        .filter_map(|n| f.ctors.get_key_value(n))
+    {
+        let given = f.targs.get(&n).map(Vec::as_slice).unwrap_or_default();
+        let t = subst(
+            owner,
+            &|p| given.iter().find(|(q, _)| q == p).map(|(_, t)| t.clone()),
+            0,
+        );
+        out.push((n, ast.span(n), t));
+    }
+    for n in f.makers() {
+        for (_, t) in f.targs.get(&n).into_iter().flatten() {
+            let held = decode_refines(env, t.clone());
+            out.extend(held.records.into_iter().map(|t| (n, ast.span(n), t)));
+        }
+    }
+    out.sort_by_key(|(n, at, _)| (at.start, at.end, *n));
+    out
+}
+
+/// The innermost function, method or type invariant around each node of
+/// `ast`, indexed by node.
 fn bodies(ast: &crate::syntax::Ast<'_>) -> Vec<Option<u32>> {
     let mut out = vec![None; ast.tree().len()];
     let mut open: Vec<u32> = Vec::new();
     for ev in ast.tree().preorder() {
         match ev {
             agl_syntax::WalkEvent::Enter(n) => {
-                if ast.kind(n) == Some(SyntaxKind::FnDecl) {
+                if ast.kind(n) == Some(SyntaxKind::FnDecl) || clause_of(ast, n).is_some() {
                     open.push(n);
                 }
                 if let Some(slot) = out.get_mut(n as usize) {
@@ -1094,6 +1131,29 @@ pub(crate) fn check(
                     ctx: Ctx {
                         body: body(n),
                         into: Some((it.unit, it.node)),
+                    },
+                };
+                g.give(env, site, (q.unit, q.owner, q.index), &q.name, a);
+            }
+        }
+        // The clause of a record type has a copy for each instance, as a
+        // function's body has.
+        for (n, at, t) in records(env, &ast, f) {
+            let (Some(inv), Ty::Named(def, args)) = (env.invariant(&t), &t) else {
+                continue;
+            };
+            if is_grown(def) {
+                continue;
+            }
+            let params = env.module_of(inv.unit);
+            let params = params.map(|m| env.decl_type(m, inv.unit, inv.decl).1);
+            for (q, a) in params.into_iter().flatten().zip(args) {
+                let site = Site {
+                    unit: u,
+                    at,
+                    ctx: Ctx {
+                        body: body(&n),
+                        into: Some((inv.unit, inv.decl)),
                     },
                 };
                 g.give(env, site, (q.unit, q.owner, q.index), &q.name, a);

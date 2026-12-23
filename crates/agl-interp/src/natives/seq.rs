@@ -13,9 +13,11 @@ use std::cmp::Ordering;
 use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
-    Entry(&["List", "Map", "Set", "Slots"], "seq", |_, _, a, _| {
-        Ok(seq(SeqNode::Items(arg(a, 0)?.clone())))
-    }),
+    Entry(
+        &["List", "Map", "Set", "Slots", "Deque"],
+        "seq",
+        |_, _, a, _| Ok(seq(SeqNode::Items(arg(a, 0)?.clone()))),
+    ),
     Entry(&["Seq"], "empty", |_, _, _, _| Ok(seq(SeqNode::Empty))),
     Entry(&["Seq"], "range", |_, _, a, _| {
         let (from, to) = (int_arg(a, 0)?.0, int_arg(a, 1)?.0);

@@ -35,6 +35,7 @@ mod cap;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod chan;
 mod count;
+mod deque;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod fiber;
 mod float;

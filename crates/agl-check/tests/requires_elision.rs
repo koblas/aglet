@@ -206,6 +206,47 @@ fn test_c_module(t: Test) {
 fn test_c_direct(t: Test) {
   t.equal(direct(), want: 3)
 }
+
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Outer = { span: Span, top: Int }
+  ensures top >= 0
+
+fn grow(n: mut Int; by: Int) {
+  n = n + by
+}
+
+fn test_c_made_proved(t: Test) {
+  t.equal(Span(low: 1, high: 3).high, want: 3)
+}
+
+fn test_c_made_unknown(t: Test) {
+  t.equal(Span(low: 1, high: three()).high, want: 3)
+}
+
+fn test_c_updated(t: Test) {
+  let s = Span(low: 1, high: 3)
+  t.equal(Span(low: 2, ..s).low, want: 2)
+}
+
+fn test_c_assigned(t: Test) {
+  var o = Outer(span: Span(low: 1, high: 3), top: 1)
+  o.top = 5
+  t.equal(o.top, want: 5)
+}
+
+fn test_c_nested(t: Test) {
+  var o = Outer(span: Span(low: 1, high: 3), top: 1)
+  o.span.low = 2
+  t.equal(o.span.low, want: 2)
+}
+
+fn test_c_passed(t: Test) {
+  var o = Outer(span: Span(low: 1, high: 3), top: 1)
+  grow(mut o.top, by: 4)
+  t.equal(o.top, want: 5)
+}
 "#;
 
 /// A second module of the package, its callee proved from another.
@@ -250,6 +291,14 @@ const EXPECTED: &[(&str, u64)] = &[
     // A callee in another module of the package.
     ("test_c_module", 0),
     ("test_c_direct", 0),
+    // Record invariants (design 937): a proved site runs nothing.
+    ("test_c_made_proved", 0),
+    ("test_c_made_unknown", 1),
+    ("test_c_updated", 1),
+    ("test_c_assigned", 0),
+    // `o.span`, then `o`, whose own field `top` was not written.
+    ("test_c_nested", 2),
+    ("test_c_passed", 1),
 ];
 
 #[test]

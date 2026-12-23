@@ -1,0 +1,16 @@
+module app
+
+// DOC-SPEC 12, "Contracts": a record that only a contract test makes. The
+// values that hold its clause are larger than an early run's size gives.
+pub type Page = { number: Int, size: Int }
+  ensures number > 20 && size > 0
+
+pub fn first_row(p: Page) -> Int
+  ensures result >= 0
+{
+  if p.number < 1_000 && p.size < 1_000 {
+    (p.number - 1) * p.size
+  } else {
+    0
+  }
+}

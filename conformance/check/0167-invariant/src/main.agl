@@ -1,0 +1,83 @@
+module app
+
+// DOC-SPEC 12, "Type invariants": a site the interval rules prove runs no
+// check, so `@notrap` and `@noalloc` accept it (rule 3).
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub type Pct = Int in 0..=100
+
+pub type Reading = { value: Pct, limit: Int, note: String }
+  ensures value <= limit
+
+@noalloc
+@notrap
+pub fn unit() -> Span {
+  Span(low: 0, high: 1)
+}
+
+@notrap
+pub fn wide(low: Pct) -> Span {
+  Span(low: low, high: 100)
+}
+
+@notrap
+pub fn guarded(n: Int) -> Span {
+  if n > 5 {
+    Span(low: 5, high: n)
+  } else {
+    Span(low: n, high: 5)
+  }
+}
+
+// The other field has its type's interval, and that is enough here.
+@notrap
+pub fn full(r: Reading) -> Reading {
+  Reading(limit: 100, ..r)
+}
+
+@notrap
+pub fn opened(r: mut Reading) {
+  r.limit = 100
+}
+
+// A name that is no field is an item of the module, a private one too;
+// a field wins over an item, and a field may be called `result`.
+fn fits(n: Int) -> Bool {
+  n < cap
+}
+
+let cap: Int = 10
+
+let n: Int = -1
+
+type Small = { n: Int, result: Int }
+  ensures fits(n) && n > 0 && result != n
+
+pub fn small() -> Int {
+  Small(n: 1, result: 2).n
+}
+
+// A clause over a type parameter's value.
+type Sorted<T: Ord> = { first: T, last: T, items: List<T> }
+  ensures first <= last && items.all(fn(x) { first <= x })
+
+pub fn sorted(a: String; b: String) -> String {
+  Sorted(first: a, last: b, items: [a]).first
+}
+
+// A resource record, over its plain fields.
+resource type Held = { count: Int }
+  ensures count >= 0
+
+fn held(n: Int) -> Held {
+  Held(n)
+}
+
+pub fn count(n: Int) -> Int {
+  let h = held(n)
+  return h.count
+}
+
+// A constant is judged as any constructor.
+pub let origin: Span = Span(low: 0, high: 0)

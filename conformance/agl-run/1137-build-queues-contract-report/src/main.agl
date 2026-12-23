@@ -1,0 +1,21 @@
+module app
+
+import std.collections
+
+// A `requires` failure reports its arguments' debug text: a `Deque` front to
+// back and a `Heap` in the order its items leave (decision LNK-13).
+fn f(d: collections.Deque<Int>, h: collections.Heap<String>) -> Bool
+  requires d.first() == Some(1)
+{
+  !h.is_empty()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var d = collections.Deque.from([1, 2, 3])
+  let h = collections.Heap.from(["b", "a"])
+  io.console.print(f"{f(d, h)}")?
+  d.push_back(4)
+  let _ = d.pop_front()
+  io.console.print(f"{f(d, h)}")?
+  return Ok(())
+}

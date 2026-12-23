@@ -1,0 +1,16 @@
+module app.shapes
+
+pub type Ring = { inner: Int, outer: Int }
+  ensures thicker(inner, than: outer)
+
+fn thicker(n: Int; than: Int) -> Bool {
+  n < than
+}
+
+pub type Ratio = { top: Int, bottom: Int }
+  ensures whole(top, by: bottom) >= 0
+
+fn whole(n: Int; by: Int) -> Int {
+  assert by != 0, "a ratio has a bottom"
+  return n / by
+}
