@@ -155,8 +155,9 @@ pub fn spawn(cmd: &mut Command) -> Child {
 }
 
 /// How long a build or a built program may run before it is killed and
-/// the case fails, so a miscompiled loop cannot hang the suite.
-pub const DEADLINE: Duration = Duration::from_secs(30);
+/// the case fails, so a miscompiled loop cannot hang the suite. As long as
+/// `gen_suite`'s, since CI also runs them under a sanitizer.
+pub const DEADLINE: Duration = Duration::from_secs(60);
 
 /// `cmd`'s output, or `None` when it ran past [`DEADLINE`] and was killed.
 /// With `stdin`, the program gets that case's standard input as

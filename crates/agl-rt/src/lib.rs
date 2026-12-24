@@ -1299,11 +1299,19 @@ pub extern "C" fn agl_rt_quote(out: *mut Str, s: *const Str) {
     quote_pieces(text, &mut |piece| n += piece.len());
     let p = text_buf(n);
     let mut at = 0;
-    quote_pieces(text, &mut |piece| {
+    let mut put = |piece: &[u8]| {
         // SAFETY: the pieces total the `n` bytes counted above.
         unsafe { core::ptr::copy_nonoverlapping(piece.as_ptr(), p.add(at), piece.len()) };
         at += piece.len();
-    });
+    };
+    if n == text.len() + 2 {
+        // Every escape is longer than its character, so there is none.
+        for piece in [b"\"", text.as_bytes(), b"\""] {
+            put(piece);
+        }
+    } else {
+        quote_pieces(text, &mut put);
+    }
     put_str(out, p, n);
 }
 
@@ -1349,27 +1357,32 @@ fn cap_at(b: &[u8]) -> Option<usize> {
 /// in a report: `"`, `\`, `{`, `}`, `\n`, `\t`, `\r` escaped by a
 /// backslash, any other control character as `\u{X}` (DOC-SPEC 1).
 fn quote_pieces(s: &str, put: &mut impl FnMut(&[u8])) {
+    let bytes = s.as_bytes();
     put(b"\"");
-    for c in s.chars() {
-        match c {
-            '"' => put(b"\\\""),
-            '\\' => put(b"\\\\"),
-            '\n' => put(b"\\n"),
-            '\t' => put(b"\\t"),
-            '\r' => put(b"\\r"),
-            '{' => put(b"\\{"),
-            '}' => put(b"\\}"),
+    // Where the characters that stand as they are begin: they go in one piece,
+    // since a text may be long and a sanitizer checks each copy.
+    let mut plain = 0;
+    let mut buf = [0u8; 12];
+    for (at, c) in s.char_indices() {
+        let escape: &[u8] = match c {
+            '"' => b"\\\"",
+            '\\' => b"\\\\",
+            '\n' => b"\\n",
+            '\t' => b"\\t",
+            '\r' => b"\\r",
+            '{' => b"\\{",
+            '}' => b"\\}",
             c if c.is_control() => {
-                let mut buf = [0u8; 12];
                 let n = unicode_escape(u32::from(c), &mut buf);
-                put(buf.get(..n).unwrap_or_default());
+                buf.get(..n).unwrap_or_default()
             }
-            c => {
-                let mut buf = [0u8; 4];
-                put(c.encode_utf8(&mut buf).as_bytes());
-            }
-        }
+            _ => continue,
+        };
+        put(bytes.get(plain..at).unwrap_or_default());
+        put(escape);
+        plain = at + c.len_utf8();
     }
+    put(bytes.get(plain..).unwrap_or_default());
     put(b"\"");
 }
 
@@ -1820,6 +1833,14 @@ mod tests {
             r#""\t\u{1}\u{7F}é\r\u{1B}'\{\"k\": 1\}""#
         );
         assert_eq!(quoted("\u{0}x\u{9F}\\"), r#""\u{0}x\u{9F}\\""#);
+    }
+
+    #[test]
+    fn quoting_copies_a_plain_run_at_once() {
+        let mut pieces = Vec::new();
+        quote_pieces("aéb\nc", &mut |p| pieces.push(p.to_vec()));
+        let want: [&[u8]; 5] = [b"\"", "aéb".as_bytes(), b"\\n", b"c", b"\""];
+        assert_eq!(pieces, want);
     }
 
     #[test]
