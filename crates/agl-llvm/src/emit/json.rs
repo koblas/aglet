@@ -92,8 +92,8 @@ fn member_key(name: &str, n: usize) -> String {
 fn params_in(t: &ValTy, need: &mut usize) {
     match t {
         ValTy::Param(n) => *need = (*need).max(*n as usize + 1),
-        ValTy::List(x) | ValTy::Set(x) | ValTy::Seq(x) => params_in(x, need),
-        ValTy::Map(k, v) => {
+        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Seq(x) => params_in(x, need),
+        ValTy::Map(k, v) | ValTy::TreeMap(k, v) => {
             params_in(k, need);
             params_in(v, need);
         }
@@ -116,8 +116,9 @@ fn bind(template: &ValTy, actual: &ValTy, got: &mut [Option<ValTy>]) {
         }
         (ValTy::List(x), ValTy::List(y))
         | (ValTy::Set(x), ValTy::Set(y))
+        | (ValTy::TreeSet(x), ValTy::TreeSet(y))
         | (ValTy::Seq(x), ValTy::Seq(y)) => bind(x, y, got),
-        (ValTy::Map(k, v), ValTy::Map(k2, v2)) => {
+        (ValTy::Map(k, v), ValTy::Map(k2, v2)) | (ValTy::TreeMap(k, v), ValTy::TreeMap(k2, v2)) => {
             bind(k, k2, got);
             bind(v, v2, got);
         }
@@ -195,8 +196,12 @@ impl Module<'_> {
                 args: Vec::new(),
             },
             Codec::List(x) => ValTy::List(Box::new(at(x)?)),
-            Codec::Set { item, .. } => ValTy::Set(Box::new(at(item)?)),
+            Codec::Set(item) => ValTy::Set(Box::new(at(item)?)),
             Codec::Map { key, value, .. } => ValTy::Map(Box::new(at(key)?), Box::new(at(value)?)),
+            Codec::TreeSet { item, .. } => ValTy::TreeSet(Box::new(at(item)?)),
+            Codec::TreeMap { key, value, .. } => {
+                ValTy::TreeMap(Box::new(at(key)?), Box::new(at(value)?))
+            }
             Codec::Tuple(cs) => ValTy::Tuple(cs.iter().map(at).collect::<Option<_>>()?),
             Codec::Option { some, .. } => ValTy::Named {
                 ty: self.prog.prelude.option,
@@ -363,12 +368,13 @@ impl Fn<'_, '_> {
                     "call void @agl_rt_jw_list(ptr %w, ptr {l}, i64 {es}, ptr {enc})"
                 ));
             }
-            (Codec::Set { item, .. }, ValTy::Set(e)) => {
+            (Codec::Set(item), ValTy::Set(e)) => {
                 let enc = self.m.helper(Helper::JsonEnc(*item), e);
+                let es = self.esize(e)?;
                 let h = self.t();
                 self.line(&format!("{h} = load ptr, ptr %p"));
                 self.line(&format!(
-                    "call void @agl_rt_jw_tree(ptr %w, ptr {h}, ptr null, ptr {enc}, i64 0, i32 0)"
+                    "call void @agl_rt_jw_table(ptr %w, ptr {h}, i64 {es}, ptr null, ptr {enc}, i64 0, i32 0)"
                 ));
             }
             (
@@ -383,7 +389,7 @@ impl Fn<'_, '_> {
                 } else {
                     (self.m.helper(Helper::JsonEnc(*key), k), 2)
                 };
-                self.jw_tree("%p", &kenc, &venc, k, v, mode)?;
+                self.jw_table("%p", &kenc, &venc, k, v, mode)?;
             }
             (Codec::Tuple(cs), ValTy::Tuple(_)) => {
                 let (_, vs) = self.parts("%p", t, true)?;
@@ -491,9 +497,9 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
-    /// Writes the tree at `at` of type `Map<k, v>` (`mode` 1, an object;
+    /// Writes the table at `at` of type `Map<k, v>` (`mode` 1, an object;
     /// 2, pairs) by encoders `kenc` and `venc`.
-    fn jw_tree(
+    fn jw_table(
         &mut self,
         at: &str,
         kenc: &str,
@@ -502,17 +508,12 @@ impl Fn<'_, '_> {
         v: &ValTy,
         mode: i32,
     ) -> R<()> {
-        let e = self.lty(&ValTy::Tuple(vec![k.clone(), v.clone()]))?;
-        let off = self.t();
-        self.line(&format!(
-            "{off} = getelementptr {e}, ptr null, i32 0, i32 1"
-        ));
-        let voff = self.t();
-        self.line(&format!("{voff} = ptrtoint ptr {off} to i64"));
+        let e = ValTy::Tuple(vec![k.clone(), v.clone()]);
+        let (es, voff) = (self.esize(&e)?, self.voff(&e, true)?);
         let h = self.t();
         self.line(&format!("{h} = load ptr, ptr {at}"));
         self.line(&format!(
-            "call void @agl_rt_jw_tree(ptr %w, ptr {h}, ptr {kenc}, ptr {venc}, i64 {voff}, i32 {mode})"
+            "call void @agl_rt_jw_table(ptr %w, ptr {h}, i64 {es}, ptr {kenc}, ptr {venc}, i64 {voff}, i32 {mode})"
         ));
         Ok(())
     }
@@ -564,7 +565,7 @@ impl Fn<'_, '_> {
                         "call void @agl_rt_jw_list(ptr %w, ptr {l}, i64 {es}, ptr {me})"
                     ));
                 }
-                "Object" => self.jw_tree(&field, "null", &me, &ValTy::Str, t, 1)?,
+                "Object" => self.jw_table(&field, "null", &me, &ValTy::Str, t, 1)?,
                 other => return no(format!("`json.Value` variant `{other}`"), None),
             }
             self.br(&done);
@@ -649,7 +650,7 @@ impl Fn<'_, '_> {
         self.line(&format!("{pend} = call i1 @agl_rt_pending()"));
         self.line(&format!("br i1 {pend}, label %{raise}, label %{failed}"));
         self.start(&raise);
-        // A package `cmp` trapped; the decoders released what they built.
+        // An invariant trapped; the decoders released what they built.
         self.line(&format!("call void @agl_rt_je_free(ptr {err})"));
         self.raise()?;
         self.start(&failed);
@@ -775,44 +776,22 @@ impl Fn<'_, '_> {
         })
     }
 
-    /// The tree of type `t` (a `Set` or `Map`) of the entries of list `l`
-    /// in order `ord`, stored to `%out`; list `l` released. Two equal keys
-    /// fail with `dup` at the later one's index, or its member name when
-    /// `object`.
-    fn jd_tree(
+    /// [`Fn::jd_table_into`] `%out`. Two equal keys fail with `dup` at the
+    /// later one's index, or its member name when `object`.
+    fn jd_table(
         &mut self,
         t: &ValTy,
         l: &str,
-        ord: agl_ir::OrdBy,
         dup: &[u8],
         object: Option<&str>,
         fail: &str,
     ) -> R<()> {
-        let e = match t {
-            ValTy::Set(e) => (**e).clone(),
-            ValTy::Map(k, v) => ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
-            _ => return no("a JSON tree of a type that is no Map or Set", None),
-        };
-        let ctx = self.t();
-        self.line(&format!("{ctx} = inttoptr i32 %site to ptr"));
-        let d = self.tree_desc_at(t, Some(ord), &ctx)?;
         let hs = self.alloca("ptr");
-        let st = self.t();
-        self.line(&format!(
-            "{st} = call i64 @agl_rt_jd_tree(ptr {l}, ptr {d}, ptr {hs})"
-        ));
-        self.jd_drop_list(l, &e)?;
+        let st = self.jd_table_into(t, l, &hs)?;
         let ok = self.t();
         self.line(&format!("{ok} = icmp eq i64 {st}, -1"));
         let (msg, n) = self.jconst(dup);
         self.jd_guard(&ok, fail, |me| {
-            let (twice, pending) = (me.label("jdup"), me.label("jpending"));
-            let is = me.t();
-            me.line(&format!("{is} = icmp sge i64 {st}, 0"));
-            me.line(&format!("br i1 {is}, label %{twice}, label %{pending}"));
-            me.start(&pending);
-            me.br(fail);
-            me.start(&twice);
             me.line(&format!(
                 "call void @agl_rt_je_msg(ptr %err, ptr {msg}, i64 {n})"
             ));
@@ -902,7 +881,7 @@ impl Fn<'_, '_> {
     /// The body of [`Helper::JsonDec`] `c` (or [`Helper::JsonValue`] when
     /// `None`) for type `t`: decodes node `%n` into `%out` and stores true
     /// to `%r`, or fills `%err`, releases what it built and stores false.
-    /// A sort whose package `cmp` trapped fails too, the trap pending.
+    /// A record whose invariant trapped fails too, the trap pending.
     pub(super) fn json_dec_body(&mut self, t: &ValTy, c: Option<CodecId>) -> R<()> {
         let (fail, end) = (self.label("jfail"), self.label("jend"));
         match c {
@@ -991,23 +970,15 @@ impl Fn<'_, '_> {
                 let l = self.jd_list(x, &e, fail)?;
                 self.line(&format!("store ptr {l}, ptr %out"));
             }
-            (Codec::Set { item, ord }, ValTy::Set(e)) => {
-                let (item, ord, e) = (*item, *ord, (**e).clone());
+            (Codec::Set(item), ValTy::Set(e)) => {
+                let (item, e) = (*item, (**e).clone());
                 let l = self.jd_list(item, &e, fail)?;
-                self.jd_tree(t, &l, ord, b"duplicate item", None, fail)?;
+                self.jd_table(t, &l, b"duplicate item", None, fail)?;
             }
-            (
-                Codec::Map {
-                    key,
-                    value,
-                    ord,
-                    object,
-                },
-                ValTy::Map(k, v),
-            ) => {
-                let (key, value, ord, object) = (*key, *value, *ord, *object);
+            (Codec::Map { key, value, object }, ValTy::Map(k, v)) => {
+                let (key, value, object) = (*key, *value, *object);
                 let (k, v) = ((**k).clone(), (**v).clone());
-                self.jd_map(t, (key, &k), (value, &v), ord, object, fail)?;
+                self.jd_map(t, (key, &k), (value, &v), object, fail)?;
             }
             (Codec::Tuple(cs), ValTy::Tuple(_)) => {
                 let cs = cs.clone();
@@ -1232,7 +1203,7 @@ impl Fn<'_, '_> {
             ValTy::List(_) => Some(self.list_len(&v.op)),
             ValTy::Map(..) | ValTy::Set(_) => {
                 let n = self.t();
-                self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                self.line(&format!("{n} = call i64 @agl_rt_table_len(ptr {})", v.op));
                 Some(n)
             }
             _ => None,
@@ -1316,7 +1287,7 @@ impl Fn<'_, '_> {
                     ValTy::List(_) => self.list_len(&v.op),
                     ValTy::Map(..) | ValTy::Set(_) => {
                         let n = self.t();
-                        self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                        self.line(&format!("{n} = call i64 @agl_rt_table_len(ptr {})", v.op));
                         n
                     }
                     _ => return no(format!("`json.decode` of `{name}`"), None),
@@ -1488,7 +1459,6 @@ impl Fn<'_, '_> {
         t: &ValTy,
         (kc, k): (CodecId, &ValTy),
         (vc, v): (CodecId, &ValTy),
-        ord: agl_ir::OrdBy,
         object: bool,
         fail: &str,
     ) -> R<()> {
@@ -1564,7 +1534,7 @@ impl Fn<'_, '_> {
             })
         })?;
         let object_node = object.then_some("%n");
-        self.jd_tree(t, &l, ord, b"duplicate key", object_node, fail)
+        self.jd_table(t, &l, b"duplicate key", object_node, fail)
     }
 
     /// The body of [`Helper::JsonValue`]: node `%n` as a `json.Value`
@@ -1685,7 +1655,7 @@ impl Fn<'_, '_> {
         })?;
         // Built into a slot, then the `Object` made of it.
         let hs = self.alloca("ptr");
-        self.jd_tree_into(&mt, &l, &hs, fail)?;
+        self.jd_table_into(&mt, &l, &hs)?;
         let h = self.load(mt, &hs)?;
         let v = self.build(t, Some(object), &[h])?;
         self.jd_store(&v)?;
@@ -1694,23 +1664,20 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
-    /// As [`Fn::jd_tree`] in the built-in order, which no two member names
-    /// tie in, the tree stored to `into`.
-    fn jd_tree_into(&mut self, t: &ValTy, l: &str, into: &str, fail: &str) -> R<()> {
-        let ctx = self.t();
-        self.line(&format!("{ctx} = inttoptr i32 %site to ptr"));
-        let d = self.tree_desc_at(t, Some(agl_ir::OrdBy::Builtin), &ctx)?;
+    /// The table of type `t` (a `Set` or `Map`) of the entries of list `l`,
+    /// put in in text order and stored to `into`; list `l` released. Gives
+    /// -1, or the index of the first entry whose key an earlier one has.
+    fn jd_table_into(&mut self, t: &ValTy, l: &str, into: &str) -> R<String> {
+        let Some((e, ..)) = super::table::parts(t) else {
+            return no("a JSON table of a type that is no Map or Set", None);
+        };
+        let d = self.table_desc(t)?;
         let st = self.t();
         self.line(&format!(
-            "{st} = call i64 @agl_rt_jd_tree(ptr {l}, ptr {d}, ptr {into})"
+            "{st} = call i64 @agl_rt_jd_table(ptr {l}, ptr {d}, ptr {into})"
         ));
-        let ValTy::Map(k, v) = t else {
-            return no("a JSON object of a type that is no Map", None);
-        };
-        self.jd_drop_list(l, &ValTy::Tuple(vec![(**k).clone(), (**v).clone()]))?;
-        let ok = self.t();
-        self.line(&format!("{ok} = icmp eq i64 {st}, -1"));
-        self.jd_guard(&ok, fail, |_| Ok(()))
+        self.jd_drop_list(l, &e)?;
+        Ok(st)
     }
 }
 

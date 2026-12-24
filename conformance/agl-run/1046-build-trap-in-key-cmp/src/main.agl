@@ -1,6 +1,8 @@
 module app
 
-// A package `cmp` that traps while a Map compares keys: the trace has the
+import std.collections
+
+// A package `cmp` that traps while a `SortedMap` compares keys: the trace has the
 // frame of `cmp`, as in agl run (DOC-SPEC 6 Ord).
 type Rank = { n: Int }
 
@@ -12,7 +14,7 @@ fn Rank.cmp(self, other: Rank) -> Ordering {
 impl Ord for Rank
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  var m: Map<Rank, String> = Map.from([(Rank(3), "c")])
+  var m: collections.SortedMap<Rank, String> = collections.SortedMap.from([(Rank(3), "c")])
   m.insert(Rank(1), "a")
   io.console.print(f"{m.len()}")?
   m.insert(Rank(args.len() - 1), "bad")

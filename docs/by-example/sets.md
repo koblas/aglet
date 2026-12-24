@@ -1,7 +1,7 @@
 # Sets
 
-A `Set<T>` holds each value at most once. Like a map, it keeps its members
-in order.
+A `Set<T>` holds each value at most once. Like a map, it is a hash
+table, and its members are in no promised order.
 
 ```rust title="AGL"
 module app
@@ -30,14 +30,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // `remove` takes a member out.
   primes.remove(2)
 
-  // A `for` loop and `to_list` go through the members in order.
-  for prime in primes {
+  // A `for` loop and `to_list` go through the members in no promised order.
+  // Sort the list to show them.
+  for prime in primes.to_list().sort() {
     io.console.print(f"{prime}")?
   }
 
-  // A set drops the repeats from a list.
+  // A set drops the repeats from a list, and the order of the list with them.
   let words = ["tea", "milk", "tea", "rice", "milk"]
-  io.console.print(string.debug(Set.from(words).to_list()))?
+  io.console.print(string.debug(Set.from(words).to_list().sort()))?
   return Ok(())
 }
 ```
@@ -57,6 +58,8 @@ Set.from([2])
 
 ## Notes
 
+- `string.debug` sorts the members by their text, so its output is the same on
+  every run.
 - `insert` and `remove` return nothing. `has` is the test for membership.
 - Only a `var` set changes. `insert` on a `let` set is
   `name-binding-immutable`.

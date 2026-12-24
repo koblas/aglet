@@ -5,7 +5,7 @@
 // Adaptation: Shared mutable state is a `Locked<T>` cell (DOC-SPEC 11). `with` runs a
 //   body with exclusive access; the body gets no capability, so it cannot block or
 //   take a second lock. A trap inside it releases the cell, which keeps
-//   the value as the body left it.
+//   the value as the body left it. The map is walked in no order: its text is sorted.
 
 module mutexes
 
@@ -37,6 +37,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let totals = counters.read(io)?
   let parts = totals.entries()
     .map(fn((k, v)) { f"{k}:{v}" })
+    .sort()
   let inner = string.join(parts, separator: " ")
   io.console.print(f"map[{inner}]")?
   return Ok(())

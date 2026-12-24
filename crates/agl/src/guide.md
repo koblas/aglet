@@ -1591,14 +1591,14 @@ fn test_maps(t: Test) {
   t.equal(m.len(), want: 3)
   t.check(that: !m.is_empty(), reason: "not empty")
   t.equal(m.remove("a"), want: Some(1))
-  t.equal(m.entries(), want: [("b", 2), ("c", 3)])
-  t.equal(m.keys(), want: ["b", "c"])
-  t.equal(m.values(), want: [2, 3])
+  t.equal(m, want: Map.from([("c", 3), ("b", 2)]))
+  t.equal(m.keys().sort(), want: ["b", "c"])
+  t.equal(m.values().sort(), want: [2, 3])
   var s = Set.from([3, 1, 3])
   s.insert(2)
   t.check(that: s.has(1), reason: "has 1")
   t.check(that: !s.is_empty(), reason: "not empty")
-  t.equal(s.to_list(), want: [1, 2, 3])
+  t.equal(s.to_list().sort(), want: [1, 2, 3])
   t.equal(tally(["x", "y", "x"]).get("x"), want: Some(2))
 }
 
@@ -1650,8 +1650,10 @@ A line that is not UTF-8, or a failed read, is `Err(stream.Failed(reason))`.
 A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a new one, and `to_list`, `fold`,
 `first` and a `for` loop run it.
 
-`Map` and `Set` keep their keys in order: `keys`, `values`, `entries`, `to_list` and a `for`
-loop all go in key order. `Int.parse` takes digits with an optional leading `-` and nothing
+`Map` and `Set` are in no order: `keys`, `values`, `entries`, `to_list` and a `for` loop agree
+with each other, and may give another order in the next run. Sort what you show, or use
+`collections.SortedMap` and `collections.SortedSet` of `std.collections`, which keep their keys in
+order. `Int.parse` takes digits with an optional leading `-` and nothing
 else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tuples have no `Ord`,
 so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
 does, or chain `sort_by` calls, minor key first. The variable of `for i in a..<b` runs from `a`

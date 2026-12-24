@@ -1,5 +1,7 @@
 module app
 
+import std.collections
+
 // A `cmp` that traps only when the value looked for is `Hot(-1)`: a map or
 // set built without it works, and each search for it traps inside the
 // runtime's chunked search (design 377). `cmp` is called with the stored
@@ -17,18 +19,20 @@ pub fn Hot.cmp(self, other: Hot) -> Ordering {
 impl Ord for Hot
 
 /// `Hot(0)..=Hot(n - 1)`, each mapped to its number.
-pub fn hot_map(n: Int) -> Map<Hot, Int> {
-  Map.from(
-    Seq.range(from: 0, to: n)
-      .to_list()
-      .map(fn(i) { (Hot(i), i) }),
-  )
+pub fn hot_map(n: Int) -> collections.SortedMap<Hot, Int> {
+  collections.SortedMap
+    .from(
+      Seq.range(from: 0, to: n)
+        .to_list()
+        .map(fn(i) { (Hot(i), i) }),
+    )
 }
 
-pub fn hot_set(n: Int) -> Set<Hot> {
-  Set.from(
-    Seq.range(from: 0, to: n)
-      .to_list()
-      .map(fn(i) { Hot(i) }),
-  )
+pub fn hot_set(n: Int) -> collections.SortedSet<Hot> {
+  collections.SortedSet
+    .from(
+      Seq.range(from: 0, to: n)
+        .to_list()
+        .map(fn(i) { Hot(i) }),
+    )
 }

@@ -16,6 +16,7 @@ use crate::natives::collections::{self, Table};
 use crate::natives::queues::Ring;
 use crate::natives::sorted;
 use crate::ordered::{Ordered, Pos};
+use crate::table::HashTable;
 use crate::value::{Data, Value};
 use agl_ir::{IntTy, Loc, OrdBy, TypeId};
 use std::sync::Arc;
@@ -34,7 +35,7 @@ pub(crate) enum SeqNode {
     CountFrom(i128),
     /// `item, item, …`, unbounded.
     Repeat(Value),
-    /// The entries of `tree`, a [`Value::Map`] or [`Value::Set`], from key
+    /// The entries of `tree`, a [`Value::TreeMap`] or [`Value::TreeSet`], from key
     /// `low` to before key `high`, in the order `ord` it is sorted by. The
     /// bounds are searched for when a walk first pulls (design 961).
     Between {
@@ -202,14 +203,24 @@ pub(crate) enum Cursor {
         items: Counted<Vec<Value>>,
         at: usize,
     },
-    /// `left` items from `at`.
+    /// The items of a `Set` from slot `at` on.
     SetItems {
+        items: Counted<HashTable<Value>>,
+        at: usize,
+    },
+    /// The entries of a `Map` from slot `at` on.
+    MapEntries {
+        entries: Counted<HashTable<(Value, Value)>>,
+        at: usize,
+    },
+    /// `left` items of a sorted type from `at`.
+    TreeItems {
         items: Counted<Ordered<Value>>,
         at: Pos,
         left: usize,
     },
-    /// `left` entries from `at`.
-    Entries {
+    /// `left` entries of a sorted type from `at`.
+    TreeEntries {
         entries: Counted<Ordered<(Value, Value)>>,
         at: Pos,
         left: usize,
@@ -305,7 +316,9 @@ impl Cursor {
                 }
                 Cursor::Items { items, .. } => work.push(Value::List(items)),
                 Cursor::SetItems { items, .. } => work.push(Value::Set(items)),
-                Cursor::Entries { entries, .. } => work.push(Value::Map(entries)),
+                Cursor::MapEntries { entries, .. } => work.push(Value::Map(entries)),
+                Cursor::TreeItems { items, .. } => work.push(Value::TreeSet(items)),
+                Cursor::TreeEntries { entries, .. } => work.push(Value::TreeMap(entries)),
                 Cursor::Between {
                     tree, low, high, ..
                 } => work.extend([tree, low, high]),
@@ -386,7 +399,15 @@ impl Interp<'_> {
                     items: xs.clone(),
                     at: 0,
                 },
-                Value::Set(_) | Value::Map(_) => ranks(v, 0, usize::MAX)?,
+                Value::Set(items) => Cursor::SetItems {
+                    items: items.clone(),
+                    at: 0,
+                },
+                Value::Map(entries) => Cursor::MapEntries {
+                    entries: entries.clone(),
+                    at: 0,
+                },
+                Value::TreeSet(_) | Value::TreeMap(_) => ranks(v, 0, usize::MAX)?,
                 Value::Data(d) if self.linked.deque == Some(d.ty) => Cursor::Deque {
                     queue: d.clone(),
                     at: 0,
@@ -535,14 +556,23 @@ impl Interp<'_> {
                 *c = ranks(tree, from, to.saturating_sub(from))?;
                 self.step(c, loc)
             }
-            Cursor::SetItems { left: 0, .. } | Cursor::Entries { left: 0, .. } => Ok(None),
-            Cursor::SetItems { items, at, left } => {
+            Cursor::SetItems { items, at } => Ok(items.next_slot(*at).and_then(|i| {
+                *at = i + 1;
+                items.at(i).cloned()
+            })),
+            Cursor::MapEntries { entries, at } => Ok(entries.next_slot(*at).and_then(|i| {
+                *at = i + 1;
+                let (k, v) = entries.at(i)?;
+                Some(Value::Tuple(Arc::new(vec![k.clone(), v.clone()])))
+            })),
+            Cursor::TreeItems { left: 0, .. } | Cursor::TreeEntries { left: 0, .. } => Ok(None),
+            Cursor::TreeItems { items, at, left } => {
                 *left -= 1;
                 let v = items.at(*at).cloned();
                 *at = items.next_pos(*at);
                 Ok(v)
             }
-            Cursor::Entries { entries, at, left } => {
+            Cursor::TreeEntries { entries, at, left } => {
                 *left -= 1;
                 let v = entries
                     .at(*at)
@@ -743,16 +773,16 @@ fn unpair(p: &Value) -> Eval<(Value, Value)> {
 /// last there is none to give.
 fn ranks(tree: &Value, from: usize, left: usize) -> Eval<Cursor> {
     Ok(match tree {
-        Value::Set(xs) => match xs.pos(from) {
-            Some(at) => Cursor::SetItems {
+        Value::TreeSet(xs) => match xs.pos(from) {
+            Some(at) => Cursor::TreeItems {
                 items: xs.clone(),
                 at,
                 left,
             },
             None => Cursor::Done,
         },
-        Value::Map(es) => match es.pos(from) {
-            Some(at) => Cursor::Entries {
+        Value::TreeMap(es) => match es.pos(from) {
+            Some(at) => Cursor::TreeEntries {
                 entries: es.clone(),
                 at,
                 left,

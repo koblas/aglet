@@ -46,7 +46,7 @@ fn unordered(n: Int) -> List<(String, fn() -> String)> {
   return [
     ("min cmp", fn() { shown(s.min()) }),
     ("max cmp", fn() { shown(s.max()) }),
-    ("to_set cmp", fn() { f"{s.to_set().len()}" }),
+    ("from cmp", fn() { f"{collections.SortedSet.from(s.to_list()).len()}" }),
   ]
 }
 

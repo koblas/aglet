@@ -9,12 +9,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 6
+        "line": 7
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 6
+        "line": 7
       }
     }
   },
@@ -28,12 +28,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 11
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 11
+        "line": 12
       }
     }
   },
@@ -47,12 +47,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 12
+        "line": 13
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 12
+        "line": 13
       }
     }
   },
@@ -66,25 +66,6 @@
     "span": {
       "end": {
         "col": 23,
-        "line": 13
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 11,
-        "line": 13
-      }
-    }
-  },
-  {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 19,
         "line": 14
       },
       "file": "src/main.agl",
@@ -98,18 +79,37 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`(Int, Int)` does not implement `Ord`, which `Map<K, V>.from` needs of `K`: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `collections.SortedSet<T>.from` needs of `T`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
+        "col": 37,
         "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
         "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`(Int, Int)` does not implement `Ord`, which `collections.SortedMap<K, V>.from` needs of `K`: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
       }
     }
   },
@@ -123,31 +123,31 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 16
+        "line": 17
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 16
+        "line": 17
       }
     }
   },
   {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which `Seq<T>.to_set` needs of `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Data`, which `Seq<T>.to_set` needs of `T`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
-        "line": 17
+        "col": 36,
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 17
+        "line": 18
       }
     }
   },
@@ -161,12 +161,12 @@
     "span": {
       "end": {
         "col": 27,
-        "line": 18
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 18
+        "line": 19
       }
     }
   }

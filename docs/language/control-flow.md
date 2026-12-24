@@ -123,8 +123,8 @@ the limit.
 
 | Form | Runs |
 | --- | --- |
-| `for x in xs { }` | Once per element of a `List`, a `Set` or a `Seq` |
-| `for (key, value) in table { }` | Once per entry of a `Map`, in key order |
+| `for x in xs { }` | Once per element of a `List`, a `Set` or a `Seq`. A `Set` gives them in no promised order |
+| `for (key, value) in table { }` | Once per entry of a `Map`, in no promised order. Loop over `table.keys().sort()` for key order |
 | `for i in 0..<n { }` | Once per integer in the range. [Ranges](ranges.md) gives the rules |
 | `while c { }` | While the `Bool` condition `c` holds. `c` narrows the body, as an `if` condition does ([contracts](contracts.md)) |
 | `while let Some(x) = e { }` | While `e`, an `Option` evaluated before each pass, is `Some` |

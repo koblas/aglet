@@ -172,11 +172,10 @@ impl Walk<'_, '_> {
                             }
                         }
                     }
-                    // A map orders its keys, a set and a `Heap` their items.
+                    // A sorted map orders its keys, a `Heap` and a sorted set their items.
                     if matches!(
                         d,
-                        Def::Prelude("Map" | "Set")
-                            | Def::Std("collections", "Heap" | "SortedMap" | "SortedSet")
+                        Def::Std("collections", "Heap" | "SortedMap" | "SortedSet")
                     ) && let Some(k) = args.first()
                     {
                         stack.push((k.clone(), depth + 1, true));

@@ -2,10 +2,10 @@
 //   https://gobyexample.com/maps
 // Intent: The associative array: set and get by key, a missing key, length, delete,
 //   clear, testing for presence, a map literal, and comparing two maps.
-// Adaptation: `Map<K, V>` is ordered by key, so printing is deterministic. `get`
-//   returns an Option instead of a zero value, and `.or(0)` stands in for Go's zero.
-//   Presence is `has`, not the two-value lookup. Clearing assigns a fresh empty map.
-//   `==` on maps is built in and structural.
+// Adaptation: a `Map<K, V>` is walked in no order, as Go's is, so `render` sorts what it
+//   prints, as Go's `fmt` does. `get` returns an Option instead of a zero value, and
+//   `.or(0)` stands in for Go's zero. Presence is `has`, not the two-value lookup.
+//   Clearing assigns a fresh empty map. `==` on maps is built in and structural.
 
 module maps
 
@@ -14,6 +14,7 @@ import std.string
 fn render(m: Map<String, Int>) -> String {
   let parts = m.entries()
     .map(fn((k, v)) { f"{k}:{v}" })
+    .sort()
   let inner = string.join(parts, separator: " ")
   return f"map[{inner}]"
 }

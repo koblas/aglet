@@ -1,10 +1,10 @@
-//! `Map` and `Set` (DOC-SPEC 15 lowering table, "Map, Set"; BK-14): an
-//! AVL tree, path-copied. A `Map` or `Set` value points to a header
-//! `{ i64 count, ptr root, i64 len }`; a node is `{ i64 count, ptr left,
-//! ptr right, i64 height, i64 size, entry }`, `size` the entries of its
-//! subtree. An entry is a `Map`'s `(key, value)` or a `Set`'s item,
-//! `esize` bytes with the key first; the value starts at `voff` (`esize`
-//! for a `Set`).
+//! The tree of the types of `std.collections` that order (DOC-SPEC 13,
+//! "Linked structures"; BK-14): an AVL tree, path-copied. A `SortedMap`,
+//! `SortedSet` or `Heap` holds a pointer to a header `{ i64 count, ptr
+//! root, i64 len }`; a node is `{ i64 count, ptr left, ptr right, i64
+//! height, i64 size, entry }`, `size` the entries of its subtree. An entry
+//! is a `(key, value)` or an item, `esize` bytes with the key first; the
+//! value starts at `voff` (`esize` for an item).
 //!
 //! The calls are type-erased behind a descriptor the emitted code builds.
 //! Every node a change writes, rotation partners included, is written in
@@ -28,8 +28,10 @@
 
 use crate::count;
 use crate::grow::Grow;
+use crate::hash::mix;
 use crate::list;
 use crate::list::{Cmp, Retain};
+use crate::table::Hash;
 
 /// What the tree calls need to know of an entry type.
 #[repr(C)]
@@ -222,12 +224,6 @@ impl Iterator for Walk {
         self.down(node(at).right);
         Some(entry(at))
     }
-}
-
-/// The entries of tree `h`, in key order.
-pub(crate) fn entries(h: *mut u8) -> impl Iterator<Item = *mut u8> {
-    let n = head(h).len.max(0) as usize;
-    Walk::new(head(h).root).take(n)
 }
 
 /// Node `n` as one this owner may write: itself when it has one owner,
@@ -489,14 +485,6 @@ fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
     }
 }
 
-/// Entry `e`, held elsewhere too, put in the tree in `slot`.
-fn put_shared(slot: *mut *mut u8, d: &Desc, e: *mut u8) {
-    if let Some(r) = d.retain {
-        r(e);
-    }
-    put(slot, d, e);
-}
-
 /// An empty tree.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_new() -> *mut u8 {
@@ -509,8 +497,8 @@ pub extern "C" fn agl_rt_tree_len(h: *mut u8) -> i64 {
     head(h).len
 }
 
-/// The entry of rank `i` in tree `h`, or null past its end: a `for`
-/// over a `Map` or `Set` reads one a pass.
+/// The entry of rank `i` in tree `h`, or null past its end: a walk
+/// of `between` reads one a pass.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_tree_nth(h: *mut u8, i: i64) -> *mut u8 {
     let n = select(head(h).root, i);
@@ -564,19 +552,6 @@ fn take(slot: *mut *mut u8, d: &Desc, i: i64, out: *mut u8) {
     let hh = head(h);
     hh.root = root;
     hh.len -= 1;
-}
-
-/// `Map.from` and `Set.from`: the entries of list `l` in order, each
-/// retained; of equal keys the first stays and the last value wins.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_tree_from(l: *mut u8, d: *const Desc) -> *mut u8 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    let mut h = agl_rt_tree_new();
-    for i in 0..list::len(l) {
-        put_shared(&raw mut h, d, list::at(l, esize(d), i));
-    }
-    h
 }
 
 /// A balanced subtree of the fresh nodes `ns`, already in key order; no
@@ -726,37 +701,6 @@ pub extern "C" fn agl_rt_sorted_between(
     from
 }
 
-/// `json.decode`'s `Set` or `Map` of the entries of list `l`, in text
-/// order (DOC-SPEC 13; design 803): sorted, then each adjacent pair
-/// compared, as `agl-interp`'s `sorted` does. Gives -1 with the tree in
-/// `out`, each entry retained; the text index of the later of two equal
-/// keys (JS-5); or -2 when a package `cmp` trapped (design 712).
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_jd_tree(l: *mut u8, d: *const Desc, out: *mut *mut u8) -> i64 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    let at = |i: usize| list::at(l, esize(d), i);
-    let mut ranks = sorted(l, d);
-    let mut status = -1;
-    for w in ranks.as_slice().windows(2) {
-        if let [a, b] = *w
-            && order(d, at(a), at(b)) == 0
-        {
-            status = a.max(b) as i64;
-            break;
-        }
-    }
-    if crate::unwind::pending() {
-        status = -2;
-    }
-    if status == -1 {
-        // SAFETY: the emitted code passes a slot for the tree.
-        unsafe { out.write(tree_of(l, d, ranks.as_slice())) };
-    }
-    ranks.free();
-    status
-}
-
 /// `Heap.from` (DOC-SPEC 13, "Linked structures"; design 939): a tree of
 /// the items of list `l`, each retained, equal ones in the order of the
 /// list; empty when `cmp` trapped, for the caller to raise.
@@ -833,11 +777,27 @@ pub extern "C" fn agl_rt_tree_eq(
             .all(|(x, y)| eq(x, y))
 }
 
-/// The hash of tree `h`, its entries hashed by `hash` in key order: one for
-/// two trees [`agl_rt_tree_eq`] calls equal.
+/// The hash `acc` with the length of tree `h` and each entry in key order
+/// added: its key by `key`, then its value at `voff` by `value`, if it has
+/// one (design 962). One for two trees [`agl_rt_tree_eq`] calls equal.
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_tree_hash(h: *mut u8, hash: extern "C" fn(*const u8) -> i64) -> i64 {
-    Walk::new(head(h).root).fold(list::mix(0, head(h).len), |acc, e| list::mix(acc, hash(e)))
+pub extern "C" fn agl_rt_tree_hash(
+    h: *mut u8,
+    acc: u64,
+    seed: u64,
+    key: Hash,
+    value: Option<Hash>,
+    voff: i64,
+) -> u64 {
+    let acc = mix(acc, head(h).len.cast_unsigned());
+    Walk::new(head(h).root).fold(acc, |acc, e| {
+        let acc = mix(acc, key(e, seed));
+        match value {
+            // SAFETY: the value sits at `voff` in the entry.
+            Some(v) => mix(acc, v(unsafe { e.add(voff.max(0) as usize) }, seed)),
+            None => acc,
+        }
+    })
 }
 
 extern "C" fn by_int(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
@@ -893,41 +853,6 @@ pub(crate) fn index_remove(slot: &mut *mut u8, key: i64) {
     }
 }
 
-/// `Set.union`: `a`'s items, then each of `b`'s whose key `a` lacks.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_tree_union(a: *mut u8, b: *mut u8, d: *const Desc) -> *mut u8 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    let root = head(a).root;
-    inc(root);
-    let mut h = new_tree(root, head(a).len);
-    for e in Walk::new(head(b).root) {
-        if find(h, d, e).is_null() {
-            put_shared(&raw mut h, d, e);
-        }
-    }
-    h
-}
-
-/// `Set.intersect` (`keep`) or `Set.minus`: `a`'s items `b` has, or lacks.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_tree_filter(
-    a: *mut u8,
-    b: *mut u8,
-    d: *const Desc,
-    keep: bool,
-) -> *mut u8 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    let mut h = agl_rt_tree_new();
-    for e in Walk::new(head(a).root) {
-        if find(b, d, e).is_null() != keep {
-            put_shared(&raw mut h, d, e);
-        }
-    }
-    h
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -954,10 +879,14 @@ mod tests {
         assert_eq!(Walk::new(core::ptr::null_mut()).count(), 0);
     }
 
-    extern "C" fn hash_ints(e: *const u8) -> i64 {
-        // SAFETY: the entries are `[i64; 2]`.
-        let [k, v] = unsafe { *e.cast::<[i64; 2]>() };
-        list::mix(list::mix(0, k), v)
+    extern "C" fn hash_int(e: *const u8, _: u64) -> u64 {
+        // SAFETY: a key and a value are `i64`s.
+        unsafe { *e.cast::<u64>() }
+    }
+
+    /// The hash of a `SortedMap<Int, Int>`'s tree.
+    fn hash_ints(h: *mut u8) -> u64 {
+        agl_rt_tree_hash(h, 3, 5, hash_int, Some(hash_int), 8)
     }
 
     #[test]
@@ -976,13 +905,18 @@ mod tests {
         for k in 20..30 {
             index_remove(&mut down, k);
         }
-        let shape = |h| (key_at_root(h), agl_rt_tree_hash(h, hash_ints));
+        let shape = |h| (key_at_root(h), hash_ints(h));
         let ((a, one), (b, other)) = (shape(up), shape(down));
         assert_ne!(a, b, "the trees have one shape");
         assert_eq!(one, other);
         assert_eq!((index_get(up, 7), index_get(up, 20)), (Some(49), None));
         index_put(&mut down, 7, 0);
-        assert_ne!(agl_rt_tree_hash(down, hash_ints), one);
+        assert_ne!(hash_ints(down), one);
+        // The length, then each key and value: no entry is a part.
+        let mut two = agl_rt_tree_new();
+        index_put(&mut two, 4, 9);
+        assert_eq!(hash_ints(two), mix(mix(mix(3, 1), 4), 9));
+        index_release(two);
         for h in [up, down] {
             index_release(h);
         }
@@ -1089,26 +1023,6 @@ mod tests {
         l
     }
 
-    #[test]
-    fn decoded_trees_are_sorted_balanced_and_name_the_later_duplicate() {
-        let _g = crate::count::serial();
-        let d = int_map();
-        let keys: Vec<(i64, i64)> = (0..100).map(|i| ((i * 37) % 100, i)).collect();
-        let l = entries_list(&keys);
-        let mut h = core::ptr::null_mut();
-        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), -1);
-        let mut out = Vec::new();
-        check_node(head(h).root, &mut out);
-        assert_eq!(head(h).len, 100);
-        assert_eq!(
-            out.iter().map(|e| e.0).collect::<Vec<_>>(),
-            (0..100).collect::<Vec<_>>()
-        );
-        // Keys 5, 1, 5, 5: the first tie in sorted order is text 0 and 2.
-        let l = entries_list(&[(5, 0), (1, 1), (5, 2), (5, 3)]);
-        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), 2);
-    }
-
     std::thread_local! {
         static CALLS: std::cell::RefCell<Vec<(i64, i64)>> = const { std::cell::RefCell::new(Vec::new()) };
     }
@@ -1122,7 +1036,7 @@ mod tests {
     }
 
     #[test]
-    fn decoded_trees_ask_cmp_what_list_sort_asks() {
+    fn a_sorted_type_asks_cmp_what_list_sort_asks() {
         // The sort frees its scratch list into the quarantine.
         let _g = crate::count::serial();
         let keys: Vec<(i64, i64)> = (0..37).map(|i| ((i * 17) % 37, i)).collect();
@@ -1131,16 +1045,15 @@ mod tests {
         let sorting = CALLS.take();
         let mut d = int_map();
         d.cmp = by_key_logged;
-        let mut h = core::ptr::null_mut();
-        assert_eq!(agl_rt_jd_tree(l, &d, &mut h), -1);
-        let decoding = CALLS.take();
-        // The same merge, then each adjacent pair once for a duplicate.
-        assert_eq!(decoding.get(..sorting.len()), Some(&sorting[..]));
-        assert_eq!(decoding.len(), sorting.len() + keys.len() - 1);
+        agl_rt_sorted_from(l, &d);
+        let making = CALLS.take();
+        // The same merge, then each adjacent pair once for an equal.
+        assert_eq!(making.get(..sorting.len()), Some(&sorting[..]));
+        assert_eq!(making.len(), sorting.len() + keys.len() - 1);
     }
 
     fn pairs(h: *mut u8) -> Vec<(i64, i64)> {
-        entries(h)
+        Walk::new(head(h).root)
             // SAFETY: the entries are `[i64; 2]`.
             .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
             .collect()
@@ -1412,7 +1325,7 @@ mod tests {
         let items: Vec<(i64, i64)> = [1, 2, 3, 4, 5].map(|k| (k, boxed() as i64)).to_vec();
         let mut slot = agl_rt_heap_from(entries_list(&items), &d);
         let state = |h: *mut u8| {
-            let all: Vec<(i64, i64)> = entries(h)
+            let all: Vec<(i64, i64)> = Walk::new(head(h).root)
                 // SAFETY: the entries are `[i64; 2]`.
                 .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
                 .collect();
@@ -1436,56 +1349,6 @@ mod tests {
             // The caller's owner, and the one of the first heap.
             assert_eq!(count::owners(b as *mut u8), 2);
         }
-    }
-
-    #[test]
-    fn trees_encode_in_key_order_in_each_form() {
-        let _g = crate::count::serial();
-        use crate::json::agl_rt_jw_tree;
-        use crate::json::tests::{encoded, int_of};
-        let d = int_map();
-        let mut h = core::ptr::null_mut();
-        assert_eq!(
-            agl_rt_jd_tree(entries_list(&[(3, 30), (1, 10), (2, 20)]), &d, &mut h),
-            -1
-        );
-        let empty = agl_rt_tree_new();
-        for (t, mode, want) in [
-            (h, 0, "[1,2,3]"),
-            (h, 2, "[[1,10],[2,20],[3,30]]"),
-            (empty, 0, "[]"),
-            (empty, 1, "{}"),
-            (empty, 2, "[]"),
-            (core::ptr::null_mut(), 0, "[]"),
-            (core::ptr::null_mut(), 1, "{}"),
-        ] {
-            let got = encoded(|w| agl_rt_jw_tree(w, t, Some(int_of), int_of, 8, mode));
-            assert_eq!(got, want, "mode {mode}");
-        }
-        // A `Map<String, Int>`: the key a `Str` at the entry's start.
-        extern "C" fn by_text(_: *mut u8, a: *const u8, b: *const u8) -> i32 {
-            let (a, b) = (crate::sys::bytes(a.cast()), crate::sys::bytes(b.cast()));
-            a.cmp(b) as i32
-        }
-        // An entry: a `Str`'s pointer, offset and length, then the value.
-        let s = |t: &'static str, v: i64| [t.as_ptr() as i64, 0, t.len() as i64, v];
-        let es = [s("b\"", 2), s("a", 1), s("", 0)];
-        let sd = Desc {
-            esize: size_of::<[i64; 4]>() as i64,
-            voff: size_of::<crate::Str>() as i64,
-            cmp: by_text,
-            ..int_map()
-        };
-        let mut sh = core::ptr::null_mut();
-        assert_eq!(
-            agl_rt_jd_tree(crate::json::tests::list_of(&es), &sd, &mut sh),
-            -1
-        );
-        let voff = size_of::<crate::Str>() as i64;
-        assert_eq!(
-            encoded(|w| agl_rt_jw_tree(w, sh, None, int_of, voff, 1)),
-            "{\"\":0,\"a\":1,\"b\\\"\":2}"
-        );
     }
 
     #[test]
@@ -1671,7 +1534,7 @@ mod tests {
                 inc(slot);
             }
             let state = |h: *mut u8| {
-                let entries: Vec<(i64, i64)> = entries(h)
+                let entries: Vec<(i64, i64)> = Walk::new(head(h).root)
                     // SAFETY: the entries are `[i64; 2]`.
                     .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
                     .collect();

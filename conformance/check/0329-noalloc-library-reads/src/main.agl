@@ -1,5 +1,7 @@
 module app
 
+import std.collections
+
 // DOC-SPEC 10: library functions that never allocate are marked `@noalloc`
 // (ruling #839, NA-14), so a `@noalloc` function may call them.
 @noalloc
@@ -44,7 +46,7 @@ pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
   return 0
 }
 
-// A `Map.get` on a key whose `cmp` is marked compares without allocating
+// A `SortedMap.get` on a key whose `cmp` is marked compares without allocating
 // (NA-17).
 pub type Rank = { n: Int }
 
@@ -62,7 +64,7 @@ pub fn Rank.cmp(self, other: Rank) -> Ordering {
 impl Ord for Rank
 
 @noalloc
-pub fn ranked(m: Map<Rank, Int>, r: Rank) -> Int {
+pub fn ranked(m: collections.SortedMap<Rank, Int>, r: Rank) -> Int {
   m.get(r).or(0)
 }
 

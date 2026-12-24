@@ -1,0 +1,14 @@
+module app
+
+// Under `agl test` the order comes from the test's seed, so what a walk gives
+// can be written down, and a map that has not changed is walked alike.
+fn test_the_order_is_the_seeds(t: Test) {
+  t.equal(letters().to_list(), want: ["d", "g", "b", "h", "e", "f", "a", "c"])
+}
+
+fn test_an_unchanged_set_is_walked_alike(t: Test) {
+  let one = letters()
+  let first = one.to_list()
+  t.equal(one.seq().to_list(), want: first)
+  t.equal(letters().to_list(), want: first)
+}

@@ -198,7 +198,15 @@ pub(crate) fn copy_of<T: Stored>(storage: &Arc<T>) -> Arc<T> {
                         work.push(build);
                         open(&xs.0, &mut work);
                     }
+                    Value::TreeSet(xs) => {
+                        work.push(build);
+                        open(&xs.0, &mut work);
+                    }
                     Value::Map(es) => {
+                        work.push(build);
+                        open(&es.0, &mut work);
+                    }
+                    Value::TreeMap(es) => {
                         work.push(build);
                         open(&es.0, &mut work);
                     }
@@ -217,6 +225,8 @@ pub(crate) fn copy_of<T: Stored>(storage: &Arc<T>) -> Arc<T> {
                     Value::List(xs) => Value::List(Counted(close(&xs.0, values))),
                     Value::Set(xs) => Value::Set(Counted(close(&xs.0, values))),
                     Value::Map(es) => Value::Map(Counted(close(&es.0, values))),
+                    Value::TreeSet(xs) => Value::TreeSet(Counted(close(&xs.0, values))),
+                    Value::TreeMap(es) => Value::TreeMap(Counted(close(&es.0, values))),
                     Value::Data(d) => Value::Data(Counted(close(&d.0, values))),
                     _ => v.clone(),
                 });
@@ -313,6 +323,7 @@ impl Stored for Trace {
 pub(crate) mod tests {
     use super::*;
     use crate::seq::SeqNode;
+    use crate::table::tests::keys;
     use crate::trace::{Site, SiteKind};
     use crate::value::{Callable, Cap, CapKind, Closure, Kind, Linked, ResId, equal};
     use agl_ir::{IntTy, Loc, Program};
@@ -335,8 +346,8 @@ pub(crate) mod tests {
 
     /// One of each kind of storage, nested, an `Err` with a trace on top.
     fn sample() -> Value {
-        let set = Ordered::from_sorted(vec![Value::string("p"), Value::string("q")]);
-        let map = Ordered::from_sorted(vec![
+        let set = keys(1).table([Value::string("p"), Value::string("q")]);
+        let map = keys(1).table([
             (int(1), Value::list(vec![int(2), Value::string("x")])),
             (int(3), Value::Set(Counted::new(set))),
         ]);
@@ -372,7 +383,15 @@ pub(crate) mod tests {
                     out.push(Arc::as_ptr(&xs.0) as usize);
                     work.extend(xs.values());
                 }
+                Value::TreeSet(xs) => {
+                    out.push(Arc::as_ptr(&xs.0) as usize);
+                    work.extend(xs.values());
+                }
                 Value::Map(es) => {
+                    out.push(Arc::as_ptr(&es.0) as usize);
+                    work.extend(es.values());
+                }
+                Value::TreeMap(es) => {
                     out.push(Arc::as_ptr(&es.0) as usize);
                     work.extend(es.values());
                 }
@@ -516,12 +535,18 @@ pub(crate) mod tests {
         always_copying(|| {
             let mut v = Value::Unit;
             for n in 0..1_000_000 {
-                v = match n % 5 {
-                    0 => Value::list(vec![v]),
+                // Under one seed a set in a key hashes at once, not level
+                // by level.
+                let one = |v| (int(1), v);
+                // The last is a `Map`.
+                v = match n % 7 {
+                    0 => Value::Map(Counted::new(keys(1).table([one(v)]))),
                     1 => Value::data(0, None, vec![v]),
                     2 => Value::Tuple(Arc::new(vec![v])),
-                    3 => Value::Set(Counted::new(Ordered::from_sorted(vec![v]))),
-                    _ => Value::Map(Counted::new(Ordered::from_sorted(vec![(int(1), v)]))),
+                    3 => Value::Set(Counted::new(keys(1).table([v]))),
+                    4 => Value::TreeSet(Counted::new(Ordered::from_sorted(vec![v]))),
+                    5 => Value::TreeMap(Counted::new(Ordered::from_sorted(vec![one(v)]))),
+                    _ => Value::list(vec![v]),
                 };
             }
             let mut c = v.clone();

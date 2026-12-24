@@ -1,5 +1,6 @@
 module app
 
+import std.collections
 import std.env
 import std.http
 import std.rand
@@ -19,7 +20,7 @@ fn biggest(ms: List<http.Method>) -> List<http.Method> {
 }
 
 fn kinds(os: List<env.Os>) -> Natural {
-  Set.from(os).len()
+  collections.SortedSet.from(os).len()
 }
 
 // Nor `Add`, `Sub` or `Mul`.

@@ -1,11 +1,12 @@
 //! `std.collections`: `Lru` (DOC-SPEC 13, "Linked structures"; design 939).
 //! It is a record of the program that no source can name a field of:
-//! `(entries, index, first, last, free, len, capacity)`, an entry `(hash,
-//! same, prev, next, item)`, its item the `Option` of a key and a value.
+//! `(entries, index, first, last, free, len, capacity, seed)`, an entry
+//! `(hash, same, prev, next, item)`, its item the `Option` of a key and a
+//! value; `seed` is what the keys are hashed under.
 //!
 //! `prev` and `next` chain the live entries from the one used longest ago
 //! to the latest; `next` chains the free ones, the last freed first.
-//! `index` is a `Map` from the hash of a key to the first entry that has
+//! `index` is a tree from the hash of a key to the first entry that has
 //! it, and `same` gives the next one. A member looks its key up before it
 //! takes the value to change, so a call that finds nothing copies nothing.
 
@@ -42,7 +43,12 @@ pub(super) const ENTRIES: &[Entry] = &[
         let Some(ty) = i.linked.lru else {
             return internal("a program without `collections.Lru`");
         };
-        Ok(Value::built(ty, i.made_targs(), None, empty(capacity)))
+        Ok(Value::built(
+            ty,
+            i.made_targs(),
+            None,
+            empty(capacity, i.keys().seed),
+        ))
     }),
     Entry(&["Lru"], "get", |i, _, a, _| {
         let Some(slot) = find(i, a)?.1 else {
@@ -68,19 +74,20 @@ pub(super) const ENTRIES: &[Entry] = &[
 
 /// The fields of an `Lru` with no entry; it reserves nothing for its
 /// capacity.
-fn empty(capacity: i128) -> Vec<Value> {
-    let index = Value::Map(Counted::new(Ordered::default()));
+fn empty(capacity: i128, seed: u64) -> Vec<Value> {
+    let index = Value::TreeMap(Counted::new(Ordered::default()));
     [Value::list(Vec::new()), index]
         .into_iter()
-        .chain([END, END, END, 0, capacity].map(int))
+        .chain([END, END, END, 0, capacity, i128::from(seed.cast_signed())].map(int))
         .collect()
 }
 
 /// The hash of key `a[1]`, and the slot of its entry in receiver `a[0]`.
 fn find(i: &Interp<'_>, a: &[Value]) -> Eval<(i128, Option<i128>)> {
     let key = arg(a, 1)?;
-    let h = i128::from(hash(key, i.linked));
-    Ok((h, cache(a)?.find(h, key, i.linked)))
+    let c = cache(a)?;
+    let h = i128::from(hash(key, c.seed, i.linked).cast_signed());
+    Ok((h, c.find(h, key, i.linked)))
 }
 
 /// The value of the live entry of `slot`, as `Some`.
@@ -136,6 +143,8 @@ pub(crate) struct Cache<'a> {
     last: i128,
     len: i128,
     capacity: i128,
+    /// What its keys are hashed under.
+    seed: u64,
 }
 
 /// One entry of a [`Cache`].
@@ -165,12 +174,13 @@ impl<'a> Cache<'a> {
     pub(crate) fn of(d: &'a Data) -> Option<Self> {
         let [
             Value::List(entries),
-            Value::Map(index),
+            Value::TreeMap(index),
             first,
             last,
             _,
             len,
             capacity,
+            seed,
         ] = d.fields.as_slice()
         else {
             return None;
@@ -182,6 +192,7 @@ impl<'a> Cache<'a> {
             last: read(Some(last))?,
             len: read(Some(len))?,
             capacity: read(Some(capacity))?,
+            seed: read(Some(seed))? as u64,
         })
     }
 
@@ -264,11 +275,12 @@ fn cache_mut(a: &mut [Value]) -> Eval<CacheMut<'_>> {
     if let Value::Data(d) = receiver(a)?
         && let [
             Value::List(entries),
-            Value::Map(index),
+            Value::TreeMap(index),
             first,
             last,
             free,
             len,
+            _,
             _,
         ] = d.write().fields.as_mut_slice()
     {
@@ -445,7 +457,7 @@ mod tests {
     }
 
     fn sized(capacity: i128) -> [Value; 1] {
-        [Value::data(0, None, empty(capacity))]
+        [Value::data(0, None, empty(capacity, 0))]
     }
 
     fn slot(a: &[Value], h: i128, k: i128) -> Option<i128> {

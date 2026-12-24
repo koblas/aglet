@@ -13,11 +13,11 @@
 //!   A cmp reads only the value at the start of what `a` and `b` point
 //!   to, so it also orders `(key, item)` pairs by their key.
 
-use super::{Fn, Module, R, V, closure::FN_LTY, has_param, no, record_names};
+use super::{Fn, Module, R, V, closure::FN_LTY, has_param, no, record_names, table, tree};
 use agl_ir::{OrdBy, Shape, ValTy};
 use std::fmt::Write as _;
 
-/// Where a `Map` or `Set` node's entry starts: `agl-rt`'s `tree.rs` lays
+/// Where a tree node's entry starts: `agl-rt`'s `tree.rs` lays
 /// a node out as `{ count, left, right, height, size, entry }`, and its
 /// test `the_entry_starts_where_the_emitted_node_drop_reads_it` pins it.
 const NODE_ENTRY: u64 = 40;
@@ -33,10 +33,10 @@ pub(super) enum Helper {
     /// `void (ptr value)`: the inverse of `Retain`, drops an owner of each
     /// counted buffer the value holds directly (design 714).
     Release,
-    /// `void (ptr object)`: what a `List`, `Map` or `Set` buffer of the
-    /// type holds, released before the runtime frees it.
+    /// `void (ptr object)`: what a `List`, `Map`, `Set` or tree buffer of
+    /// the type holds, released before the runtime frees it.
     Drop,
-    /// `void (ptr node)`: a `Map` or `Set` node's entry and children.
+    /// `void (ptr node)`: a tree node's entry and children.
     NodeDrop,
     /// `void (ptr env)`: a closure environment's captures, the tuple type
     /// at byte 16, after the count and this function.
@@ -50,8 +50,8 @@ pub(super) enum Helper {
     /// `void (ptr box)`: a box `{ count, payload }`'s payload of the type.
     BoxDrop,
     Eq,
-    /// `i64 (ptr value)`: a hash that is one for two values `Eq` calls
-    /// equal ([`Fn::hash_body`]; design 939).
+    /// `i64 (ptr value, i64 seed)`: a hash that is one for two values `Eq`
+    /// calls equal ([`Fn::hash_body`]; designs 939 and 962).
     Hash,
     /// `i1 (ptr entry, ptr key)`: whether the key of a live entry of a
     /// `collections.Lru`, the type an entry's, equals `key`
@@ -139,6 +139,8 @@ impl Module<'_> {
                 ValTy::List(_)
                 | ValTy::Map(..)
                 | ValTy::Set(_)
+                | ValTy::TreeMap(..)
+                | ValTy::TreeSet(_)
                 | ValTy::Seq(_)
                 | ValTy::Fn(..)
                 | ValTy::Str
@@ -202,8 +204,10 @@ impl Module<'_> {
                 | ValTy::Memory
                 | ValTy::Listener
                 | ValTy::Conn => return true,
-                ValTy::List(e) | ValTy::Set(e) => todo.push((**e).clone()),
-                ValTy::Map(k, v) => todo.extend([(**k).clone(), (**v).clone()]),
+                ValTy::List(e) | ValTy::Set(e) | ValTy::TreeSet(e) => todo.push((**e).clone()),
+                ValTy::Map(k, v) | ValTy::TreeMap(k, v) => {
+                    todo.extend([(**k).clone(), (**v).clone()])
+                }
                 ValTy::Tuple(ts) | ValTy::Union(ts) => todo.extend(ts.iter().cloned()),
                 ValTy::Named { ty, .. } => {
                     if seen.contains(&t) || seen.len() > super::MAX_DEPTH {
@@ -240,6 +244,8 @@ impl Fn<'_, '_> {
             ValTy::List(_)
             | ValTy::Map(..)
             | ValTy::Set(_)
+            | ValTy::TreeMap(..)
+            | ValTy::TreeSet(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
@@ -295,6 +301,8 @@ impl Fn<'_, '_> {
             ValTy::List(_)
             | ValTy::Map(..)
             | ValTy::Set(_)
+            | ValTy::TreeMap(..)
+            | ValTy::TreeSet(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
@@ -367,7 +375,11 @@ impl Fn<'_, '_> {
             return Ok(());
         }
         match t {
-            ValTy::List(_) | ValTy::Map(..) | ValTy::Set(_) => {
+            ValTy::List(_)
+            | ValTy::Map(..)
+            | ValTy::Set(_)
+            | ValTy::TreeMap(..)
+            | ValTy::TreeSet(_) => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = self.drop_fn(t);
@@ -425,10 +437,11 @@ impl Fn<'_, '_> {
     }
 
     /// The drop function of buffer type `t` as a call operand: `null` for
-    /// a list whose elements hold no count.
+    /// a list, `Map` or `Set` whose elements hold no count.
     fn drop_fn(&mut self, t: &ValTy) -> String {
         match t {
             ValTy::List(e) if !self.m.counted(e) => "null".into(),
+            _ if table::parts(t).is_some_and(|(e, ..)| !self.m.counted(&e)) => "null".into(),
             _ => self.m.helper(Helper::Drop, t),
         }
     }
@@ -465,7 +478,8 @@ impl Fn<'_, '_> {
                 self.br(&head);
                 self.start(&end);
             }
-            ValTy::Map(..) | ValTy::Set(_) => {
+            _ if table::parts(t).is_some() => self.table_drop(t)?,
+            _ if tree::parts(t).is_some() => {
                 let rp = self.t();
                 self.line(&format!("{rp} = getelementptr i8, ptr %p, i64 8"));
                 let root = self.t();
@@ -482,10 +496,8 @@ impl Fn<'_, '_> {
     /// `{ count, left, right, height, size, entry }`, as `agl-rt`'s
     /// `tree.rs` lays it out.
     fn node_drop_body(&mut self, t: &ValTy, k: usize) -> R<()> {
-        let e = match t {
-            ValTy::Map(key, v) => ValTy::Tuple(vec![(**key).clone(), (**v).clone()]),
-            ValTy::Set(x) => (**x).clone(),
-            _ => return no("a node drop of a value that is no tree", None),
+        let Some((e, ..)) = tree::parts(t) else {
+            return no("a node drop of a value that is no tree", None);
         };
         let ep = self.t();
         self.line(&format!(
@@ -523,6 +535,24 @@ impl Fn<'_, '_> {
     }
 }
 
+/// Whether [`Fn::eq_at`] and [`Fn::hash_at`] take a `t` in line, so that its
+/// helper, which a table calls through a pointer, is theirs.
+fn inline(t: &ValTy) -> bool {
+    matches!(
+        t,
+        ValTy::Unit
+            | ValTy::Never
+            | ValTy::Int(_)
+            | ValTy::Bool
+            | ValTy::Instant
+            | ValTy::Duration
+            | ValTy::Seeded
+            | ValTy::Float(_)
+            | ValTy::Str
+            | ValTy::Bytes
+    )
+}
+
 /// Whether `t` is itself a counted buffer or a function value, retained
 /// without looking at fields.
 fn direct(t: &ValTy) -> bool {
@@ -531,6 +561,8 @@ fn direct(t: &ValTy) -> bool {
         ValTy::List(_)
             | ValTy::Map(..)
             | ValTy::Set(_)
+            | ValTy::TreeMap(..)
+            | ValTy::TreeSet(_)
             | ValTy::Seq(_)
             | ValTy::Fn(..)
             | ValTy::Str
@@ -714,15 +746,19 @@ impl Fn<'_, '_> {
                 self.line("store i1 true, ptr %r");
                 self.br(&done);
             }
-            ValTy::Map(..) | ValTy::Set(_) => {
-                // Entries compared in key order, by the eq of a tuple of
-                // their parts (a one-item tuple has its item's layout).
-                let e = match t {
-                    ValTy::Map(k, v) => ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
-                    ValTy::Set(x) => ValTy::Tuple(vec![(**x).clone()]),
-                    _ => return no("a tree that is no Map or Set", None),
-                };
-                let h = self.m.helper(Helper::Eq, &e);
+            _ if inline(t) => {
+                let q = self.eq_at("%a", "%b", t)?;
+                self.line(&format!("store i1 {q}, ptr %r"));
+                self.br(&done);
+            }
+            _ if table::parts(t).is_some() => {
+                let q = self.table_eq(t)?;
+                self.line(&format!("store i1 {q}, ptr %r"));
+                self.br(&done);
+            }
+            // Entries compared in key order.
+            _ if let Some((e, ..)) = tree::parts(t) => {
+                let h = self.eq_fn(&e);
                 let (ta, tb) = (self.t(), self.t());
                 self.line(&format!("{ta} = load ptr, ptr %a"));
                 self.line(&format!("{tb} = load ptr, ptr %b"));
@@ -781,74 +817,84 @@ impl Fn<'_, '_> {
         Ok(())
     }
 
-    /// The hash of the value of type `t` at `a`, an `i64`: one for two
-    /// values [`Fn::eq_at`] calls equal.
-    pub(super) fn hash_at(&mut self, a: &str, t: &ValTy) -> R<String> {
+    /// The hash of the value of type `t` at `a` under `seed`, both `i64`s:
+    /// one for two values [`Fn::eq_at`] calls equal. It is `agl-interp`'s
+    /// `value::hash`, word for word.
+    pub(super) fn hash_at(&mut self, a: &str, t: &ValTy, seed: &str) -> R<String> {
         let l = self.lty(t)?;
-        let word = |me: &mut Self, l: &str, x: &str| {
-            if l == "i64" {
-                return x.to_string();
-            }
-            let r = me.t();
-            me.line(&format!("{r} = zext {l} {x} to i64"));
-            r
-        };
         Ok(match t {
             ValTy::Unit | ValTy::Never => "0".into(),
-            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration | ValTy::Seeded => {
-                let x = self.t();
-                self.line(&format!("{x} = load {l}, ptr {a}"));
-                word(self, &l, &x)
+            ValTy::Int(i) => {
+                let x = self.load(t.clone(), a)?;
+                self.widen64(&x, *i)?
+            }
+            ValTy::Instant | ValTy::Duration | ValTy::Seeded => self.load(t.clone(), a)?.op,
+            ValTy::Bool => {
+                let x = self.load(t.clone(), a)?;
+                let r = self.t();
+                self.line(&format!("{r} = zext i1 {} to i64", x.op));
+                r
             }
             ValTy::Float(f) => {
-                let x = self.t();
-                self.line(&format!("{x} = load {l}, ptr {a}"));
-                let one = self.float_one(&l, &x);
+                let x = self.load(t.clone(), a)?;
+                let mut one = self.float_one(&l, &x.op);
+                if *f == agl_ir::FloatTy::Float32 {
+                    let d = self.t();
+                    self.line(&format!("{d} = fpext float {one} to double"));
+                    one = d;
+                }
                 let bits = self.t();
-                let il = match f {
-                    agl_ir::FloatTy::Float => "i64",
-                    agl_ir::FloatTy::Float32 => "i32",
-                };
-                self.line(&format!("{bits} = bitcast {l} {one} to {il}"));
-                word(self, il, &bits)
+                self.line(&format!("{bits} = bitcast double {one} to i64"));
+                bits
             }
             ValTy::Str | ValTy::Bytes => {
                 let r = self.t();
-                self.line(&format!("{r} = call i64 @agl_rt_str_hash(ptr {a})"));
+                self.line(&format!(
+                    "{r} = call i64 @agl_rt_str_hash(ptr {a}, i64 {seed})"
+                ));
                 r
             }
             _ => {
                 let h = self.m.helper(Helper::Hash, t);
                 let r = self.t();
-                self.line(&format!("{r} = call i64 {h}(ptr {a})"));
+                self.line(&format!("{r} = call i64 {h}(ptr {a}, i64 {seed})"));
                 r
             }
         })
     }
 
-    /// Adds the `i64` `x` to the hash in `%r`, as `agl-rt`'s `list::mix`.
+    /// Adds the `i64` `x` to the hash in `%r`, as `agl-rt`'s `hash::mix`:
+    /// the halves of a 128-bit product, xored.
     pub(super) fn mix(&mut self, x: &str) {
-        let [h, a, m, s, r] = std::array::from_fn(|_| self.t());
+        let [h, a, w, m, lo, top, hi, r] = std::array::from_fn(|_| self.t());
         self.line(&format!("{h} = load i64, ptr %r"));
         self.line(&format!("{a} = xor i64 {h}, {x}"));
-        self.line(&format!("{m} = mul i64 {a}, -7046029254386353131"));
-        self.line(&format!("{s} = lshr i64 {m}, 32"));
-        self.line(&format!("{r} = xor i64 {m}, {s}"));
+        self.line(&format!("{w} = zext i64 {a} to i128"));
+        self.line(&format!("{m} = mul i128 {w}, 11400714819323198485"));
+        self.line(&format!("{lo} = trunc i128 {m} to i64"));
+        self.line(&format!("{top} = lshr i128 {m}, 64"));
+        self.line(&format!("{hi} = trunc i128 {top} to i64"));
+        self.line(&format!("{r} = xor i64 {lo}, {hi}"));
         self.line(&format!("store i64 {r}, ptr %r"));
     }
 
-    /// Adds the hash of the value of type `t` at `a` to the one in `%r`.
+    /// Adds the hash of the value of type `t` at `a` to the one in `%r`, in
+    /// the body of a hash helper.
     pub(super) fn mix_at(&mut self, a: &str, t: &ValTy) -> R<()> {
-        let x = self.hash_at(a, t)?;
+        let x = self.hash_at(a, t, "%s")?;
         self.mix(&x);
         Ok(())
     }
 
-    /// The body of hash helper for `t`: `%a` to `%r`, an `i64` slot. Each
-    /// arm reads what its arm in [`Fn::eq_body`] compares, and what that
-    /// refuses to build it refuses in the same words.
+    /// The body of hash helper for `t`: `%a` under `%s` to `%r`, an `i64`
+    /// slot, as design 962 words it. Each arm reads what its arm in
+    /// [`Fn::eq_body`] compares, and what that refuses to build it refuses
+    /// in the same words.
     fn hash_body(&mut self, t: &ValTy) -> R<()> {
-        self.line("store i64 0, ptr %r");
+        self.line("store i64 %s, ptr %r");
+        if let ValTy::Named { ty, .. } = t {
+            self.mix(&ty.to_string());
+        }
         match t {
             ValTy::List(e) => {
                 let l = self.t();
@@ -861,20 +907,16 @@ impl Fn<'_, '_> {
                     me.mix_at(&p, &e)
                 })?;
             }
-            ValTy::Map(..) | ValTy::Set(_) => {
-                let e = match t {
-                    ValTy::Map(k, v) => ValTy::Tuple(vec![(**k).clone(), (**v).clone()]),
-                    ValTy::Set(x) => ValTy::Tuple(vec![(**x).clone()]),
-                    _ => return no("a tree that is no Map or Set", None),
-                };
-                let h = self.m.helper(Helper::Hash, &e);
-                let (l, x) = (self.t(), self.t());
-                self.line(&format!("{l} = load ptr, ptr %a"));
-                self.line(&format!(
-                    "{x} = call i64 @agl_rt_tree_hash(ptr {l}, ptr {h})"
-                ));
-                self.mix(&x);
+            _ if inline(t) => {
+                let x = self.hash_at("%a", t, "%s")?;
+                self.line(&format!("store i64 {x}, ptr %r"));
             }
+            _ if table::parts(t).is_some() => {
+                let x = self.table_hash(t)?;
+                self.line(&format!("store i64 {x}, ptr %r"));
+            }
+            // A record of a tree has its tree's place.
+            _ if let Some(tree) = self.m.tree_under(t) => self.tree_hash(&tree)?,
             _ if let Some(ts) = self.m.deque(t) => self.deque_hash(t, &ts)?,
             _ if let Some(ts) = self.m.lru(t) => self.lru_hash(t, &ts)?,
             _ => {
@@ -885,10 +927,15 @@ impl Fn<'_, '_> {
                     }
                     return Ok(());
                 };
-                let (tag, word) = (self.t(), self.t());
+                let tag = self.t();
                 self.line(&format!("{tag} = load i32, ptr {tp}"));
-                self.line(&format!("{word} = zext i32 {tag} to i64"));
-                self.mix(&word);
+                // A union's member says what it is: the tag is no part.
+                let union = matches!(t, ValTy::Union(_));
+                if !union {
+                    let word = self.t();
+                    self.line(&format!("{word} = zext i32 {tag} to i64"));
+                    self.mix(&word);
+                }
                 let done = self.label("hashdone");
                 for (i, fs) in vs.iter().enumerate() {
                     let (this, next) = (self.label("hashv"), self.label("hashnext"));
@@ -897,7 +944,12 @@ impl Fn<'_, '_> {
                     self.line(&format!("br i1 {is}, label %{this}, label %{next}"));
                     self.start(&this);
                     for (p, ft) in fs {
-                        self.mix_at(p, ft)?;
+                        if union {
+                            let x = self.hash_at(p, ft, "%s")?;
+                            self.line(&format!("store i64 {x}, ptr %r"));
+                        } else {
+                            self.mix_at(p, ft)?;
+                        }
                     }
                     self.br(&done);
                     self.start(&next);
@@ -906,6 +958,28 @@ impl Fn<'_, '_> {
                 self.start(&done);
             }
         }
+        Ok(())
+    }
+
+    /// Adds the tree of type `t` at `%a` to the hash in `%r`: its length,
+    /// then each entry's parts in key order.
+    fn tree_hash(&mut self, t: &ValTy) -> R<()> {
+        let Some((e, key, value)) = tree::parts(t) else {
+            return no("the hash of a value that is no tree", None);
+        };
+        let voff = self.voff(&e, value.is_some())?;
+        let k = self.hash_fn(&key);
+        let v = match &value {
+            Some(v) => self.hash_fn(v),
+            None => "null".into(),
+        };
+        let (h, acc, x) = (self.t(), self.t(), self.t());
+        self.line(&format!("{h} = load ptr, ptr %a"));
+        self.line(&format!("{acc} = load i64, ptr %r"));
+        self.line(&format!(
+            "{x} = call i64 @agl_rt_tree_hash(ptr {h}, i64 {acc}, i64 %s, ptr {k}, ptr {v}, i64 {voff})"
+        ));
+        self.line(&format!("store i64 {x}, ptr %r"));
         Ok(())
     }
 
@@ -1102,7 +1176,7 @@ impl Fn<'_, '_> {
             }
             Helper::Hash => {
                 me.hash_body(&t)?;
-                ("i64 @h{k}(ptr %a)", Some("i64"), String::new())
+                ("i64 @h{k}(ptr %a, i64 %s)", Some("i64"), String::new())
             }
             Helper::SameKey => {
                 me.same_key_body(&t)?;

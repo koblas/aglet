@@ -50,8 +50,10 @@ set duplicate: [/2] duplicate item
 set three equal: [/1] duplicate item
 map duplicate key: [] duplicate key "a" at line 1, column 8
 pair duplicate: [/1] duplicate key
-loose duplicate: [/1] duplicate key
-loose set duplicate: [/2] duplicate item
+set two repeats: [/2] duplicate item
+pair two repeats: [/2] duplicate key
+loose keys: ok
+loose items: ok
 tuple long: [] expected an array of 2 items, found an array of 3 items
 tuple short: [] expected an array of 2 items, found an array of 1 item
 unit items: [] expected an empty array, found an array of 1 item

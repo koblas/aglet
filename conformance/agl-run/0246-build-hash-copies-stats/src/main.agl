@@ -1,0 +1,44 @@
+module app
+
+// What a change of a `Map` or `Set` copies: nothing while it has one owner,
+// however much it grows, and the whole table once when it is shared. A read,
+// a walk and a `remove` that finds no key copy nothing.
+fn filled() -> Map<Int, String> {
+  var m: Map<Int, String> = Map.from([])
+  for n in 0..<1000 {
+    m.insert(n, f"v{n}")
+  }
+  for n in 500..<1000 {
+    let _ = m.remove(n)
+  }
+  return m
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m = filled()
+  let kept = m
+  var seen = 0
+  for n in 0..<20 {
+    let _ = m.remove(5000 + n)
+    if m.has(n) {
+      seen = seen + m.get(n).or("").len()
+    }
+  }
+  for (k, _) in m {
+    seen = seen + k
+  }
+  io.console.print(f"{seen} {m == kept}")?
+  // One copy, then in place.
+  m.insert(500, "new")
+  m.insert(501, "new")
+  let _ = m.remove(0)
+  let zero = kept.get(0).or("none")
+  io.console.print(f"{m.len()} {kept.len()} {m == kept} {zero}")?
+  // The loop holds the set, so the first change copies it, once.
+  var s = Set.from([1, 2, 3])
+  for x in s {
+    s.insert(x * 10)
+  }
+  io.console.print(f"{s.len()}")?
+  return Ok(())
+}

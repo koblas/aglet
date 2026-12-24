@@ -397,13 +397,13 @@ END
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
 	control no-bug-trap none trapped seeded none trap
-	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted constant; do
+	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted hashed constant; do
 		control "no-bug-$name" none seeded none routes "$name"
 	done
 
 	# 1. Storage that crosses with no shared mark: by each route, by a push into
-	# marked storage (a list, a `Deque`, a `Heap`, an `Lru`, a `SortedMap`), and by a copy
-	# that takes the place of marked storage.
+	# marked storage (a list, a `Deque`, a `Heap`, an `Lru`, a `SortedMap`,
+	# a `Map`), and by a copy that takes the place of marked storage.
 	for name in spawned sent locked nested; do
 		route unmarked "$name"
 	done
@@ -414,6 +414,7 @@ END
 	route unmarked-into heaped
 	route unmarked-into cached
 	route unmarked-into sorted
+	route unmarked-into hashed
 	route unmarked-into constant
 	route unmarked-copy copied
 	# 6 and 7. What a dead task did is remembered, and a timer orders nothing.

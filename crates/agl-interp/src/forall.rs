@@ -17,7 +17,8 @@
 use crate::counted::Counted;
 use crate::eval::{self, Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
 use crate::ordered::Ordered;
-use crate::value::{self, Text, Value};
+use crate::table::{HashTable, Keys};
+use crate::value::{self, Text, Value, equal};
 use crate::world::{Draw as _, SplitMix64, World, WorldRef};
 use agl_ir::pattern::{Draws, Pattern};
 use agl_ir::{
@@ -88,14 +89,13 @@ enum GenError {
     NotBuilt(String),
     /// No value met the refinement (TG-5) or the invariant of type `name`.
     Unmet(String),
-    /// A package `cmp` ordering a `Set` or a `Map`, or an invariant,
-    /// stopped.
+    /// A package `cmp` ordering a sorted type, or an invariant, stopped.
     Stopped(eval::Failure),
 }
 
 /// The package code a generator runs.
 trait Asks {
-    /// How two items of a `Set` or keys of a `Map` are ordered.
+    /// How two items or keys of a sorted type are ordered.
     fn order(&mut self, ord: OrdBy, a: &Value, b: &Value) -> Result<Ordering, GenError>;
     /// Whether a record made of `fields` holds its invariant `h`; one whose
     /// clause traps does not, since no program can build it (TI-7).
@@ -221,6 +221,8 @@ fn nonempty(r: (i128, i128)) -> Result<(i128, i128), GenError> {
 /// away, and what runs the package code it needs.
 struct Gen<'a, 'o> {
     prog: &'a Program,
+    /// How the `Map`s and `Set`s it makes place their keys.
+    keys: Keys,
     rng: SplitMix64,
     nodes: u32,
     wasted: u32,
@@ -372,29 +374,36 @@ impl Gen<'_, '_> {
                 }
                 v
             }
-            Codec::Set { item, ord } => {
+            Codec::Set(item) | Codec::TreeSet { item, .. } => {
                 let n = if deep {
                     self.length(0, 0, &b, Some(Edge::Low))?
                 } else {
                     self.length(s, 10, &b, edge)?
                 };
-                let item = *item;
-                let xs = self.distinct(n, *ord, edge, |g, e, more| {
-                    g.value(item, half + more, e, Bounds::default(), depth + 1)
+                let ord = match codec {
+                    Codec::TreeSet { ord, .. } => Some(*ord),
+                    _ => None,
+                };
+                let xs = self.distinct(n, ord, edge, |g, e, more| {
+                    g.value(*item, half + more, e, Bounds::default(), depth + 1)
                 })?;
-                Value::Set(Counted::new(Ordered::from_sorted(xs)))
+                match ord {
+                    Some(_) => Value::TreeSet(Counted::new(Ordered::from_sorted(xs))),
+                    None => Value::Set(Counted::new(self.keys.table(xs))),
+                }
             }
-            Codec::Map {
-                key, value, ord, ..
-            } => {
+            Codec::Map { key, value, .. } | Codec::TreeMap { key, value, .. } => {
                 let n = if deep {
                     self.length(0, 0, &b, Some(Edge::Low))?
                 } else {
                     self.length(s, 10, &b, edge)?
                 };
-                let key = *key;
-                let keys = self.distinct(n, *ord, edge, |g, e, more| {
-                    g.value(key, half + more, e, Bounds::default(), depth + 1)
+                let ord = match codec {
+                    Codec::TreeMap { ord, .. } => Some(*ord),
+                    _ => None,
+                };
+                let keys = self.distinct(n, ord, edge, |g, e, more| {
+                    g.value(*key, half + more, e, Bounds::default(), depth + 1)
                 })?;
                 let mut es = Vec::with_capacity(keys.len());
                 for k in keys {
@@ -403,7 +412,10 @@ impl Gen<'_, '_> {
                         self.value(*value, half, edge, Bounds::default(), depth + 1)?,
                     ));
                 }
-                Value::Map(Counted::new(Ordered::from_sorted(es)))
+                match ord {
+                    Some(_) => Value::TreeMap(Counted::new(Ordered::from_sorted(es))),
+                    None => Value::Map(Counted::new(self.keys.table(es))),
+                }
             }
             Codec::Value => self.json_value(c, s, edge, deep, depth)?,
             Codec::Union(cs) => {
@@ -631,14 +643,23 @@ impl Gen<'_, '_> {
         Ok(out)
     }
 
-    /// Puts `x` into `xs`, kept sorted under `ord`, unless an item equal
-    /// to it is there already: whether it went in.
+    /// Puts `x` into `xs`, kept sorted under `ord`, or in the order drawn
+    /// with none, unless an item equal to it is there already: whether it
+    /// went in. With no `ord`, `seen` holds the items of `xs` too.
     fn insert_unique(
         &mut self,
-        ord: OrdBy,
+        ord: Option<OrdBy>,
         xs: &mut Vec<Value>,
+        seen: &mut HashTable<Value>,
         x: Value,
     ) -> Result<bool, GenError> {
+        let Some(ord) = ord else {
+            let new = self.keys.add(seen, x.clone());
+            if new {
+                xs.push(x);
+            }
+            return Ok(new);
+        };
         // A binary search; the order may trap, so no `partition_point`.
         let (mut lo, mut hi) = (0, xs.len());
         while lo < hi {
@@ -654,7 +675,8 @@ impl Gen<'_, '_> {
         Ok(true)
     }
 
-    /// Up to `n` distinct items sorted under `ord`, each drawn by `item`
+    /// Up to `n` distinct items in the order of `ord`
+    /// ([`Self::insert_unique`]), each drawn by `item`
     /// with an edge and a size added to the item's: `edge` and 0 until the
     /// first repeat; after it no edge, and one more for each repeat, so
     /// items drawn at size 0 can still differ. At most `4n + 16` draws, so
@@ -662,18 +684,19 @@ impl Gen<'_, '_> {
     fn distinct(
         &mut self,
         n: usize,
-        ord: OrdBy,
+        ord: Option<OrdBy>,
         mut edge: Option<Edge>,
         mut item: impl FnMut(&mut Self, Option<Edge>, u64) -> Result<Value, GenError>,
     ) -> Result<Vec<Value>, GenError> {
         let mut xs = Vec::with_capacity(n);
+        let mut seen = self.keys.table([]);
         let mut more = 0u64;
         for _ in 0..n.saturating_mul(4).saturating_add(16) {
             if xs.len() >= n {
                 break;
             }
             let x = item(self, edge, more)?;
-            if !self.insert_unique(ord, &mut xs, x)? {
+            if !self.insert_unique(ord, &mut xs, &mut seen, x)? {
                 edge = None;
                 more += 1;
             }
@@ -726,7 +749,7 @@ impl Gen<'_, '_> {
             }
             _ => {
                 let n = self.length(s, 10, &Bounds::default(), edge)?;
-                let keys = self.distinct(n, OrdBy::Builtin, edge, |g, e, more| {
+                let keys = self.distinct(n, None, edge, |g, e, more| {
                     Ok(Value::string(&g.text(
                         half + more,
                         &Bounds::default(),
@@ -739,7 +762,7 @@ impl Gen<'_, '_> {
                 }
                 (
                     "Object",
-                    vec![Value::Map(Counted::new(Ordered::from_sorted(es)))],
+                    vec![Value::Map(Counted::new(self.keys.table(es)))],
                 )
             }
         };
@@ -863,13 +886,16 @@ fn reaches_free_float(prog: &Program, root: CodecId) -> bool {
                 Codec::List(c)
                 | Codec::Option { some: c, .. }
                 | Codec::Newtype { inner: c, .. }
-                | Codec::Set { item: c, .. },
+                | Codec::Set(c)
+                | Codec::TreeSet { item: c, .. },
             ) => work.push(*c),
             Some(Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs)) => {
                 work.extend(cs);
             }
             Some(Codec::Sum { variants, .. }) => work.extend(variants.iter().flatten()),
-            Some(Codec::Map { key, value, .. }) => work.extend([*key, *value]),
+            Some(Codec::Map { key, value, .. } | Codec::TreeMap { key, value, .. }) => {
+                work.extend([*key, *value]);
+            }
             _ => {}
         }
     }
@@ -951,6 +977,8 @@ type Smaller<'t, T> = dyn Fn(&T, &mut dyn FnMut(T) -> Eval<bool>) -> Eval<bool> 
 /// given fields holds its invariant.
 struct Shrink<'a> {
     prog: &'a Program,
+    /// How the `Map`s and `Set`s it makes place their keys.
+    keys: Keys,
     holds: &'a dyn Fn(&Holds, &[Value]) -> Eval<bool>,
 }
 
@@ -1078,10 +1106,26 @@ fn shrink_each(
                 }
             })
         }
-        (Codec::Set { item, ord }, Value::Set(xs)) => {
+        (Codec::Set(item), Value::Set(xs)) => {
+            let items: Vec<Value> = xs.iter().cloned().collect();
+            let make = |v: Vec<Value>| Value::Set(Counted::new(sh.keys.table(v)));
+            let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
+                shrink_each(sh, *item, x, Bounds::default(), depth + 1, &mut |y| {
+                    // One that is there already makes a smaller set, which
+                    // the steps above offered.
+                    if items.iter().any(|o| equal(o, &y, sh.keys.linked)) {
+                        Ok(false)
+                    } else {
+                        g(y)
+                    }
+                })
+            };
+            seq_each(&items, &b, &make, &smaller, f)
+        }
+        (Codec::TreeSet { item, ord }, Value::TreeSet(xs)) => {
             let (item, ord) = (*item, *ord);
             let items: Vec<Value> = xs.iter().cloned().collect();
-            let make = |v: Vec<Value>| Value::Set(Counted::new(Ordered::from_sorted(v)));
+            let make = |v: Vec<Value>| Value::TreeSet(Counted::new(Ordered::from_sorted(v)));
             // A shrunk item may break the order; a package `cmp` cannot
             // be asked here, so only the built-in order shrinks items.
             let smaller = |x: &Value, g: &mut dyn FnMut(Value) -> Eval<bool>| {
@@ -1091,14 +1135,24 @@ fn shrink_each(
                 shrink_each(sh, item, x, Bounds::default(), depth + 1, g)
             };
             seq_each(&items, &b, &make, &smaller, &mut |cand| match &cand {
-                Value::Set(s) if ord == OrdBy::Builtin && !strictly_sorted(s.iter()) => Ok(false),
+                Value::TreeSet(s) if ord == OrdBy::Builtin && !strictly_sorted(s.iter()) => {
+                    Ok(false)
+                }
                 _ => f(cand),
             })
         }
-        (Codec::Map { value, .. }, Value::Map(es)) => {
+        (Codec::Map { value, .. }, Value::Map(_))
+        | (Codec::TreeMap { value, .. }, Value::TreeMap(_)) => {
             let value = *value;
-            let entries: Vec<(Value, Value)> = es.iter().cloned().collect();
-            let make = |v: Vec<(Value, Value)>| Value::Map(Counted::new(Ordered::from_sorted(v)));
+            let entries: Vec<(Value, Value)> = match v {
+                Value::Map(es) => es.iter().cloned().collect(),
+                Value::TreeMap(es) => es.iter().cloned().collect(),
+                _ => Vec::new(),
+            };
+            let make = |es: Vec<(Value, Value)>| match v {
+                Value::Map(_) => Value::Map(Counted::new(sh.keys.table(es))),
+                _ => Value::TreeMap(Counted::new(Ordered::from_sorted(es))),
+            };
             let smaller =
                 |(k, x): &(Value, Value), g: &mut dyn FnMut((Value, Value)) -> Eval<bool>| {
                     shrink_each(sh, value, x, Bounds::default(), depth + 1, &mut |y| {
@@ -1132,7 +1186,7 @@ fn shrink_each(
                         Value::data(
                             ty,
                             variant,
-                            vec![Value::Map(Counted::new(Ordered::from_sorted(v)))],
+                            vec![Value::Map(Counted::new(sh.keys.table(v)))],
                         )
                     };
                     let smaller =
@@ -1418,8 +1472,10 @@ impl Interp<'_> {
             }
             Ok(ok)
         };
+        let keys = me.borrow().keys();
         let sh = Shrink {
             prog,
+            keys,
             holds: &holds,
         };
         let r = shrink_each(&sh, codec, v, Bounds::default(), 0, &mut |cand| {
@@ -1475,6 +1531,7 @@ impl Interp<'_> {
         let made = {
             let mut generator = Gen {
                 prog,
+                keys: self.keys(),
                 rng,
                 nodes: 0,
                 wasted: 0,
@@ -1680,6 +1737,7 @@ pub(crate) enum Contracted {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::table::tests::keys;
 
     /// Whether the first of `fields` is an `Int` of at least 20: the
     /// invariant of every record of these tests that has one.
@@ -1699,6 +1757,7 @@ mod tests {
     fn shrink_of(prog: &Program) -> Shrink<'_> {
         Shrink {
             prog,
+            keys: keys(1),
             holds: &|_, fields| Ok(at_least_20(fields)),
         }
     }
@@ -1740,6 +1799,7 @@ mod tests {
     fn gen_seeded(prog: &Program, seed: u64) -> Gen<'_, 'static> {
         Gen {
             prog,
+            keys: keys(1),
             rng: SplitMix64::new(seed),
             nodes: 0,
             wasted: 0,
@@ -2266,67 +2326,149 @@ mod tests {
     }
 
     #[test]
-    fn generated_sets_and_map_keys_are_sorted_and_unique() {
+    fn generated_sets_and_maps_take_every_length() {
         let prog = Program {
             codecs: vec![
-                Codec::Set {
-                    item: 2,
-                    ord: OrdBy::Builtin,
-                },
+                Codec::Set(2),
                 Codec::Map {
                     key: 2,
                     value: 2,
-                    ord: OrdBy::Builtin,
                     object: false,
                 },
                 Codec::Int(IntTy::Int8),
             ],
             ..Program::default()
         };
-        for seed in 0..50 {
+        // A length is drawn first, and a repeat drawn again, so each of the
+        // eleven lengths comes up, in either.
+        let mut lengths = [[0; 11]; 2];
+        for seed in 0..200 {
             let mut g = gen_seeded(&prog, seed);
             let Ok(Value::Set(ref s)) = g.value(0, 60, None, Bounds::default(), 0) else {
                 panic!("no set");
             };
-            assert!(strictly_sorted(s.iter()));
+            lengths[0][s.len()] += 1;
             let Ok(Value::Map(ref m)) = g.value(1, 60, None, Bounds::default(), 0) else {
                 panic!("no map");
             };
-            assert!(strictly_sorted(m.iter().map(|(k, _)| k)));
+            lengths[1][m.len()] += 1;
         }
+        assert!(lengths.iter().flatten().all(|n| *n > 5), "{lengths:?}");
     }
 
     #[test]
-    fn a_shrunk_set_stays_sorted_and_a_map_keeps_its_keys() {
+    fn a_long_set_compares_each_draw_at_most_once_or_so() {
+        let prog = Program {
+            codecs: vec![Codec::Set(1), Codec::Int(IntTy::Int)],
+            ..Program::default()
+        };
+        let b = Bounds {
+            len: (Some(4000), Some(4000)),
+            ..Bounds::default()
+        };
+        let before = crate::probe::compared();
+        let Ok(Value::Set(ref s)) = gen_seeded(&prog, 1).value(0, 60, None, b, 0) else {
+            panic!("no set");
+        };
+        assert_eq!(s.len(), 4000);
+        // At most `4n + 16` draws; a scan of the earlier ones takes millions.
+        let calls = crate::probe::compared() - before;
+        assert!(calls < 20_000, "{calls}");
+    }
+
+    #[test]
+    fn a_shrunk_set_has_no_repeat_and_a_map_keeps_its_keys() {
         let prog = Program {
             codecs: vec![
-                Codec::Set {
-                    item: 2,
-                    ord: OrdBy::Builtin,
-                },
+                Codec::Set(2),
                 Codec::Map {
                     key: 2,
                     value: 2,
-                    ord: OrdBy::Builtin,
                     object: false,
                 },
                 Codec::Int(IntTy::Int),
             ],
             ..Program::default()
         };
-        let set = Value::Set(Counted::new(Ordered::from_sorted(vec![int(0), int(4)])));
-        for c in all(&prog, 0, &set) {
-            let Value::Set(ref s) = c else {
-                panic!("no set")
-            };
-            assert!(strictly_sorted(s.iter()));
-        }
+        let set = Value::Set(Counted::new(keys(1).table([int(0), int(4)])));
         // `{0, 4}`: each half, each drop, then 4 toward 0 but not onto it.
-        assert_eq!(all(&prog, 0, &set).len(), 2 + 2 + 2);
-        let map = Value::Map(Counted::new(Ordered::from_sorted(vec![(int(3), int(2))])));
+        let mut got = debug_all(&prog, 0, &set);
+        got.sort_unstable();
+        let one = ["Set.from([0])", "Set.from([4])"];
+        let two = ["Set.from([0, 2])", "Set.from([0, 3])"];
+        assert_eq!(got, [two[0], two[1], one[0], one[0], one[1], one[1]]);
+        let map = Value::Map(Counted::new(keys(1).table([(int(3), int(2))])));
         let got = debug_all(&prog, 1, &map);
         assert_eq!(got.first().map(String::as_str), Some("Map.from([])"));
         assert!(got.iter().skip(1).all(|m| m.starts_with("Map.from([(3, ")));
+    }
+
+    /// The trees of a `SortedSet<Float>` and a `SortedMap<Float, Int>`.
+    fn trees() -> Program {
+        let ord = OrdBy::Builtin;
+        Program {
+            codecs: vec![
+                Codec::TreeSet { item: 2, ord },
+                Codec::TreeMap {
+                    key: 2,
+                    value: 3,
+                    ord,
+                },
+                Codec::Float(FloatTy::Float),
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        }
+    }
+
+    #[test]
+    fn a_generated_tree_is_sorted_and_takes_its_items_edges() {
+        let prog = trees();
+        assert_eq!([0, 1].map(|c| edges_of(&prog, c).len()), [3, 3]);
+        for seed in 0..50 {
+            let mut g = gen_seeded(&prog, seed);
+            let Ok(Value::TreeSet(ref s)) = g.value(0, 60, None, Bounds::default(), 0) else {
+                panic!("no tree of items");
+            };
+            assert!(strictly_sorted(s.iter()));
+            let Ok(Value::TreeMap(ref m)) = g.value(1, 60, None, Bounds::default(), 0) else {
+                panic!("no tree of entries");
+            };
+            assert!(strictly_sorted(m.iter().map(|(k, _)| k)));
+        }
+    }
+
+    #[test]
+    fn a_shrunk_tree_stays_a_sorted_tree() {
+        let prog = Program {
+            codecs: vec![
+                Codec::TreeSet {
+                    item: 2,
+                    ord: OrdBy::Builtin,
+                },
+                Codec::TreeMap {
+                    key: 2,
+                    value: 2,
+                    ord: OrdBy::Builtin,
+                },
+                Codec::Int(IntTy::Int),
+            ],
+            ..Program::default()
+        };
+        let set = Value::TreeSet(Counted::new(Ordered::from_sorted(vec![int(0), int(4)])));
+        let got = all(&prog, 0, &set);
+        // As the `Set` above.
+        assert_eq!(got.len(), 2 + 2 + 2);
+        for c in got {
+            let Value::TreeSet(ref s) = c else {
+                panic!("no tree of items")
+            };
+            assert!(strictly_sorted(s.iter()));
+        }
+        let map = Value::TreeMap(Counted::new(Ordered::from_sorted(vec![(int(3), int(2))])));
+        let got = debug_all(&prog, 1, &map);
+        assert_eq!(got.first().map(String::as_str), Some("[]"));
+        assert!(got.len() > 1 && got.iter().skip(1).all(|m| m.starts_with("[(3, ")));
     }
 
     #[test]

@@ -1,0 +1,17 @@
+module app
+
+// Looking a key up hashes and compares it, and allocates nothing. The key's
+// own `cmp`, which allocates, is not called.
+pub type Tag = { name: String }
+
+impl Ord for Tag
+
+pub fn Tag.cmp(self, other: Tag) -> Ordering {
+  let both = f"{self.name}{other.name}"
+  return self.name.cmp(both)
+}
+
+@noalloc
+pub fn count(m: Map<Tag, Int>, t: Tag) -> Int {
+  m.get(t).or(0)
+}

@@ -85,7 +85,7 @@ fn test_orders_by_a_key_and_a_refinement(t: Test) {
   let p: Pct = 7
   let q: Pct = 3
   let m: Map<Pct, String> = Map.from([(p, "seven"), (q, "three")])
-  t.equal(m.keys(), want: [q, p])
+  t.equal(m.keys().sort(), want: [q, p])
   t.equal(m.get(q), want: Some("three"))
 }
 

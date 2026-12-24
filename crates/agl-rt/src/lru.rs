@@ -1,13 +1,13 @@
 //! The chains of a `collections.Lru` (DOC-SPEC 13, "Linked structures";
 //! design 939). The record is `{ entries, index, first, last, free, len,
-//! capacity }`, and `entries` a [`crate::list`] buffer whose elements start
+//! capacity, seed }`, and `entries` a [`crate::list`] buffer whose elements start
 //! with [`Entry`] and end with the item, an `Option` of a key and a value.
 //! The calls are type-erased: the emitted code passes the element size and
 //! the key's hash and `==`, and reads and writes the item.
 //!
 //! `prev` and `next` chain the live entries from the one used longest ago
 //! to the latest; `next` chains the free ones, the last freed first.
-//! `index`, a `Map<Int, Int>` ([`crate::tree`]), gives the first entry of
+//! `index`, a tree of `Int`s ([`crate::tree`]), gives the first entry of
 //! each hash, and `same` the next one of that hash.
 
 use crate::list::{Retain, agl_rt_list_reserve, agl_rt_list_unique, at, len, set_len};
@@ -26,6 +26,8 @@ pub struct Lru {
     free: i64,
     len: i64,
     capacity: i64,
+    /// What the emitted code hashes a key under.
+    seed: u64,
 }
 
 /// What an element of `entries` starts with.
@@ -198,6 +200,7 @@ mod tests {
             free: END,
             len: 0,
             capacity,
+            seed: 0,
         }
     }
 

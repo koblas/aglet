@@ -1,5 +1,7 @@
 module app
 
+import std.collections
+
 fn test_list_members(t: Test) {
   t.equal(values([Rev(1), Rev(3), Rev(2)].sort()), want: [3, 2, 1])
   t.equal([1, 3, 2].sort_by(fn(n) { Rev(n) }), want: [3, 2, 1])
@@ -9,11 +11,11 @@ fn test_seq_members(t: Test) {
   let xs = [Rev(1), Rev(3), Rev(2)]
   t.equal(xs.seq().min(), want: Some(Rev(3)))
   t.equal(xs.seq().max(), want: Some(Rev(1)))
-  t.equal(values(xs.seq().to_set().to_list()), want: [3, 2, 1])
+  t.equal(values(collections.SortedSet.from(xs).to_list()), want: [3, 2, 1])
 }
 
 fn test_map_members(t: Test) {
-  var m = Map.from([(Rev(1), "a"), (Rev(2), "b")])
+  var m = collections.SortedMap.from([(Rev(1), "a"), (Rev(2), "b")])
   m.insert(Rev(3), "c")
   t.equal(m.get(Rev(3)), want: Some("c"))
   t.equal(m.has(Rev(2)), want: true)
@@ -22,13 +24,12 @@ fn test_map_members(t: Test) {
 }
 
 fn test_set_members(t: Test) {
-  var s = Set.from([Rev(1), Rev(2)])
+  var s = collections.SortedSet.from([Rev(1), Rev(2)])
   s.insert(Rev(3))
   s.remove(Rev(1))
   t.equal(s.has(Rev(2)), want: true)
   t.equal(values(s.to_list()), want: [3, 2])
-  let o = Set.from([Rev(2), Rev(4)])
-  t.equal(values(s.union(o).to_list()), want: [4, 3, 2])
-  t.equal(values(s.intersect(o).to_list()), want: [2])
-  t.equal(values(s.minus(o).to_list()), want: [3])
+  s.insert(Rev(4))
+  t.equal(s.first(), want: Some(Rev(4)))
+  t.equal(values(s.between(low: Rev(4), high: Rev(2)).to_list()), want: [4, 3])
 }

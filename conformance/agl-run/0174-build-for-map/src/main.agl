@@ -1,25 +1,38 @@
 module app
 
-// A `for` over a `Map` builds: entries in key order, `break` and
-// `continue`, and a body that inserts into the map walks the map as it
+// A `for` over a `Map` builds: `break` and `continue`, and a body that inserts into the map walks the map as it
 // was when the loop began (#893).
+
+fn entry_key(e: (Int, String)) -> Int {
+  let (k, _) = e
+  return k
+}
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let m = Map.from([("c", 3), ("a", 1), ("d", 4), ("b", 2), ("e", 5)])
+  var seen: List<String> = []
   for (k, v) in m {
     if k == "b" {
       continue
     }
-    if v > 3 {
+    seen.push(f"{k}={v}")
+  }
+  for line in seen.sort() {
+    io.console.print(line)?
+  }
+  var passes = 0
+  for (_, _) in m {
+    if passes == 3 {
       break
     }
-    io.console.print(f"{k}={v}")?
+    passes = passes + 1
   }
+  io.console.print(f"{passes}")?
   var w = Map.from([(2, "two"), (1, "one")])
   for (k, v) in w {
     w.insert(k + 10, f"{v}!")
   }
-  for (k, v) in w {
+  for (k, v) in w.entries().sort_by(entry_key) {
     io.console.print(f"{k}:{v}")?
   }
   var total = 0

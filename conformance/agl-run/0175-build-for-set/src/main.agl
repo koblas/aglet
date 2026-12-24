@@ -1,7 +1,6 @@
 module app
 
-// A `for` over a `Set` builds: items in order, `break` and `continue`,
-// and a body that inserts into the set walks the set as it was when the
+// A `for` over a `Set` builds: `break` and `continue`, and a body that inserts into the set walks the set as it was when the
 // loop began (#909).
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -11,18 +10,22 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     if v == 2 {
       continue
     }
-    if v == 5 {
-      break
-    }
     n = n + v
-    io.console.print(f"{v}")?
   }
   io.console.print(f"{n}")?
+  var passes = 0
+  for _ in s {
+    if passes == 3 {
+      break
+    }
+    passes = passes + 1
+  }
+  io.console.print(f"{passes}")?
   var names: Set<String> = Set.from(["pear", "apple"])
   for x in names {
     names.insert(f"{x}s")
   }
-  for x in names {
+  for x in names.to_list().sort() {
     io.console.print(x)?
   }
   return Ok(())

@@ -17,12 +17,12 @@ list: [1,2,3]
 empty list: []
 list of lists: [[1],[],[2,3]]
 set: [1,2,3]
-set by cmp: [{"n":3},{"n":2},{"n":1}]
+set of records: [{"n":1},{"n":2},{"n":3}]
 string map: {"a":1,"b":2}
 empty string map: {}
 empty int map: []
 int map: [[1,"y"],[2,"x"]]
-ord key map: [[{"n":1},1]]
+record key map: [[{"n":1},1]]
 refined key map: {"ab":1}
 tuple: [1,"a",true]
 unit: []

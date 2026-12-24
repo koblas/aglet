@@ -264,8 +264,3 @@ fn test_text_past_the_heap(t: Test) {
   }
   t.equal(json.decode<List<Int>>(f"[{items}]").is_ok(), want: true)
 }
-
-// JS-5, JS-10: two member names equal under the key's order; the path names the later.
-fn test_a_duplicate_member_under_the_key_order(t: Test) {
-  t.equal(json.decode<Map<Loose, Int>>("{\"a\":1,\"b\":2}"), want: Ok(Map.from([])))
-}

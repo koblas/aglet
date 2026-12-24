@@ -1,0 +1,11 @@
+ok    app.test_values_built_in_different_orders_are_equal
+ok    app.test_removes_that_thin_and_empty_a_table
+ok    app.test_debug_text_is_in_text_order
+ok    app.test_json_is_in_text_order_and_reads_back
+ok    app.test_object_json_is_in_text_order_and_reads_back
+ok    app.test_set_algebra_of_many_items
+ok    app.test_for_over_a_value_it_owns_alone
+ok    app.test_for_over_a_map_the_body_changes
+ok    app.test_seq_walks_twice_and_keeps_its_snapshot
+
+9 tests: 9 passed, 0 failed

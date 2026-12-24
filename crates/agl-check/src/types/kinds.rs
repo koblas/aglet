@@ -498,7 +498,7 @@ fn bound_args(env: &Env<'_>, sc: &Scope, n: u32, d: &Def, out: &mut Vec<Diagnost
 
 /// E0200 when `PathType` `n` gives the wrong number of type arguments;
 /// else E0240 or E0250 for each argument that fails a bound of the
-/// type's parameter: a package type's, a std type's, or the `Ord` a
+/// type's parameter: a package type's, a std type's, or the `Data` a
 /// `Map` key and a `Set` element need (DOC-SPEC 4, decision SB-3).
 fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     let Some(ast) = env.ast(sc.unit) else { return };
@@ -523,11 +523,11 @@ fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
 }
 
 /// The prelude types whose parameters have a bound, though the prelude
-/// declares no type for them: a `Map` key and a `Set` element are `Ord`
+/// declares no type for them: a `Map` key and a `Set` element are `Data`
 /// (DOC-SPEC 4).
 /// Each entry: the type, the parameter's index and name, and its bound.
 const PRELUDE_BOUNDS: &[(&str, usize, &str, &str)] =
-    &[("Map", 0, "K", "Ord"), ("Set", 0, "T", "Ord")];
+    &[("Map", 0, "K", "Data"), ("Set", 0, "T", "Data")];
 
 /// Each parameter of type or interface `d`: its name and its bounds,
 /// with a bound's own arguments read against `args` (they may name the

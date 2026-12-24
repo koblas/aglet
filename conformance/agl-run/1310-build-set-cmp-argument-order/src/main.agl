@@ -1,6 +1,8 @@
 module app
 
-// A `Set` lookup calls a package `cmp` with the stored entry first and the
+import std.collections
+
+// A `SortedSet` lookup calls a package `cmp` with the stored entry first and the
 // key second, under `agl run` and `agl build` alike (#897, BK-103): with
 // one stored entry, the one call sees the key as `other`, so the trap is
 // the same in both modes.
@@ -14,7 +16,7 @@ pub fn Key.cmp(self, other: Key) -> Ordering {
 impl Ord for Key
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let s = Set.from([Key(5)])
+  let s = collections.SortedSet.from([Key(5)])
   io.console.print("looking up")?
   io.console.print(f"{s.has(Key(args.len() - 1))}")?
   return Ok(())

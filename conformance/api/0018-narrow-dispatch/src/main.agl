@@ -1,5 +1,6 @@
 module app
 
+import std.collections
 import std.stream
 
 pub type Money = { cents: Int }
@@ -116,12 +117,22 @@ impl<T: Show> Show for Box<T>
 // `Box.show` shows its item through a bound: every `Show` impl.
 pub fn boxed(b: Box<Money>) -> String { f"{b}" }
 
-// A `Map` orders its keys with their `Ord`, whatever the method.
-pub fn lookup(m: Map<Other, Int>, k: Other) -> Option<Int> {
+// A `SortedMap` orders its keys with their `Ord`, whatever the method.
+pub fn lookup(m: collections.SortedMap<Other, Int>, k: Other) -> Option<Int> {
   m.get(k)
 }
 
-pub fn member(s: Set<Money>, x: Money) -> Bool {
+// A `Map` and a `Set` ask a key's `==` alone: `Other.cmp` traps, and these
+// two do not.
+pub fn found(m: Map<Other, Int>, k: Other) -> Option<Int> {
+  m.get(k)
+}
+
+pub fn seen(xs: List<Other>) -> Natural {
+  Set.from(xs).len()
+}
+
+pub fn member(s: collections.SortedSet<Money>, x: Money) -> Bool {
   s.has(x)
 }
 

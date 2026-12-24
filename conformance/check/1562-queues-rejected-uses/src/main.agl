@@ -46,7 +46,7 @@ fn encode_heap(h: collections.Heap<Int>) -> String {
   json.encode(h)
 }
 
-fn keyed(m: Map<collections.Deque<Int>, Int>) -> Natural {
+fn keyed(m: collections.SortedMap<collections.Deque<Int>, Int>) -> Natural {
   m.len()
 }
 
@@ -74,7 +74,7 @@ fn held(h: collections.Heap<Int>) -> Natural {
   h.items.len()
 }
 
-fn keyed_heap(m: Map<collections.Heap<Int>, Int>) -> Natural {
+fn keyed_heap(m: collections.SortedMap<collections.Heap<Int>, Int>) -> Natural {
   m.len()
 }
 

@@ -1,0 +1,13 @@
+module app
+
+// An `ensures` clause that traps itself, after the body made the result: a build
+// lets go of the result as the frame unwinds.
+fn next(xs: List<Int>, by: Int) -> List<String>
+  ensures result.len() + by < 3
+{
+  xs.map(fn(x) { f"{x + 1}" })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{next([3, 1, 2], 9223372036854775807).len()}")
+}

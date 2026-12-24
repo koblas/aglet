@@ -6,7 +6,7 @@ fn test_forall_map(t: Test) {
   t.forall<Map<String, Int>>(fn(each, m) { each.equal(Map.from(m.entries()), want: m) })
 }
 
-// A generated set is sorted and has no repeats.
+// A generated set has no repeats.
 fn test_forall_set(t: Test) {
   t.forall<Set<Int>>(fn(each, s) {
     let xs = s.to_list()

@@ -1,0 +1,10 @@
+module app
+
+/// Two of these with other counts have texts of over 2 MB.
+pub fn many(n: Int) -> Map<Int, String> {
+  var m: Map<Int, String> = Map.from([])
+  for i in 0..<n {
+    m.insert(i, f"the text of entry number {i}")
+  }
+  return m
+}

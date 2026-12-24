@@ -1,0 +1,4 @@
+ok    app.test_the_order_is_the_seeds
+ok    app.test_an_unchanged_set_is_walked_alike
+
+2 tests: 2 passed, 0 failed

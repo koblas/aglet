@@ -2,7 +2,7 @@
 //! structures"; design 939). Both are records of the program that no source
 //! can name a field of: a `Deque` is `(ring, head, len)`, item `i` in cell
 //! `head + i` of the ring, less its length when that is past its end, and
-//! `None` in every other cell; a `Heap` is a `Set` that holds equal items
+//! `None` in every other cell; a `Heap` is a tree that holds equal items
 //! too, in the order they leave.
 //!
 //! A pop looks for an item before it takes the value to change, so one on
@@ -300,14 +300,14 @@ fn new_heap(i: &Interp<'_>, items: Ordered<Value>) -> Eval<Value> {
     let Some(ty) = i.prog().std_type(HEAP) else {
         return internal("a program without `collections.Heap`");
     };
-    let fields = vec![Value::Set(Counted::new(items))];
+    let fields = vec![Value::TreeSet(Counted::new(items))];
     Ok(Value::built(ty, i.made_targs(), None, fields))
 }
 
 /// The items of `Heap` `a[0]`, to read.
 fn heap(a: &[Value]) -> Eval<&Ordered<Value>> {
     if let Value::Data(d) = arg(a, 0)?
-        && let Some(Value::Set(items)) = d.fields.first()
+        && let Some(Value::TreeSet(items)) = d.fields.first()
     {
         return Ok(items);
     }
@@ -317,7 +317,7 @@ fn heap(a: &[Value]) -> Eval<&Ordered<Value>> {
 /// The items of `Heap` `a[0]`, to change: copied first when shared.
 fn heap_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
     if let Value::Data(d) = receiver(a)?
-        && let Some(Value::Set(items)) = d.write().fields.first_mut()
+        && let Some(Value::TreeSet(items)) = d.write().fields.first_mut()
     {
         return Ok(owned(items));
     }

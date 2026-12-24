@@ -1,7 +1,7 @@
 # Maps
 
-A `Map<K, V>` holds one value for each key. It keeps its keys in order, so
-a loop over a map visits them the same way on every run.
+A `Map<K, V>` holds one value for each key. It is a hash table: a loop visits
+its entries in no promised order, and the order may change from run to run.
 
 ```rust title="AGL"
 module app
@@ -28,11 +28,17 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"has plums: {stock.has(key)}")?
   io.console.print(string.debug(stock.remove(key)))?
 
-  // A `for` loop gives `(key, value)` pairs in key order, on every run.
-  for (fruit, count) in stock {
-    io.console.print(f"{fruit}: {count}")?
+  // A `for` loop gives `(key, value)` pairs in no order. This one adds up.
+  var total = 0
+  for (_, count) in stock {
+    total = total + count
   }
-  io.console.print(string.debug(stock.keys()))?
+  io.console.print(f"total: {total}")?
+
+  // To show the entries, sort the keys and look each one up.
+  for fruit in stock.keys().sort() {
+    io.console.print(f"{fruit}: {stock.get(fruit).or(0)}")?
+  }
 
   // An empty map states its types. Counting is `get`, `or` and `insert`.
   var seen: Map<String, Int> = Map.from([])
@@ -51,9 +57,9 @@ None
 figs: 0, keys: 3
 has plums: true
 Some(2)
+total: 21
 apples: 13
 pears: 8
-["apples", "pears"]
 Map.from([("be", 2), ("not", 1), ("or", 1), ("to", 2)])
 ```
 
@@ -63,13 +69,19 @@ Map.from([("be", 2), ("not", 1), ("or", 1), ("to", 2)])
   writing is `insert`.
 - `get` returns `None` for a missing key. `or` supplies a default where one
   makes sense.
+- `keys`, `values`, `entries` and a `for` loop agree with each other on the
+  order. `string.debug` and `json.encode` sort by the text of the keys, so
+  their output is the same on every run. As text, `10` comes before `9`.
+- A key is any type that is `Data`: it needs no `Ord`.
+- A program that reads entries in key order uses a `collections.SortedMap`:
+  see [Linked structures](linked-structures.md#sorted-maps-and-sets).
 - `Map.from([])` with no annotation is `type-annotation-missing`.
 - Only a `var` map changes. `insert` on a `let` map is
   `name-binding-immutable`.
 - In Go `m["figs"]` gives the zero value for a missing key, and
-  `v, ok := m["figs"]` tells the two cases apart. A `range` over a Go map
-  visits keys in an order that changes from run to run. AGL's `get` always
-  answers with an `Option`, and the order is the order of the keys.
+  `v, ok := m["figs"]` tells the two cases apart. AGL's `get` always
+  answers with an `Option`. A `range` over a Go map has no promised order
+  either, and the habit is the same: collect the keys and sort them.
 
 More: [Closures and iteration](../language/closures.md) shows a map in a loop.
 

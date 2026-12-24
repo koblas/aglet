@@ -403,7 +403,7 @@ impl<'c, 'a> Body<'c, 'a> {
         mono::instance(self.cx, it.unit, it.node, pairs)
     }
 
-    /// The order std member `s` sorts and searches by (design 034, decision DI-2): its key's `Ord` for `Map`
+    /// The order std member `s` sorts and searches by (design 034, decision DI-2): its key's `Ord` for `SortedMap`
     /// and `sort_by`, its item's for the rest that order; `Ok(None)` for
     /// a member that uses none.
     fn std_ord(&self, s: StdAt<'_>) -> Result<Option<OrdBy>, String> {

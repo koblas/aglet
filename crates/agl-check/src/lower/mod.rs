@@ -370,7 +370,7 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
 /// ones from `free` by `next`. -1 ends a chain, and a free entry's `prev`
 /// is -2. Item `i` of a `Deque` is in cell `head + i` of `ring`, less its
 /// length when that is past its end; every other cell is `None`. The
-/// `Set` of a `Heap` holds equal items too, in the order they leave.
+/// tree of a `Heap` holds equal items too, in the order they leave.
 ///
 /// An entry of an `Lru` is `(hash, same, prev, next, item)`; `prev` and
 /// `next` chain the live ones from the one used longest ago to the latest,
@@ -388,8 +388,8 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
     };
     // The tree of `agl-rt`'s `tree.rs`, each entry a key and a value or an
     // item alone: what every type here that orders is made of.
-    let tree_map = |k, v| ir::ValTy::Map(Box::new(k), Box::new(v));
-    let tree_set = |t| ir::ValTy::Set(Box::new(t));
+    let tree_map = |k, v| ir::ValTy::TreeMap(Box::new(k), Box::new(v));
+    let tree_set = |t| ir::ValTy::TreeSet(Box::new(t));
     let item = optional(p0());
     let pair = ir::ValTy::Tuple(vec![p0(), p1()]);
     let used = ir::ValTy::Tuple(vec![int(), int(), int(), int(), optional(pair)]);
@@ -425,6 +425,7 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
                 ("free", int()),
                 ("len", int()),
                 ("capacity", int()),
+                ("seed", int()),
             ],
         ),
     ] {

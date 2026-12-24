@@ -1,4 +1,4 @@
-src/main.agl:10:3: trap Assertion: the key came second
-  src/main.agl:10:3
-  src/main.agl:19:23
-  src/main.agl:16:1
+src/main.agl:12:3: trap Assertion: the key came second
+  src/main.agl:12:3
+  src/main.agl:21:23
+  src/main.agl:18:1

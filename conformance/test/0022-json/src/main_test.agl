@@ -86,9 +86,10 @@ fn test_maps_are_objects_or_pairs(t: Test) {
   t.equal(json.decode<Map<Code, Int>>("{\"ab\":1}"), want: Ok(m))
 }
 
-// A `Set` or `Map` keeps the order of its key's `Ord`, here a package `cmp`.
-fn test_sets_follow_their_order(t: Test) {
-  t.equal(json.encode(Set.from([Rank(1), Rank(3)])), want: "[3,1]")
+// JS-5: a package `cmp` neither orders the text of a `Set` nor finds a
+// duplicate: the items' own texts and `==` do.
+fn test_a_package_order_does_not_show(t: Test) {
+  t.equal(json.encode(Set.from([Rank(3), Rank(1)])), want: "[1,3]")
   t.equal(json.decode<Set<Rank>>("[1,3]"), want: Ok(Set.from([Rank(3), Rank(1)])))
 }
 

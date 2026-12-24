@@ -26,12 +26,12 @@ fn trapped(r: Result<Int, Trap>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let heap_of: fn(List<Key>) -> collections.Heap<Key> = collections.Heap.from
-  let set_of: fn(List<Key>) -> Set<Key> = Set.from
+  let set_of: fn(List<Key>) -> collections.SortedSet<Key> = collections.SortedSet.from
   let edge = 9223372036854775807
   let keys = [key(0), key(0 - 1), key(edge), key(1)]
   io.console.print(trapped(io.isolate(fn(inner) { heap_of(keys).len() })))?
   io.console.print(trapped(io.isolate(fn(inner) { set_of(keys).len() })))?
-  io.console.print(trapped(io.isolate(fn(inner) { Set.from(keys).len() })))?
+  io.console.print(trapped(io.isolate(fn(inner) { collections.SortedSet.from(keys).len() })))?
   io.console.print(f"{heap_of([key(edge)]).len()} {set_of([key(edge)]).len()}")?
   io.console.print(f"{heap_of([key(edge), key(1)]).len()}")?
   return Ok(())

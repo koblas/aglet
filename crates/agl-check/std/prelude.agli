@@ -95,7 +95,7 @@ fn List<T: Data>.contains(self, item: T) -> Bool
 
 fn List<T: Ord>.sort(self) -> List<T>
 
-Map<K: Ord, V>.from(pairs: List<(K, V)>) -> Map<K, V>
+Map<K: Data, V>.from(pairs: List<(K, V)>) -> Map<K, V>
 
 @noalloc
 fn Map<K, V>.len(self) -> Natural
@@ -111,7 +111,7 @@ fn Map<K, V>.values(self) -> List<V>
 fn Map<K, V>.entries(self) -> List<(K, V)>
 fn Map<K, V>.seq(self) -> Seq<(K, V)>
 
-Set<T: Ord>.from(items: List<T>) -> Set<T>
+Set<T: Data>.from(items: List<T>) -> Set<T>
 
 @noalloc
 fn Set<T>.len(self) -> Natural
@@ -178,7 +178,7 @@ fn Seq<T>.any(self, check: fn(T) -> Bool) -> Bool
 fn Seq<T>.all(self, check: fn(T) -> Bool) -> Bool
 fn Seq<T>.split_first(self) -> Option<(T, Seq<T>)>
 
-fn Seq<T: Ord>.to_set(self) -> Set<T>
+fn Seq<T: Data>.to_set(self) -> Set<T>
 fn Seq<T: Ord>.min(self) -> Option<T>
 fn Seq<T: Ord>.max(self) -> Option<T>
 

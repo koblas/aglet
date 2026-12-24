@@ -28,6 +28,9 @@ struct Piece {
 pub struct Writer {
     out: Grow<u8>,
     work: Grow<Piece>,
+    /// Where the entries of the tables being written are in `out`
+    /// ([`sort_piece`]).
+    marks: Grow<usize>,
 }
 
 fn writer<'a>(w: *mut Writer) -> &'a mut Writer {
@@ -130,6 +133,7 @@ pub extern "C" fn agl_rt_jw_new() -> *mut Writer {
         w.write(Writer {
             out: Grow::new(),
             work: Grow::new(),
+            marks: Grow::new(),
         });
     }
     w
@@ -207,11 +211,9 @@ pub extern "C" fn agl_rt_jw_instant(w: *mut Writer, ns: i64) {
     write_str(b.as_bytes(), &mut writer(w).out);
 }
 
-/// An object key: the string at `p`, quoted, then `:`.
+/// An object key: the string at `p`, quoted.
 extern "C" fn key_piece(w: *mut Writer, p: *const u8) {
-    let out = &mut writer(w).out;
-    write_str(crate::sys::bytes(p.cast()), out);
-    out.push(b':');
+    write_str(crate::sys::bytes(p.cast()), &mut writer(w).out);
 }
 
 /// Writes `[` and pushes the items of list `l` (`esize` bytes apart),
@@ -231,26 +233,44 @@ pub extern "C" fn agl_rt_jw_list(w: *mut Writer, l: *mut u8, esize: i64, enc: En
     }
 }
 
-/// Writes tree `h`'s entries in key order: a `Set`'s items by `venc`
-/// (`mode` 0); a `Map` as an object, its `String` keys at the entry's
-/// start (1); or as an array of `[key, value]` pairs, the key by `kenc`
-/// (2). The value is `voff` bytes into an entry.
+/// Notes how much is written: a table's entry or its key begins or ends.
+extern "C" fn mark_piece(w: *mut Writer, _: *const u8) {
+    let me = writer(w);
+    me.marks.push(me.out.len());
+}
+
+/// The entries of a table are written, a mark at the start, the end of the
+/// key and the end of each: sorts them, commas between, and drops their
+/// marks. Where the piece points is how many there are, no address.
+extern "C" fn sort_piece(w: *mut Writer, n: *const u8) {
+    let me = writer(w);
+    let from = me.marks.len().saturating_sub(n.addr() * 3);
+    let mut spans = Grow::new();
+    let marks = me.marks.as_slice().get(from..).unwrap_or_default();
+    for &[start, key, end] in marks.as_chunks::<3>().0 {
+        spans.push((start, key, end));
+    }
+    crate::table::sort_texts(&mut me.out, &mut spans);
+    spans.free();
+    me.marks.truncate(from);
+}
+
+/// Writes the entries, `esize` bytes each, of table `h` in the order of the
+/// text of their keys (DOC-SPEC 13, "Order in `Map` and `Set`", rule 6): a
+/// `Set`'s items by `venc` (`mode` 0); a `Map` as an object, its `String`
+/// keys at the entry's start (1); or as an array of `[key, value]` pairs,
+/// the key by `kenc` (2). The value is `voff` bytes into an entry.
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_jw_tree(
+pub extern "C" fn agl_rt_jw_table(
     w: *mut Writer,
     h: *mut u8,
+    esize: i64,
     kenc: Option<Enc>,
     venc: Enc,
     voff: i64,
     mode: i32,
 ) {
     let me = writer(w);
-    let mut es: Grow<*mut u8> = Grow::new();
-    if !h.is_null() {
-        for e in crate::tree::entries(h) {
-            es.push(e);
-        }
-    }
     let voff = voff.max(0) as usize;
     let (open, close): (u8, &'static [u8]) = if mode == 1 {
         (b'{', b"}")
@@ -259,29 +279,38 @@ pub extern "C" fn agl_rt_jw_tree(
     };
     me.out.push(open);
     me.text(close);
-    for (i, &e) in es.as_slice().iter().enumerate().rev() {
+    if h.is_null() {
+        return;
+    }
+    let n = crate::table::agl_rt_table_len(h).max(0) as usize;
+    me.value(Some(sort_piece), core::ptr::without_provenance(n));
+    let mark = |me: &mut Writer| me.value(Some(mark_piece), null_mut());
+    for e in crate::table::entries(h, esize) {
         let v = e.wrapping_add(voff).cast_const();
+        // Pushed in the reverse of the order they are written in.
+        mark(me);
         match mode {
-            0 => me.value(Some(venc), e),
+            0 => {
+                mark(me);
+                me.value(Some(venc), e);
+            }
             1 => {
                 me.value(Some(venc), v);
+                me.text(b":");
+                mark(me);
                 me.value(Some(key_piece), e);
             }
             _ => {
                 me.text(b"]");
                 me.value(Some(venc), v);
                 me.text(b",");
+                mark(me);
                 me.value(kenc, e);
+                me.text(b"[");
             }
         }
-        match (mode, i > 0) {
-            (0 | 1, true) => me.text(b","),
-            (0 | 1, false) => {}
-            (_, true) => me.text(b",["),
-            (_, false) => me.text(b"["),
-        }
+        mark(me);
     }
-    es.free();
 }
 
 /// Drains the pieces, writes the text to `out` as a new string and frees
@@ -297,6 +326,7 @@ pub extern "C" fn agl_rt_jw_run(w: *mut Writer, out: *mut Str) {
     crate::sys::put_str(out, b, t.len());
     me.out.free();
     me.work.free();
+    me.marks.free();
     free_raw(w.cast());
 }
 

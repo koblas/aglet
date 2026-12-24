@@ -1,0 +1,32 @@
+module app
+
+import std.string
+
+// A false `ensures` shows the read-only arguments as they were passed: the body
+// walks them, passes them on, changes copies of them and returns one.
+fn longest(xs: List<Int>) -> List<Int> { xs }
+
+fn tally(m: Map<Int, String>, xs: List<Int>, by: fn(Int) -> Int) -> List<Int>
+  ensures result.len() < 3
+{
+  var changed = m
+  for (k, _) in m {
+    let _ = changed.remove(k)
+  }
+  for x in xs {
+    changed.insert(by(x), "new")
+  }
+  var more = xs
+  more.push(changed.len())
+  if more.len() > 9 {
+    return more
+  }
+  return longest(xs)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let names = Map.from([(10, "ten"), (9, "nine"), (-1, "minus")])
+  io.console.print(string.debug(tally(names, [1, 2], fn(x) { x * 2 })))?
+  io.console.print(string.debug(tally(names, [3, 1, 2], fn(x) { x * 2 })))?
+  return Ok(())
+}

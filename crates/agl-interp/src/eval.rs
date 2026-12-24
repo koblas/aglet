@@ -6,9 +6,10 @@
 //! program, however it is written.
 
 use crate::counted::Counted;
+use crate::hash::CONST_SEED;
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
-use crate::ordered::{Ordered, Pos};
+use crate::table::{HashTable, Keys};
 use crate::trace::{self, Site, SiteKind};
 use crate::value::{
     self, Callable, Cap, CapKind, Closure, Linked, Value, compare, data_name, equal, field_index,
@@ -1198,7 +1199,7 @@ impl<'p> Interp<'p> {
             }
         }
         let (result, mut frame) = self.framed(frame, loc, |i| match &f.contract {
-            Some(c) => i.contracted(&f.body, c, proved, loc),
+            Some(c) => i.contracted(f, c, proved, loc),
             None => i.body(&f.body),
         });
         let finals = if has_mut && (keep || result.is_ok()) {
@@ -1232,7 +1233,7 @@ impl<'p> Interp<'p> {
     /// the clauses skips none (design 436).
     fn contracted(
         &mut self,
-        body: &Expr,
+        f: &agl_ir::Func,
         c: &agl_ir::Contract,
         proved: &[bool],
         call: Loc,
@@ -1242,9 +1243,6 @@ impl<'p> Interp<'p> {
             .iter()
             .map(|(_, s)| self.slot(*s))
             .collect::<Eval<_>>()?;
-        let shown = |prog: &Program, entry: &[Value]| -> Vec<String> {
-            entry.iter().map(|v| value::debug(prog, v)).collect()
-        };
         let aligned = proved.len() == c.requires.len();
         for (i, clause) in c.requires.iter().enumerate() {
             if aligned && proved.get(i) == Some(&true) {
@@ -1252,28 +1250,46 @@ impl<'p> Interp<'p> {
             }
             self.requires_checked = self.requires_checked.saturating_add(1);
             if !self.truth(&clause.cond)? {
-                let text = broken(c, clause, &shown(self.prog, &values), None);
+                let shown: Vec<String> =
+                    values.iter().map(|v| value::debug(self.prog, v)).collect();
+                let text = broken(c, clause, &shown, None);
                 return trap("Contract", text, call);
             }
         }
-        // The arguments as text for an `ensures` report: the values are
-        // dropped so the body's `take` of a resource parameter releases
-        // it (NS-9).
-        let entry = if c.ensures.is_empty() {
+        // The arguments the body may change or give away, as text for an
+        // `ensures` report: the values are dropped so the body's `take` of a
+        // resource parameter releases it (NS-9). The rest are read when a
+        // clause is false: finding the first entries of a large `Map` in
+        // order on every call would cost more than the body.
+        let entry: Vec<Option<String>> = if c.ensures.is_empty() {
             Vec::new()
         } else {
-            shown(self.prog, &values)
+            let read = |s: agl_ir::Slot| {
+                let mut params = f.params.iter();
+                params.any(|p| p.slot == s && p.mode == agl_ir::Mode::Read)
+            };
+            let params = c.params.iter().zip(&values);
+            params
+                .map(|((_, s), v)| (!read(*s)).then(|| value::debug(self.prog, v)))
+                .collect()
         };
         drop(values);
         for (s, e) in &c.olds {
             let v = self.eval(e)?;
             self.set_slot(*s, v)?;
         }
-        let v = self.body(body)?;
+        let v = self.body(&f.body)?;
         self.set_slot(c.result, v.clone())?;
         for clause in &c.ensures {
             if !self.truth(&clause.cond)? {
-                let text = broken(c, clause, &entry, Some(&value::debug(self.prog, &v)));
+                let params = c.params.iter().zip(entry);
+                let shown = params
+                    .map(|((_, s), text)| match text {
+                        Some(text) => Ok(text),
+                        None => Ok(value::debug(self.prog, &self.slot(*s)?)),
+                    })
+                    .collect::<Eval<Vec<String>>>()?;
+                let text = broken(c, clause, &shown, Some(&value::debug(self.prog, &v)));
                 return trap("Contract", text, clause.loc);
             }
         }
@@ -1839,11 +1855,24 @@ impl<'p> Interp<'p> {
         out
     }
 
+    /// How a `Map` or `Set` made or changed now places its keys: a
+    /// constant's the same way in every run (design 962).
+    pub(crate) fn keys(&self) -> Keys {
+        Keys {
+            seed: if self.in_const > 0 {
+                CONST_SEED
+            } else {
+                self.world.table_seed
+            },
+            linked: self.linked,
+        }
+    }
+
     /// A `for` loop over a collection's items; `at` is the iterable's
     /// location.
     fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr, at: Loc) -> Eval<()> {
-        // The collection as it was when the loop began; a `Map`
-        // gives `(key, value)` in key order (DOC-SPEC 4).
+        // The collection as it was when the loop began; a `Map` gives
+        // `(key, value)` (DOC-SPEC 4).
         let collection = self.eval(items)?;
         match &collection {
             Value::List(xs) => {
@@ -1901,7 +1930,7 @@ impl<'p> Interp<'p> {
         item: impl Fn(B::Item) -> Value,
         blank: impl Fn() -> B::Item,
     ) -> Eval<()> {
-        let (mut next, mut cleared) = (B::START, B::START);
+        let (mut next, mut cleared) = (0, 0);
         loop {
             let taken = match buf.get_mut() {
                 Some(xs) => {
@@ -2875,22 +2904,18 @@ fn broken(
 
 /// A buffer a `for` walks in place ([`Interp::for_items`]), by positions
 /// it cannot see into: a position stays valid while only the walk changes
-/// the buffer, and blanking an item changes no position.
+/// the buffer, and blanking an item changes no position. The first item's
+/// is 0.
 trait Buf {
     type Item: Clone;
-    type At: Copy + PartialEq;
-    /// The first item's position.
-    const START: Self::At;
     /// The position after `at`; past the last item it reads as nothing.
-    fn after(&self, at: Self::At) -> Self::At;
-    fn slot(&self, at: Self::At) -> Option<&Self::Item>;
-    fn slot_mut(&mut self, at: Self::At) -> Option<&mut Self::Item>;
+    fn after(&self, at: usize) -> usize;
+    fn slot(&self, at: usize) -> Option<&Self::Item>;
+    fn slot_mut(&mut self, at: usize) -> Option<&mut Self::Item>;
 }
 
 impl<T: Clone> Buf for Vec<T> {
     type Item = T;
-    type At = usize;
-    const START: usize = 0;
     fn after(&self, at: usize) -> usize {
         at.saturating_add(1)
     }
@@ -2902,18 +2927,18 @@ impl<T: Clone> Buf for Vec<T> {
     }
 }
 
-impl<T: Clone> Buf for Ordered<T> {
+/// A position is a slot at or before the item's and after the one before.
+impl<T: Clone> Buf for HashTable<T> {
     type Item = T;
-    type At = Pos;
-    const START: Pos = Pos::START;
-    fn after(&self, at: Pos) -> Pos {
-        self.next_pos(at)
+    fn after(&self, at: usize) -> usize {
+        self.next_slot(at).map_or(usize::MAX, |i| i + 1)
     }
-    fn slot(&self, at: Pos) -> Option<&T> {
-        self.at(at)
+    fn slot(&self, at: usize) -> Option<&T> {
+        self.at(self.next_slot(at)?)
     }
-    fn slot_mut(&mut self, at: Pos) -> Option<&mut T> {
-        self.at_mut(at)
+    fn slot_mut(&mut self, at: usize) -> Option<&mut T> {
+        let i = self.next_slot(at)?;
+        self.at_mut(i)
     }
 }
 

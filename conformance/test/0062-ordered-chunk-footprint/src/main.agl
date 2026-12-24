@@ -1,12 +1,14 @@
 module app
 
-// A run of inserts in key order, up or down, leaves a `Map` or `Set` with
-// full chunks (design 377, decision SR-F2): both directions fit the same
+import std.collections
+
+// A run of inserts in key order, up or down, leaves a `SortedMap` or
+// `SortedSet` with full chunks (design 377, decision SR-F2): both directions fit the same
 // heap.
 
 /// A set of `0..=n - 1`, inserted from 0 up.
-pub fn set_up(n: Int) -> Set<Int> {
-  var s: Set<Int> = Set.from([])
+pub fn set_up(n: Int) -> collections.SortedSet<Int> {
+  var s: collections.SortedSet<Int> = collections.SortedSet.from([])
   for i in Seq.range(from: 0, to: n) {
     s.insert(i)
   }
@@ -14,8 +16,8 @@ pub fn set_up(n: Int) -> Set<Int> {
 }
 
 /// A set of `0..=n - 1`, inserted from `n - 1` down.
-pub fn set_down(n: Int) -> Set<Int> {
-  var s: Set<Int> = Set.from([])
+pub fn set_down(n: Int) -> collections.SortedSet<Int> {
+  var s: collections.SortedSet<Int> = collections.SortedSet.from([])
   for i in Seq.range(from: 0, to: n) {
     s.insert(n - 1 - i)
   }
@@ -23,8 +25,8 @@ pub fn set_down(n: Int) -> Set<Int> {
 }
 
 /// A map from each of `0..=n - 1` to itself, inserted from 0 up.
-pub fn map_up(n: Int) -> Map<Int, Int> {
-  var m: Map<Int, Int> = Map.from([])
+pub fn map_up(n: Int) -> collections.SortedMap<Int, Int> {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.from([])
   for i in Seq.range(from: 0, to: n) {
     m.insert(i, i)
   }
@@ -32,8 +34,8 @@ pub fn map_up(n: Int) -> Map<Int, Int> {
 }
 
 /// A map from each of `0..=n - 1` to itself, inserted from `n - 1` down.
-pub fn map_down(n: Int) -> Map<Int, Int> {
-  var m: Map<Int, Int> = Map.from([])
+pub fn map_down(n: Int) -> collections.SortedMap<Int, Int> {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.from([])
   for i in Seq.range(from: 0, to: n) {
     m.insert(n - 1 - i, n - 1 - i)
   }
