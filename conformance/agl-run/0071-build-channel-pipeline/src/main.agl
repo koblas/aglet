@@ -3,8 +3,8 @@ module app
 import std.task
 
 // DOC-SPEC 11 Channels: `send` waits while the buffer is full, `recv`
-// while it is empty, and the order of the waits and wakes is `agl run`'s
-// seed-0 schedule (BK-35). Two producers share a capacity-2 channel; the
+// while it is empty; the order of the waits and wakes is each mode's own
+// (BK-111). Two producers share a capacity-2 channel; the
 // consumer reads until the last `Sender`, held by the producers' closures,
 // is released at their ends. `String` messages cross tasks.
 fn produce(t: Io, tx: Sender<String>, name: String, n: Int) -> Result<(), Cancelled> {

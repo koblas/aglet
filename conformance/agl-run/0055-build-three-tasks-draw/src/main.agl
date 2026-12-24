@@ -1,9 +1,9 @@
 module app
 
-// DOC-SPEC 11 Scheduling; decision TK-2. Three tasks print three lines
-// each: with three ready tasks each decision is an `index(3)` draw of the
-// seed-0 stream, tasks that end draw again, and the group's end finds
-// every task done. The compiled order must equal `agl run`'s.
+// DOC-SPEC 11 Scheduling; decisions TK-2, BK-111. Three tasks print three
+// lines each: under `agl run` each decision with three ready tasks is an
+// `index(3)` draw of the seed-0 stream; compiled, they take turns, oldest
+// ready first. The group's end finds every task done.
 fn chatter(io: Io, name: String) -> Result<Int, Cancelled> {
   io.console.print(f"{name} one")?
   io.console.print(f"{name} two")?

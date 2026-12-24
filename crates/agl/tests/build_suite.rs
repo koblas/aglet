@@ -12,11 +12,10 @@
 //! A case with a `tls` file gets the loopback TLS server's variables before
 //! its `env` lines, as `run_suite` gives them (AR-67, [`common::tls`]):
 //! the test root by `SSL_CERT_FILE`, or by `SSL_CERT_DIR` when the file
-//! reads `cert-dir`. Where its compiled mode
-//! differs on purpose (`https`, AR-63), `compiled-stdout` and
-//! `compiled-stderr` stand in for `stdout` and `stderr`; a `compiled-*`
-//! file without a `tls` file, equal to the file it stands in for, or for
-//! `status` fails the case (AR-68).
+//! reads `cert-dir`. Where the compiled mode differs on purpose, `https`
+//! (AR-63) or the order of tasks (BK-111), `compiled-stdout` and
+//! `compiled-stderr` stand in for `stdout` and `stderr`; [`compiled_files`]
+//! says which cases may have them.
 //!
 //! `conformance/agl-run/build-skip` lists, one `name reason` a line, the
 //! cases the build refuses: each must stop with status 2 and `is not
@@ -90,6 +89,78 @@ fn program(case: &Path, prog: &Path) -> Command {
     let mut cmd = Command::new("/bin/sh");
     cmd.arg("-c").arg(r#"exec "$0" "$@" <&-"#).arg(prog);
     cmd
+}
+
+/// What is wrong with the `compiled-*` files of `case` (AR-68, BK-113): one
+/// that stands in for `stdout` or `stderr` needs a `tls` file, or a
+/// `compiled-why` file whose one line says why the modes differ, and is not
+/// equal to the file it stands in for; the status is the same in both modes.
+fn compiled_files(case: &Path) -> Vec<String> {
+    let read = |f: &str| std::fs::read_to_string(case.join(f)).ok();
+    let why = read("compiled-why");
+    let mut wrong = Vec::new();
+    if case.join("compiled-status").exists() {
+        wrong.push(
+            "has `compiled-status`, but a case's status is the same in both modes (AR-68)".into(),
+        );
+    }
+    let mut differs = false;
+    for file in ["stdout", "stderr"] {
+        let Some(compiled) = read(&format!("compiled-{file}")) else {
+            continue;
+        };
+        differs = true;
+        if why.is_none() && !case.join("tls").exists() {
+            wrong.push(format!(
+                "has `compiled-{file}` but no `tls` or `compiled-why` file (BK-113)"
+            ));
+        }
+        if compiled == read(file).unwrap_or_default() {
+            wrong.push(format!("`compiled-{file}` equals `{file}` (AR-68)"));
+        }
+    }
+    if let Some(why) = why {
+        if why.lines().count() != 1 || why.trim().is_empty() {
+            wrong.push("`compiled-why` is not one line that says why (BK-113)".into());
+        }
+        if !differs {
+            wrong.push(
+                "has `compiled-why` but no `compiled-stdout` or `compiled-stderr` (BK-113)".into(),
+            );
+        }
+    }
+    wrong
+}
+
+#[test]
+fn a_compiled_output_needs_a_reason_and_a_reason_an_output() {
+    let case = Path::new(env!("CARGO_TARGET_TMPDIR")).join("compiled-files");
+    let judge = |files: &[(&str, &str)]| {
+        let _ = std::fs::remove_dir_all(&case);
+        std::fs::create_dir_all(&case).unwrap();
+        for (name, text) in [("stdout", "a\n"), ("stderr", "")].iter().chain(files) {
+            std::fs::write(case.join(name), text).unwrap();
+        }
+        compiled_files(&case)
+    };
+    let (out, why) = (("compiled-stdout", "b\n"), ("compiled-why", "order\n"));
+    let none: [&str; 0] = [];
+    assert_eq!(judge(&[]), none);
+    assert_eq!(judge(&[out, why]), none);
+    assert_eq!(judge(&[out, ("tls", "")]), none);
+    assert_eq!(judge(&[("compiled-stderr", "e\n"), why]), none);
+    for (files, want) in [
+        (&[out][..], "no `tls` or `compiled-why`"),
+        (&[why], "no `compiled-stdout`"),
+        (&[out, ("compiled-why", "")], "not one line"),
+        (&[out, ("compiled-why", " \n")], "not one line"),
+        (&[out, ("compiled-why", "a\nb\n")], "not one line"),
+        (&[("compiled-stdout", "a\n"), why], "equals `stdout`"),
+        (&[("compiled-status", "1\n")], "same in both modes"),
+    ] {
+        let got = judge(files);
+        assert!(got.len() == 1 && got[0].contains(want), "{want}: {got:?}");
+    }
 }
 
 /// A run is refused for a file system block that nothing gave back
@@ -321,26 +392,10 @@ fn check(
             format!("{bstatus}\n"),
         ]
     };
-    let tls = case.join("tls").exists();
-    if case.join("compiled-status").exists() {
-        failures.push(format!(
-            "{name}: has `compiled-status`, but a case's status is the same in both modes (AR-68)"
-        ));
-    }
+    failures.extend(compiled_files(case).iter().map(|w| format!("{name}: {w}")));
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
-        let mut w = want(file);
-        let compiled = format!("compiled-{file}");
-        if let Ok(c) = std::fs::read_to_string(case.join(&compiled)) {
-            if !tls {
-                failures.push(format!(
-                    "{name}: has `{compiled}` but no `tls` file (AR-68)"
-                ));
-            }
-            if c == w {
-                failures.push(format!("{name}: `{compiled}` equals `{file}` (AR-68)"));
-            }
-            w = c;
-        }
+        let w = std::fs::read_to_string(case.join(format!("compiled-{file}")))
+            .unwrap_or_else(|_| want(file));
         if w != got {
             failures.push(format!(
                 "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"

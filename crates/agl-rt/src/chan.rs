@@ -2,9 +2,11 @@
 //! compiled program (DOC-SPEC 11 "Channels", "Select", "Timers", "Shared
 //! state"; design 711 part 2). Each operation ports `agl run`'s
 //! (`agl-interp` `natives/task.rs`, `select.rs`, `sched.rs`) onto the one
-//! worker of [`crate::sched`], so a build prints what `agl run` prints:
-//! messages are queued, never handed off (BK-36), and one worker takes no
-//! lock (BK-35).
+//! worker of [`crate::sched`]: messages are queued, never handed off
+//! (BK-36), and one worker takes no lock. Under the real `Io` a `send` or
+//! `recv` that can complete may keep the turn (BK-112), and each side of a
+//! channel is a queue: a message, or a free place, goes to the task that
+//! has waited for one longest (BK-115).
 //!
 //! A channel is a [`Chan`] record; `Sender` and `Receiver` are each a
 //! pointer to a counted [`End`] whose copies share it. The record has its
@@ -13,7 +15,7 @@
 //! is left in its buffer when it goes.
 
 use crate::count::{self, Drop};
-use crate::wake::{Heap, NOWHERE, Timed, Waiters};
+use crate::wake::{Heap, NOWHERE, Node, Order, Timed, Waiters};
 use crate::{fiber, races, sys};
 
 /// A channel (`agl-interp` `sched.rs` `Chan`). What may end a wait on it
@@ -44,6 +46,9 @@ pub(crate) struct Chan {
     /// place there.
     timers: *mut Heap<Chan>,
     timer_at: usize,
+    /// How the tasks waiting on one side share it: each may take what it
+    /// finds ([`Order::Drawn`]), or in turn ([`Order::Oldest`]).
+    order: Order,
     /// The tasks parked to receive, and to send.
     to_recv: Waiters,
     to_send: Waiters,
@@ -131,6 +136,7 @@ impl Chan {
                 timer: None,
                 timers: core::ptr::null_mut(),
                 timer_at: NOWHERE,
+                order: Order::of_program(),
                 to_recv: Waiters::new(),
                 to_send: Waiters::new(),
                 refs: 0,
@@ -167,18 +173,59 @@ impl Chan {
     /// `None` once the queue is empty.
     pub(crate) fn close(&mut self) {
         self.closed = true;
-        self.to_recv.wake();
-        self.to_send.wake();
+        self.wake(false);
+        self.wake(true);
     }
 
-    /// Whether a `recv` can complete now.
+    /// The tasks parked to send, else to receive.
+    fn side(&self, send: bool) -> &Waiters {
+        if send { &self.to_send } else { &self.to_recv }
+    }
+
+    /// How many `send`s, else `recv`s, can complete now: one for each free
+    /// place, or message. `usize::MAX` is any number, each with the same
+    /// result; under [`Order::Oldest`] it then stays so, while `Drawn`
+    /// says it whenever one can complete, as all may try.
+    fn open(&self, send: bool) -> usize {
+        let (some, any) = if send {
+            (self.cap.saturating_sub(self.len), self.send_closed())
+        } else {
+            (self.len, self.len == 0 && (self.closed || self.no_sender()))
+        };
+        if any || (some > 0 && self.order == Order::Drawn) {
+            usize::MAX
+        } else {
+            some
+        }
+    }
+
+    /// Wakes the tasks waiting to send, else to receive, that can now.
+    fn wake(&self, send: bool) {
+        self.side(send).wake_first(self.open(send));
+    }
+
+    /// Whether a `recv` can complete now, were no other task to want it.
     pub(crate) fn recv_ready(&self) -> bool {
-        self.len > 0 || self.closed || self.no_sender()
+        self.open(false) > 0
     }
 
-    /// Whether a `send` can complete now.
-    pub(crate) fn send_ready(&self) -> bool {
-        self.len < self.cap || self.closed || self.receivers == 0
+    /// Whether the `send`, else `recv`, of the running task completes now.
+    /// One that is `back` from its park has what it was woken for; a new
+    /// one goes behind the tasks that wait, and those woken that have not
+    /// run, unless it takes nothing from them (BK-115).
+    pub(crate) fn takes(&self, send: bool, back: bool) -> bool {
+        match self.open(send) {
+            0 => false,
+            usize::MAX => true,
+            _ => back || !self.side(send).any(),
+        }
+    }
+
+    /// Whether task `n`, parked in one `send`, else `recv`, of this
+    /// channel, can go on: the tasks ahead of it leave it something.
+    pub(crate) fn turn_came(&self, send: bool, n: *mut Node) -> bool {
+        // SAFETY: a parked task's live node, in this list.
+        unsafe { Node::among(n, self.open(send)) }
     }
 
     /// Whether a `send` gives `Err(Closed)`.
@@ -240,7 +287,7 @@ impl Chan {
         // SAFETY: a free slot of `size` bytes; `m` holds a message.
         unsafe { core::ptr::copy_nonoverlapping(m, to, self.size) };
         self.len += 1;
-        self.to_recv.wake();
+        self.wake(false);
     }
 
     /// How many messages are queued.
@@ -261,7 +308,12 @@ impl Chan {
         fiber::hide(from, self.size);
         self.head = (self.head + 1) % self.room;
         self.len -= 1;
-        self.to_send.wake();
+        self.wake(true);
+        if self.recv_ready() && self.len == 0 {
+            // The last message there will be: every other `recv` gives
+            // `None`.
+            self.wake(false);
+        }
         true
     }
 
@@ -273,7 +325,7 @@ impl Chan {
             let m = self.at(self.head);
             self.head = (self.head + 1) % self.room;
             self.len -= 1;
-            self.to_send.wake();
+            self.wake(true);
             self.keys.take();
             if let Some(r) = self.release {
                 r(m);
@@ -281,20 +333,11 @@ impl Chan {
             fiber::hide(m, self.size);
         }
     }
-
-    /// Whether the operation of `send` (else `recv`) can complete now.
-    pub(crate) fn ready(&self, send: bool) -> bool {
-        if send {
-            self.send_ready()
-        } else {
-            self.recv_ready()
-        }
-    }
 }
 
-/// The pending timers by instant, then in the order made. Which of two due
-/// together fires first shows nowhere: each queues into a channel of its
-/// own (TK-4).
+/// The pending timers by instant, then in the order made. Each queues into
+/// a channel of its own (TK-4), so which of two due together fires first
+/// shows only in the order their receivers then run (BK-111).
 impl Timed for Chan {
     type Key = (i64, u64);
 
@@ -372,12 +415,12 @@ pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
         if (*e).sender {
             (*c).senders = (*c).senders.saturating_sub(1);
             if (*c).no_sender() {
-                (*c).to_recv.wake();
+                (*c).wake(false);
             }
         } else {
             (*c).receivers = (*c).receivers.saturating_sub(1);
             if (*c).no_receiver() {
-                (*c).to_send.wake();
+                (*c).wake(true);
                 stop_timer(c);
                 (*c).drop_queued();
             }
@@ -463,11 +506,72 @@ pub(crate) fn arm_scope(a: &Arm) -> *mut u8 {
     a.scope
 }
 
-/// Whether arm `a` can go on: its scope is cancelled (`blocked`) or its
-/// operation can complete.
-pub(crate) fn arm_ready(a: &Arm, blocked: impl Fn(*mut u8) -> bool) -> bool {
-    // SAFETY: a waiting select's ends are held by its frame.
-    blocked(a.scope) || unsafe { (*chan_of(a.end)).ready(a.send != 0) }
+/// Whether arm `i`, `a`, of the `select` task `n` waits in can be made
+/// ([`Chan::turn_came`]).
+pub(crate) fn arm_came(a: &Arm, i: usize, n: *mut Node) -> bool {
+    // SAFETY: a waiting select's ends are held by its frame, and its node
+    // is in a list for each arm.
+    unsafe { Node::among_each(n, i, (*chan_of(a.end)).open(a.send != 0)) }
+}
+
+/// Keeps for task `n`, woken in `wait`, each operation it can make now.
+/// Of a `select`'s it makes one: [`left`] passes the others on.
+pub(crate) fn grant(wait: Wait, n: *mut Node) {
+    let one = |c: *mut Chan, send: bool| {
+        // SAFETY: a parked task's channel is held by its call.
+        unsafe { Node::grant_one(n, (*c).turn_came(send, n)) };
+    };
+    match wait {
+        Wait::Recv(c) => one(c, false),
+        Wait::Send(c) => one(c, true),
+        Wait::Select(a, k) => {
+            for (i, a) in arms(a, k).iter().enumerate() {
+                // SAFETY: as in `arm_came`.
+                unsafe { Node::grant(n, i, arm_came(a, i, n)) };
+            }
+        }
+        Wait::None | Wait::Net(..) | Wait::Host(_) => {}
+    }
+}
+
+/// Whether the running task's `select` can make arm `i`, `a`: a new one as
+/// [`Chan::takes`] says, and one back from its park, whose node is `back`,
+/// what [`grant`] kept for it. Under [`Order::Drawn`] nothing is kept.
+pub(crate) fn arm_takes(a: &Arm, i: usize, back: Option<*mut Node>) -> bool {
+    // SAFETY: the running select's ends are held by its frame, and its
+    // task's last wait was on the same arms.
+    unsafe {
+        let ch = &*chan_of(a.end);
+        match back {
+            Some(n) if ch.order == Order::Oldest => Node::granted(n, i),
+            _ => ch.takes(a.send != 0, false),
+        }
+    }
+}
+
+/// The running task is back from `wait`, and in no list: wakes the tasks
+/// that waited behind it, which may have more left to them than it takes,
+/// when it is cancelled or its `select` makes another arm. The next
+/// decision judges them, after the task took what it does.
+pub(crate) fn left(wait: Wait) {
+    let pass = |c: *mut Chan, send: bool| {
+        // SAFETY: the running task's ends hold what it waited for.
+        let ch = unsafe { &*c };
+        // What let any number go on woke them all.
+        if ch.open(send) != usize::MAX {
+            ch.wake(send);
+        }
+    };
+    match wait {
+        Wait::Recv(c) => pass(c, false),
+        Wait::Send(c) => pass(c, true),
+        Wait::Select(a, n) => {
+            for arm in arms(a, n) {
+                pass(chan_of(arm.end), arm.send != 0);
+            }
+        }
+        Wait::None | Wait::Net(..) | Wait::Host(_) => {}
+    }
 }
 
 /// The arms `arms..arms + n` as a slice.
@@ -621,8 +725,8 @@ pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
 mod run {
     use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end};
     use crate::count::Drop;
-    use crate::sched::run::{Scope, block, blocked, draw, new_chan_id, yield_now};
-    use crate::sched::run::{add_timer, now};
+    use crate::sched::run::{Scope, block, blocked, draw, new_chan_id, soft_yield};
+    use crate::sched::run::{add_timer, now, running_node};
 
     /// `task.channel(io, capacity: cap)` of `size`-byte messages that
     /// `release` releases: writes the `Sender` and the `Receiver` to
@@ -661,13 +765,14 @@ mod run {
     }
 
     /// `Sender.send` through `scope` of the message at `m`, at `site`
-    /// (`agl-interp` `send`): a decision, then `OK` once queued (the
-    /// channel owns the message), `CANCELLED` or `CLOSED` (the caller
-    /// still does).
+    /// (`agl-interp` `send`): a switch point ([`soft_yield`]), then `OK`
+    /// once queued (the channel owns the message), `CANCELLED` or `CLOSED`
+    /// (the caller still does).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_send(e: *mut End, scope: *mut Scope, m: *const u8, site: i32) -> i32 {
         let c = chan_of(e);
-        yield_now();
+        soft_yield();
+        let mut back = false;
         loop {
             if blocked(scope) {
                 return CANCELLED;
@@ -677,65 +782,61 @@ mod run {
             if ch.send_closed() {
                 return CLOSED;
             }
-            if ch.len < ch.cap {
+            if ch.takes(true, back) {
                 ch.push(m);
                 return OK;
             }
             block(Wait::Send(c), scope, site);
+            back = true;
         }
     }
 
-    /// `Receiver.recv` through `scope` into `out`, at `site`: `OK` with a
-    /// message, `NONE` once closed or with no sender left and drained,
-    /// or `CANCELLED`.
+    /// `Receiver.recv` through `scope` into `out`, at `site`: a switch
+    /// point ([`soft_yield`]), then `OK` with a message, `NONE` once closed
+    /// or with no sender left and drained, or `CANCELLED`.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_recv(e: *mut End, scope: *mut Scope, out: *mut u8, site: i32) -> i32 {
         let c = chan_of(e);
-        yield_now();
+        soft_yield();
+        let mut back = false;
         loop {
             if blocked(scope) {
                 return CANCELLED;
             }
             // SAFETY: as in `agl_rt_send`.
             let ch = unsafe { &mut *c };
-            if ch.pop(out) {
-                return OK;
-            }
-            if ch.recv_ready() {
-                return NONE;
+            if ch.takes(false, back) {
+                return if ch.pop(out) { OK } else { NONE };
             }
             block(Wait::Recv(c), scope, site);
+            back = true;
         }
     }
 
     /// `select` over `n` live arms at `site` (`agl-interp` `select.rs`):
     /// a decision; -1 when no arm is live (`else`); -2 when a live arm's
     /// scope is cancelled (rule 8); else the index of the arm made, its
-    /// `status` set: the ready arms in written order and one draw when
-    /// two or more are (TK-16).
+    /// `status` set: the arms it can make ([`super::arm_takes`]) in written
+    /// order and one draw when two or more are (TK-16).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_select(arms: *mut Arm, n: i64, site: i32) -> i64 {
         let n = usize::try_from(n).unwrap_or(0);
-        yield_now();
+        soft_yield();
         if n == 0 {
             return -1;
         }
+        let mut back = None;
         loop {
             let live = super::arms(arms, n);
             if live.iter().any(|a| blocked(a.scope.cast())) {
                 return -2;
             }
-            let ready = |a: &Arm| super::arm_ready(a, |_| false);
-            let k = live.iter().filter(|a| ready(a)).count();
+            let ready = |(i, a): &(usize, &Arm)| super::arm_takes(a, *i, back);
+            let k = live.iter().enumerate().filter(ready).count();
             if k > 0 {
                 let at = draw(k);
-                let pick = live
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, a)| ready(a))
-                    .nth(at)
-                    .map(|(i, _)| i);
-                let Some(i) = pick else {
+                let pick = live.iter().enumerate().filter(ready).nth(at);
+                let Some((i, _)) = pick else {
                     crate::sched::run::internal(b"a `select` drew past its arms");
                 };
                 // SAFETY: arm `i` of the caller's array.
@@ -757,6 +858,7 @@ mod run {
                 return i as i64;
             }
             block(Wait::Select(arms, n), core::ptr::null_mut(), site);
+            back = Some(running_node());
         }
     }
 
@@ -1031,7 +1133,7 @@ mod tests {
         // 1 2 3 4 queued, 1 2 taken, 5 6 7 queued: the ring wrapped, then
         // grew while wrapped.
         for m in 1..=7i64 {
-            assert!(ch.send_ready());
+            assert!((ch.open(true) > 0));
             ch.push((&raw const m).cast());
             if m <= 2 {
                 assert!(ch.pop((&raw mut out).cast()));
@@ -1039,7 +1141,7 @@ mod tests {
             }
         }
         assert_eq!((ch.len, ch.room), (5, 5), "doubled, at most `cap`");
-        assert!(!ch.send_ready(), "full at `cap`");
+        assert!(!(ch.open(true) > 0), "full at `cap`");
         assert!(ch.pop((&raw mut out).cast()));
         assert_eq!(out, 3, "in order across the growth");
         let m = 8i64;
@@ -1113,10 +1215,10 @@ mod tests {
         let ch = unsafe { &mut *c };
         let m = 1i64;
         ch.push((&raw const m).cast());
-        assert!(!ch.send_ready(), "full");
+        assert!(!(ch.open(true) > 0), "full");
         agl_rt_end_drop(rx.cast());
         assert!(
-            ch.send_ready() && ch.send_closed(),
+            (ch.open(true) > 0) && ch.send_closed(),
             "no `Receiver`: `Err(Closed)`"
         );
         let _ = tx;
@@ -1124,9 +1226,9 @@ mod tests {
 
     #[test]
     fn each_change_that_can_end_a_wait_queues_the_tasks_parked_for_it() {
-        use crate::wake::{Board, Node};
+        use crate::wake::{Board, Node, Order};
         let _g = crate::count::serial();
-        let mut b = Box::new(Board::new());
+        let mut b = Box::new(Board::new(Order::Oldest));
         // Task 0 waits to receive and task 1 to send.
         let c = Chan::make(0, 2, 8, None);
         for (id, send) in [(0, false), (1, true)] {
@@ -1278,5 +1380,492 @@ mod tests {
             "to read from a connection"
         );
         assert_eq!(text(Wait::Net(NetWait::Http, d)), "for an HTTP response");
+    }
+
+    use crate::sched::{Next, SplitMix64, State, Tasks, decide};
+    use crate::wake::Board;
+
+    /// Channels and tasks under the real board, decisions and audit; the
+    /// test says what the task a decision picks does.
+    struct Lab {
+        b: Box<Board>,
+        tasks: Vec<Waiter>,
+        nodes: Vec<*mut Node>,
+        chans: Vec<(*mut Chan, *mut End, *mut End)>,
+        order: Order,
+        rng: SplitMix64,
+    }
+
+    struct Waiter {
+        state: State<usize, usize>,
+        wait: Wait,
+        arms: Vec<Arm>,
+        cancelled: bool,
+    }
+
+    impl Tasks for Vec<Waiter> {
+        type Task = usize;
+        type Group = usize;
+
+        fn state(&self, n: *mut Node) -> State<usize, usize> {
+            self[at(n)].state
+        }
+
+        fn set_ready(&mut self, n: *mut Node) {
+            let t = &mut self[at(n)];
+            grant(t.wait, n);
+            t.state = State::Ready;
+        }
+
+        fn cancelled(&self, n: *mut Node, _: i64) -> bool {
+            self[at(n)].cancelled
+        }
+
+        fn chan_ready(&self, n: *mut Node, _: i64) -> bool {
+            let t = &self[at(n)];
+            // SAFETY: a lab's channels are never freed.
+            let ch = |c: *mut Chan| unsafe { &*c };
+            t.cancelled
+                || match t.wait {
+                    Wait::Recv(c) => ch(c).turn_came(false, n),
+                    Wait::Send(c) => ch(c).turn_came(true, n),
+                    _ => (t.arms.iter().enumerate()).any(|(i, a)| arm_came(a, i, n)),
+                }
+        }
+
+        fn done(&self, _: usize) -> bool {
+            false
+        }
+        fn was_cancelled(&self, _: usize) -> bool {
+            false
+        }
+        fn cancel(&mut self, _: usize) {}
+        fn all_done(&self, _: usize) -> bool {
+            false
+        }
+        fn ended_in(&self, _: usize) -> usize {
+            0
+        }
+        fn next_wake(&self, _: *mut Node, _: i64) -> Option<i64> {
+            None
+        }
+    }
+
+    fn at(n: *mut Node) -> usize {
+        // SAFETY: a lab never frees a node.
+        usize::try_from(unsafe { (*n).id }).unwrap()
+    }
+
+    impl Lab {
+        /// `tasks` tasks, all running, and a channel of each capacity.
+        fn new(order: Order, tasks: u64, caps: &[usize]) -> Lab {
+            let mut b = Box::new(Board::new(order));
+            let nodes: Vec<*mut Node> = (0..tasks)
+                .map(|id| Box::into_raw(Box::new(Node::new(id))))
+                .collect();
+            for n in &nodes {
+                b.add(*n);
+            }
+            let made = (caps.iter().zip(0..)).map(|(cap, id)| {
+                let c = Chan::make(id, *cap, 8, None);
+                // SAFETY: a fresh record.
+                unsafe { (*c).order = order };
+                (c, end(c, true), end(c, false))
+            });
+            Lab {
+                b,
+                tasks: (0..tasks)
+                    .map(|_| Waiter {
+                        state: State::Running,
+                        wait: Wait::None,
+                        arms: Vec::new(),
+                        cancelled: false,
+                    })
+                    .collect(),
+                nodes,
+                chans: made.collect(),
+                order,
+                rng: SplitMix64::new(0),
+            }
+        }
+
+        fn ch(&self, c: usize) -> &'static mut Chan {
+            let c = self.chans[c].0;
+            // SAFETY: never freed, and used for one call at a time.
+            unsafe { &mut *c }
+        }
+
+        /// Task `t` parks in a `send` (else `recv`) on channel `c`.
+        fn wait(&mut self, t: usize, c: usize, send: bool) {
+            let c = self.chans[c].0;
+            // SAFETY: a running task's node, and a record never freed.
+            unsafe { Node::wait_on(self.nodes[t], waiters(c, send)) };
+            self.park(t, if send { Wait::Send(c) } else { Wait::Recv(c) });
+        }
+
+        /// The arms of a `select` on each channel and side of `on`.
+        fn arms(&self, on: &[(usize, bool)]) -> Vec<Arm> {
+            on.iter()
+                .map(|(c, send)| Arm {
+                    end: if *send {
+                        self.chans[*c].1
+                    } else {
+                        self.chans[*c].2
+                    },
+                    scope: core::ptr::null_mut(),
+                    slot: core::ptr::null_mut(),
+                    send: i32::from(*send),
+                    status: 0,
+                    index: 0,
+                })
+                .collect()
+        }
+
+        /// Task `t` parks in a `select`.
+        fn select(&mut self, t: usize, on: &[(usize, bool)]) {
+            self.tasks[t].arms = self.arms(on);
+            let arms = self.tasks[t].arms.as_ptr();
+            // SAFETY: as in `wait`; the arms stay until the next `select`.
+            unsafe {
+                Node::wait_on_each(self.nodes[t], on.len(), |i| arm_waiters(arms.add(i)));
+            }
+            self.park(t, Wait::Select(arms, on.len()));
+        }
+
+        fn park(&mut self, t: usize, wait: Wait) {
+            self.tasks[t].state = State::Chan;
+            self.tasks[t].wait = wait;
+            self.b.park(self.nodes[t], false);
+        }
+
+        /// The task a decision picks, back from its wait; none when each
+        /// waits.
+        fn next(&mut self) -> Option<usize> {
+            let next = decide(&mut self.tasks, &mut self.b, 0, &mut self.rng);
+            let Next::Run(k, _) = next.expect("the audit finds nothing") else {
+                return None;
+            };
+            let t = at(self.b.ready_at(k).unwrap());
+            self.b.take(k);
+            self.tasks[t].state = State::Running;
+            left(core::mem::replace(&mut self.tasks[t].wait, Wait::None));
+            Some(t)
+        }
+
+        /// The arms task `t`, just back from its `select`, may make.
+        fn kept(&self, t: usize) -> Vec<usize> {
+            (self.tasks[t].arms.iter().enumerate())
+                .filter(|(i, a)| arm_takes(a, *i, Some(self.nodes[t])))
+                .map(|(i, _)| i)
+                .collect()
+        }
+
+        fn push(&self, c: usize, m: i64) {
+            self.ch(c).push((&raw const m).cast());
+        }
+
+        fn pop(&self, c: usize) -> Option<i64> {
+            let mut m = 0i64;
+            self.ch(c).pop((&raw mut m).cast()).then_some(m)
+        }
+    }
+
+    #[test]
+    fn a_new_call_goes_behind_those_that_wait_and_one_woken_has_its_message() {
+        let _g = crate::count::serial();
+        let mut l = Lab::new(Order::Oldest, 4, &[4]);
+        l.wait(1, 0, false);
+        l.wait(2, 0, false);
+        assert_eq!(l.next(), None);
+        for m in [10, 11, 12] {
+            l.push(0, m);
+        }
+        assert_eq!(l.next(), Some(1));
+        assert!(l.ch(0).takes(false, true));
+        assert_eq!(l.pop(0), Some(10));
+        // Task 2 was woken and has not run, so a third goes behind it
+        // though two messages are queued, and task 1 behind that.
+        assert!(!l.ch(0).takes(false, false));
+        l.wait(3, 0, false);
+        l.wait(1, 0, false);
+        for (t, m) in [(2, 11), (3, 12)] {
+            assert_eq!(l.next(), Some(t));
+            assert_eq!(l.pop(0), Some(m));
+        }
+        assert_eq!(l.next(), None);
+        l.push(0, 13);
+        assert_eq!(l.next(), Some(1));
+        assert!(l.ch(0).takes(false, false), "nobody waits now");
+    }
+
+    #[test]
+    fn free_places_go_to_the_senders_in_turn_and_all_go_once_it_is_closed() {
+        let _g = crate::count::serial();
+        let mut l = Lab::new(Order::Oldest, 5, &[2]);
+        l.push(0, 0);
+        l.push(0, 1);
+        for t in 1..5 {
+            l.wait(t, 0, true);
+        }
+        assert_eq!(l.next(), None);
+        l.pop(0);
+        assert_eq!(l.next(), Some(1));
+        l.push(0, 2);
+        assert_eq!(l.next(), None, "one place, one sender");
+        l.pop(0);
+        l.ch(0).close();
+        assert!(l.ch(0).takes(true, false), "`Err(Closed)` for all");
+        for t in 2..5 {
+            assert_eq!(l.next(), Some(t));
+        }
+    }
+
+    #[test]
+    fn what_a_closed_channel_still_holds_goes_in_turn_and_then_all_wake() {
+        let _g = crate::count::serial();
+        for by_close in [true, false] {
+            let mut l = Lab::new(Order::Oldest, 4, &[4]);
+            for t in 1..4 {
+                l.wait(t, 0, false);
+            }
+            assert_eq!(l.next(), None);
+            l.push(0, 7);
+            if by_close {
+                l.ch(0).close();
+            } else {
+                agl_rt_end_drop(l.chans[0].1.cast());
+            }
+            assert_eq!(l.next(), Some(1));
+            assert_eq!(l.b.ready_len(), 0, "none is woken for no message");
+            assert!(!l.ch(0).takes(false, false), "nor may a new `recv` steal");
+            assert_eq!(l.pop(0), Some(7));
+            for t in [2, 3] {
+                assert_eq!(l.next(), Some(t));
+                assert!(l.ch(0).takes(false, true));
+                assert_eq!(l.pop(0), None);
+            }
+        }
+    }
+
+    #[test]
+    fn a_cancelled_waiter_passes_on_what_it_was_ahead_for() {
+        let _g = crate::count::serial();
+        for woken_first in [true, false] {
+            let mut l = Lab::new(Order::Oldest, 4, &[4]);
+            for t in 1..4 {
+                l.wait(t, 0, false);
+            }
+            assert_eq!(l.next(), None);
+            if woken_first {
+                l.push(0, 7);
+            }
+            // As a scope's cancellation does.
+            l.tasks[1].cancelled = true;
+            l.b.rescan();
+            if !woken_first {
+                l.push(0, 7);
+            }
+            assert_eq!(l.next(), Some(1));
+            assert_eq!(l.b.ready_len(), 0, "it may yet take it");
+            // It takes nothing; the next in line does.
+            assert_eq!(l.next(), Some(2));
+            assert_eq!(l.pop(0), Some(7));
+            assert_eq!(l.next(), None);
+        }
+    }
+
+    #[test]
+    fn a_select_makes_an_arm_it_was_woken_for_and_passes_on_the_others() {
+        let _g = crate::count::serial();
+        let mut l = Lab::new(Order::Oldest, 5, &[1, 1, 1]);
+        l.wait(4, 2, false);
+        l.select(1, &[(0, false), (1, false), (2, false)]);
+        l.wait(2, 1, false);
+        l.wait(3, 0, false);
+        assert_eq!(l.next(), None);
+        for c in 0..3 {
+            l.push(c, 7);
+        }
+        assert_eq!(l.next(), Some(1));
+        assert_eq!(l.kept(1), [0, 1], "task 4 waited longer on the last");
+        assert_eq!(l.pop(0), Some(7));
+        assert_eq!(l.next(), Some(4));
+        assert_eq!(l.next(), Some(2), "the arm it did not make");
+        assert_eq!(l.next(), None);
+        l.push(0, 8);
+        assert_eq!(l.next(), Some(3));
+        assert_eq!(l.pop(0), Some(8));
+        // New to its arms, it goes behind who waits: on channel 1 nobody
+        // does, and the message is still there.
+        l.wait(3, 0, false);
+        l.push(0, 9);
+        let new = l.arms(&[(0, false), (1, false), (1, true)]);
+        let can = |i: usize| arm_takes(&new[i], i, None);
+        assert_eq!([can(0), can(1), can(2)], [false, true, false]);
+    }
+
+    #[test]
+    fn a_select_that_waits_twice_on_a_channel_has_both_arms_for_one_message() {
+        let _g = crate::count::serial();
+        let mut l = Lab::new(Order::Oldest, 4, &[4]);
+        l.select(1, &[(0, false), (0, false)]);
+        l.wait(2, 0, false);
+        l.wait(3, 0, false);
+        assert_eq!(l.next(), None);
+        l.push(0, 7);
+        l.push(0, 8);
+        assert_eq!(l.next(), Some(1));
+        assert_eq!(l.kept(1), [0, 1]);
+        assert_eq!(l.pop(0), Some(7));
+        assert_eq!(l.next(), Some(2));
+        assert_eq!(l.pop(0), Some(8));
+        assert_eq!(l.next(), None);
+        l.push(0, 9);
+        assert_eq!(l.next(), Some(3));
+    }
+
+    #[test]
+    fn a_simulated_channel_wakes_all_and_the_first_to_run_takes_it() {
+        let _g = crate::count::serial();
+        let mut l = Lab::new(Order::Drawn, 4, &[4]);
+        for t in 1..4 {
+            l.wait(t, 0, false);
+        }
+        assert_eq!(l.next(), None);
+        l.push(0, 7);
+        assert!(l.next().is_some());
+        assert_eq!(l.b.ready_len(), 2, "the other two are ready as well");
+        assert!(l.ch(0).takes(false, false), "and a new call may take it");
+        assert_eq!(l.pop(0), Some(7));
+        while l.next().is_some() {
+            assert!(!l.ch(0).takes(false, true));
+        }
+    }
+
+    /// Tasks that send, receive and select at random, some cancelled and
+    /// some channels closed: every decision passes the audit, a task woken
+    /// has what it was woken for, no message is lost or doubled, and when
+    /// all wait none could go on.
+    #[test]
+    fn random_programs_lose_no_message_and_leave_nobody_waiting_in_vain() {
+        let _g = crate::count::serial();
+        for seed in 0..600u64 {
+            let order = if seed % 4 == 3 {
+                Order::Drawn
+            } else {
+                Order::Oldest
+            };
+            let mut dice = SplitMix64::new(seed);
+            let caps = [1, 1 + dice.index(3), 1 + dice.index(40)];
+            let tasks = 3 + dice.index(6);
+            let mut l = Lab::new(order, tasks as u64, &caps);
+            let (mut sent, mut got) = (0i64, Vec::new());
+            // What each task is back from: `None` for a new call.
+            let mut back = vec![false; tasks];
+            let mut wants: Vec<Vec<(usize, bool)>> = vec![Vec::new(); tasks];
+            for t in 0..tasks {
+                l.tasks[t].state = State::Ready;
+                l.b.go(l.nodes[t]);
+            }
+            let mut idle = false;
+            for _ in 0..400 {
+                let Some(t) = l.next() else {
+                    idle = true;
+                    break;
+                };
+                if l.tasks[t].cancelled {
+                    // It ends.
+                    l.b.end(l.nodes[t]);
+                    l.tasks[t].state = State::Done;
+                    continue;
+                }
+                // A turn is a few calls, the last of which parks or yields.
+                for call in 0.. {
+                    if !back[t] {
+                        let on = 1 + dice.index(4) / 2;
+                        wants[t] = (0..on)
+                            .map(|_| (dice.index(3), dice.index(9) < 4))
+                            .collect();
+                        l.tasks[t].arms = l.arms(&wants[t]);
+                    }
+                    let one = wants[t].len() == 1;
+                    let can: Vec<usize> = if one {
+                        let (c, send) = wants[t][0];
+                        l.ch(c)
+                            .takes(send, back[t])
+                            .then_some(0)
+                            .into_iter()
+                            .collect()
+                    } else if back[t] {
+                        l.kept(t)
+                    } else {
+                        (l.tasks[t].arms.iter().enumerate())
+                            .filter(|(i, a)| arm_takes(a, *i, None))
+                            .map(|(i, _)| i)
+                            .collect()
+                    };
+                    if can.is_empty() {
+                        assert!(!back[t] || order == Order::Drawn, "seed {seed}");
+                        back[t] = true;
+                        if one {
+                            l.tasks[t].arms.clear();
+                            let (c, send) = wants[t][0];
+                            l.wait(t, c, send);
+                        } else {
+                            let on = wants[t].clone();
+                            l.select(t, &on);
+                        }
+                        break;
+                    }
+                    back[t] = false;
+                    let (c, send) = wants[t][can[dice.index(can.len())]];
+                    if !send {
+                        let left = l.ch(c).queued();
+                        let m = l.pop(c);
+                        assert_eq!(m.is_some(), left > 0, "seed {seed}");
+                        got.extend(m);
+                    } else if !l.ch(c).send_closed() {
+                        assert!(l.ch(c).queued() < l.ch(c).cap, "seed {seed}");
+                        l.push(c, sent);
+                        sent += 1;
+                    }
+                    match dice.index(400) {
+                        0 => l.ch(dice.index(3)).close(),
+                        1..=4 => {
+                            let other = dice.index(tasks);
+                            if other != t && l.tasks[other].state != State::Done {
+                                l.tasks[other].cancelled = true;
+                                l.b.rescan();
+                            }
+                        }
+                        _ => {}
+                    }
+                    if call > dice.index(33) {
+                        l.tasks[t].state = State::Ready;
+                        l.b.step_aside(l.nodes[t]);
+                        break;
+                    }
+                }
+            }
+            if idle {
+                for (t, w) in l.tasks.iter().enumerate() {
+                    if w.state == State::Done {
+                        continue;
+                    }
+                    for (c, send) in &wants[t] {
+                        let ch = l.ch(*c);
+                        let left = if *send { ch.cap - ch.len } else { ch.len };
+                        assert!(left == 0 && !ch.closed, "seed {seed}, task {t}");
+                    }
+                }
+            }
+            for c in 0..3 {
+                while let Some(m) = l.pop(c) {
+                    got.push(m);
+                }
+            }
+            got.sort_unstable();
+            assert!(got.iter().copied().eq(0..sent), "seed {seed}");
+        }
     }
 }

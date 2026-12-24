@@ -1,0 +1,15 @@
+2 producers, capacity 1: shared
+2 producers, capacity 2: shared
+2 producers, capacity 40: shared
+3 producers, capacity 1: shared
+3 producers, capacity 2: shared
+3 producers, capacity 40: shared
+2 receivers, capacity 1: shared
+2 receivers, capacity 2: shared
+2 receivers, capacity 40: shared
+a select first, capacity 1: shared
+a select second, capacity 1: shared
+a select first, capacity 2: shared
+a select second, capacity 2: shared
+a select first, capacity 40: shared
+a select second, capacity 40: shared

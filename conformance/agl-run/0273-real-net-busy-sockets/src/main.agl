@@ -1,0 +1,60 @@
+module app
+
+import std.net
+import std.stream
+import std.task
+import std.time
+
+// BK-112 on sockets: a task writes a byte to one end of a connection and
+// reads it at the other, calls that complete at once. A ready task still
+// gets its 200 turns beside it, and a deadline ends it.
+fn churn(
+  w: stream.Writer<net.Outgoing>,
+  r: stream.Reader<net.Incoming>;
+  io: Io,
+  done: task.Locked<Bool>,
+)
+  -> Result<(), stream.Error | Cancelled>
+{
+  while !done.read(io)? {
+    w.write_string("x")?
+    w.flush()?
+    let _ = r.read(max: 1)?
+  }
+  return Ok(())
+}
+
+fn count(io: Io, done: task.Locked<Bool>) -> Result<(), Cancelled> {
+  for _ in 0..<200 {
+    io.checkpoint()?
+  }
+  io.console.print("the other task ran")?
+  return done.with(io, fn(mut d) { d = true })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let near = io.net.connect(host: "127.0.0.1", port: l.port())?
+  let far = l.accept()?
+  let (nr, w) = near.split()
+  let (r, fw) = far.split()
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let done = task.locked(g.io, false)
+    let other = g.spawn(fn(t) { count(t, done) })
+    churn(w, r, io: g.io, done: done)?
+    other.join()?
+    return Ok(())
+  })?
+  let never = task.locked(io, false)
+  let end = io.within(time.ms(30), fn(inner) { churn(w, r, io: inner, done: never) })
+  match end {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  match (w.finish(), fw.finish()) {
+    _ => {},
+  }
+  nr.close()
+  r.close()
+  return Ok(())
+}

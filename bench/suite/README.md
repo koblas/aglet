@@ -10,7 +10,7 @@ compiler itself: `agl check` and `agl build` of every program. None of this is a
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
 | `file-io` | Writing 3M generated lines to a file, reading them back line by line |
 | `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
-| `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined and 400 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926) |
+| `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined, 400 and 1,000 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926, #980) |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
 | `strings` | Building, splitting, upper-casing and joining 2M generated words |
@@ -31,8 +31,8 @@ bench/run.py --agl target/release/agl --out results.json
 (`--runs`, default 5) and prints a table of medians: AGL time, AGL build time, Go time and the ratio.
 The `±` beside a time is half the range of its rounds, as a percentage of the median.
 `--out` writes every metric as JSON: wall and CPU seconds, peak memory, `agl check` and `agl build`
-seconds, the checksum line, and for `net-pong` requests per second and host calls per request at
-each load. `rounds` holds what every round measured, in order; `agl check` and the builds are timed
+seconds, the checksum line, and for `net-pong` requests per second, p50 and p99 latency and host
+calls per request at each load. `rounds` holds what every round measured, in order; `agl check` and the builds are timed
 once and have none. `--only fib,sort` runs a few. It exits 1 when a program fails, or when the AGL and Go
 lines of a benchmark differ.
 
@@ -64,7 +64,13 @@ Two loads ask what a connection costs while it does nothing: `c400` (400 clients
 (50 clients while `run.py` holds 400 more connections open, each answered once and then silent).
 Host calls per request miss that cost: at `626ac44f` they stayed flat while 400 idle connections took
 50 clients from about 60,000 requests a second to 7,000, all of it scheduler time (#926). Read the
-requests per second of both against `c50` of the same run. `run.py` raises its soft limit on open files to 2,048 for them.
+requests per second of both against `c50` of the same run. `run.py` raises its soft limit on open files to 2,048 for them and for `c1000`.
+
+`net-pong` prints a second table: requests per second, p50 and p99 of every program at each load.
+Latency is where the scheduler's order shows (#980, #983), at `c50` and `c1000` above all. Its Go
+program runs twice. `go` has one goroutine per connection, the usual Go server. `go2` has two, one
+that reads and passes each chunk over an unbuffered channel to one that answers, which is the work
+the AGL server's two tasks do. `compare.py` shows p50 and p99 at those two loads and judges neither.
 
 ## In CI
 

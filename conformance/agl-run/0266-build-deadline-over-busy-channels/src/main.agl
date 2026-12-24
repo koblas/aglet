@@ -1,0 +1,24 @@
+module app
+
+import std.task
+import std.time
+
+// DOC-SPEC 11 Cancellation, TK-5, BK-112: a deadline ends a chain of
+// channel calls that always complete, though none of them waits.
+fn churn(io: Io) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  for {
+    match tx.send(io, 1) {
+      _ => {},
+    }
+    let _ = rx.recv(io)?
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.within(time.ms(30), fn(inner) { churn(inner) }) {
+    Finished(_) => io.console.print("finished")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

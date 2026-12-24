@@ -17,10 +17,12 @@ Per benchmark and program it records:
 - cpu benchmarks: wall seconds, CPU seconds (user + system), peak resident
   memory in MiB, and the checksum line. The run fails when the programs'
   lines differ.
-- the server benchmark (net-pong): requests per second at 1 client, 50
-  clients, 50 clients pipelining 16, 400 clients, and 50 clients beside 400
-  idle connections, from `redis-benchmark`, and the AGL server's host calls
-  per request (syscalls*.c, loaded into it).
+- the server benchmark (net-pong): requests per second and the p50 and p99
+  latency at 1 client, 50 clients, 50 clients pipelining 16, 400 clients,
+  1,000 clients, and 50 clients beside 400 idle connections, from
+  `redis-benchmark`, and the AGL server's host calls per request
+  (syscalls*.c, loaded into it). Its Go program runs twice: `go` has one
+  goroutine per connection, `go2` two, as the AGL server has two tasks.
 - for AGL: seconds for `agl check` and for `agl build`, the compiler's own
   speed. For Go: seconds for `go build`.
 
@@ -29,6 +31,7 @@ bench/compare.py judges a result file.
 """
 
 import argparse
+import csv
 import json
 import os
 import platform
@@ -52,8 +55,11 @@ LOADS = [
     ("c50", 50, 100000, 1, 0),
     ("c50p16", 50, 400000, 16, 0),
     ("c400", 400, 40000, 1, 0),
+    ("c1000", 1000, 100000, 1, 0),
     ("c50idle400", 50, 40000, 1, 400),
 ]
+# The programs that are not AGL's, and what the server's table calls each.
+GO = {"go": "go", "go2": "go, two goroutines"}
 # Descriptors one process needs: the server holds a socket per connection.
 OPEN_FILES = 2048
 
@@ -163,8 +169,18 @@ def hold_idle(port, n, held):
             got += part
 
 
-def run_server(binary, work, counter):
-    """One pass of every load against `binary <port>`: rps (and calls) per load."""
+def last_test(text):
+    """The last test in `redis-benchmark --csv` output: its columns by name
+    (rps alone from a version that prints no header), or None."""
+    rows = [r for r in csv.reader(text.splitlines()) if len(r) > 1]
+    head = next((r for r in rows if r[0] == "test"), ["test", "rps"])
+    tests = [r for r in rows if r[0] != "test"]
+    return dict(zip(head, tests[-1])) if tests else None
+
+
+def run_server(binary, args, work, counter):
+    """One pass of every load against `binary <port> args...`: rps, p50 and
+    p99 (and calls) per load."""
     res = {}
     env = dict(os.environ)
     if counter:
@@ -174,7 +190,7 @@ def run_server(binary, work, counter):
         port = free_port()
         errpath = work / "server.err"
         with open(errpath, "w") as errf:
-            proc = subprocess.Popen([str(binary), str(port)], cwd=work, env=env,
+            proc = subprocess.Popen([str(binary), str(port), *args], cwd=work, env=env,
                                     stdout=subprocess.DEVNULL, stderr=errf)
         try:
             if not listening(port, proc):
@@ -188,10 +204,13 @@ def run_server(binary, work, counter):
                  "-n", str(n), "-P", str(pipe), "--csv"],
                 capture_output=True, text=True, timeout=300,
             )
-            rows = [r for r in p.stdout.strip().splitlines()[1:] if r]
-            if p.returncode != 0 or not rows:
+            got = last_test(p.stdout)
+            if p.returncode != 0 or not got:
                 return {"error": f"redis-benchmark failed: {p.stderr.strip()[:200]}"}
-            res[f"rps_{name}"] = float(rows[-1].replace('"', "").split(",")[1])
+            res[f"rps_{name}"] = float(got["rps"])
+            for q in ("p50", "p99"):
+                if f"{q}_latency_ms" in got:
+                    res[f"{q}_ms_{name}"] = float(got[f"{q}_latency_ms"])
             if counter:
                 proc.send_signal(signal.SIGUSR1)
                 time.sleep(0.2)
@@ -233,8 +252,8 @@ def version(cmd):
 def build_all(suite, programs, use_go, work):
     """Builds every benchmark with every program: (binaries, results so far)."""
     bins = {}
-    results = {p: {} for p in [*programs, *(["go"] if use_go else [])]}
-    for name, d, _ in suite:
+    results = {p: {} for p in [*programs, *(GO if use_go else [])]}
+    for name, d, spec in suite:
         for label, agl in programs.items():
             out = work / f"{name}-{label}"
             ct, cp = timed([str(agl), "check"], d)
@@ -248,11 +267,12 @@ def build_all(suite, programs, use_go, work):
         if use_go:
             out = work / f"{name}-go"
             bt, bp = timed(["go", "build", "-o", str(out), "."], d / "go")
-            if bp.returncode != 0:
-                results["go"][name] = {"error": f"go build failed: {bp.stderr.strip()[:400]}"}
-            else:
-                bins[("go", name)] = out
-                results["go"][name] = {"build_s": bt}
+            for label in GO if kind(spec) == "server" else ["go"]:
+                if bp.returncode != 0:
+                    results[label][name] = {"error": f"go build failed: {bp.stderr.strip()[:400]}"}
+                else:
+                    bins[(label, name)] = out
+                    results[label][name] = {"build_s": bt}
         print(f"built {name}", file=sys.stderr)
     return bins, results
 
@@ -296,8 +316,9 @@ def main():
                     run_dir = work / f"run-{name}-{label}"
                     run_dir.mkdir(exist_ok=True)
                     if kind(spec) == "server":
-                        counter = counters.get(name) if label != "go" else None
-                        rounds[(label, name)].append(run_server(b, run_dir, counter))
+                        counter = counters.get(name) if label not in GO else None
+                        extra = ["two"] if label == "go2" else []
+                        rounds[(label, name)].append(run_server(b, extra, run_dir, counter))
                     else:
                         argv = [str(a) for a in spec.get("args", [])]
                         rounds[(label, name)].append(run_cpu(b, argv, run_dir))
@@ -335,6 +356,9 @@ def main():
     if args.out:
         Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     print(table(doc))
+    for name, _, spec in suite:
+        if kind(spec) == "server":
+            print("\n" + server_table(doc, name))
     for label, by in results.items():
         for name, r in by.items():
             if "error" in r:
@@ -364,7 +388,7 @@ def headline(r):
 def table(doc):
     """A markdown table, one row per benchmark: AGL time and build time, Go, the ratio."""
     res = doc["results"]
-    labels = [l for l in res if l != "go"]
+    labels = [l for l in res if l not in GO]
     head = ["benchmark"]
     for l in labels:
         head += [f"agl {l}", f"agl build {l}"]
@@ -381,6 +405,21 @@ def table(doc):
             a, _ = headline(res[labels[-1]].get(n, {}))
             cells += [gtext, f"{a / g:.2f}x" if a and g else "-"]
         rows.append("| " + " | ".join(cells) + " |")
+    return "\n".join(rows)
+
+
+def server_table(doc, name):
+    """A markdown table of server benchmark `name`: a row per load and metric,
+    a column per program."""
+    res = {l: by.get(name, {}) for l, by in doc["results"].items()}
+    rows = ["| " + " | ".join([name, "metric", *(GO.get(l, f"agl {l}") for l in res)]) + " |"]
+    rows.append("| --- | --- |" + " ---: |" * len(res))
+    for load, *_ in LOADS:
+        for metric, unit, fmt in (("rps", "requests/s", "{:,.0f}"), ("p50_ms", "p50 ms", "{:.2f}"),
+                                  ("p99_ms", "p99 ms", "{:.2f}")):
+            key = f"{metric}_{load}"
+            cells = [fmt.format(r[key]) + spread(r, key) if key in r else "-" for r in res.values()]
+            rows.append("| " + " | ".join([load, unit, *cells]) + " |")
     return "\n".join(rows)
 
 

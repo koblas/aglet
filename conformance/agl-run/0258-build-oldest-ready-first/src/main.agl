@@ -1,0 +1,73 @@
+module app
+
+import std.task
+import std.time
+
+// BK-111: under the real `Io` a built program runs the task that has been
+// ready longest, with no draw, so its order differs from `agl run`'s
+// (`compiled-why`). Three tasks that print take turns; of two tasks
+// waiting on one channel the one that began first gets the first message;
+// a task that gives up its turn goes behind the task it has just woken; and
+// a receiver of an `after` timer goes ahead of a sleeper due earlier.
+fn chatter(io: Io, name: String) -> Result<(), Cancelled> {
+  for i in 1..=3 {
+    io.console.print(f"{name} {i}")?
+  }
+  return Ok(())
+}
+
+fn take_one(io: Io, rx: Receiver<Int>, name: String) -> Result<(), Cancelled> {
+  match rx.recv(io)? {
+    Some(n) => io.console.print(f"{name} got {n}")?,
+    None => io.console.print(f"{name} got nothing")?,
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { chatter(t, "a") })
+    let b = g.spawn(fn(t) { chatter(t, "b") })
+    let c = g.spawn(fn(t) { chatter(t, "c") })
+    a.join()?
+    b.join()?
+    c.join()?
+    return Ok(())
+  })?
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 2)
+    let first = g.spawn(fn(t) { take_one(t, rx, "first") })
+    let second = g.spawn(fn(t) { take_one(t, rx, "second") })
+    for _ in 0..<4 {
+      g.io.checkpoint()?
+    }
+    for n in 1..=2 {
+      match tx.send(g.io, n) {
+        _ => {},
+      }
+    }
+    g.io.checkpoint()?
+    g.io.console.print("sender goes on")?
+    first.join()?
+    second.join()?
+    return Ok(())
+  })?
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let sleeper = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(100))?
+      return t.console.print("sleeper goes on")
+    })
+    let timer = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let _ = t.clock.after(time.ms(101)).recv(t)?
+      return t.console.print("timer fired")
+    })
+    for _ in 0..<8 {
+      g.io.checkpoint()?
+    }
+    // Both are due before the next decision.
+    let start = g.io.clock.now()
+    while g.io.clock.now().since(start) < time.ms(130) {}
+    sleeper.join()?
+    return timer.join()
+  })
+}

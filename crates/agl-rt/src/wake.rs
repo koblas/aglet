@@ -1,7 +1,8 @@
 //! The lists a scheduling decision works from (DOC-SPEC 11, Scheduling;
 //! design 926), so that it costs the same however many tasks are parked:
-//! the live tasks, the ready ones in id order, the *candidates* a decision
-//! judges, and the parked tasks a clock instant may wake.
+//! the live tasks, the ready ones in the [`Order`] the scheduler picks by,
+//! the *candidates* a decision judges, and the parked tasks a clock instant
+//! may wake.
 //!
 //! A task is its [`Node`] here. What a parked task waits for keeps a
 //! [`Waiters`] list, which the task joins with a [`Link`] of its own. An
@@ -23,7 +24,13 @@ pub(crate) struct Link {
     next: *mut Link,
     /// The list it is in, null when in none.
     list: *mut Waiters,
+    /// Whether its task was woken: it is counted in the list
+    /// ([`Waiters::kept`]), no longer linked.
+    kept: bool,
     node: *mut Node,
+    /// Whether the operation it waits for is one the task was woken for
+    /// ([`Node::grant`]). It outlasts the wait, until the next.
+    granted: bool,
 }
 
 impl Link {
@@ -32,25 +39,29 @@ impl Link {
             prev: null_mut(),
             next: null_mut(),
             list: null_mut(),
+            kept: false,
             node,
+            granted: false,
         }
     }
 
-    /// Puts `l`, in no list, into `list`.
+    /// Puts `l`, in no list, at the end of `list`.
     ///
     /// # Safety
     /// Both live, and stay at their addresses until `l` leaves.
     unsafe fn join(l: *mut Link, list: *mut Waiters) {
         // SAFETY: the caller's; a listed link is live.
         unsafe {
-            let first = (*list).first;
+            let last = core::mem::replace(&mut (*list).last, l);
             (*l).list = list;
-            (*l).prev = null_mut();
-            (*l).next = first;
-            if !first.is_null() {
-                (*first).prev = l;
+            (*l).granted = false;
+            (*l).prev = last;
+            (*l).next = null_mut();
+            if last.is_null() {
+                (*list).first = l;
+            } else {
+                (*last).next = l;
             }
-            (*list).first = l;
         }
     }
 
@@ -65,37 +76,123 @@ impl Link {
             if list.is_null() {
                 return;
             }
+            if core::mem::replace(&mut (*l).kept, false) {
+                (*list).kept -= 1;
+                return;
+            }
+            Link::unlink(l, list);
+        }
+    }
+
+    /// The task of `l` was woken. What it was woken for stays its own: `l`
+    /// is counted in its list, no longer linked, so what looks through the
+    /// list never passes it again. Woken for something else, it leaves.
+    ///
+    /// # Safety
+    /// As [`Link::leave`].
+    unsafe fn keep(l: *mut Link) {
+        // SAFETY: the caller's; a listed link is live.
+        unsafe {
+            let list = (*l).list;
+            if !(*l).granted {
+                Link::leave(l);
+            } else if !list.is_null() && !core::mem::replace(&mut (*l).kept, true) {
+                Link::unlink(l, list);
+                (*list).kept += 1;
+            }
+        }
+    }
+
+    /// # Safety
+    /// `l` is linked in `list`, both live.
+    unsafe fn unlink(l: *mut Link, list: *mut Waiters) {
+        // SAFETY: the caller's; a listed link is live.
+        unsafe {
             let (prev, next) = ((*l).prev, (*l).next);
             if prev.is_null() {
                 (*list).first = next;
             } else {
                 (*prev).next = next;
             }
-            if !next.is_null() {
+            if next.is_null() {
+                (*list).last = prev;
+            } else {
                 (*next).prev = prev;
             }
         }
     }
+
+    /// Whether fewer than `most` links are kept in the list of `l` or,
+    /// those of its own task aside, ahead of it. It looks at no more than
+    /// those ahead.
+    ///
+    /// # Safety
+    /// `l` is live, and linked in a list.
+    unsafe fn among(l: *const Link, most: usize) -> bool {
+        if most == usize::MAX {
+            return true;
+        }
+        let mut at = l;
+        // SAFETY: the caller's; a listed link is live.
+        unsafe {
+            let mut left = most.saturating_sub((*(*l).list).kept);
+            while left > 0 {
+                at = (*at).prev;
+                if at.is_null() {
+                    return true;
+                }
+                left -= usize::from((*at).node != (*l).node);
+            }
+        }
+        false
+    }
 }
 
-/// The tasks parked on one thing: a channel's receivers, a task's joiner,
-/// the readers of a socket. It stays at its address while any is linked.
+/// The tasks parked on one thing, the longest waiting first: a channel's
+/// receivers, a task's joiner, the readers of a socket. It stays at its
+/// address while any is linked.
 pub(crate) struct Waiters {
     first: *mut Link,
+    last: *mut Link,
+    /// How many links of woken tasks that have not run yet it counts:
+    /// what each was woken for is not another's to take.
+    kept: usize,
 }
 
 impl Waiters {
     pub(crate) const fn new() -> Waiters {
-        Waiters { first: null_mut() }
+        Waiters {
+            first: null_mut(),
+            last: null_mut(),
+            kept: 0,
+        }
     }
 
-    /// Queues every task in the list, not one: each whose wait can end is
-    /// ready at the next decision, which draws among them (TK-2). They
-    /// stay in the list until made ready.
+    /// Whether a task is in the list: parked, or woken for what the list is
+    /// for and yet to run.
+    pub(crate) fn any(&self) -> bool {
+        !self.first.is_null() || self.kept > 0
+    }
+
+    /// Queues every parked task in the list: each whose wait can end is
+    /// ready at the next decision.
     pub(crate) fn wake(&self) {
+        self.wake_first(usize::MAX);
+    }
+
+    /// As [`Waiters::wake`], for the `most` that have waited longest: no
+    /// other can go on ([`Node::among`]).
+    pub(crate) fn wake_first(&self, most: usize) {
         let _mine = crate::races::mine();
         let mut l = self.first;
-        while !l.is_null() {
+        let most = match most {
+            usize::MAX => most,
+            _ => most.saturating_sub(self.kept),
+        };
+        for _ in 0..most {
+            if l.is_null() {
+                return;
+            }
             // SAFETY: a listed link, its node and the node's queue are
             // live.
             unsafe {
@@ -208,12 +305,14 @@ pub(crate) const NOWHERE: usize = usize::MAX;
 
 /// A task, as the decision's lists hold it. It lives in the task's record.
 pub(crate) struct Node {
-    /// The task's id: the order the ready set and a trace keep.
+    /// The task's id: the order [`Order::Drawn`] and a trace keep.
     pub(crate) id: u64,
     /// The candidates of the board it is on.
     queue: *mut Queue,
     queued: bool,
     next_queued: *mut Node,
+    /// The task behind it in the ready set, under [`Order::Oldest`].
+    next_ready: *mut Node,
     /// Its neighbours among the live tasks, and in its group.
     near: [Near; 2],
     /// When the heap wakes it, and its place there.
@@ -235,6 +334,7 @@ impl Node {
             queue: null_mut(),
             queued: false,
             next_queued: null_mut(),
+            next_ready: null_mut(),
             near: [Near::NONE; 2],
             due: 0,
             heap_at: NOWHERE,
@@ -248,8 +348,8 @@ impl Node {
     /// Links `n`'s task, which is about to park, to `list`.
     ///
     /// # Safety
-    /// `n` is on a board and in no list; `list` lives until `n` is made
-    /// ready.
+    /// `n` is on a board and in no list; `list` lives until `n` leaves it,
+    /// in [`Board::take`]: past the decision that makes `n` ready.
     pub(crate) unsafe fn wait_on(n: *mut Node, list: *mut Waiters) {
         // SAFETY: the caller's.
         unsafe { Link::join(&raw mut (*n).one, list) };
@@ -287,6 +387,67 @@ impl Node {
         }
     }
 
+    /// Whether fewer than `most` other tasks are ahead of `n`'s in the
+    /// list of its wait on one thing.
+    ///
+    /// # Safety
+    /// `n` is live, and in that list.
+    pub(crate) unsafe fn among(n: *mut Node, most: usize) -> bool {
+        // SAFETY: the caller's.
+        unsafe { Link::among(&raw const (*n).one, most) }
+    }
+
+    /// [`Node::among`] for list `i` of a wait on several.
+    ///
+    /// # Safety
+    /// `n` is live, and waits on more than `i`.
+    pub(crate) unsafe fn among_each(n: *mut Node, i: usize, most: usize) -> bool {
+        // SAFETY: the caller's: `i < room`.
+        unsafe { Link::among((*n).several.add(i), most) }
+    }
+
+    /// Records whether what `n` waits for in list `i` of several is kept
+    /// for it, as it is made ready.
+    ///
+    /// # Safety
+    /// As [`Node::among_each`].
+    pub(crate) unsafe fn grant(n: *mut Node, i: usize, kept: bool) {
+        // SAFETY: the caller's.
+        unsafe { (*(*n).several.add(i)).granted = kept };
+    }
+
+    /// [`Node::grant`] for a wait on one list.
+    ///
+    /// # Safety
+    /// `n` is live.
+    pub(crate) unsafe fn grant_one(n: *mut Node, kept: bool) {
+        // SAFETY: the caller's.
+        unsafe { (*n).one.granted = kept };
+    }
+
+    /// What [`Node::grant`] recorded for `i` in the last wait of `n`.
+    ///
+    /// # Safety
+    /// `n` is live, and last waited on more than `i`.
+    pub(crate) unsafe fn granted(n: *mut Node, i: usize) -> bool {
+        // SAFETY: the caller's.
+        unsafe { (*(*n).several.add(i)).granted }
+    }
+
+    /// `n`'s task was woken: each list it waits in counts it ([`Link::keep`]).
+    ///
+    /// # Safety
+    /// As [`Node::leave`].
+    unsafe fn keep(n: *mut Node) {
+        // SAFETY: the caller's; `several` holds `room` links.
+        unsafe {
+            Link::keep(&raw mut (*n).one);
+            for i in 0..(*n).room {
+                Link::keep((*n).several.add(i));
+            }
+        }
+    }
+
     /// Takes `n`'s task out of every list it waits in.
     ///
     /// # Safety
@@ -302,21 +463,29 @@ impl Node {
     }
 }
 
-/// The candidates: tasks the next decision judges, each queued once. The
-/// order they are judged in shows nowhere, so the last queued is first.
+/// The candidates: tasks the next decision judges, each queued once, in
+/// the order queued, which [`Order::Oldest`] keeps for those made ready.
 struct Queue {
     first: *mut Node,
+    /// The last, while there is a first.
+    last: *mut Node,
 }
 
 impl Queue {
     fn push(&mut self, n: *mut Node) {
         // SAFETY: a node on this queue's board is live.
         unsafe {
-            if !core::mem::replace(&mut (*n).queued, true) {
-                (*n).next_queued = self.first;
+            if core::mem::replace(&mut (*n).queued, true) {
+                return;
+            }
+            (*n).next_queued = null_mut();
+            if self.first.is_null() {
                 self.first = n;
+            } else {
+                (*self.last).next_queued = n;
             }
         }
+        self.last = n;
     }
 
     fn pop(&mut self) -> Option<*mut Node> {
@@ -330,6 +499,68 @@ impl Queue {
             (*n).queued = false;
         }
         Some(n)
+    }
+}
+
+/// Which ready task a decision picks.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Order {
+    /// One draw among them in id order, as `agl run` picks (TK-2): a
+    /// simulated program's.
+    Drawn,
+    /// The one ready longest, with no draw (BK-111): the real `Io`'s.
+    Oldest,
+}
+
+impl Order {
+    /// The order of the program that runs.
+    pub(crate) fn of_program() -> Order {
+        if crate::simulated() {
+            Order::Drawn
+        } else {
+            Order::Oldest
+        }
+    }
+}
+
+/// The ready tasks.
+enum Ready {
+    /// With their ids, in id order.
+    Drawn(Grow<(u64, *mut Node)>),
+    Oldest(Line),
+}
+
+/// Ready tasks in the order they became so, linked by
+/// [`Node::next_ready`].
+struct Line {
+    first: *mut Node,
+    /// The last, while there is a first.
+    last: *mut Node,
+    len: usize,
+}
+
+impl Line {
+    fn push(&mut self, n: *mut Node) {
+        // SAFETY: a listed node is live.
+        unsafe {
+            (*n).next_ready = null_mut();
+            if self.first.is_null() {
+                self.first = n;
+            } else {
+                (*self.last).next_ready = n;
+            }
+        }
+        self.last = n;
+        self.len += 1;
+    }
+
+    /// Takes the first out, if there is one.
+    fn shift(&mut self) {
+        if !self.first.is_null() {
+            // SAFETY: a listed node is live.
+            self.first = unsafe { (*self.first).next_ready };
+            self.len -= 1;
+        }
     }
 }
 
@@ -347,12 +578,13 @@ pub(crate) trait Timed {
     unsafe fn place(t: *mut Self) -> *mut usize;
 }
 
+/// Tasks due at one instant go by id.
 impl Timed for Node {
-    type Key = i64;
+    type Key = (i64, u64);
 
-    unsafe fn key(t: *mut Node) -> i64 {
+    unsafe fn key(t: *mut Node) -> (i64, u64) {
         // SAFETY: the caller's.
-        unsafe { (*t).due }
+        unsafe { ((*t).due, (*t).id) }
     }
 
     unsafe fn place(t: *mut Node) -> *mut usize {
@@ -466,21 +698,43 @@ pub(crate) struct Board {
     /// next decision judges every live task.
     rescan: bool,
     timed: Heap<Node>,
-    /// The ready tasks with their ids, in id order.
-    ready: Grow<(u64, *mut Node)>,
+    ready: Ready,
+    /// The task that gave up its turn, not yet in the ready set, or null.
+    aside: *mut Node,
     /// How many tasks are parked on the host.
     hosts: usize,
+    /// Whether the program ever waited on the host or the clock.
+    timely: bool,
 }
 
 impl Board {
-    pub(crate) const fn new() -> Board {
+    pub(crate) const fn new(order: Order) -> Board {
         Board {
             live: Live::new(),
-            queue: Queue { first: null_mut() },
+            queue: Queue {
+                first: null_mut(),
+                last: null_mut(),
+            },
             rescan: false,
             timed: Heap::new(),
-            ready: Grow::new(),
+            ready: match order {
+                Order::Drawn => Ready::Drawn(Grow::new()),
+                Order::Oldest => Ready::Oldest(Line {
+                    first: null_mut(),
+                    last: null_mut(),
+                    len: 0,
+                }),
+            },
+            aside: null_mut(),
             hosts: 0,
+            timely: false,
+        }
+    }
+
+    pub(crate) fn order(&self) -> Order {
+        match self.ready {
+            Ready::Drawn(_) => Order::Drawn,
+            Ready::Oldest(_) => Order::Oldest,
         }
     }
 
@@ -512,7 +766,10 @@ impl Board {
     pub(crate) fn forgot(&self, n: *mut Node) -> bool {
         // SAFETY: the caller's live node.
         let alone = unsafe { !(*n).queued && (*n).heap_at == NOWHERE && (*n).one.list.is_null() };
-        alone && self.live().all(|l| l != n) && self.ready.as_slice().iter().all(|r| r.1 != n)
+        alone
+            && self.aside != n
+            && self.live().all(|l| l != n)
+            && self.ready_nodes().all(|r| r != n)
     }
 
     /// How many tasks are live.
@@ -530,6 +787,18 @@ impl Board {
         self.hosts > 0
     }
 
+    /// The program waits on the clock: a task sleeps, or a timer pends.
+    pub(crate) fn clocked(&mut self) {
+        self.timely = true;
+    }
+
+    /// Whether a task may be waiting on the host or the clock, or be ready
+    /// since such a wait ended, so that a decision may not be put off
+    /// long (BK-112). It never goes back to false.
+    pub(crate) fn timely(&self) -> bool {
+        self.timely
+    }
+
     /// The running task `n` parks, linked to what it waits for, on the
     /// host when `host`. It is a candidate at once, so a wait that can
     /// already end is not missed.
@@ -537,27 +806,46 @@ impl Board {
         // SAFETY: a listed node is live.
         unsafe { (*n).host = host };
         self.hosts += usize::from(host);
+        self.timely |= host;
         self.queue.push(n);
     }
 
     /// Puts `n`, which waits for nothing, into the ready set.
     pub(crate) fn go(&mut self, n: *mut Node) {
-        // SAFETY: a listed node is live.
-        let id = unsafe { (*n).id };
-        let at = self.ready.as_slice().partition_point(|r| r.0 < id);
-        self.ready.push((id, n));
-        if let Some(tail) = self.ready.as_mut_slice().get_mut(at..) {
-            tail.rotate_right(1);
+        match &mut self.ready {
+            Ready::Drawn(ready) => {
+                // SAFETY: a listed node is live.
+                let id = unsafe { (*n).id };
+                let at = ready.as_slice().partition_point(|r| r.0 < id);
+                ready.push((id, n));
+                if let Some(tail) = ready.as_mut_slice().get_mut(at..) {
+                    tail.rotate_right(1);
+                }
+            }
+            Ready::Oldest(line) => line.push(n),
         }
     }
 
-    /// Parked task `n` can go on: it leaves every list it waits in, the
-    /// heap too, for the ready set.
+    /// The running task `n` gives up its turn. It is ready, but joins the
+    /// set only at [`Board::rejoin`], behind the tasks it has just woken.
+    pub(crate) fn step_aside(&mut self, n: *mut Node) {
+        self.aside = n;
+    }
+
+    /// The task that stepped aside, if one did, joins the ready set.
+    pub(crate) fn rejoin(&mut self) {
+        let n = core::mem::replace(&mut self.aside, null_mut());
+        if !n.is_null() {
+            self.go(n);
+        }
+    }
+
+    /// Parked task `n` can go on: it leaves the heap for the ready set. What
+    /// it was woken for is kept for it until [`Board::take`] (BK-115).
     pub(crate) fn wake(&mut self, n: *mut Node) {
-        // SAFETY: a listed node is live, and what it waits for lives
-        // while it waits.
+        // SAFETY: a listed node is live, and so is what it waits for.
         unsafe {
-            Node::leave(n);
+            Node::keep(n);
             self.hosts -= usize::from(core::mem::replace(&mut (*n).host, false));
         }
         self.timed.remove(n);
@@ -573,7 +861,7 @@ impl Board {
     /// leaves the heap whether or not its wait can then end: a deadline
     /// that passed is not waited for again (TK-4).
     pub(crate) fn queue_due(&mut self, now: i64) {
-        while let Some((n, due)) = self.timed.first()
+        while let Some((n, (due, _))) = self.timed.first()
             && due <= now
         {
             self.timed.remove(n);
@@ -602,35 +890,78 @@ impl Board {
                 self.timed.insert(n);
             }
         }
+        self.timely = true;
     }
 
     /// The earliest instant the clock wakes a parked task at.
     pub(crate) fn next_due(&self) -> Option<i64> {
-        self.timed.first().map(|f| f.1)
+        self.timed.first().map(|(_, (due, _))| due)
     }
 
     /// How many tasks are ready.
     pub(crate) fn ready_len(&self) -> usize {
-        self.ready.len()
+        match &self.ready {
+            Ready::Drawn(ready) => ready.len(),
+            Ready::Oldest(line) => line.len,
+        }
+    }
+
+    /// The ready tasks, in order.
+    fn ready_nodes(&self) -> impl Iterator<Item = *mut Node> {
+        let (drawn, first) = match &self.ready {
+            Ready::Drawn(ready) => (ready.as_slice(), null_mut()),
+            Ready::Oldest(line) => (&[][..], line.first),
+        };
+        let mut at = first;
+        let line = core::iter::from_fn(move || {
+            let n = at;
+            if n.is_null() {
+                return None;
+            }
+            // SAFETY: a listed node is live.
+            at = unsafe { (*n).next_ready };
+            Some(n)
+        });
+        drawn.iter().map(|r| r.1).chain(line)
     }
 
     /// The ready tasks' ids, in order.
     pub(crate) fn ready_ids(&self) -> impl Iterator<Item = u64> {
-        self.ready.as_slice().iter().map(|r| r.0)
+        // SAFETY: a listed node is live.
+        self.ready_nodes().map(|n| unsafe { (*n).id })
     }
 
-    /// Ready task `k` in id order.
+    /// Ready task `k`, as a decision names it: in id order, or 0 for the
+    /// one ready longest, the only one [`Order::Oldest`] gives.
     pub(crate) fn ready_at(&self, k: usize) -> Option<*mut Node> {
-        self.ready.as_slice().get(k).map(|r| r.1)
+        match &self.ready {
+            Ready::Drawn(ready) => ready.as_slice().get(k).map(|r| r.1),
+            Ready::Oldest(line) => (k == 0 && !line.first.is_null()).then_some(line.first),
+        }
     }
 
-    /// Takes ready task `k` out of the set, to run.
+    /// Takes ready task `k`, as [`Board::ready_at`] names it, out of the
+    /// set, to run, and out of every list it waited in.
     pub(crate) fn take(&mut self, k: usize) {
-        if let Some(tail) = self.ready.as_mut_slice().get_mut(k..)
-            && !tail.is_empty()
-        {
-            tail.rotate_left(1);
-            self.ready.pop();
+        if let Some(n) = self.ready_at(k) {
+            // SAFETY: a listed node is live, and its call still holds what
+            // it waited for, until it runs.
+            unsafe { Node::leave(n) };
+        }
+        match &mut self.ready {
+            Ready::Drawn(ready) => {
+                if let Some(tail) = ready.as_mut_slice().get_mut(k..)
+                    && !tail.is_empty()
+                {
+                    tail.rotate_left(1);
+                    ready.pop();
+                }
+            }
+            Ready::Oldest(line) => {
+                if k == 0 {
+                    line.shift();
+                }
+            }
         }
     }
 }
@@ -641,7 +972,11 @@ mod tests {
 
     /// A board with a live, running node per id below `n`.
     fn board(n: u64) -> (Box<Board>, Vec<*mut Node>) {
-        let mut b = Box::new(Board::new());
+        ordered(Order::Drawn, n)
+    }
+
+    fn ordered(order: Order, n: u64) -> (Box<Board>, Vec<*mut Node>) {
+        let mut b = Box::new(Board::new(order));
         let nodes: Vec<*mut Node> = (0..n)
             .map(|id| Box::into_raw(Box::new(Node::new(id))))
             .collect();
@@ -686,6 +1021,104 @@ mod tests {
     }
 
     #[test]
+    fn the_oldest_order_gives_the_tasks_as_they_became_ready() {
+        let (mut b, n) = ordered(Order::Oldest, 5);
+        for i in [3, 0, 4] {
+            b.go(n[i]);
+        }
+        assert_eq!((ready(&b), b.ready_len()), (vec![3, 0, 4], 3));
+        assert_eq!(b.ready_at(0).map(id), Some(3));
+        b.take(0);
+        // One that ran goes to the back, once the set emptied too.
+        b.go(n[3]);
+        assert_eq!(ready(&b), [0, 4, 3]);
+        for left in [2, 1, 0, 0] {
+            b.take(0);
+            assert_eq!(b.ready_len(), left);
+        }
+        assert_eq!(b.ready_at(0), None);
+        b.go(n[2]);
+        b.go(n[1]);
+        assert_eq!(ready(&b), [2, 1]);
+    }
+
+    #[test]
+    fn a_task_that_steps_aside_is_ready_once_it_rejoins_the_back() {
+        let (mut b, n) = ordered(Order::Oldest, 3);
+        b.step_aside(n[0]);
+        b.go(n[2]);
+        assert_eq!(ready(&b), [2]);
+        b.rejoin();
+        b.rejoin();
+        assert_eq!(ready(&b), [2, 0], "once");
+    }
+
+    /// Parked `n` can go on, and runs.
+    fn runs(b: &mut Board, n: *mut Node) {
+        b.wake(n);
+        let k = ready(b).iter().position(|r| *r == id(n)).unwrap();
+        b.take(k);
+    }
+
+    #[test]
+    fn candidates_and_waiters_keep_the_order_they_came_in() {
+        let (mut b, n) = ordered(Order::Oldest, 5);
+        let judged =
+            |b: &mut Board| -> Vec<u64> { std::iter::from_fn(|| b.candidate()).map(id).collect() };
+        let list = Box::into_raw(Box::new(Waiters::new()));
+        for i in [3, 0, 4, 2] {
+            // SAFETY: live nodes in no list, and a list never freed.
+            unsafe { Node::wait_on(n[i], list) };
+            b.park(n[i], false);
+        }
+        assert_eq!(judged(&mut b), [3, 0, 4, 2]);
+        // SAFETY: as above.
+        let wake = || unsafe { (*list).wake() };
+        // The last leaves, then the first, and each comes back behind.
+        for i in [2, 3] {
+            runs(&mut b, n[i]);
+            // SAFETY: as above.
+            unsafe { Node::wait_on(n[i], list) };
+        }
+        b.park(n[1], false);
+        wake();
+        assert_eq!(judged(&mut b), [1, 0, 4, 2, 3]);
+        assert_eq!(judged(&mut b), []);
+        runs(&mut b, n[0]);
+        wake();
+        assert_eq!(judged(&mut b), [4, 2, 3], "the queue starts over");
+        for i in [4, 2] {
+            runs(&mut b, n[i]);
+        }
+        // SAFETY: as above.
+        let any = || unsafe { (*list).any() };
+        // What a task is woken for is its own until it runs.
+        // SAFETY: as above.
+        unsafe { Node::grant_one(n[3], true) };
+        b.wake(n[3]);
+        assert!(any());
+        b.take(0);
+        assert!(!any());
+        // Woken for something else, it leaves at once.
+        // SAFETY: as above.
+        unsafe { Node::wait_on(n[3], list) };
+        b.park(n[3], false);
+        b.wake(n[3]);
+        assert!(!any());
+    }
+
+    #[test]
+    fn tasks_due_at_one_instant_are_judged_by_id() {
+        let (mut b, n) = ordered(Order::Oldest, 5);
+        for i in [4, 1, 3, 0, 2] {
+            b.wake_at(n[i], if i == 3 { 5 } else { 9 });
+        }
+        b.queue_due(9);
+        let judged: Vec<u64> = std::iter::from_fn(|| b.candidate()).map(id).collect();
+        assert_eq!(judged, [3, 0, 1, 2, 4]);
+    }
+
+    #[test]
     fn a_wake_queues_every_waiter_once_and_leaves_them_linked() {
         let (mut b, n) = board(4);
         let list = Box::into_raw(Box::new(Waiters::new()));
@@ -701,14 +1134,86 @@ mod tests {
         list.wake();
         assert_eq!(candidates(&mut b), [0, 1, 2], "each once");
         // The one in the middle goes on; the others still wait.
-        b.wake(n[1]);
+        runs(&mut b, n[1]);
         list.wake();
         assert_eq!(candidates(&mut b), [0, 2]);
         b.wake(n[2]);
         b.wake(n[0]);
+        assert_eq!(ready(&b), [0, 2]);
+        b.take(0);
+        b.take(0);
         list.wake();
-        assert_eq!(candidates(&mut b), []);
-        assert_eq!(ready(&b), [0, 1, 2]);
+        assert_eq!(candidates(&mut b), [], "each left as it ran");
+    }
+
+    #[test]
+    fn a_wake_of_the_first_few_reaches_no_others() {
+        let (mut b, n) = ordered(Order::Oldest, 5);
+        let list = Box::into_raw(Box::new(Waiters::new()));
+        // Task 0 waits twice in the one list, so it is ahead twice.
+        // SAFETY: live nodes in no list, and a list never freed.
+        unsafe {
+            Node::wait_on_each(n[0], 2, |_| list);
+            for n in &n[1..] {
+                Node::wait_on(*n, list);
+            }
+        }
+        let woken = |b: &mut Board, most| {
+            // SAFETY: as above.
+            unsafe { (*list).wake_first(most) };
+            candidates(b)
+        };
+        assert_eq!(woken(&mut b, 0), []);
+        assert_eq!(woken(&mut b, 2), [0]);
+        assert_eq!(woken(&mut b, 4), [0, 1, 2]);
+        // SAFETY: as above.
+        let among = |i: usize, most| unsafe { Node::among(n[i], most) };
+        // SAFETY: as above.
+        let each = |i, most| unsafe { Node::among_each(n[0], i, most) };
+        assert!(each(0, 1) && each(1, 1), "its own link is not ahead of it");
+        assert!(!each(0, 0));
+        assert!(!among(1, 2) && among(1, 3));
+        assert!(!among(4, 5) && among(4, 6) && among(4, usize::MAX));
+        runs(&mut b, n[0]);
+        assert!(among(1, 1) && !among(4, 3) && among(4, 4));
+    }
+
+    #[test]
+    fn a_kept_arm_is_known_until_the_next_wait() {
+        let (mut b, n) = ordered(Order::Oldest, 1);
+        let list = Box::into_raw(Box::new(Waiters::new()));
+        // SAFETY: a live node in no list, and a list never freed.
+        let wait = || unsafe { Node::wait_on_each(n[0], 2, |_| list) };
+        // SAFETY: it waits, or last waited, on two.
+        let kept = || unsafe { [Node::granted(n[0], 0), Node::granted(n[0], 1)] };
+        wait();
+        // SAFETY: as above.
+        unsafe { Node::grant(n[0], 1, true) };
+        runs(&mut b, n[0]);
+        assert_eq!(kept(), [false, true]);
+        wait();
+        assert_eq!(kept(), [false, false]);
+    }
+
+    #[test]
+    fn a_program_that_ever_waited_on_the_host_or_the_clock_stays_timely() {
+        let waits: [fn(&mut Board, *mut Node); 3] = [
+            |b, n| b.park(n, true),
+            |b, n| b.wake_at(n, 5),
+            |b, _| b.clocked(),
+        ];
+        for wait in waits {
+            let (mut b, n) = ordered(Order::Oldest, 1);
+            b.park(n[0], false);
+            b.wake(n[0]);
+            b.take(0);
+            assert!(!b.timely(), "a wait for another task is neither");
+            wait(&mut b, n[0]);
+            b.wake(n[0]);
+            assert!(b.timely(), "it is ready, and must run soon");
+            b.take(0);
+            assert!(b.timely());
+        }
     }
 
     #[test]
@@ -735,11 +1240,10 @@ mod tests {
             wake(0);
             wake(2);
             assert_eq!(candidates(&mut b), [1], "round {round}");
-            b.wake(n[1]);
+            runs(&mut b, n[1]);
             wake(0);
             wake(2);
             assert_eq!(candidates(&mut b), [], "round {round}");
-            b.take(0);
         }
         // Two blocks of links, the first freed, and one of the ready set.
         let now = crate::sys::counts();
@@ -803,19 +1307,23 @@ mod tests {
 
     #[test]
     fn a_board_forgets_a_task_once_nothing_names_it() {
-        let (mut b, n) = board(2);
-        assert!(!b.forgot(n[1]), "live");
-        b.end(n[1]);
-        assert!(b.forgot(n[1]));
-        b.wake_at(n[1], 5);
-        assert!(!b.forgot(n[1]), "in the heap");
-        b.queue_due(5);
-        assert!(!b.forgot(n[1]), "a candidate");
-        assert_eq!(candidates(&mut b), [1]);
-        b.go(n[1]);
-        assert!(!b.forgot(n[1]), "ready");
-        b.take(0);
-        assert!(b.forgot(n[1]));
+        for order in [Order::Drawn, Order::Oldest] {
+            let (mut b, n) = ordered(order, 2);
+            assert!(!b.forgot(n[1]), "live");
+            b.end(n[1]);
+            assert!(b.forgot(n[1]));
+            b.wake_at(n[1], 5);
+            assert!(!b.forgot(n[1]), "in the heap");
+            b.queue_due(5);
+            assert!(!b.forgot(n[1]), "a candidate");
+            assert_eq!(candidates(&mut b), [1]);
+            b.step_aside(n[1]);
+            assert!(!b.forgot(n[1]), "aside");
+            b.rejoin();
+            assert!(!b.forgot(n[1]), "ready, {order:?}");
+            b.take(0);
+            assert!(b.forgot(n[1]));
+        }
     }
 
     #[test]

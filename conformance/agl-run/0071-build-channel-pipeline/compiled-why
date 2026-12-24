@@ -1,0 +1,1 @@
+Which producer finds room in the channel depends on the order the tasks run in, oldest ready first here (BK-111, BK-112).

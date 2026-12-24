@@ -2,12 +2,15 @@ module app
 
 import std.string
 import std.task
+import std.time
 
 // DOC-SPEC 11, "A trap inside `with`": the cell keeps the value as the body
 // left it, so a later `read` from a scope the trap has not cancelled sees the
 // item pushed before the trap, and once that scope is cancelled too, it gives
-// `Err(Cancelled)` (TK-5: cancellation is checked first). The
-// inner group raises the trap in its task, and the outer group in `main`.
+// `Err(Cancelled)` (TK-5: cancellation is checked first). The inner group
+// raises the trap in its task, and the outer group in `main`. A shielded
+// task keeps the inner group from ending until the watcher has seen the
+// item, so that read comes between the two whatever order the tasks run in.
 fn grow(io: Io, cell: task.Locked<List<String>>, n: Int) -> Result<String, Cancelled> {
   cell.with(io, fn(mut items) {
     items.push(f"item{n}")
@@ -16,26 +19,23 @@ fn grow(io: Io, cell: task.Locked<List<String>>, n: Int) -> Result<String, Cance
   })
 }
 
-fn sum(n: Int) -> Int {
-  var total = 0
-  for i in 0..<n {
-    total = total + i
+fn watch(io: Io, cell: task.Locked<List<String>>, seen: Sender<Int>) -> Result<(), Cancelled> {
+  while cell.read(io)?.len() < 2 {
+    io.checkpoint()?
   }
-  return total
+  io.log.info(f"watch: {look(io, cell)}")
+  match seen.send(io, 1) {
+    _ => {},
+  }
+  while io.checkpoint().is_ok() {}
+  io.log.info(f"watch cancelled: {look(io, cell)}")
+  return Err(Cancelled)
 }
 
-fn watch(io: Io, cell: task.Locked<List<String>>) -> Result<(), Cancelled> {
-  for i in 0..<10 {
-    io.log.info(f"watch {i}: {look(io, cell)}")
-    match io.checkpoint() {
-      Ok(_) => {},
-      Err(e) => {
-        io.log.info(f"watch cancelled: {look(io, cell)}")
-        return Err(e)
-      },
-    }
+fn hold(io: Io, seen: Receiver<Int>) {
+  match io.shielded(time.seconds(5), fn(s) { seen.recv(s) }) {
+    _ => {},
   }
-  return Ok(())
 }
 
 fn look(io: Io, cell: task.Locked<List<String>>) -> String {
@@ -47,16 +47,15 @@ fn look(io: Io, cell: task.Locked<List<String>>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, [f"seed{args.len()}"])
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
   return io.group(fn(g) -> Result<(), Cancelled> {
-    let watcher = g.spawn(fn(t) { watch(t, cell) })
+    let watcher = g.spawn(fn(t) { watch(t, cell, tx) })
     let nest = g.spawn(fn(t) -> Result<String, Cancelled> {
       t.group(fn(h) -> Result<String, Cancelled> {
+        let holder = h.spawn(fn(u) { hold(u, rx) })
         let bad = h.spawn(fn(u) { grow(u, cell, args.len()) })
-        let s1 = h.spawn(fn(u) { sum(1000) })
-        let s2 = h.spawn(fn(u) { sum(2000) })
-        let s3 = h.spawn(fn(u) { sum(3000) })
         if args.len() > 100 {
-          h.io.console.print(f"{s1.join() + s2.join() + s3.join()}")?
+          holder.join()
         }
         return bad.join()
       })

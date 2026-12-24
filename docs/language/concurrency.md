@@ -591,9 +591,12 @@ FAIL  app.test_first_number
 | `xs.par_map(f)` | Checked | Runs | Runs |
 | `g.lines(reader)`, `g.chunks(reader, max: n)` | Checked | Runs, on the simulated file system | Not built yet: no reader can be opened |
 
-Under `agl run` the order between tasks is not defined. A program whose
-output depends on that order may print differently from one run to the next;
-the test runner is what makes an order repeatable.
+The order between tasks is not defined, and `agl run` and a program built
+with [`agl build`](../toolchain/build.md) may run them in different orders.
+A program whose output depends on that order may print differently from one
+run to the next, or from one command to the other. It may also print less:
+a group cancels the tasks still running when its body returns. The test
+runner is what makes an order repeatable.
 
 ## What the compiler rejects
 

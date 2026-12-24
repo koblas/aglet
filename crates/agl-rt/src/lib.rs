@@ -106,7 +106,8 @@ pub(crate) fn testing() -> bool {
     false
 }
 
-/// The scheduler's seed: the simulated `Io`'s, 0 for the real one (AR-11).
+/// The seed of the scheduler's stream: the simulated `Io`'s; 0 for the real
+/// one, under which only a `select` draws (BK-111).
 #[cfg(not(test))]
 pub(crate) fn seed() -> u64 {
     // SAFETY: an emitted constant.

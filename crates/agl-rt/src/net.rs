@@ -628,7 +628,7 @@ pub(crate) mod run {
     use crate::grow::Grow;
     use crate::poll::{self, Dir, HostWait, Poller, Watch, free_watch};
     use crate::sched::run::{
-        Scope, agl_rt_io_point, agl_rt_sleep, block, blocked, internal, running_scope,
+        Scope, agl_rt_io_point, agl_rt_sleep, block, blocked, internal, running_scope, soft_yield,
     };
     use crate::sim::net::run::{boxed, empty, give, text};
     use crate::sim::net::{
@@ -1348,8 +1348,8 @@ pub(crate) mod run {
         give(v, eb, RESET_ERR, err)
     }
 
-    /// A host reader's fill: a switch point first, every time (NS-8);
-    /// then up to `max` bytes, at most 64 KiB, into `out` as a new string,
+    /// A host reader's fill: a switch point first ([`soft_yield`]), then
+    /// up to `max` bytes, at most 64 KiB, into `out` as a new string,
     /// parking on read readiness while there are none; `FILL_NONE` at the
     /// end.
     extern "C" fn host_fill(v: *mut u8, out: *mut Str, max: i64, err: *mut u8, site: i32) -> i64 {
@@ -1357,7 +1357,8 @@ pub(crate) mod run {
         // SAFETY: the reader's live source.
         let eb = unsafe { (*inc).eb };
         let scope = running_scope();
-        if agl_rt_io_point(scope) {
+        soft_yield();
+        if blocked(scope) {
             return give(inc, eb, STOPPED_ERR, err);
         }
         let want = usize::try_from(max).unwrap_or(0).clamp(1, READ_MAX);
@@ -1415,8 +1416,8 @@ pub(crate) mod run {
         }
     }
 
-    /// A host writer's drain: a switch point, even for no bytes; then all
-    /// of `data` sent, parking on write readiness while the host's
+    /// A host writer's drain: a switch point ([`soft_yield`]), even for no
+    /// bytes; then all of `data` sent, parking on write readiness while the host's
     /// buffers are full (AR-47). Cut short by cancellation, the bytes
     /// already sent stay sent (AR-44).
     extern "C" fn host_drain(v: *mut u8, data: *const Str, err: *mut u8, site: i32) -> i64 {
@@ -1424,7 +1425,8 @@ pub(crate) mod run {
         // SAFETY: the writer's live sink.
         let (s, eb) = unsafe { ((*o).sock, (*o).eb) };
         let scope = running_scope();
-        if agl_rt_io_point(scope) {
+        soft_yield();
+        if blocked(scope) {
             return give(o, eb, STOPPED_ERR, err);
         }
         let d = sys::bytes(data);
