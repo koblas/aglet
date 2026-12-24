@@ -352,6 +352,11 @@ fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
 /// went (GT-7, MS-8).
 pub(crate) fn owners(p: *mut u8) -> i64 {
     let c = word(p).load(Ordering::Relaxed);
+    // Not with the thread sanitizer, whose record of a task it would fill.
+    #[cfg(all(agl_sanitize_bug, not(agl_sanitize_thread), not(test)))]
+    if c & TOP != STATIC && crate::fiber::bug::seeded(b"in-place") {
+        return 1;
+    }
     if c & TOP != SHARED {
         races::read(p);
         return c & !SHARED;

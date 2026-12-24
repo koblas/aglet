@@ -1,7 +1,7 @@
 # 940: the four memory safety checks for compiled programs
 
 **Implements:** DOC-SPEC 15, "Memory safety is a property of the runtime", requirements 1 to 4 (rev 858).
-**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** PRs 1 (#944) and 2 (#951) built, PR 3 designed
+**Pitfalls:** IMP-20, IMP-27, IMP-28. **Status:** built
 
 ## Scope
 The whole of #940, as five pull requests, each based on `main` and opened after the one before it merged:
@@ -16,7 +16,7 @@ The whole of #940, as five pull requests, each based on `main` and opened after 
 
 Requirement 2 goes first: it touches only `agl-interp` and a new test, needs no change to the
 emitter, the runtime or CI, and gives the generator its reference. PRs 1 to 3 are designed in full
-here; the rest fix the approach and each may amend this note.
+here; PRs 4 and 5 were added to it as they came.
 
 ## Design: PR 1
 **The mode.** `agl_interp::always_copy()` sets a process-wide flag, never cleared (as `probe.rs`
@@ -302,12 +302,80 @@ and every control does what it should. CI's own clang and x86-64 are first tried
 - `Slots`, by both sanitizers: `remove` leaves the entry in the table's live block, and a later `add` uses it again. A stale typed id is refused by its
   generation, which is a check of the program, but a stale pointer into the entry reads the next value with no report.
 
-## Requirement 3
-A seeded generator in the test crate emits well-typed AGL source from the shapes the spec names
-(nested collections, `mut` arguments, capturing closures, values crossing tasks, views kept after
-their source), with a print of every live variable after each write. Each program runs in the
-interpreter, the always-copy interpreter and both sanitizer builds. CI runs a fixed set of seeds
-within a time budget when `agl-llvm`, `agl-rt` or `agl-interp` changes; a failing seed becomes a case.
+## Design: PR 5, generated programs (requirement 3)
+**Where.** `crates/agl/tests/gen_suite/`, a test target of its own: the generator, the three runs, the shrinker. Nothing in the compiler changes for it, and it
+adds no language rule, so no conformance case starts red. A case comes only from a real bug it finds.
+
+**A program is a list of operations.** An operation is a kind, a number of its own, and the operations inside it (a block, a loop, a closure's or a task's body).
+Rendering gives AGL source: each operand is picked by the operation's number among the variables of the right type then in scope, or built from nothing when there is
+none. So every subset of the operations renders to a well-typed program, and shrinking is deleting operations. Functions are lists of the same kind; a call picks among
+those that remain. Imports and `let _` follow from what was rendered. One seed gives one program and is also the seed of its simulated `Io`.
+A program the checker or the link refuses fails the suite, never a skip.
+
+**What the operations cover:**
+
+| Shape of DOC-SPEC 15 | Operations |
+| --- | --- |
+| Build | Literals, `f""` text, lists, tuples, `Option`, records, sum types, all nested, up to 3 deep; a recursive record and a recursive sum, whose fields are boxes of their own; `List`, `Map`, `Set`, `Deque`, `Heap`, `Lru`, `SortedMap`, `SortedSet`, `Slots`, `Bytes`. Most content comes from run-time numbers; some is a literal, static storage that every operation must also skip rightly |
+| Share | A copy, a field, an item, a value stored in several places, a module constant's copy, the same storage twice in one value |
+| Change | Every member with `mut self`, and `read_into` for `Bytes`, on a variable, a field and a field of a field, one behind a box included; assignment; loops that grow a table past 3, 6, 12 and 24 entries, empty it, put it back in walk order, or change it while it is walked |
+| Take apart | `match`, `guard let`, `while let` and destructuring, whose names borrow from a place that the body then assigns over |
+| `mut` arguments | Functions with one or two `mut` parameters beside read ones, called with a variable and with a field |
+| Closures that capture | Called twice, stored in a list, passed on, given to `map`, `filter`, `fold`, `sort_by`; the captured variable is changed after |
+| Values that cross | A spawn's capture, a message, a result, a `Locked`, `task.each`; a task cancelled; a send that waits, then goes through, is cancelled or finds the last `Receiver` gone; a `select` arm not chosen; a result `within` discards |
+| Handles | A `Sender` copied into a record, a list or a closure, then assigned over or dropped, while a task receives until `None`: the close is the one release a program sees |
+| Views | Slices of `String`, `Bytes`, `List`, and an unfinished `Seq`, kept in a value or returned while the source is assigned over or ends |
+
+**What is printed.** After each write, every variable in scope: `string.debug`, and for a table its walk too, as `string.debug` sorts it. A read of every variable after every
+write would leave no value an early last use, which is where the emitter moves instead of counting (`own.rs`). So an operation may retire a variable: its last use is then an
+argument, a stored item, a captured value, a result, or a use on one path only, and from then on it is not printed.
+
+**Ways out.** Values are also released on the paths a program rarely takes, so an operand may itself fail (`?`) or trap while its
+siblings are already built, a block may have a `defer`, and it may end with `break`, `continue`, an early `return`, an `Err` through `?`, or a trap under
+`io.isolate` that depends on a run-time number.
+
+**Tasks.** Both sides read and write the storage between the spawn or the send and the `join`, with switch points between: a join at once would order everything, and the
+thread sanitizer would see nothing. No program can deadlock, by construction: a send that may wait has a receiver that takes all, a cancel or a deadline, and a `Locked` body
+takes no other lock.
+
+**The runs.** Each program goes through `agl_check::lower_package` in memory, then:
+1. `run_main_simulated` in the test's process, as `sim_suite`;
+2. the same in a child, this test binary run again, which calls `always_copy()` first. The mode cannot be left again and the shrinker needs both. The child also
+   reports the mode's own count of storage with a second owner, which must stay 0, and how many copies it made, which over a set of seeds must not be 0;
+3. the compiled simulated build with the same seed, through `AGL_CLANG`, `AGL_RT_STATS` on.
+
+Status, stdout, stderr and trace must be the same in all three, and `count_failure` must find nothing. The heap limit is lifted in both interpreter runs (MS-5). Under
+`sanitize.sh` a report also fails its program.
+
+**A failure** names the seed, what differs and the command that repeats it, and prints the shrunk program. The shrinker deletes operations while the program still fails in the
+same way (the same file differs between the same two runs, the same count error, or a report), within a bounded number of tries.
+
+**How many (MS-13, MS-14).** `AGL_GEN_SEEDS` is a number, or a range `from..to`. Unset, `cargo test` runs a small set. `sanitize.sh` runs the larger, fixed set in both of its jobs, which CI
+starts on every pull request with no path filter. So a change in lowering runs it too, which can alter the retains and releases as well as the backend can. The set is a count and
+not a time: a slower machine must not check less unseen. `sanitize.sh address|thread generated [seeds]` runs the generator alone, without the controls and the other
+suites. That is the command a failure under a sanitizer names.
+
+**The generator is checked.** Over the fixed set every operation and every type must have been executed, not only rendered: an operation adds itself to the program's output. A set of
+seeds must also catch a planted fault of each class, or the suite fails:
+- in the plain suite, a retain and a release left out of the compiled module, as `counts.rs` does it; the release also shows that the shrunk program is small;
+- in `sanitize.sh`, by the runtime with faults: `in-place`, new, where `owners` answers 1 for any count and a write shows through another name, by output alone; with the thread sanitizer
+  `unmarked`, `unmarked-into`, `unmarked-copy`, `written-shared` and `copied-count`.
+
+**Kept out**, in one list in the generator, each with its reason:
+- text past 1 GiB (HM-17) and heap limits (BK-24, MS-5): sizes are bounded;
+- native stack overflow, which the interpreter traps differently (BK-11): recursion is bounded;
+- files, sockets and other resources, but for a simulated file that `read_into` reads and one a task takes: their one owner is checked before a program runs, and the suites hold them;
+- text of a `Float` from `libm`, whose last bit varies (SR-18): no such member is used;
+- what the link refuses (`conformance/agl-run/build-skip`; #788, #435): no such form is rendered;
+- the real `Io`, whose tables draw their own seed;
+- the items of a `Seq` in a tuple, a record or a table: programs walk them, but no variable's line shows them. Of a list or an `Option` of `Seq`s it
+  shows the first items, of another table that holds one its keys or its length.
+
+Tables that hold `Sender`s stay in, though the modes release a dropped table's entries in opposite orders (design 962): the scheduler lists ready tasks by number, so no trace differs.
+
+**Not found by it:**
+- a count too high for a while, which copies where a write in place was due: the output is right, so only the copy counts of `work.rs` see it;
+- a wrong move decided in lowering, which all three runs share.
 
 ## Errors and recovery
 PRs 1 to 3 emit no diagnostic and change no output.
@@ -321,6 +389,8 @@ PRs 1 to 3 emit no diagnostic and change no output.
 | MS-4 | A rejecting case for the loop and view rules | None: both are legal, with no code. Their `run` cases pin what the program sees |
 | MS-6 | Whether a case the compiler refuses counts for requirement 1 | No: a case `build-skip` lists has no program to run, and joins once it builds |
 | MS-5 | The heap limit in the always-copy mode | Lifted. The limit counts bytes this mode spends by design, and no `run` case expects `OutOfMemory`; one that did would have to be judged by the other two modes alone |
+| MS-13 | What starts the generator: "every change to the backend or the runtime" | Every pull request, as the sanitizer jobs do. A path list would miss lowering, the checker's own rewriting and the standard library |
+| MS-14 | How many programs "generated" asks for | A fixed set of seeds in CI, so that one tree always gives one answer; a longer run by hand, with `AGL_GEN_SEEDS` |
 | MS-7 | What orders two tasks, so that an access by each is no race | Spawn, end (to a join, the drop of an untaken result, or the group's end), a channel transfer, `Locked`, and the release of a marked count. Not a switch, a cancellation or output, which carry no storage |
 | MS-8 | Whether the test for in-place writing must order (GT-7 is silent) | Yes: a marked count of one is read acquiring, so a write in place comes after every other owner's last use |
 | MS-9 | What "traps otherwise" is, for a fault that is the compiler's | The process ends with status 3 and `agl: count error: …`, as a count that goes wrong already does (BK-20). No isolation boundary stops it, as for a native stack overflow |
@@ -386,8 +456,31 @@ the others of their binary under `cargo test`.
   It also makes private functions internal: with no symbol, a report gave a closure the name of the function before it.
 - 5,000 live tasks (`0184`) take 1.8 GB, against 90 MB without the sanitizer; 20,000 tasks one after another, 6,000 of them kept, 360 MB. So the bound stays.
 
+## Departures (PR 5)
+- **Bugs found and fixed here.** A build leaked the new item of a `List.replace` past the end (`agl-run/0247`), and each item of a recursive type
+  that `Seq.unfold` or `Seq.filter_map` gave (`agl-run/0248`): such an item is a box, and only what the box held was moved out. Reading for the same mistake
+  elsewhere found a third, the `Ok` of a recursive type when its `Result` is widened (`agl-run/0249`); the generator now has a helper that widens one.
+  A build kept what `let _ =`, or a `_` inside a pattern of a `let`, a `guard let` or a `while let`, does not name to the end of the block, so a `Sender` in
+  it closed late and its receiver waited for ever (`agl-run/0255`). A loop over a `Map` variable that the body assigns kept every entry it had passed until
+  it ended (`agl-run/0256`).
+  `Cell(old: None, ..c)` shared the box of a field it did not name without counting it, when the field's own type holds no count (`Cell<Cell<Int>>`), so the box was
+  freed twice (`agl-run/0257`). Seed 3383 of a long run found it; no seed of the fixed set does.
+- **One difference left, for a ruling (#981, MS-15).** `for (_, note) in [(ends, "x")]`: `agl run` lets go of `ends` as the pass begins, a build as it ends. When a
+  variable holds the list too, the two interpreters differ from each other, so making the build follow `agl run` is no answer (tried: seeds 18 and 149 failed).
+  No generated program has a loop pattern that leaves a `Sender` unnamed.
+- **A missing mark, not a race.** The simulated files' bytes are the worker's record, as the table that holds them, but libc's copy into them was checked
+  (`run/0112`). Those copies are now made under `races::mine()`. What they copy from is checked where it is borrowed: `sys::bytes` tells the thread sanitizer of a read
+  of the whole text, which also covers the reads of the prebuilt `core`. Control `text` of `0205` holds it.
+- `in-place` is compiled out under the thread sanitizer, where asking for the fault's name filled the short record it keeps of a task.
+- **A step that never ends.** Each step of a program (write, lower, interpret, copy, build, run) has 60 s; past that the suite ends and names the seed and the step.
+- **Late releases.** One operation (`passes`) walks the ends of several channels, and each pass waits until the channel of the pass before it has closed. Without it,
+  a loop that kept every item to its end was not caught.
+- Not caught by any seed: a copy of a shared ring that does not carry its mark (`deque.rs`), since the emitted code marks the copy again.
+- A program prints no tag from a closure that has no `Io`, so such an operation shows only through its result.
+- No variable has a type that holds a `Result`: a value that holds one may not be discarded.
+
 ## Seen, not filed
-None yet.
+- The link refuses a `Sender<T>` in a generic record (`type Held<T> = { tx: Sender<T>, note: String }`), which checks and runs.
 
 ## Review
 - spec-reviewer (design, 395dd8ba): fix-then-ship. 4 MAJOR fixed here (heap limit MS-5; sharing sites, so the
@@ -409,4 +502,12 @@ None yet.
 - spec-reviewer (review, PR 4, eead83cb): fix-then-ship. 1 MAJOR: a real leak older than this PR, a queue that holds a `Sender` of its own channel (now MS-12,
   `run/0099-queue-goes-with-last-receiver`); 2 MINOR: views left by a task that returned were not seen, and no seeded double release of a crossed value.
 - rust-reviewer (review, PR 4, eead83cb): ship. 1 MINOR: no deadline on the programs of `counts.rs`. All fixed in this PR.
+- spec-reviewer (design, PR 5, b61b22e0): fix-then-ship. 7 MAJOR and 2 MINOR, all taken into the note: shapes left out (boxes, patterns, siblings held at an exit, sends that wait, handles,
+  `read_into`, literals), and a self-check of one class of fault only.
 - spec-reviewer (review, PR 4 round 2, aa09d44f): ship. rust-reviewer (the same): ship.
+- spec-reviewer (review, PR 5, 869fd27c): fix-then-ship. 3 MAJOR (no `Slots` changed after a copy on one variable; no walked list of `Sender`s; the new mark
+  hid a race on what is written to a simulated file) and 2 MINOR (no `Result` values; a variable that holds a `Seq` inside is not printed).
+- rust-reviewer (review, PR 5, 869fd27c): fix-then-ship. 4 MAJOR (three self-checks that could pass and test nothing; no deadline but for the build) and 2 MINOR.
+- spec-reviewer (review, PR 5, round 2, 096ef3d6): ship. MS-15 now names a map too.
+- rust-reviewer (review, PR 5, round 2, 096ef3d6): fix-then-ship. 1 MAJOR fixed: a panic left its step on the watchdog's list, which then hid it; a panic is now a failure
+  like any other, with its seed.

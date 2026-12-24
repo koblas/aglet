@@ -1,0 +1,34 @@
+module app
+
+import std.string
+
+type Low = { k: Int, why: String }
+
+type Other = { o: Int, p: Int }
+
+type Leaf = { back: Result<Leaf, Low>, row: List<String> }
+
+fn low(k: Int) -> Result<Leaf, Low> {
+  if k > 5 {
+    Err(Low(k: k, why: "low"))
+  } else {
+    Ok(Leaf(back: Err(Low(k: k, why: "low")), row: [f"a{k}"]))
+  }
+}
+
+fn high(k: Int) -> Result<Leaf, Low | Other> {
+  low(k)
+}
+
+// The `Ok` of a recursive type is a box, which a wider error type keeps: one
+// made for the call, and one that `r` still holds.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+  io.console.print(string.debug(high(n)))?
+  io.console.print(string.debug(high(n + 6)))?
+  let r = low(n + 1)
+  let w: Result<Leaf, Low | Other> = r
+  io.console.print(string.debug(w))?
+  io.console.print(string.debug(r))?
+  return Ok(())
+}

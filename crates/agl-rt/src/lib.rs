@@ -316,8 +316,8 @@ mod sys {
         unsafe { exit(code) }
     }
 
-    /// The bytes of `s`: the one way to read a `Str`, so that a sanitizer
-    /// build checks them all.
+    /// The bytes of `s`: the one way to read a `Str`, so that a build with
+    /// either sanitizer checks a read of them all.
     pub(super) fn bytes<'a>(s: *const Str) -> &'a [u8] {
         // SAFETY: the emitted code passes a live `Str`, whose buffer its
         // caller holds an owner of while the bytes are read.
@@ -328,6 +328,7 @@ mod sys {
             }
             let (p, len) = (s.ptr.offset(s.off as isize), s.len as usize);
             fiber::check(p, len);
+            races::reads(p, len);
             core::slice::from_raw_parts(p, len)
         }
     }

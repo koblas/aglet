@@ -1,0 +1,99 @@
+module app
+
+import std.string
+import std.task
+
+type Held = { txs: List<Sender<Int>>, note: String }
+
+fn opened(io: Io; ends: mut List<Sender<Int>>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  ends.push(tx)
+  return rx
+}
+
+// `let _ =` keeps nothing: its value goes at the end of the statement
+// (DOC-SPEC 10 rule 1, SH-3), so the last `Sender` does with the list.
+fn dropped(io: Io) -> Result<(), Cancelled> {
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  let _ = ends
+  ends = []
+  io.console.print(f"dropped {string.debug(rx.recv(io)?)}")?
+  return Ok(())
+}
+
+// Nor does a `_` for a field of a record.
+fn field(io: Io) -> Result<(), Cancelled> {
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  let Held(txs: _, note) = Held(txs: ends, note: f"note {ends.len()}")
+  ends = []
+  io.console.print(note)?
+  io.console.print(f"field {string.debug(rx.recv(io)?)}")?
+  return Ok(())
+}
+
+// Nor does a `_` for a part of a part.
+fn nested(io: Io) -> Result<(), Cancelled> {
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  let ((_, note), n) = ((ends, f"note {ends.len()}"), 2)
+  ends = []
+  io.console.print(f"{note} {n} nested {string.debug(rx.recv(io)?)}")?
+  return Ok(())
+}
+
+// Nor does what a `guard` finds and does not name.
+fn guarded(io: Io) -> Result<(), Cancelled> {
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  guard let Some((_, note)) = Some((ends, f"note {ends.len()}")) else {
+    return Ok(())
+  }
+  ends = []
+  io.console.print(f"{note} guarded {string.debug(rx.recv(io)?)}")?
+  return Ok(())
+}
+
+// A `Seq` holds what its function captured.
+fn captured(io: Io) -> Result<(), Cancelled> {
+  var seqs: List<Seq<Int>> = []
+  let rx = held(io, seqs: mut seqs)
+  let _ = seqs
+  seqs = []
+  io.console.print(f"captured {string.debug(rx.recv(io)?)}")?
+  return Ok(())
+}
+
+fn held(io: Io; seqs: mut List<Seq<Int>>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  let ends = [tx]
+  seqs.push(
+    [1].seq()
+      .map(fn(x) { x + ends.len() }),
+  )
+  return rx
+}
+
+// A pass lets go of what its pattern does not name as it begins.
+fn passes(io: Io) -> Result<(), Cancelled> {
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  var items = [(ends, f"note {ends.len()}")]
+  ends = []
+  while let Some((_, note)) = items.pop() {
+    io.console.print(f"{note} passes {string.debug(rx.recv(io)?)}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  dropped(io)?
+  field(io)?
+  nested(io)?
+  guarded(io)?
+  captured(io)?
+  passes(io)?
+  return Ok(())
+}

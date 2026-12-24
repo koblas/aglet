@@ -85,6 +85,9 @@ mod off {
     pub(crate) fn read(_p: *const u8) {}
 
     #[inline(always)]
+    pub(crate) fn reads(_p: *const u8, _n: usize) {}
+
+    #[inline(always)]
     pub(crate) fn write(_p: *const u8) {}
 
     #[inline(always)]
@@ -122,6 +125,7 @@ mod on {
         fn __tsan_ignore_thread_end();
         fn __tsan_read8(p: *const u8);
         fn __tsan_write8(p: *const u8);
+        fn __tsan_read_range(p: *const u8, n: usize);
         fn __tsan_write_range(p: *const u8, n: usize);
         fn AnnotateIgnoreSyncBegin(file: *const u8, line: i32);
         fn AnnotateIgnoreSyncEnd(file: *const u8, line: i32);
@@ -329,6 +333,15 @@ mod on {
     pub(crate) fn read(p: *const u8) {
         // SAFETY: the caller's live count word.
         unsafe { __tsan_read8(p) }
+    }
+
+    /// A read of the `n` bytes at `p`, for a slice that rustc's prebuilt
+    /// `core` may read or a [`mine`] covers. Inlined, so that a report names
+    /// the reader.
+    #[inline(always)]
+    pub(crate) fn reads(p: *const u8, n: usize) {
+        // SAFETY: the sanitizer looks only at the addresses.
+        unsafe { __tsan_read_range(p, n) }
     }
 
     /// As [`read`], a plain write.

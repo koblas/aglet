@@ -1,0 +1,51 @@
+module app
+
+import std.string
+
+type Leaf = { back: Option<Leaf>, row: List<String> }
+
+fn leaf(k: Int) -> Leaf {
+  Leaf(back: Some(Leaf(back: None, row: [f"b{k}"])), row: [f"a{k}"])
+}
+
+// `Some` of a recursive type holds a box. An item taken out of it owns what
+// the box held, and the box is released with it.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+  let made: Seq<Leaf> = Seq.unfold(n, fn(p: Int) -> Option<(Leaf, Int)> {
+    if p >= 3 {
+      None
+    } else {
+      Some((leaf(p), p + 1))
+    }
+  })
+  io.console.print(string.debug(made.to_list()))?
+  let chain: Seq<Int> = Seq.unfold(leaf(n), fn(p: Leaf) -> Option<(Int, Leaf)> {
+    match p.back {
+      Some(b) => Some((b.row.len(), b)),
+      None => None,
+    }
+  })
+  io.console.print(string.debug(chain.to_list()))?
+  let some: Seq<Leaf> = [1, 2, 3].seq()
+    .filter_map(fn(p: Int) -> Option<Leaf> {
+      if p == 2 {
+        None
+      } else {
+        Some(leaf(p))
+      }
+    })
+  io.console.print(string.debug(some.to_list()))?
+  let kept: Leaf = leaf(9)
+  let shared: Seq<Leaf> = [1, 2].seq()
+    .filter_map(fn(p: Int) -> Option<Leaf> {
+      if p == 0 {
+        None
+      } else {
+        Some(kept)
+      }
+    })
+  io.console.print(string.debug(shared.to_list()))?
+  io.console.print(string.debug(kept))?
+  return Ok(())
+}

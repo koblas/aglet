@@ -1,0 +1,24 @@
+module app
+
+import std.string
+
+type Table = { rows: List<List<Int>>, name: String }
+
+// An index past the end leaves the list as it was, and the new item, which
+// no list took, is released once.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+  var rows: List<List<Int>> = [[1]]
+  let past: Option<List<Int>> = rows.replace(5, [n, n + 1])
+  let before: Option<List<Int>> = rows.replace(-1, [n + 2])
+  let kept: List<Int> = [n + 3]
+  let shared: Option<List<Int>> = rows.replace(1, kept)
+  io.console.print(f"{string.debug(past)} {string.debug(before)} {string.debug(shared)}")?
+  io.console.print(f"{string.debug(rows)} {string.debug(kept)}")?
+  let was: Option<List<Int>> = rows.replace(0, [n + 4])
+  io.console.print(f"{string.debug(was)} {string.debug(rows)}")?
+  var table = Table(rows: [], name: "t")
+  let none: Option<List<Int>> = table.rows.replace(0, [n + 5])
+  io.console.print(f"{string.debug(none)} {string.debug(table)}")?
+  return Ok(())
+}
