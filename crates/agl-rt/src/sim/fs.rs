@@ -123,6 +123,9 @@ impl Buf {
             return Buf::EMPTY;
         }
         let ptr = alloc(len);
+        // Every task may write and read the table's bytes, in turn. The
+        // read of an AGL value's is checked by `bytes`, which borrowed them.
+        let _mine = crate::races::mine();
         let mut at = 0;
         for p in parts {
             // SAFETY: `ptr` holds `len` bytes, `at + p.len()` of them so
@@ -172,6 +175,8 @@ impl Staged {
             self.data.ptr = grow_raw(self.data.ptr, self.cap, cap);
             self.cap = cap;
         }
+        // As `Buf::of`: the table takes this block at `finish`.
+        let _mine = crate::races::mine();
         // SAFETY: the block holds `cap >= want` bytes, `len` of them
         // written; `d` does not overlap it.
         unsafe { core::ptr::copy_nonoverlapping(d.as_ptr(), self.data.ptr.add(len), d.len()) };

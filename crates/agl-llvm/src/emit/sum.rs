@@ -42,6 +42,20 @@ impl Fn<'_, '_> {
         self.load(ft, &at)
     }
 
+    /// As [`Fn::payload`], moved out of `v`, which the caller owns and does
+    /// not use again: a payload in a box takes its own counts, and the box
+    /// goes with `v`.
+    pub(super) fn payload_moved(&mut self, v: &V, variant: usize) -> R<V> {
+        let p = self.payload(v, variant)?;
+        if let ValTy::Named { ty, .. } = &v.ty
+            && self.m.boxed(*ty, &p.ty)
+        {
+            self.retain(&p)?;
+            self.release(v)?;
+        }
+        Ok(p)
+    }
+
     /// `arm(0)` when `v`'s tag is 0, else `arm(1)`; joined as `out`.
     fn by_tag(
         &mut self,

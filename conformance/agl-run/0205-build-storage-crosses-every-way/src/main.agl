@@ -701,6 +701,34 @@ fn constant_there(io: Io) -> Result<String, Cancelled> {
   words(io, stored, "y")
 }
 
+// Bytes that only the runtime reads, all at once.
+fn text(io: Io, n: Int) -> Result<(), Cancelled> {
+  let there = io.group(fn(g) -> Result<Bool, Cancelled> {
+    let (tx, rx) = task.channel<Bytes>(g.io, capacity: 1)
+    let t = g.spawn(fn(t) -> Result<Bool, Cancelled> {
+      match rx.recv(t)? {
+        Some(b) => Ok(text_there(b)),
+        None => Ok(false),
+      }
+    })
+    match tx.send(g.io, text_made(n)) {
+      Ok(_) => {},
+      Err(_) => g.io.console.print("not sent")?,
+    }
+    return t.join()
+  })?
+  io.console.print(f"text {there}")?
+  return Ok(())
+}
+
+fn text_made(n: Int) -> Bytes {
+  f"a text of some length {n}".to_bytes()
+}
+
+fn text_there(b: Bytes) -> Bool {
+  b.to_string().is_some()
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let routes = [
     ("spawned", spawned),
@@ -723,6 +751,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("sorted", sorted),
     ("hashed", hashed),
     ("constant", constant),
+    ("text", text),
   ]
   for (name, route) in routes {
     if chosen(args, name) {

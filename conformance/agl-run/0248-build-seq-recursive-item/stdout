@@ -1,0 +1,5 @@
+[Leaf(back: Some(Leaf(back: None, row: ["b0"])), row: ["a0"]), Leaf(back: Some(Leaf(back: None, row: ["b1"])), row: ["a1"]), Leaf(back: Some(Leaf(back: None, row: ["b2"])), row: ["a2"])]
+[1]
+[Leaf(back: Some(Leaf(back: None, row: ["b1"])), row: ["a1"]), Leaf(back: Some(Leaf(back: None, row: ["b3"])), row: ["a3"])]
+[Leaf(back: Some(Leaf(back: None, row: ["b9"])), row: ["a9"]), Leaf(back: Some(Leaf(back: None, row: ["b9"])), row: ["a9"])]
+Leaf(back: Some(Leaf(back: None, row: ["b9"])), row: ["a9"])

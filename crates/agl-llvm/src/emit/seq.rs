@@ -1075,7 +1075,7 @@ impl Fn<'_, '_> {
                 me.line(&format!("store i1 true, ptr {dp}"));
                 me.line("ret i1 0");
                 me.start(&some);
-                let p = me.payload(&o, 0)?;
+                let p = me.payload_moved(&o, 0)?;
                 let pl = me.lty(&p.ty)?;
                 let (x, nx) = (me.t(), me.t());
                 me.line(&format!("{x} = extractvalue {pl} {}, 0", p.op));
@@ -1200,7 +1200,7 @@ impl Fn<'_, '_> {
                     self.line(&format!("{some} = icmp eq i32 {tag}, 0"));
                     self.line(&format!("br i1 {some}, label %{yes}, label %{head}"));
                     self.start(&yes);
-                    let p = self.payload(&y, 0)?;
+                    let p = self.payload_moved(&y, 0)?;
                     self.line(&format!("store {il} {}, ptr %out", p.op));
                 }
                 self.line("ret i1 1");

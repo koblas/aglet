@@ -1,0 +1,20 @@
+module app
+
+import std.fs
+
+// One task writes a simulated file, another reads it and writes it again.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), fs.Error | Cancelled> {
+    let writer = g.spawn(fn(t) { t.fs.write_string("f", content: "from the task") })
+    writer.join()?
+    let again = g.spawn(fn(t) { t.fs.write_string("g", content: "a second one") })
+    g.io.checkpoint()?
+    g.io.console.print(g.io.fs.read_string("f")?)?
+    g.io.fs.write_string("f", content: f"from the group {args.len()}")?
+    again.join()?
+    let reader = g.spawn(fn(t) { t.fs.read_string("f") })
+    g.io.console.print(reader.join()?)?
+    g.io.console.print(g.io.fs.read_string("g")?)?
+    return Ok(())
+  })
+}

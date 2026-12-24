@@ -1,31 +1,38 @@
 #!/bin/sh
 # The memory checks of compiled programs (DOC-SPEC 15, "Memory safety is a
-# property of the runtime", requirement 1; design 940). Builds the runtime with
-# the address or the thread sanitizer and runs, against it, the compiled programs
-# of conformance/run (sim_suite) and conformance/agl-run (build_suite), and with
-# the address one the unit tests of agl-rt, which start no task. First come the
-# controls: seeded faults that must be reported.
+# property of the runtime", requirements 1 and 3; design 940). Builds the runtime
+# with the address or the thread sanitizer and runs, against it, the compiled
+# programs of conformance/run (sim_suite) and conformance/agl-run (build_suite),
+# generated ones (gen_suite), and with the address one the unit tests of agl-rt,
+# which start no task. First come the controls: seeded faults that must be
+# reported. `generated` runs the generated programs alone: a seed, a range
+# `FROM..TO`, or the fixed set.
 #
 # Prints one "<step> rc=<n>" line per step and exits 1 if any failed. A report
 # the sanitizer wrote fails it, whatever a suite's exit status. Everything goes
 # to a directory of this run's own under target/sanitize, kept on failure.
 #
-# usage: .claude/scripts/sanitize.sh address|thread
+# usage: .claude/scripts/sanitize.sh address|thread [generated [SEEDS]]
 set -u
+
+usage() {
+	echo "usage: sanitize.sh address|thread [generated [SEEDS]]" >&2
+	exit 2
+}
 
 kind=${1:-}
 # rt: rustc's name for the sanitizer's runtime. cfg: what the runtime is built
 # with. module_checks, runtime_checks: what only the sanitizer's pass puts in an
 # object; races.rs itself names __tsan_read8.
-case $#$kind in
-1address)
+case $kind in
+address)
 	rt=asan
 	cfg='--cfg agl_sanitize'
 	header='(Address|Leak)Sanitizer: '
 	module_checks='__asan_(report_)?load'
 	runtime_checks=$module_checks
 	;;
-1thread)
+thread)
 	rt=tsan
 	# rustc's prebuilt `core` is not instrumented.
 	cfg='-Cunsafe-allow-abi-mismatch=sanitizer --cfg agl_sanitize_thread'
@@ -33,10 +40,12 @@ case $#$kind in
 	module_checks='__tsan_(read|write)[0-9]'
 	runtime_checks=__tsan_func_entry
 	;;
-*)
-	echo "usage: sanitize.sh address|thread" >&2
-	exit 2
-	;;
+*) usage ;;
+esac
+case $#${2:-} in
+1) seeds=full generated= ;;
+2generated | 3generated) seeds=${3:-full} generated=1 ;;
+*) usage ;;
 esac
 root=$(cd "$(dirname "$0")/../.." && pwd) || exit 2
 cd "$root" || exit 2
@@ -46,6 +55,7 @@ if [ -z "${DEVENV_ROOT:-}" ] && command -v devenv >/dev/null 2>&1; then
 fi
 # UPDATE_EXPECT would bless; the others would change what is built or reported.
 unset UPDATE_EXPECT AGL_SANITIZE_BUG ASAN_OPTIONS TSAN_OPTIONS RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+unset AGL_GEN_SEEDS AGL_GEN_WANT AGL_GEN_REPEAT AGL_GEN_REPORTS
 
 target=${CARGO_TARGET_DIR:-$root/target}
 mkdir -p "$target/sanitize" || exit 2
@@ -84,7 +94,7 @@ step() {
 	"$@" >"$run/$name.log" 2>&1
 	rc=$?
 	if [ "$rc" -ne 0 ]; then
-		grep -E '^(error|warning|test .* FAILED|thread .* panicked|[0-9]{4}-[^ ]*.*:)' "$run/$name.log" | cut -c1-300 | head -40
+		grep -E '^(error|warning|=== |repeat: |test .* FAILED|thread .* panicked|[0-9]{4}-[^ ]*.*:)' "$run/$name.log" | cut -c1-300 | head -40
 		echo "--- the end of $run/$name.log"
 		tail -40 "$run/$name.log" | cut -c1-300
 	fi
@@ -258,14 +268,22 @@ echo "$(rustc --version), $("$clang" --version | head -1), $host"
 wrapper "$run/cc-control" "$run/bug.a"
 wrapper "$run/cc-sim" "$run/runtime.a"
 wrapper "$run/cc-build" "$run/runtime.a"
-step build cargo test --locked --no-run -p agl --test sim_suite --test build_suite &
+wrapper "$run/cc-gen" "$run/runtime.a"
+wrapper "$run/cc-planted" "$run/bug.a"
+others=
+[ -n "$generated" ] || others='--test sim_suite --test build_suite'
+# shellcheck disable=SC2086 # the suites are words
+step build cargo test --locked --no-run -p agl --test gen_suite $others &
 suites=$!
 step runtime runtime "$run/runtime.a" "$run/log" &
 good=$!
-step runtime-with-bugs runtime "$run/bug.a" "$run/control" --cfg agl_sanitize_bug &
-bugs=$!
+bugs=
 units=
-if [ "$kind" = address ]; then
+if [ -z "$generated" ]; then
+	step runtime-with-bugs runtime "$run/bug.a" "$run/control" --cfg agl_sanitize_bug &
+	bugs=$!
+fi
+if [ -z "$generated" ] && [ "$kind" = address ]; then
 	step unit-build-with-bugs unit "$run/control" '--cfg agl_sanitize_bug' --no-run &
 	units=$!
 fi
@@ -397,7 +415,7 @@ END
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
 	control no-bug-trap none trapped seeded none trap
-	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted hashed constant; do
+	for name in spawned sent locked each nested written copied freed dropped forgotten timer handles worked grown queued heaped cached sorted hashed constant text; do
 		control "no-bug-$name" none seeded none routes "$name"
 	done
 
@@ -426,6 +444,8 @@ END
 	route unmarked worked
 	# 2. A message whose send orders nothing.
 	route no-hand-over sent "$(frame sent_made) & $(frame sent_there)"
+	# The runtime reads its text where only `sys::bytes` says so.
+	route no-hand-over text "#[0-9]+ agl_rt_bytes_utf8 & $(frame text_made)"
 	# 3. Storage written in place under another task. An access of the compiled
 	# module is one end of the race.
 	route written-shared spawned "#0 f[0-9]+ & $(frame spawned_here) & $(frame spawned_there)"
@@ -440,24 +460,56 @@ END
 	control relaxed-owner 'data race' seeded relaxed-owner trap
 }
 
-"${kind}_controls"
+# generate <wrapper> <directory for reports>: the generated programs. The suite
+# takes the reports of a program away and fails with them.
+generate() {
+	AGL_CLANG=$run/$1 AGL_GEN_REPORTS=$2 AGL_GEN_SEEDS=$seeds \
+		AGL_GEN_REPEAT=".claude/scripts/sanitize.sh $kind generated {}" \
+		cargo test --locked -p agl --test gen_suite gen_suite -- --exact --nocapture
+}
+
+# planted <fault> <failure>: some generated program must fail so with the fault.
+planted() {
+	(
+		export AGL_SANITIZE_BUG="$1" AGL_GEN_WANT="$2"
+		step "planted-$1" generate cc-planted "$run/control"
+	) || failed=1
+}
+
+if [ -z "$generated" ]; then
+	"${kind}_controls"
+	rm -rf "$run/control"
+	mkdir "$run/control" || exit 2
+	if [ "$kind" = address ]; then
+		# Memory stays right, so only the output can tell.
+		planted in-place 'the build stdout'
+	else
+		for fault in unmarked unmarked-into unmarked-copy written-shared copied-count; do
+			planted "$fault" 'report data'
+		done
+	fi
+fi
 if [ "$failed" -ne 0 ]; then
 	echo "sanitize.sh: a control did not do what it should, so the suites would prove nothing"
 	exit 1
 fi
 
-units=
-if [ "$kind" = address ]; then
-	step unit-tests unit "$run/log" '' &
-	units=$!
+if [ -z "$generated" ]; then
+	units=
+	if [ "$kind" = address ]; then
+		step unit-tests unit "$run/log" '' &
+		units=$!
+	fi
+	AGL_CLANG=$run/cc-sim step sim_suite cargo test --locked -p agl --test sim_suite &
+	sim=$!
+	AGL_CLANG=$run/cc-build step build_suite cargo test --locked -p agl --test build_suite &
+	build=$!
+	for job in $units $sim $build; do
+		wait "$job" || failed=1
+	done
 fi
-AGL_CLANG=$run/cc-sim step sim_suite cargo test --locked -p agl --test sim_suite &
-sim=$!
-AGL_CLANG=$run/cc-build step build_suite cargo test --locked -p agl --test build_suite &
-build=$!
-for job in $units $sim $build; do
-	wait "$job" || failed=1
-done
+step gen_suite generate cc-gen "$run/log" || failed=1
+grep '^gen_suite: ' "$run/gen_suite.log"
 
 # lines <name> <file> <what>: that the file has any, and how many.
 lines() {
@@ -468,10 +520,13 @@ lines() {
 	[ "$rc" -eq 0 ] || failed=1
 }
 # A suite that did not use its wrapper checked nothing, and one whose programs
-# start no task has no two accesses that could race.
-for part in sim build; do
+# start no task has no two accesses that could race. A few generated ones may
+# well start none.
+parts='sim build gen'
+[ -z "$generated" ] || parts=gen
+for part in $parts; do
 	lines "${part}_suite-programs" "$run/cc-$part.linked" "linked with the sanitizer"
-	[ "$kind" = address ] || lines "${part}_suite-tasks" "$run/cc-$part.tasks" "runs started a task"
+	[ "$kind$seeds" != threadfull ] || lines "${part}_suite-tasks" "$run/cc-$part.tasks" "runs started a task"
 done
 
 n=$(command ls -A "$run/log" | wc -l | tr -d ' ')

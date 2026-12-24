@@ -1,0 +1,22 @@
+module app
+
+import std.string
+
+type Cell<T> = { now: T, old: Option<T> }
+
+// A type that holds itself through a type argument boxes that field, also
+// when nothing in the field has a count: a field the update does not name
+// takes a count of the box it shares with the base.
+fn renewed(c: Cell<Cell<Int>>) -> Cell<Cell<Int>> {
+  return Cell(old: None, ..c)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let first = Cell(now: Cell(now: 5, old: Some(args.len())), old: None)
+  let second = renewed(first)
+  let third = Cell(now: Cell(now: 6, old: None), ..second)
+  io.console.print(string.debug(first))?
+  io.console.print(string.debug(second))?
+  io.console.print(string.debug(third))?
+  return Ok(())
+}

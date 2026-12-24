@@ -1825,6 +1825,19 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// Makes the innermost scope own what `pat` bound of the owned value at
+    /// `p`: the whole, or, when the program can see its release, the named
+    /// parts alone, since the rest goes at once (SH-3).
+    fn own_matched(&mut self, pat: &Pat, p: String, t: &ValTy) -> R<()> {
+        if crate::own::releases_at_last_use(t, &self.m.prog.types) && !self.m.release_observable(t)
+        {
+            self.own_place(p, t.clone());
+            return Ok(());
+        }
+        self.hold_binds(pat)?;
+        self.release_at(&p, t)
+    }
+
     /// Registers the owned value at `p` in the innermost scope.
     fn own_place(&mut self, p: String, t: ValTy) {
         if !self.m.counted(&t) {
@@ -2758,12 +2771,30 @@ impl<'m, 'p> Fn<'m, 'p> {
         let (ok, bad, end) = (self.label("wok"), self.label("werr"), self.label("wend"));
         self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
         self.start(&ok);
-        let okv = match self.m.fields(&v.ty, Some(0))?.first() {
-            Some(ValTy::Unit) | None => V::unit(),
-            Some(_) => self.payload(&v, 0)?,
-        };
-        let r = self.build(want, Some(0), &[okv])?;
-        self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        let okt = self.m.fields(&v.ty, Some(0))?.first().cloned();
+        if let Some(t) = &okt
+            && self.m.boxed(self.m.prog.prelude.result, t)
+        {
+            // The box is as it was, and `v` may be borrowed: its pointer
+            // moves, not what it holds.
+            self.line(&format!("store i32 0, ptr {dst}"));
+            let (sp, dp, b) = (self.t(), self.t(), self.t());
+            self.line(&format!(
+                "{sp} = getelementptr {fl}, ptr {src}, i32 0, i32 1"
+            ));
+            self.line(&format!(
+                "{dp} = getelementptr {wl}, ptr {dst}, i32 0, i32 1"
+            ));
+            self.line(&format!("{b} = load ptr, ptr {sp}"));
+            self.line(&format!("store ptr {b}, ptr {dp}"));
+        } else {
+            let okv = match okt {
+                Some(ValTy::Unit) | None => V::unit(),
+                Some(_) => self.payload(&v, 0)?,
+            };
+            let r = self.build(want, Some(0), &[okv])?;
+            self.line(&format!("store {wl} {}, ptr {dst}", r.op));
+        }
         self.br(&end);
         self.start(&bad);
         let e = self.payload(&v, 1)?;
@@ -3565,7 +3596,7 @@ impl<'m, 'p> Fn<'m, 'p> {
     }
 
     /// `guard let Some(pat) = value else { els }`: binds `pat` to the
-    /// payload, which the scope owns with the whole, or runs `els`, which
+    /// payload, which the scope then owns, or runs `els`, which
     /// never falls through. A `None` holds nothing while `els` runs (NS-9).
     fn guard(&mut self, pat: &Pat, value: &Expr, els: &Expr) -> R<()> {
         let v = self.expr(value, None)?;
@@ -3613,8 +3644,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         self.start(&fail);
         self.line("unreachable");
         self.start(&bound);
-        self.own_place(p, v.ty.clone());
-        Ok(())
+        self.own_matched(pat, p, &v.ty)
     }
 
     /// A field moved out of a record `take` gave (DOC-SPEC 10 rule 1),
@@ -3795,7 +3825,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                             }
                         }
                     }
-                    _ => self.own_place(p, v.ty.clone()),
+                    _ => self.own_matched(pat, p, &v.ty)?,
                 }
             }
             Stmt::Assign(place, e) if place.fields.is_empty() => {
@@ -3869,13 +3899,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ValTy::Set(x) => self.m.release_observable(x),
                         _ => false,
                     };
-                    if count == list::Traversal::Made && observable {
-                        // A table the loop alone owns lets each pass's
-                        // entry go after it, where that can be seen
-                        // (SH-12): the loop walks a list of the entries,
-                        // which `for_list` releases pass by pass.
+                    if count != list::Traversal::None && observable {
+                        // A table the loop alone owns, from its start or
+                        // since the body assigned the place it was read
+                        // from, lets each pass's entry go after it, where
+                        // that can be seen (SH-12): the loop walks a list
+                        // of the entries, which `for_list` releases pass by
+                        // pass.
                         if let Some(l) = self.table_entries(&v)? {
-                            self.release(&v)?;
+                            if count == list::Traversal::Made {
+                                self.release(&v)?;
+                            }
                             self.for_list(pat, &l, list::Traversal::Made, body)?;
                         }
                     } else {
@@ -3949,7 +3983,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.br(&end);
                 self.start(&inner);
                 if made {
-                    self.own_place(p, v.ty.clone());
+                    self.own_matched(pat, p, &v.ty)?;
                 }
                 if hold {
                     self.hold_binds(pat)?;
@@ -4411,7 +4445,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         let p = self.take(&l);
         self.line(&format!("store {l} {}, ptr {p}", b.op));
         for (i, (val, ft)) in vals.iter().zip(&fs).enumerate() {
-            if val.is_none() && !self.m.counted(ft) {
+            if val.is_none() && !self.m.counted(ft) && !self.m.boxed(ty, ft) {
                 continue;
             }
             let fp = self.t();

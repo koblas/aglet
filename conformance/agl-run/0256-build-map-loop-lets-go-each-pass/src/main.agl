@@ -1,0 +1,27 @@
+module app
+
+import std.string
+import std.task
+
+type End = { ends: List<Sender<Int>>, rx: Receiver<Int> }
+
+fn end(io: Io) -> End {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  return End(ends: [tx], rx: rx)
+}
+
+// A pass over a `Map` lets go of its entry when it ends, also once the body
+// has put another map in the variable (SH-12).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  var walked = Map.from([(1, end(io)), (2, end(io))])
+  var last: List<Receiver<Int>> = []
+  for (n, held) in walked {
+    walked = Map.from([])
+    for rx in last {
+      io.console.print(f"{n > 0} last {string.debug(rx.recv(io)?)}")?
+    }
+    last = [held.rx]
+  }
+  return Ok(())
+}

@@ -1203,7 +1203,12 @@ impl Fn<'_, '_> {
                 let el = self.lty(e)?;
                 let out = self.alloca(&el);
                 let (yes, join) = (self.label("wr"), self.label("wrend"));
-                self.line(&format!("br i1 {ok}, label %{yes}, label %{join}"));
+                let refused = if name == "replace" {
+                    self.label("wrpast")
+                } else {
+                    join.clone()
+                };
+                self.line(&format!("br i1 {ok}, label %{yes}, label %{refused}"));
                 self.start(&yes);
                 // The buffer is unique: the element moves out with its
                 // count, and the slot is overwritten or closed up.
@@ -1233,6 +1238,12 @@ impl Fn<'_, '_> {
                     }
                 }
                 self.br(&join);
+                if name == "replace" {
+                    // No slot took the new item, which is owned (`own`).
+                    self.start(&refused);
+                    self.release(&arg(1)?)?;
+                    self.br(&join);
+                }
                 self.start(&join);
                 let x = self.load(e.clone(), &out)?;
                 self.option(e.clone(), &ok, &x)
