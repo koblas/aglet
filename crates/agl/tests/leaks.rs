@@ -86,7 +86,7 @@ fn a_long_run_holds_no_more_task_records_than_a_short_one() {
             assert_eq!(got.get("tasks"), Some(&0), "{load}: records at exit");
             *got.get("tasks-peak").expect("a peak")
         });
-        // Which task a decision draws moves the peak by a few.
+        // The order the tasks run in moves the peak by a few.
         if peaks[1] > peaks[0] + 4 {
             wrong.push(format!("{load}: at most {} then {}", peaks[0], peaks[1]));
         }

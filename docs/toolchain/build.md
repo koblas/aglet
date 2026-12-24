@@ -2,8 +2,11 @@
 
 `agl build` checks a package as `agl run` does, then compiles `main` and the
 functions it calls to one native executable through LLVM. The executable prints,
-traps and exits as `agl run` does on the same package. Only part of the language
-compiles yet; a program that uses the rest is refused before anything is written.
+traps and exits as `agl run` does on the same package, unless the result depends
+on the order in which tasks run: that order is
+[not defined](../language/concurrency.md#what-runs-today), and the two may differ
+in it. Only part of the language compiles yet; a program that uses the rest is
+refused before anything is written.
 
 ## Synopsis
 

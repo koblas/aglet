@@ -1,0 +1,58 @@
+module app
+
+import std.task
+import std.time
+
+fn burn(n: Int) -> Int {
+  var x = 0
+  for i in 1..=n {
+    x = (x + i) % 1000003
+  }
+  return x
+}
+
+// DOC-SPEC 11, BK-112: timers end beside two tasks that each work a few
+// milliseconds between channel calls that always complete. `main` counts
+// the stretches of work done while it waits, not the time, so a slow or
+// stalled host changes nothing. A decision at each call lets a few pass; a
+// turn of 32 kept calls is 16 stretches, for each task ahead of `main`.
+fn churn(io: Io, done: task.Locked<Int>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  for {
+    if burn(500000) == -1 {
+      io.console.print("never")?
+    }
+    done.with(io, fn(mut n) { n = n + 1 })?
+    match tx.send(io, 1) {
+      _ => {},
+    }
+    let _ = rx.recv(io)?
+  }
+}
+
+fn verdict(io: Io, what: String, passed: Int) -> Result<(), Cancelled> {
+  if passed <= 12 {
+    io.console.print(f"{what} in time")?
+  } else {
+    io.console.print(f"{what} late, after {passed} stretches of work")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let done = task.locked(io, 0)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { churn(t, done) })
+    let b = g.spawn(fn(t) { churn(t, done) })
+    let before = done.read(g.io)?
+    g.io.clock.sleep(time.ms(1))?
+    let slept = done.read(g.io)?
+    verdict(g.io, "the sleep ended", slept - before)?
+    let armed = done.read(g.io)?
+    let _ = g.io.clock.after(time.ms(1)).recv(g.io)?
+    verdict(g.io, "the timer fired", done.read(g.io)? - armed)?
+    a.cancel()
+    b.cancel()
+    return Ok(())
+  })
+}

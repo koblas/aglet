@@ -1,8 +1,8 @@
 lone Err(Closed)
-a got 1
-a closed
+Some("a got 1")
+Some("a closed")
 body after assignment
-b closed
+Some("b closed")
 swap after assignment
-c got 3
+Some("c got 3")
 body ends

@@ -1,9 +1,12 @@
 //! The task scheduler of a compiled program (DOC-SPEC 11, "Groups",
 //! "Cancellation", "Scheduling"; design 711): green tasks on the one
-//! thread `main` runs on (M:1). Every decision is `agl run`'s
-//! (`agl-interp` `World::decide`): the ready tasks in id order, and one
-//! draw of a SplitMix64 stream seeded 0 when two or more are ready (TK-2),
-//! so a build prints what `agl run` prints (BK-4, AR-11).
+//! thread `main` runs on (M:1). Simulated, every decision is `agl run`'s
+//! (`agl-interp` `World::decide`): one draw of the seeded stream among the
+//! ready tasks in id order when two or more are (TK-2), so both write one
+//! trace. Under the real `Io` the task ready longest runs, with no draw
+//! (BK-111), and a call that can complete may keep the turn (BK-112;
+//! design 980), so tasks may run in another order than under `agl run`
+//! (BK-110).
 //!
 //! `agl run` judges every task at each decision; here a decision judges
 //! only the *candidates*: the tasks an event, the clock or a cancellation
@@ -19,7 +22,7 @@
 //! stack, pending flag and trap report are `lib.rs`'s statics, swapped
 //! with the task's record ([`crate::Regs`]) at each switch.
 
-use crate::wake::{Board, Node};
+use crate::wake::{Board, Node, Order};
 
 /// What each live spawned task is charged against the heap limit: a 4 KiB
 /// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
@@ -192,7 +195,8 @@ fn to_forward<W: Tasks>(w: &W, n: *mut Node, now: i64) -> Option<W::Task> {
 
 /// Judges at `now` each candidate of `b`, and those the judging adds,
 /// until none is left: one that can go on is made ready, one that cannot
-/// stays parked, with the clock to queue it at its next instant.
+/// stays parked, with the clock to queue it at its next instant. The task
+/// that gave up its turn is then ready behind them (BK-111).
 fn settle<W: Tasks>(w: &mut W, b: &mut Board, now: i64) {
     b.queue_due(now);
     while let Some(n) = b.candidate() {
@@ -209,6 +213,7 @@ fn settle<W: Tasks>(w: &mut W, b: &mut Board, now: i64) {
             b.wake_at(n, at);
         }
     }
+    b.rejoin();
 }
 
 /// Looks at every live task as `agl run` does at each decision, after
@@ -245,17 +250,18 @@ fn earlier(a: Option<i64>, b: Option<i64>) -> Option<i64> {
 /// What a decision chose.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Next {
-    /// Run ready task `k`, in id order, of `n`: with two or more, the
-    /// pick drew (the trace records it).
+    /// Run ready task `k` ([`Board::ready_at`]) of `n`: with two or more,
+    /// a pick under [`Order::Drawn`] drew (the trace records it).
     Run(usize, usize),
     /// None is ready: wait for the clock to reach the earliest instant a
     /// parked task gave, if one did.
     Idle(Option<i64>),
 }
 
-/// One scheduling decision at `now` (`World::decide`): the ready tasks
-/// in id order, and one draw of `rng` when two or more are (TK-2). `Err`
-/// says what a debug build found wrong with the lists.
+/// One scheduling decision at `now` (`World::decide`), by the board's
+/// [`Order`]: one draw of `rng` among the ready tasks when two or more are
+/// (TK-2), or the one ready longest (BK-111). `Err` says what a debug
+/// build found wrong with the lists.
 pub(crate) fn decide<W: Tasks>(
     w: &mut W,
     b: &mut Board,
@@ -270,9 +276,49 @@ pub(crate) fn decide<W: Tasks>(
     }
     Ok(match b.ready_len() {
         0 => Next::Idle(b.next_due()),
-        1 => Next::Run(0, 1),
-        n => Next::Run(rng.index(n), n),
+        n if n > 1 && b.order() == Order::Drawn => Next::Run(rng.index(n), n),
+        n => Next::Run(0, n),
     })
+}
+
+/// How long the running task has held its turn, which bounds the calls
+/// that keep it (BK-112).
+pub(crate) struct Turn {
+    /// The calls that went on with no decision since the last one, and
+    /// when that was.
+    kept: u32,
+    since: i64,
+}
+
+impl Turn {
+    /// A count and not a time slice, so that a program with no host wait
+    /// and no timer runs its tasks in one order each time.
+    const CALLS: u32 = 32;
+    /// How long a turn may keep another task's host wait, sleep, deadline
+    /// or timer from being looked at, in nanoseconds.
+    const GAP: i64 = 1_000_000;
+
+    pub(crate) const fn new() -> Turn {
+        Turn { kept: 0, since: 0 }
+    }
+
+    /// A decision at `now` picked the task that runs.
+    pub(crate) fn start(&mut self, now: i64) {
+        *self = Turn {
+            kept: 0,
+            since: now,
+        };
+    }
+
+    /// Whether the task goes on at one more call, which then counts. `now`
+    /// is given only once a decision may have a wait or a timer to end
+    /// ([`Board::timely`]).
+    pub(crate) fn keep(&mut self, now: Option<i64>) -> bool {
+        let goes_on = self.kept < Turn::CALLS
+            && now.is_none_or(|now| now.saturating_sub(self.since) < Turn::GAP);
+        self.kept += u32::from(goes_on);
+        goes_on
+    }
 }
 
 /// The instant a sleep of `span` from `now` wakes at (`agl-interp`
@@ -393,7 +439,7 @@ pub(crate) mod run {
     use crate::sim::net::NetWait;
     use crate::sys::{alloc, die, err};
     use crate::view::View;
-    use crate::wake::{Board, Heap, Node, Siblings, Waiters};
+    use crate::wake::{Board, Heap, Node, Order, Siblings, Waiters};
     use crate::{
         Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, fiber, free, races, stack_size, trap_with,
     };
@@ -570,6 +616,7 @@ pub(crate) mod run {
         /// The tasks not yet ended, as a decision looks at them.
         board: Board,
         running: *mut Task,
+        turn: super::Turn,
         rng: SplitMix64,
         zombie: Zombie,
         /// The ids the next task and the next channel get.
@@ -600,8 +647,9 @@ pub(crate) mod run {
             unsafe {
                 w.write(World {
                     main: task(null_mut(), null_mut()),
-                    board: Board::new(),
+                    board: Board::new(Order::of_program()),
                     running: null_mut(),
+                    turn: super::Turn::new(),
                     rng: SplitMix64::new(crate::seed()),
                     zombie: Zombie::NONE,
                     next_task: 1,
@@ -910,8 +958,14 @@ pub(crate) mod run {
         }
 
         fn set_ready(&mut self, n: *mut Node) {
+            let t = task_of(n);
             // SAFETY: as above.
-            unsafe { (*task_of(n)).state = State::Ready };
+            unsafe {
+                if let State::Chan = (*t).state {
+                    chan::grant((*t).wait, n);
+                }
+                (*t).state = State::Ready;
+            }
         }
 
         fn cancelled(&self, n: *mut Node, now: i64) -> bool {
@@ -953,11 +1007,11 @@ pub(crate) mod run {
             }
             match wait {
                 Wait::None => false,
-                Wait::Recv(c) => ch(c).recv_ready(),
-                Wait::Send(c) => ch(c).send_ready(),
-                Wait::Select(a, n) => chan::arms(a, n)
-                    .iter()
-                    .any(|arm| chan::arm_ready(arm, |s| blocked_at(s.cast(), now))),
+                Wait::Recv(c) => ch(c).turn_came(false, n),
+                Wait::Send(c) => ch(c).turn_came(true, n),
+                Wait::Select(a, k) => chan::arms(a, k).iter().enumerate().any(|(i, arm)| {
+                    blocked_at(chan::arm_scope(arm).cast(), now) || chan::arm_came(arm, i, n)
+                }),
                 // NS-8: the backlog has no sender, so only a queued
                 // connection readies an accept.
                 Wait::Net(NetWait::Accept, c) => ch(c).queued() > 0,
@@ -1009,9 +1063,10 @@ pub(crate) mod run {
 
     /// While a task waits on the host and others are ready, the poller is
     /// looked at once this many decisions or this many nanoseconds have
-    /// passed since the last look, whichever comes first, so a host wait
-    /// that became ready is seen within 32 switches or about 1 ms, the
-    /// switch running then included (AR-82).
+    /// passed since the last look, whichever comes first (AR-82). A turn
+    /// of kept calls may add [`super::Turn::GAP`] to that, so a host wait
+    /// that became ready is seen within 32 decisions or about 2 ms, and
+    /// what the running task does up to its next call (BK-112).
     const POLL_EVERY: u32 = 32;
     const POLL_GAP: i64 = 1_000_000;
 
@@ -1030,8 +1085,8 @@ pub(crate) mod run {
     /// waits on the poller, bounded by the next wake, instead (design
     /// 844); while tasks are ready the poller is looked at without
     /// waiting once [`POLL_EVERY`] decisions or [`POLL_GAP`] have passed,
-    /// not at each decision, since each look is a system call and every
-    /// I/O call is a decision (AR-82).
+    /// not at each decision, since each look is a system call (AR-82).
+    /// The turn of the task picked starts here.
     fn decide() -> *mut Task {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
@@ -1066,6 +1121,7 @@ pub(crate) mod run {
                         crate::trace::task(since_epoch(now), w.board.ready_ids(), ran);
                     }
                     w.board.take(k);
+                    w.turn.start(now);
                     return task_of(picked);
                 }
                 Next::Idle(wake) => {
@@ -1190,6 +1246,7 @@ pub(crate) mod run {
     /// Gives channel `c` a timer that fires at `at`.
     pub(crate) fn add_timer(c: *mut Chan, at: i64) {
         let w = world();
+        w.board.clocked();
         chan::start_timer(c, &raw mut w.timers, at);
         #[cfg(agl_audit)]
         {
@@ -1228,6 +1285,13 @@ pub(crate) mod run {
         pause(State::Chan, scope);
         // SAFETY: as above.
         unsafe { (*me).wait = Wait::None };
+        chan::left(wait);
+    }
+
+    /// The running task's node.
+    pub(crate) fn running_node() -> *mut Node {
+        // SAFETY: the running task's record.
+        unsafe { &raw mut (*world().running).node }
     }
 
     /// Unmaps the stack of a task that ended, now that it no longer runs,
@@ -1287,7 +1351,7 @@ pub(crate) mod run {
             let _mine = races::mine();
             let n = &raw mut (*me).node;
             if state == State::Ready {
-                world().board.go(n);
+                world().board.step_aside(n);
             } else {
                 let host = link(n, state, (*me).wait);
                 world().board.park(n, host);
@@ -1329,7 +1393,8 @@ pub(crate) mod run {
                     Wait::None => {}
                 },
                 // The clock, or a cancellation, wakes it.
-                State::Sleep(_) | State::Ready | State::Running | State::Done => {}
+                State::Sleep(_) => world().board.clocked(),
+                State::Ready | State::Running | State::Done => {}
             }
         }
         false
@@ -1342,15 +1407,31 @@ pub(crate) mod run {
             pause(State::Ready, null_mut());
         } else {
             // The decision `agl run` makes here still fires timers.
-            fire_timers(cap::agl_rt_clock_now());
+            let now = cap::agl_rt_clock_now();
+            fire_timers(now);
+            world().turn.start(now);
+        }
+    }
+
+    /// The switch point of a channel `send`, `recv` or `select`, or of a
+    /// socket read or write (BK-112): simulated, [`yield_now`]; else the running task
+    /// may keep its turn ([`super::Turn`]), and the caller parks if its
+    /// call then cannot complete.
+    pub(crate) fn soft_yield() {
+        if crate::simulated() {
+            return yield_now();
+        }
+        let w = world();
+        // A decision looks at the poller, wakes sleepers and fires timers.
+        if !w.turn.keep(w.board.timely().then(now)) {
+            yield_now();
         }
     }
 
     /// The running task's preemption flag (GT-3), which a loop with no
     /// switch point loads once per strip of at most 4096 passes. One
     /// worker runs one task at a time, so the worker's flag is the running
-    /// task's. Nothing sets it under M:1 (ruling #728): a yield there would
-    /// reorder output against `agl run`.
+    /// task's. Nothing sets it yet (BK-114).
     // reason: the symbol name emitted code links against.
     #[allow(non_upper_case_globals)]
     #[unsafe(no_mangle)]
@@ -1388,7 +1469,14 @@ pub(crate) mod run {
             Ok(t) => t,
             Err(code) => return code,
         };
-        yield_now();
+        // Under the real `Io` a sleep that has to wait parks at once
+        // (BK-112). One check decides it, so that each sleep is a switch
+        // point even when its instant comes meanwhile.
+        if crate::simulated() || super::sleep_check(blocked(scope), now(), wake).is_some() {
+            yield_now();
+        } else {
+            pause(State::Sleep(wake), scope);
+        }
         loop {
             if let Some(code) = super::sleep_check(blocked(scope), cap::agl_rt_clock_now(), wake) {
                 return code;
@@ -1994,7 +2082,11 @@ mod tests {
         /// A board of the tasks as they stand, each parked one a
         /// candidate, and their nodes by id.
         fn board(&self) -> (Box<Board>, Vec<*mut Node>) {
-            let mut b = Box::new(Board::new());
+            self.ordered(Order::Drawn)
+        }
+
+        fn ordered(&self, order: Order) -> (Box<Board>, Vec<*mut Node>) {
+            let mut b = Box::new(Board::new(order));
             let nodes = (self.states.iter().zip(0..))
                 .map(|(s, id)| {
                     let n = Box::into_raw(Box::new(Node::new(id)));
@@ -2213,6 +2305,90 @@ mod tests {
         let at = want.index(3);
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Run([0, 2, 4][at], 3));
         assert_eq!(rng.next(), want.next());
+    }
+
+    #[test]
+    fn the_oldest_ready_runs_first_with_no_draw() {
+        // Tasks 3 and 1 sleep to one instant and task 2 past it.
+        let mut w = Fake::new(&[Ready, Sleep(10), Sleep(20), Sleep(10), Ready]);
+        let (mut b, _) = w.ordered(Order::Oldest);
+        let mut rng = SplitMix64::new(0);
+        let mut ran = Vec::new();
+        for now in [0, 10, 10, 10, 20] {
+            let Ok(Choice::Run(0, _)) = super::decide(&mut w, &mut b, now, &mut rng) else {
+                panic!("the first is picked");
+            };
+            let n = b.ready_at(0).unwrap();
+            b.take(0);
+            // It parks for good.
+            w.states[at(n)] = Join(at(n));
+            b.park(n, false);
+            ran.push(at(n));
+        }
+        assert_eq!(ran, [0, 4, 1, 3, 2]);
+        assert_eq!(rng.next(), SplitMix64::new(0).next(), "no draw");
+    }
+
+    #[test]
+    fn a_task_that_gives_up_its_turn_goes_behind_those_it_woke() {
+        // Task 0 runs, and its event lets task 1, a sleeper, go on.
+        let mut w = Fake::new(&[Running, Sleep(10)]);
+        let (mut b, n) = w.ordered(Order::Oldest);
+        let mut rng = SplitMix64::new(0);
+        for (now, first) in [(0, 0), (10, 1)] {
+            w.states[0] = Ready;
+            b.step_aside(n[0]);
+            let ready = if first == 0 { 1 } else { 2 };
+            assert_eq!(
+                super::decide(&mut w, &mut b, now, &mut rng),
+                Ok(Choice::Run(0, ready))
+            );
+            assert_eq!(b.ready_at(0).map(at), Some(first));
+            b.take(0);
+        }
+        assert_eq!(b.ready_ids().collect::<Vec<_>>(), [0]);
+    }
+
+    #[test]
+    fn tasks_a_cancellation_wakes_go_by_id_behind_those_already_woken() {
+        let mut w = Fake::new(&[Running, State::Chan, State::Chan, Sleep(10), State::Chan]);
+        let (mut b, _) = w.ordered(Order::Oldest);
+        let mut rng = SplitMix64::new(0);
+        assert_eq!(
+            super::decide(&mut w, &mut b, 0, &mut rng),
+            Ok(Choice::Idle(Some(10)))
+        );
+        // Their scope is cancelled as task 3's instant comes.
+        for t in [4, 1, 2] {
+            w.cancelled[t] = true;
+        }
+        b.rescan();
+        assert_eq!(
+            super::decide(&mut w, &mut b, 10, &mut rng),
+            Ok(Choice::Run(0, 4))
+        );
+        assert_eq!(b.ready_ids().collect::<Vec<_>>(), [3, 1, 2, 4]);
+    }
+
+    #[test]
+    fn a_turn_keeps_32_calls_until_a_decision_starts_the_next() {
+        let mut t = Turn::new();
+        for start in [5, 9] {
+            t.start(start);
+            assert_eq!((0..40).filter(|_| t.keep(None)).count(), 32);
+            assert!(!t.keep(None));
+        }
+    }
+
+    #[test]
+    fn a_turn_ends_after_1_ms_once_something_waits() {
+        let mut t = Turn::new();
+        t.start(7);
+        assert!(t.keep(Some(7 + 999_999)));
+        assert!(!t.keep(Some(7 + 1_000_000)));
+        assert!(t.keep(None), "nothing for a decision to end");
+        t.start(7 + 1_000_000);
+        assert!(t.keep(Some(7 + 1_000_000)));
     }
 
     #[test]

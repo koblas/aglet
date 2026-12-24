@@ -1,0 +1,154 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Channels, BK-115: tasks that want the same side of a channel
+// get it in the order they began to wait, so each of them has at least a
+// quarter of an even share. Two and three producers and two receivers, and
+// a `select` beside a `recv` loop, at capacities 1, 2 and 40, whichever of the two waits first. No task calls `checkpoint`: only the
+// channel passes the turn on.
+fn produce(io: Io, tx: Sender<Int>, who: Int) -> Result<(), Cancelled> {
+  for {
+    if tx.send(io, who).is_err() {
+      return Ok(())
+    }
+  }
+}
+
+fn drain(io: Io, rx: Receiver<Int>) -> Result<Int, Cancelled> {
+  var n = 0
+  while let Some(_) = rx.recv(io)? {
+    n = n + 1
+  }
+  return Ok(n)
+}
+
+fn pick(io: Io, rx: Receiver<Int>; idle: Receiver<Int>) -> Result<Int, Cancelled> {
+  var n = 0
+  var open = true
+  while open {
+    select {
+      m = rx.recv(io) => {
+        if m.is_none() {
+          open = false
+        } else {
+          n = n + 1
+        }
+      },
+      _ = idle.recv(io) => {},
+    }?
+  }
+  return Ok(n)
+}
+
+fn verdict(io: Io, what: String, least: Int; even: Int) -> Result<(), Cancelled> {
+  if least * 4 >= even {
+    io.console.print(f"{what}: shared")?
+  } else {
+    io.console.print(f"{what}: one task got {least}, an even share is {even}")?
+  }
+  return Ok(())
+}
+
+fn producers(io: Io, cap: Positive; count: Positive) -> Result<(), Cancelled> {
+  let total = 2000
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: cap)
+    let ids = if count == 2 { [0, 1] } else { [0, 1, 2] }
+    let all = g.spawn(fn(t) {
+      task.each(t, ids, fn(u, i) { produce(u, tx, i) }, limit: 4)
+    })
+    var x = 0
+    var y = 0
+    var z = 0
+    for _ in 0..<total {
+      match rx.recv(g.io)? {
+        Some(0) => {
+          x = x + 1
+        },
+        Some(1) => {
+          y = y + 1
+        },
+        _ => {
+          z = z + 1
+        },
+      }
+    }
+    var least = if x < y { x } else { y }
+    if count == 3 && z < least {
+      least = z
+    }
+    verdict(g.io, f"{count} producers, capacity {cap}", least, even: total / count)?
+    all.cancel()
+    return Ok(())
+  })
+}
+
+fn receivers(io: Io, cap: Positive) -> Result<(), Cancelled> {
+  let total = 2000
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: cap)
+    let a = g.spawn(fn(t) { drain(t, rx) })
+    let b = g.spawn(fn(t) { drain(t, rx) })
+    for i in 0..<total {
+      match tx.send(g.io, i) {
+        _ => {},
+      }
+    }
+    tx.close(g.io)
+    let (x, y) = (a.join()?, b.join()?)
+    return verdict(g.io, f"2 receivers, capacity {cap}", if x < y { x } else { y }, even: total / 2)
+  })
+}
+
+fn selecting(io: Io, cap: Positive; first: Bool) -> Result<(), Cancelled> {
+  let total = 2000
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: cap)
+    let (keep, idle) = task.channel<Int>(g.io, capacity: 1)
+    let a = g.spawn(fn(t) {
+      if first {
+        pick(t, rx, idle: idle)
+      } else {
+        drain(t, rx)
+      }
+    })
+    let b = g.spawn(fn(t) {
+      if first {
+        drain(t, rx)
+      } else {
+        pick(t, rx, idle: idle)
+      }
+    })
+    for i in 0..<total {
+      match tx.send(g.io, i) {
+        _ => {},
+      }
+    }
+    tx.close(g.io)
+    let (x, y) = (a.join()?, b.join()?)
+    keep.close(g.io)
+    let place = if first { "first" } else { "second" }
+    let what = f"a select {place}, capacity {cap}"
+    return verdict(g.io, what, if x < y { x } else { y }, even: total / 2)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  producers(io, 1, count: 2)?
+  producers(io, 2, count: 2)?
+  producers(io, 40, count: 2)?
+  producers(io, 1, count: 3)?
+  producers(io, 2, count: 3)?
+  producers(io, 40, count: 3)?
+  receivers(io, 1)?
+  receivers(io, 2)?
+  receivers(io, 40)?
+  selecting(io, 1, first: true)?
+  selecting(io, 1, first: false)?
+  selecting(io, 2, first: true)?
+  selecting(io, 2, first: false)?
+  selecting(io, 40, first: true)?
+  selecting(io, 40, first: false)?
+  return Ok(())
+}

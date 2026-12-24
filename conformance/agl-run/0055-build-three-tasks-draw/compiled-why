@@ -1,0 +1,1 @@
+Three printing tasks take turns, oldest ready first, where `agl run` draws among them (BK-111).

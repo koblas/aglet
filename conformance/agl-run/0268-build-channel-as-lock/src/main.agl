@@ -1,0 +1,51 @@
+module app
+
+import std.task
+
+// BK-112: a channel of one token used as a lock. The body takes the token
+// and puts it back for as long as the other task has not had it. A task
+// already waiting for a message must get one: the body's next `recv` may
+// not keep the turn and take the token first, each time.
+fn wait_turn(io: Io, rx: Receiver<Int>, tx: Sender<Int>, done: task.Locked<Bool>)
+  -> Result<(), Cancelled>
+{
+  let _ = rx.recv(io)?
+  io.console.print("the waiting task got the token")?
+  done.with(io, fn(mut d) { d = true })?
+  match tx.send(io, 0) {
+    _ => {},
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let done = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let other = g.spawn(fn(t) { wait_turn(t, rx, tx, done) })
+    for _ in 0..<4 {
+      g.io.checkpoint()?
+    }
+    var rounds = 0
+    match tx.send(g.io, 0) {
+      _ => {},
+    }
+    while !done.read(g.io)? {
+      rounds = rounds + 1
+      if rounds > 100000 {
+        g.io.console.print("the waiting task never got the token")?
+        other.cancel()
+        return Ok(())
+      }
+      let token = rx.recv(g.io)?
+      if token.is_none() || done.read(g.io)? {
+        break
+      }
+      g.io.checkpoint()?
+      match tx.send(g.io, 0) {
+        _ => {},
+      }
+    }
+    return other.join()
+  })
+}

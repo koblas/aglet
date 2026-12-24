@@ -1298,7 +1298,7 @@ mod tests {
 
     #[test]
     fn a_parked_reader_is_not_woken_by_writability() {
-        use crate::wake::{Board, Node};
+        use crate::wake::{Board, Node, Order};
         let (a, _b) = pair();
         let mut p = Poller::new().unwrap();
         let w = p.watch_sock(a.as_raw_fd()).unwrap();
@@ -1309,7 +1309,7 @@ mod tests {
             assert!(!ready(w, Dir::Write), "not watched for writing");
         }
         // Task 0 waits to read and task 1 to write.
-        let mut b = Box::new(Board::new());
+        let mut b = Box::new(Board::new(Order::Oldest));
         for (id, d) in [(0, Dir::Read), (1, Dir::Write)] {
             let n = Box::into_raw(Box::new(Node::new(id)));
             b.add(n);

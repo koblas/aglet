@@ -1,1 +1,1 @@
-{"kind": "server", "args": [], "what": "a TCP server under redis-benchmark PING at 1, 50 and 50 pipelined clients: the scheduler, the poller and socket I/O (#911)"}
+{"kind": "server", "args": [], "what": "a TCP server under redis-benchmark PING at 1 to 1,000 clients: the scheduler, the poller and socket I/O (#911)"}

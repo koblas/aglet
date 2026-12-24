@@ -1,0 +1,32 @@
+module app
+
+import std.stream
+import std.task
+
+fn churn(io: Io) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  for {
+    match tx.send(io, 1) {
+      _ => {},
+    }
+    let _ = rx.recv(io)?
+  }
+}
+
+// AR-82, BK-112: a read of standard input completes beside a task whose
+// channel calls always complete, so it never waits and makes a decision
+// only when its turn is up.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let busy = g.spawn(fn(t) { churn(t) })
+    for _ in 1..=2 {
+      match g.io.console.read_line()? {
+        Some(line) => g.io.console.print(f"[{line}]")?,
+        None => g.io.console.print("end")?,
+      }
+    }
+    busy.cancel()
+    return Ok(())
+  })?
+  return Ok(())
+}

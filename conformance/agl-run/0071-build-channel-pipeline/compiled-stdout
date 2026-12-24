@@ -1,0 +1,15 @@
+a sent 0
+b sent 0
+got a0
+a sent 1
+got b0
+b sent 1
+got a1
+a sent 2
+got b1
+b sent 2
+got a2
+a sent 3
+got b2
+got a3
+total 7

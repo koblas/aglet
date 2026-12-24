@@ -1,0 +1,62 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Scheduling, BK-112: a channel call that can complete need not
+// offer the turn, but a chain of them ends. A task that only sends to and
+// receives from itself, and a pair that hands one item back and forth, go
+// on until a third task has had 200 turns.
+fn alone(io: Io, done: task.Locked<Bool>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  while !done.read(io)? {
+    match tx.send(io, 1) {
+      _ => {},
+    }
+    let _ = rx.recv(io)?
+  }
+  return Ok(())
+}
+
+fn relay(io: Io, rx: Receiver<Int>, tx: Sender<Int>, done: task.Locked<Bool>)
+  -> Result<(), Cancelled>
+{
+  while let Some(n) = rx.recv(io)? {
+    if done.read(io)? || tx.send(io, n).is_err() {
+      break
+    }
+  }
+  return Ok(())
+}
+
+fn count(io: Io, done: task.Locked<Bool>, name: String) -> Result<(), Cancelled> {
+  for _ in 0..<200 {
+    io.checkpoint()?
+  }
+  io.console.print(f"{name}: the third task ran")?
+  return done.with(io, fn(mut d) { d = true })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let done = task.locked(g.io, false)
+    let busy = g.spawn(fn(t) { alone(t, done) })
+    let other = g.spawn(fn(t) { count(t, done, "alone") })
+    busy.join()?
+    return other.join()
+  })?
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let done = task.locked(g.io, false)
+    let (atx, arx) = task.channel<Int>(g.io, capacity: 1)
+    let (btx, brx) = task.channel<Int>(g.io, capacity: 1)
+    match atx.send(g.io, 1) {
+      _ => {},
+    }
+    let ping = g.spawn(fn(t) { relay(t, arx, btx, done) })
+    let pong = g.spawn(fn(t) { relay(t, brx, atx, done) })
+    let other = g.spawn(fn(t) { count(t, done, "pair") })
+    other.join()?
+    ping.cancel()
+    pong.cancel()
+    return Ok(())
+  })
+}

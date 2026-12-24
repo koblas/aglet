@@ -5,16 +5,18 @@ import std.task
 
 // DOC-SPEC 10 rule 1 (last sentence) and TK-25: a `Sender` that an
 // assignment overwrites is released at that assignment, through a `mut`
-// parameter too, so a reader waiting on its channel sees it closed before
-// the writer's next line. A `_` in a destructure releases its handle at
-// once: `send` on the kept `Sender` gives `Err(Closed)`.
-fn open(g: Group, name: String, n: Int) -> Sender<Int> {
+// parameter too, so a reader waiting on its channel sees it closed. The
+// writer waits for the listener to say so before its next line: were the
+// `Sender` released later, that wait would be a deadlock, whatever order
+// the tasks run in. A `_` in a destructure releases its handle at once:
+// `send` on the kept `Sender` gives `Err(Closed)`.
+fn open(g: Group, name: String, n: Int; news: Sender<String>) -> Sender<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let listener = g.spawn(fn(t) -> Result<(), Cancelled> {
     while let Some(m) = rx.recv(t)? {
-      t.console.print(f"{name} got {m}")?
+      tell(t, news, f"{name} got {m}")
     }
-    t.console.print(f"{name} closed")?
+    tell(t, news, f"{name} closed")
     return Ok(())
   })
   if n > 100 {
@@ -23,9 +25,22 @@ fn open(g: Group, name: String, n: Int) -> Sender<Int> {
   return tx
 }
 
-fn swap(io: Io, tx: mut Sender<Int>; other: Sender<Int>) -> Result<(), Cancelled> {
+fn tell(io: Io, news: Sender<String>, s: String) {
+  match news.send(io, s) {
+    _ => {},
+  }
+}
+
+fn hear(io: Io, heard: Receiver<String>) -> Result<(), Cancelled> {
+  io.console.print(string.debug(heard.recv(io)?))?
+  return Ok(())
+}
+
+fn swap(io: Io, tx: mut Sender<Int>; other: Sender<Int>, heard: Receiver<String>)
+  -> Result<(), Cancelled>
+{
   tx = other
-  io.checkpoint()?
+  hear(io, heard)?
   io.console.print("swap after assignment")?
   match tx.send(io, 3) {
     Ok(_) => {},
@@ -39,16 +54,18 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"lone {string.debug(lone.send(io, 1))}")?
   return io.group(fn(g) -> Result<(), Cancelled> {
     let n = args.len()
-    var tx = open(g, "a", n)
+    let (news, heard) = task.channel<String>(g.io, capacity: 1)
+    var tx = open(g, "a", n, news: news)
     match tx.send(g.io, 1 + n) {
       Ok(_) => {},
       Err(_) => g.io.console.print("send failed")?,
     }
-    tx = open(g, "b", n)
-    g.io.checkpoint()?
+    hear(g.io, heard)?
+    tx = open(g, "b", n, news: news)
+    hear(g.io, heard)?
     g.io.console.print("body after assignment")?
-    swap(g.io, mut tx, other: open(g, "c", n))?
-    g.io.checkpoint()?
+    swap(g.io, mut tx, other: open(g, "c", n, news: news), heard: heard)?
+    hear(g.io, heard)?
     g.io.console.print("body ends")?
     return Ok(())
   })

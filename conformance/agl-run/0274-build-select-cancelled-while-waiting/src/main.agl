@@ -1,0 +1,38 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// DOC-SPEC 11 Select rule 8, Groups rule 4: a `select` that waits on two
+// channels gives `Err(Cancelled)` when the group's body returns. The waiter
+// says it is about to select and the body then sleeps, so the waiter is
+// parked whatever order the tasks run in.
+fn wait(io: Io, a: Receiver<Int>, near: Sender<Bool>; b: Receiver<Int>) {
+  match near.send(io, true) {
+    _ => {},
+  }
+  let got = select {
+    m = a.recv(io) => f"a {string.debug(m)}",
+    m = b.recv(io) => f"b {string.debug(m)}",
+  }
+  io.log.info(f"the select gave {string.debug(got)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (atx, a) = task.channel<Int>(io, capacity: 1)
+  let (btx, b) = task.channel<Int>(io, capacity: 1)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let (near, about) = task.channel<Bool>(g.io, capacity: 1)
+    let waiter = g.spawn(fn(t) { wait(t, a, near, b: b) })
+    let _ = about.recv(g.io)?
+    g.io.clock.sleep(time.ms(20))?
+    g.io.console.print("body ends")?
+    if args.len() > 100 {
+      waiter.join()
+    }
+    return Ok(())
+  })?
+  io.console.print(f"{string.debug(atx.send(io, 1))} {string.debug(btx.send(io, 2))}")?
+  return Ok(())
+}

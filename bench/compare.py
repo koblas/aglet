@@ -17,7 +17,8 @@ exits 1 when any regressed past its bound:
 
 `agl build` and `agl check` seconds never fail the comparison: each is timed
 once, so one slow moment on a shared runner is enough to move it. The table
-marks one `slower` when it is over 25% and 0.1 s higher.
+marks one `slower` when it is over 25% and 0.1 s higher. Wall time and the
+server's p50 and p99 latency are shown and never judged.
 
 The medians are judged. The `rounds` columns give the lowest and highest
 round behind each: in an A/B run, ranges that do not meet are a steady
@@ -43,11 +44,13 @@ RULES = {
     "rps_c50": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50p16": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c400": (False, 0.30, 0.0, "{:,.0f}"),
+    "rps_c1000": (False, 0.30, 0.0, "{:,.0f}"),
     "rps_c50idle400": (False, 0.30, 0.0, "{:,.0f}"),
     "calls_c1": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50p16": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c400": (True, 0.10, 0.1, "{:.2f}"),
+    "calls_c1000": (True, 0.10, 0.1, "{:.2f}"),
     "calls_c50idle400": (True, 0.10, 0.1, "{:.2f}"),
 }
 # metric: (relative bound, absolute floor, format). Marked in the table when
@@ -57,7 +60,13 @@ REPORTED = {
     "check_s": (0.25, 0.1, "{:.2f} s"),
 }
 # Shown for context, never judged.
-SHOWN = {"wall_s": "{:.3f} s"}
+SHOWN = {
+    "wall_s": "{:.3f} s",
+    "p50_ms_c50": "{:.2f} ms",
+    "p99_ms_c50": "{:.2f} ms",
+    "p50_ms_c1000": "{:.2f} ms",
+    "p99_ms_c1000": "{:.2f} ms",
+}
 
 
 def extent(r, metric, fmt):
