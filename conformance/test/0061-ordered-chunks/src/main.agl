@@ -48,34 +48,3 @@ pub fn set_of(items: List<Int>) -> collections.SortedSet<Int> {
   }
   return s
 }
-
-/// Built-in order, except that looking for `Off(2)` traps when the stored
-/// value is above 250: a search of `0..=499` for 2 meets 250, 125, 62,
-/// 31, 15, 7, 3, 1 and 2 and nothing above 250, so it traps only if the pairs
-/// a search compares change (design 377).
-pub type Off = new Int
-
-pub fn Off.cmp(self, other: Off) -> Ordering {
-  if other.value == 2 && self.value > 250 {
-    (self.value * 9223372036854775807).cmp(other.value)
-  } else {
-    self.value.cmp(other.value)
-  }
-}
-
-impl Ord for Off
-
-/// Built-in order, except that every stored value is equal to `Any(-1)`:
-/// a search for it stops at its first midpoint, so the entry `get` and
-/// `remove` find shows the search path (design 377).
-pub type Any = new Int
-
-pub fn Any.cmp(self, other: Any) -> Ordering {
-  if other.value == -1 {
-    0.cmp(0)
-  } else {
-    self.value.cmp(other.value)
-  }
-}
-
-impl Ord for Any

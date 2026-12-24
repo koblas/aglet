@@ -15,11 +15,11 @@
 //! compiler emits (`agl-llvm`'s `helper.rs`), which reads the children
 //! and the entry at their offsets.
 //!
-//! A search is `agl-interp`'s flat binary search over the entries' ranks,
-//! midpoint first, each step `cmp(stored, key)` (design 377): it finds a
-//! rank, which `insert`, `get` and `remove` then reach by subtree sizes,
-//! so a `cmp` that breaks the `Ord` laws meets the same stored entries in
-//! both modes (#897).
+//! A search goes down from the root, each step `cmp(stored, key)`, and
+//! finds a rank, which `insert` and `remove` then reach by subtree sizes.
+//! It meets other stored entries than `agl-interp`'s flat binary search,
+//! so only a `cmp` that breaks the `Ord` laws, or traps for some keys, can
+//! answer differently in the two modes (BK-116).
 //!
 //! A `collections.Heap` (design 939) is a tree too, of items that may be
 //! equal: it goes by rank alone, so only its search, [`upper`], differs.
@@ -146,46 +146,46 @@ fn select(mut n: *mut u8, mut i: i64) -> *mut u8 {
     n
 }
 
-/// `agl-interp`'s search of tree `h` for `key` (`Ordered::find`): the
-/// midpoint of the ranks left, each step `cmp(stored, key)`. `Ok(i)`, the
-/// rank of an equal key, has `i < len`; `Err(i)`, where the key goes, has
-/// `i <= len`.
-fn search(h: *mut u8, d: &Desc, key: *const u8) -> Result<i64, i64> {
-    let (mut lo, mut hi) = (0, head(h).len);
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let at = select(head(h).root, mid);
-        if at.is_null() {
-            break;
-        }
-        match order(d, entry(at), key).signum() {
-            -1 => lo = mid + 1,
-            1 => hi = mid,
-            _ => return Ok(mid),
+/// Where a search ended: at a stored entry, or where the key goes.
+enum Found {
+    /// The node of an equal key, and its rank, below `len`.
+    At(*mut u8, i64),
+    /// The rank a new entry takes, at most `len`.
+    Gap(i64),
+}
+
+/// The search of tree `h` for `key`: down from the root, each step
+/// `cmp(stored, key)`.
+fn search(h: *mut u8, d: &Desc, key: *const u8) -> Found {
+    let (mut n, mut before) = (head(h).root, 0);
+    while !n.is_null() {
+        let rank = before + size(node(n).left);
+        match order(d, entry(n), key).signum() {
+            -1 => {
+                before = rank + 1;
+                n = node(n).right;
+            }
+            1 => n = node(n).left,
+            _ => return Found::At(n, rank),
         }
     }
-    Err(lo)
+    Found::Gap(before)
 }
 
 /// The rank after every entry that goes before `key` or that `cmp` calls
-/// equal to it, where a `Heap` puts a later equal (`Ordered::upper` in
-/// `agl-interp`): the bisection of [`search`], but an equal entry goes the
-/// way of a lesser one.
+/// equal to it, where a `Heap` puts a later equal: [`search`], but an equal
+/// entry goes the way of a lesser one.
 fn upper(h: *mut u8, d: &Desc, key: *const u8) -> i64 {
-    let (mut lo, mut hi) = (0, head(h).len);
-    while lo < hi {
-        let mid = lo + (hi - lo) / 2;
-        let at = select(head(h).root, mid);
-        if at.is_null() {
-            break;
-        }
-        if order(d, entry(at), key) > 0 {
-            hi = mid;
+    let (mut n, mut before) = (head(h).root, 0);
+    while !n.is_null() {
+        if order(d, entry(n), key) > 0 {
+            n = node(n).left;
         } else {
-            lo = mid + 1;
+            before += size(node(n).left) + 1;
+            n = node(n).right;
         }
     }
-    lo
+    before
 }
 
 /// An in-order walk over a tree's entries.
@@ -403,11 +403,8 @@ fn remove_at(n: *mut u8, d: &Desc, i: i64, out: *mut u8, marked: bool) -> *mut u
 /// The stored entry whose key equals the key at `key`, or null.
 fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
     match search(h, d, key) {
-        Ok(i) => {
-            let n = select(head(h).root, i);
-            if n.is_null() { n } else { entry(n) }
-        }
-        Err(_) => core::ptr::null_mut(),
+        Found::At(n, _) => entry(n),
+        Found::Gap(_) => core::ptr::null_mut(),
     }
 }
 
@@ -466,7 +463,7 @@ fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
 
 /// Entry `e`, owned, put in the tree in `slot` where a search `found`: the
 /// value of the entry of that rank, or a new entry at it.
-fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
+fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Found) {
     let h = unique(slot);
     let marked = count::marked(h);
     if marked && !crate::races::seeded(b"unmarked-into") {
@@ -475,8 +472,8 @@ fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Result<i64, i64>) {
     }
     let root = head(h).root;
     let (root, added) = match found {
-        Ok(i) => (replace_at(root, d, i, e, marked), false),
-        Err(i) => (insert_at(root, d, i, e, marked), true),
+        Found::At(_, i) => (replace_at(root, d, i, e, marked), false),
+        Found::Gap(i) => (insert_at(root, d, i, e, marked), true),
     };
     let hh = head(h);
     hh.root = root;
@@ -533,7 +530,7 @@ pub extern "C" fn agl_rt_tree_remove(
 ) -> bool {
     // SAFETY: the emitted code passes a live descriptor and slot.
     let (d, h) = (unsafe { &*d }, unsafe { *slot });
-    let Ok(i) = search(h, d, key) else {
+    let Found::At(_, i) = search(h, d, key) else {
         return false;
     };
     // The search answers a trap with an equal key.
@@ -688,7 +685,7 @@ pub extern "C" fn agl_rt_sorted_between(
     let d = unsafe { &*d };
     // No two keys are equal, so an equal one is the first not less.
     let rank = |key| match search(h, d, key) {
-        Ok(i) | Err(i) => i,
+        Found::At(_, i) | Found::Gap(i) => i,
     };
     let from = rank(low);
     let to = if crate::unwind::pending() {
@@ -729,7 +726,7 @@ pub extern "C" fn agl_rt_heap_push(slot: *mut *mut u8, d: *const Desc, e: *const
         visit(d, e);
         return;
     }
-    store(slot, d, e, Err(at));
+    store(slot, d, e, Found::Gap(at));
 }
 
 /// `Heap.pop` on the tree in `slot`: its first item moved to `out`; false
@@ -847,7 +844,7 @@ pub(crate) fn index_put(slot: &mut *mut u8, key: i64, value: i64) {
 
 /// Takes `key` out of the `Map<Int, Int>` in `slot`.
 pub(crate) fn index_remove(slot: &mut *mut u8, key: i64) {
-    if let Ok(i) = search(*slot, &INDEX, (&raw const key).cast()) {
+    if let Found::At(_, i) = search(*slot, &INDEX, (&raw const key).cast()) {
         let mut out = [0i64; 2];
         take(slot, &INDEX, i, out.as_mut_ptr().cast());
     }
@@ -1195,10 +1192,11 @@ mod tests {
         assert_eq!(crate::sys::counts().1, live + 2);
     }
 
-    /// `agl-interp`'s `order.rs` has the same two lists: a `cmp` sees the
-    /// same pairs in the same order in both.
+    /// `agl-interp`'s `order.rs` has the same list for `from`: a `cmp` sees
+    /// the same pairs in the same order in both. A push goes down the tree,
+    /// so its pairs are the tree's own (BK-116).
     #[test]
-    fn a_heap_compares_the_pairs_the_interpreter_compares() {
+    fn a_heap_compares_the_pairs_of_a_sort_then_those_on_the_way_down() {
         let _g = count::serial();
         let l = entries_list(&[(5, 0), (3, 1), (5, 2), (1, 3), (4, 4), (5, 5)]);
         let d = Desc {
@@ -1234,7 +1232,6 @@ mod tests {
                 (3, 4),
                 (4, 4),
                 (5, 0),
-                (4, 0),
                 (3, 0),
                 (1, 0),
             ]

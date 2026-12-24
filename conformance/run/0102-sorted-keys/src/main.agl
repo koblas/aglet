@@ -14,8 +14,9 @@ fn Rank.cmp(self, other: Rank) -> Ordering {
 
 impl Ord for Rank
 
-// An order that breaks the `Ord` laws. `agl run` and `agl build` compare the
-// same pairs, so they agree on what it gives.
+// An order that breaks the `Ord` laws. `from` compares the same pairs in
+// `agl run` and `agl build`, so they agree on what it gives. A search does not
+// (BK-116).
 type Odd = { n: Int }
 
 fn Odd.cmp(self, other: Odd) -> Ordering {
@@ -97,7 +98,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       ),
     )?
 
-  var odd = collections.SortedSet
+  let odd = collections.SortedSet
     .from(
       Seq.range(from: 0, to: 12)
         .to_list()
@@ -110,24 +111,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
           .map(fn(o) { o.n }),
       ),
     )?
-  for n in 0..<12 {
-    if n % 2 == 0 {
-      odd.insert(Odd(n * 3))
-    } else {
-      odd.remove(Odd(n))
-    }
-  }
-  io.console
-    .print(
-      string.debug(
-        odd.to_list()
-          .map(fn(o) { o.n }),
-      ),
-    )?
-  let part = odd.between(low: Odd(1), high: Odd(4))
-    .to_list()
-    .map(fn(o) { o.n })
-  io.console.print(f"{string.debug(part)} {odd.has(Odd(6))}")?
   let pairs = Seq.range(from: 0, to: 12)
     .to_list()
     .map(fn(n) { (Odd(n * 5 % 12), n) })

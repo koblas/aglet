@@ -1,0 +1,38 @@
+module app
+
+import std.collections
+
+// BK-116: which stored entries a search of a sorted map compares its key with
+// is not the same in both modes. A `cmp` that keeps the `Ord` laws cannot tell:
+// every key is found. `Any.cmp` breaks them, as `Any(-1)` equals every stored
+// key, so `get` gives the entry its search meets first.
+pub type Any = new Int
+
+pub fn Any.cmp(self, other: Any) -> Ordering {
+  if other.value == -1 {
+    0.cmp(0)
+  } else {
+    self.value.cmp(other.value)
+  }
+}
+
+impl Ord for Any
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: collections.SortedMap<Any, Int> = collections.SortedMap.empty()
+  for k in 0..<500 {
+    m.insert(Any(k), k)
+  }
+  var found = 0
+  for k in 0..<500 {
+    if m.get(Any(k)) == Some(k) {
+      found = found + 1
+    }
+  }
+  io.console.print(f"{found} found, {m.has(Any(500))} for one past the end")?
+  match m.get(Any(-1)) {
+    Some(k) => io.console.print(f"equal to all: {k}")?,
+    None => io.console.print("equal to none")?,
+  }
+  return Ok(())
+}

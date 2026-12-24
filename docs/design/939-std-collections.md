@@ -135,7 +135,7 @@ Layout, counts, drop, crossing marks, copy on write and the always-copy mode are
 | `peek`, `len`, `is_empty` | rank 0, and the length. No `cmp` | O(log n), O(1); `@noalloc` |
 | `from` | the stable merge sort `List.sort` runs, then `from_sorted`; no compare of neighbours | O(n log n) |
 
-`upper` cannot be `search` plus one: `search` stops at any equal item. In `agl run` a change costs what a `Map`'s does (design 377). Both back ends compare the same pairs in the same order in `push` and `from`, so a `cmp` that traps or breaks the `Ord` laws answers alike in both (as BK-109). `agl_rt_jd_tree`'s sort is factored out and shared. `==` is the hidden `Set`'s: the items in the order they leave, by their own `==`.
+`upper` cannot be `search` plus one: `search` stops at any equal item. In `agl run` a change costs what a `Map`'s does (design 377). Both back ends compare the same pairs in the same order in `from`, so a `cmp` that traps or breaks the `Ord` laws answers alike in both; in `push` it may not (BK-116). `agl_rt_jd_tree`'s sort is factored out and shared. `==` is the hidden `Set`'s: the items in the order they leave, by their own `==`.
 
 **A trap in `cmp`.** `push` searches before it owns the tree: on a trap the heap is as it was and the item is released (TK-28). `from` returns an empty tree and releases what it retained, and the caller raises. `push` and `from` join `ORDERS`; the interpreter's natives go in `ORDERED`.
 

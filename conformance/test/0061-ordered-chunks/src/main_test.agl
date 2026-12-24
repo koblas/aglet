@@ -159,35 +159,3 @@ fn test_seq_walks_twice_and_keeps_its_snapshot(t: Test) {
   t.equal(xs.to_list(), want: ascending(401))
   t.equal(xs.to_list(), want: ascending(401))
 }
-
-fn test_search_compares_the_pairs_it_did(t: Test) {
-  var m: collections.SortedMap<Off, Int> = collections.SortedMap.from([])
-  var s: collections.SortedSet<Off> = collections.SortedSet.from([])
-  for k in ascending(500) {
-    m.insert(Off(k), k)
-    s.insert(Off(k))
-  }
-  t.equal(m.has(Off(2)), want: true)
-  t.equal(m.get(Off(2)), want: Some(2))
-  t.equal(s.has(Off(2)), want: true)
-  t.equal(m.remove(Off(2)), want: Some(2))
-  s.remove(Off(2))
-  t.equal(s.len(), want: 499)
-}
-
-// Of 500 entries all equal to `Any(-1)`, the search meets index 250 first
-// however the map was built.
-fn test_an_all_equal_search_finds_the_first_midpoint(t: Test) {
-  var built: collections.SortedMap<Any, Int> = collections.SortedMap
-    .from(ascending(500).map(fn(k) { (Any(k), k) }))
-  var inserted: collections.SortedMap<Any, Int> = collections.SortedMap.from([])
-  for k in descending(500) {
-    inserted.insert(Any(k), k)
-  }
-  t.equal(built.get(Any(-1)), want: Some(250))
-  t.equal(inserted.get(Any(-1)), want: Some(250))
-  t.equal(built.remove(Any(-1)), want: Some(250))
-  t.equal(inserted.remove(Any(-1)), want: Some(250))
-  t.equal(built.has(Any(250)), want: false)
-  t.equal(inserted.has(Any(250)), want: false)
-}
