@@ -1,0 +1,173 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not wrapped in a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Net` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not wrapped in a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Task` is a task, a second-class type: it may be a parameter, a `let` binding or a function's result, but not wrapped in a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Net` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Net` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`rand.Secure` is a value that holds a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Net` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Net` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Holder`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 42
+      }
+    }
+  }
+]

@@ -327,7 +327,7 @@ impl Walk<'_, '_> {
                 if test {
                     self.facts.test_methods.insert(n, member.to_string());
                 }
-                let t = self.sig_value(n, name, &sig, Some(bt));
+                let t = self.sig_value(n, name, &Rc::new(sig), Some(bt));
                 if test && member == "forall" {
                     self.forall_site(n);
                 }
@@ -476,13 +476,13 @@ impl Walk<'_, '_> {
         if let Some(receiver) = self.ast.nodes(n).next() {
             self.lin.known_receivers.insert(receiver);
         }
-        Some(self.sig_value(n, member.to_string(), &sig, Some(bt)))
+        Some(self.sig_value(n, member.to_string(), &Rc::new(sig), Some(bt)))
     }
 
     /// `x.member(…)` for a std member `sig` of `bt`'s type (design 027): a
     /// method as `receiver_call` types one, or E0199 for an associated
     /// function reached through a value (decision SL-7).
-    fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Sig, span: Span) -> Ty {
+    fn std_call(&mut self, n: u32, bt: &Ty, member: &str, sig: &Rc<Sig>, span: Span) -> Ty {
         let at = self.ast.span(n);
         self.method_site(at, member, bt);
         self.std_callee(n);
@@ -937,7 +937,7 @@ impl Walk<'_, '_> {
             self.mut_self_call(n, &sig, member);
         }
         self.take_receiver(n, &sig);
-        self.sig_value(n, member.to_string(), &sig, Some(bt))
+        self.sig_value(n, member.to_string(), &Rc::new(sig), Some(bt))
     }
 
     /// `T.member` for type parameter `p` (design 018): an associated
@@ -984,7 +984,7 @@ impl Walk<'_, '_> {
             return Ty::Unknown;
         }
         self.dispatches_on(n, &t, &b.iface, member);
-        self.sig_value(n, format!("{tn}.{member}"), &sig, None)
+        self.sig_value(n, format!("{tn}.{member}"), &Rc::new(sig), None)
     }
 
     /// Nothing called `member` on `bt`: an idiom code, E0199 on a closed
@@ -1093,7 +1093,7 @@ impl Walk<'_, '_> {
             self.take_receiver(n, &sig);
             self.deprecated_method(n, bt, it, member, span);
             self.note_requires(n, it, true);
-            return self.sig_value(n, member.to_string(), &sig, Some(bt));
+            return self.sig_value(n, member.to_string(), &Rc::new(sig), Some(bt));
         }
         let tn = self.head_name(bt);
         let noun = if it.kind == ItemKind::Const {
@@ -1447,7 +1447,7 @@ impl Walk<'_, '_> {
             return self.env.const_type(&it);
         }
         self.record_reach(n, &it);
-        let sig = self.env.item_sig(&it);
+        let sig = Rc::new(self.env.item_sig(&it));
         if sig.receiver.is_none() {
             self.note_requires(n, &it, false);
             let t = self.sig_value(n, format!("{ty}.{member}"), &sig, None);
@@ -1541,7 +1541,7 @@ impl Walk<'_, '_> {
             .insert(n, super::RefineOf::Pkg { unit, decl });
         self.of_sites.push((n, unit, decl));
         let sig = of_sig(base, t.clone());
-        Some(self.sig_value(n, format!("{ty}.of"), &sig, None))
+        Some(self.sig_value(n, format!("{ty}.of"), &Rc::new(sig), None))
     }
 
     /// What refinement `t`'s `.of` takes (DOC-SPEC 12, decision SR-Gb): its
@@ -2283,7 +2283,7 @@ impl Walk<'_, '_> {
                 .refine_of
                 .insert(n, super::RefineOf::Std(m, name));
             let sig = of_sig(base, t);
-            return self.sig_value(n, format!("{m}.{name}.of"), &sig, None);
+            return self.sig_value(n, format!("{m}.{name}.of"), &Rc::new(sig), None);
         }
         // `T.min_value` and `T.max_value` of an integer type (DOC-SPEC 4).
         if let Owner::Prim(p) = owner
@@ -2321,6 +2321,7 @@ impl Walk<'_, '_> {
         self.std_callee(n);
         if sig.receiver.is_none() {
             self.std_fact(n, owner.name(), member);
+            let sig = Rc::new(sig);
             let t = self.sig_value(n, format!("{tn}.{member}"), &sig, None);
             self.facts.value_tys.insert(n, t.clone());
             self.static_site(n, &sig, None);

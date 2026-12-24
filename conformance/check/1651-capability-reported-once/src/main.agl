@@ -1,0 +1,89 @@
+module app
+
+// A capability a type already reported brings in has that report alone:
+// a call given such a type adds none (DOC-SPEC 6, 8; INV-2; #964).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T: Show>.all(xs: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T: Show>.describe(self) -> String { f"{self.x}" }
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn kcip<T>(x: T, a: List<T>) -> Box<T> {
+  Box(x)
+}
+
+fn first<T>(a: Box<T>, x: T) -> Box<T> { a }
+
+fn call<T>(f: fn() -> T) -> T {
+  f()
+}
+
+fn boxed<T>(f: fn() -> T) -> Box<T> {
+  Box(f())
+}
+
+fn used<T>(x: T) -> Int { 1 }
+
+// Written at the parameter, in either order, and for an `impl` function.
+fn parameter(io: Io; cs: List<Io>) -> Int {
+  used(pick(cs, io)) + used(kcip(io, cs)) + used(Box.all(cs, io))
+}
+
+// Written in another function's result.
+fn make() -> List<Io> {
+  []
+}
+
+fn result(io: Io) -> Int {
+  used(pick(make(), io))
+}
+
+type Hold = { cs: List<Io> }
+
+fn field(io: Io; h: Hold) -> Int {
+  used(pick(h.cs, io))
+}
+
+// Made and reported inside the argument, or at the binding it names.
+fn inline(io: Io) -> Int {
+  used(first(Box(io), io)) + used(pick([io], io))
+}
+
+fn swapped(io: Io) -> Int {
+  used(kcip(io, [io]))
+}
+
+fn bound(io: Io) -> Int {
+  let b = Box(io)
+  return used(first(b, io)) + b.describe().len()
+}
+
+// The expected type is written.
+fn expected(io: Io) -> Int {
+  let b: Box<Io> = pick([], io)
+  return used(b)
+}
+
+fn returned(io: Io) -> Box<Io> {
+  pick([], io)
+}
+
+// A closure that returns one has the report, not the call it decides.
+// That it captures one is another mistake.
+fn closure(io: Io) -> Int {
+  let a = call(fn() { io })
+  let b = boxed(fn() { io })
+  return tick(a) + used(b)
+}
+
+fn tick(io: Io) -> Int { 1 }

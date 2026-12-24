@@ -172,6 +172,10 @@ This is what AGL offers in place of a type alias. An alias costs nothing to
 introduce and checks nothing. A newtype checks every use, and the cost is a
 `.value` wherever the number inside is needed.
 
+A newtype is plain data, so it cannot wrap a capability: `type Key = new Net`
+is `capability-storage-forbidden`, as a field of that type is. See
+[Capabilities](capabilities.md#a-capability-cannot-be-stored).
+
 ## No `null`: `Option`
 
 Every type holds only its own values. A `String` is always a string. A value

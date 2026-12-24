@@ -51,7 +51,7 @@ pub(crate) fn holds_second_class(t: &Ty, depth: usize) -> bool {
 }
 
 /// Whether `t`, unresolved, has a type variable anywhere.
-fn has_var(t: &Ty, depth: usize) -> bool {
+pub(super) fn has_var(t: &Ty, depth: usize) -> bool {
     if depth > MAX_DEPTH {
         return true;
     }
@@ -383,8 +383,8 @@ pub(super) fn what(t: &Ty) -> &'static str {
 
 impl Walk<'_, '_> {
     /// E0440 at each written type that stores a second-class type: a type
-    /// argument, a tuple element or a field. A function type's parameters
-    /// and result are not storage. Returns the callee spans of the calls
+    /// argument, a tuple element, a field or what a newtype wraps. A
+    /// function type's parameters and result are not storage. Returns the callee spans of the calls
     /// that hold one as an explicit type argument: they get no second
     /// report.
     pub(super) fn written_second_class(&mut self) -> Vec<Span> {
@@ -477,10 +477,19 @@ impl Walk<'_, '_> {
                                 stored_resource = Some(n);
                             }
                         }
-                        let stored = matches!(
-                            parent.and_then(|p| self.ast.kind(p)),
-                            Some(SyntaxKind::TypeArgs | SyntaxKind::TupleType | SyntaxKind::Field)
-                        );
+                        let within = parent.and_then(|p| self.ast.kind(p));
+                        // A newtype is plain data, stored freely, so it
+                        // stores what it wraps.
+                        let newtype = within == Some(SyntaxKind::NewtypeDef);
+                        let stored = newtype
+                            || matches!(
+                                within,
+                                Some(
+                                    SyntaxKind::TypeArgs
+                                        | SyntaxKind::TupleType
+                                        | SyntaxKind::Field
+                                )
+                            );
                         // A prelude capability by its name; a qualified std
                         // type (`rand.Secure`) by what it lowers to.
                         let second = if !stored {
@@ -505,11 +514,16 @@ impl Walk<'_, '_> {
                             second_class(&t).then(|| (self.env.show_ty(self.unit, &t), what(&t)))
                         };
                         if let Some((name, kind)) = second {
+                            let not = if newtype {
+                                "wrapped in a newtype"
+                            } else {
+                                "stored in a type argument, a tuple or a field"
+                            };
                             self.error(
                                 "capability-storage-forbidden",
                                 self.ast.span(n),
                                 format!(
-                                    "`{name}` is {kind}, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field"
+                                    "`{name}` is {kind}, a second-class type: it may be a parameter, a `let` binding or a function's result, but not {not}"
                                 ),
                             );
                             // An explicit type argument (`t.forall<Io>(…)`):
@@ -900,12 +914,13 @@ impl Walk<'_, '_> {
         true
     }
 
-    /// Records the type variables of call `call` that a type already
-    /// storing a second-class type decides, written and reported elsewhere:
-    /// its written expected type (`Ok(io)` returned as `Result<Io, F>`) or
-    /// a parameter's, as its argument decided it (`first(cs)` with
-    /// `cs: List<Clock>`). Those type arguments get no second E0440; the
-    /// call's other type arguments are still judged (decision FL-7).
+    /// Records the type variables of a call that a type reported elsewhere
+    /// decides: its written expected type (`Ok(io)` returned as
+    /// `Result<Io, F>`), and, for a resource, a parameter's, as its
+    /// argument decided it. Those type arguments get no second report; the
+    /// call's other type arguments are still judged (decision FL-7). Those
+    /// an inferred expected type decides are [`Self::expected_vars`]'. A
+    /// capability an argument brings is [`Self::capability_uses`]'s.
     pub(super) fn expected_second_class(&mut self, e: &Expect, params: &[Ty], result: &Ty) {
         let mut vars = Vec::new();
         for p in params {
@@ -914,16 +929,21 @@ impl Walk<'_, '_> {
                 var_ids(p, &mut vars, 0);
             }
         }
-        self.sc_args.extend(vars.iter().copied());
-        if self.reported(e) || self.reported_resource(e) {
+        let stores = self.reported(e);
+        if stores || self.reported_resource(e) {
             let mut written = Vec::new();
             var_ids(result, &mut written, 0);
-            for v in &written {
-                self.sc_args.remove(v);
+            if stores {
+                self.sc_vars.extend(written.iter().copied());
             }
             vars.extend(written);
         }
-        self.sc_vars.extend(vars);
+        if let Expect::Ty(t) = e
+            && !stores
+        {
+            self.expected_vars(t, result, 0);
+        }
+        self.resource_vars.extend(vars);
     }
 
     /// E0440 at the elements of a tuple or list expression that are
@@ -970,6 +990,7 @@ impl Walk<'_, '_> {
             }
             if second_class(&t) {
                 let tn = self.name_of(&t);
+                self.stored_elements.insert(*e);
                 self.error(
                     "capability-storage-forbidden",
                     self.ast.span(*e),
@@ -1037,11 +1058,34 @@ impl Walk<'_, '_> {
         Some(resource)
     }
 
-    /// E0440 when a call's type argument is second-class: `Some(io)`,
-    /// `identity(io)` (spec section 6). A type parameter of an owner is
-    /// decided by the receiver's type, which is reported where written or
-    /// made; a call with no receiver (`Box.of(io)`) decides it itself, so
-    /// it is judged as a function's is (decision FL-26).
+    /// E0440 at `span` for type argument `t`, second-class, of `callee`'s
+    /// parameter `param`: `Some(io)`, `identity(io)` (spec section 6).
+    /// [`Self::capability_uses`] says which calls have one.
+    pub(super) fn type_arg_second_class(
+        &mut self,
+        t: &Ty,
+        callee: &str,
+        param: &ParamId,
+        span: Span,
+    ) {
+        let tn = self.name_of(t);
+        self.error(
+            "capability-storage-forbidden",
+            span,
+            format!(
+                "`{callee}`'s type argument `{}` would be `{tn}`, {}, a second-class type: a type argument cannot be one",
+                param.name,
+                what(t)
+            ),
+        );
+    }
+
+    /// E0422 when a call's type argument `t`, which is not second-class,
+    /// holds a resource its parameter may not; whether the use is settled,
+    /// so that no bound is judged.
+    /// A type parameter of an owner is decided by the receiver's type,
+    /// which is reported where written or made; a call with no receiver
+    /// (`Box.of(f)`) decides it itself.
     /// A resource may stand for a parameter whose every use in the
     /// signature is a resource type's argument, which is that type's field
     /// (decision SL-29): `count_lines<S: stream.Source>` over a file. A
@@ -1051,49 +1095,21 @@ impl Walk<'_, '_> {
         clippy::too_many_arguments,
         reason = "one call site, each argument distinct"
     )]
-    pub(super) fn type_arg_second_class(
+    pub(super) fn type_arg_held(
         &mut self,
         var: &Ty,
         t: &Ty,
-        (owner_kind, received): (Option<SyntaxKind>, bool),
-        wrapped: bool,
+        (owner_kind, received, wrapped): (Option<SyntaxKind>, bool, bool),
         callee: &str,
         param: &ParamId,
         span: Span,
         built: Option<&Ty>,
     ) -> bool {
-        if owner_kind == Some(SyntaxKind::Owner) && (received || !second_class(t)) {
-            if received || wrapped || !self.plain_owner_param(param) {
-                return self.head_arg(t, span, built);
-            }
-            return self.type_arg_resource(var, t, callee, &param.name, span);
+        let owned = owner_kind == Some(SyntaxKind::Owner);
+        if wrapped || (owned && (received || !self.plain_owner_param(param))) {
+            return self.head_arg(t, span, built);
         }
-        let param: &str = &param.name;
-        if !second_class(t) {
-            if wrapped {
-                return self.head_arg(t, span, built);
-            }
-            return self.type_arg_resource(var, t, callee, param, span);
-        }
-        // A call with a written one (`t.forall<Io>(…)`) has its report; the
-        // bounds are not judged either. One a closure's result decides is
-        // reported at the closure.
-        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v) || self.closure_vars.contains(v))
-            || self.sc_written.contains(&span)
-        {
-            return owner_kind != Some(SyntaxKind::Owner)
-                || !matches!(var, Ty::Var(v) if self.sc_args.contains(v));
-        }
-        let tn = self.name_of(t);
-        self.error(
-            "capability-storage-forbidden",
-            span,
-            format!(
-                "`{callee}`'s type argument `{param}` would be `{tn}`, {}, a second-class type: a type argument cannot be one",
-                what(t)
-            ),
-        );
-        true
+        self.type_arg_resource(var, t, callee, &param.name, span)
     }
 
     /// Whether `p` is a parameter of an owner of the package whose type is not a
@@ -1189,7 +1205,8 @@ impl Walk<'_, '_> {
                 _ => return false,
             }
         };
-        if matches!(var, Ty::Var(v) if self.sc_vars.contains(v)) || self.sc_written.contains(&span)
+        if matches!(var, Ty::Var(v) if self.resource_vars.contains(v))
+            || self.sc_written.contains(&span)
         {
             return true;
         }

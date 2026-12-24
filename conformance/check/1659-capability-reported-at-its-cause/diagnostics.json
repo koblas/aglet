@@ -1,0 +1,787 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`push`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`pick`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 63
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 63
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`pick`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`pick`'s type argument `T` would be `Clock`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 37,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`add`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`add`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 105
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 109
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 109
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 114
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 114
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `Option<Io>` is not `Data`: it is or holds a function, a `Seq`, a resource or a handle, which have no equality",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 131
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 131
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 138
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 140
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 140
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Box.of`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`made`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 153
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 153
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `csx`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 154
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 154
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `lost`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `gone`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 163
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 163
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 166
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 166
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "reverse",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 167
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 167
+              }
+            }
+          }
+        ],
+        "title": "use `reverse`"
+      }
+    ],
+    "message": "type `List<Io>` has no field or method `reversd`; the closest member is `reverse`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `nowhere`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 167
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "n",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 171
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 171
+              }
+            }
+          }
+        ],
+        "title": "use `n`"
+      }
+    ],
+    "message": "type `Count` has no field or method `c`; the closest member is `n`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 171
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 171
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Lst`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 174
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 174
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Lsu`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 178
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 178
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Lsv`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 179
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 179
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `absent`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 179
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 179
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`pick`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 185
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 185
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`same`'s type argument `T` would be `Io`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 185
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 185
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "len",
+            "span": {
+              "end": {
+                "col": 51,
+                "line": 185
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 185
+              }
+            }
+          }
+        ],
+        "title": "use `len`"
+      }
+    ],
+    "message": "type `List<Io>` has no field or method `lenn`; the closest member is `len`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 185
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 185
+      }
+    }
+  }
+]

@@ -1,0 +1,186 @@
+module app
+
+// One mistake, one report: at the first call that put the capability there,
+// not at each later use, nor beside an error an argument already has
+// (DOC-SPEC 6, 8, 14; INV-2; #964).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+type Count = { n: Int }
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn add<T>(a: List<T>, x: T) -> List<T> { a }
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+fn two<A, B>(a: List<A>, b: List<B>) -> Int { 1 }
+
+fn used<T>(x: T) -> Int { 1 }
+
+fn tupled<T>(x: Option<T>) -> (Option<T>, Int) {
+  (x, 1)
+}
+
+fn deep<T>(a: List<List<T>>, x: T) -> Int { 1 }
+
+fn made<T>(f: fn(T) -> Int) -> List<T> {
+  []
+}
+
+fn tick(io: Io) -> Int { 1 }
+
+fn run<U>(io: Io, u: U, f: fn(Io, U) -> U) -> Int { 1 }
+
+fn count<U>(io: Io, u: U, f: fn(Io, U) -> Int) -> Int {
+  f(io, u)
+}
+
+fn count_two<A, B>(io: Io, clock: Clock, a: A, b: B, f: fn(Io, Clock, A, B) -> Int) -> Int {
+  f(io, clock, a, b)
+}
+
+fn change<U>(io: Io, u: U, f: fn(Io, mut U) -> Int) -> Int { 1 }
+
+// `push` made `xs` a list of `Io`: the later uses have no report.
+fn pushed(io: Io) -> Int {
+  change(io, [], fn(i, mut xs) {
+    xs.push(i)
+    if xs.is_empty() {
+      return 0
+    }
+    return xs.len() + xs.len()
+  })
+}
+
+fn picked(io: Io) -> Int {
+  count(io, [], fn(i, xs) {
+    let a = used(pick(xs, i))
+    let b = used(xs.first())
+    return a + b + xs.len() + two(xs, xs)
+  })
+}
+
+// Two positions, two reports.
+fn both(io: Io; clock: Clock) -> Int {
+  count_two(io, clock, [], [], fn(i, c, a, b) {
+    let m = used(pick(a, i)) + used(pick(b, c))
+    return m + a.len() + b.len()
+  })
+}
+
+// The first `add` has it, whatever its result goes through after.
+fn chained(io: Io) -> Int {
+  run(io, [], fn(i, xs) {
+    let a = add(xs, i)
+    let b = add(a, i)
+    return b
+  })
+}
+
+fn nested(io: Io) -> Int {
+  run(io, [], fn(i, xs) { add(add(xs, i), i) })
+}
+
+// The closure's result has the report, so `len` has none.
+fn returned(io: Io) -> Int {
+  run(io, [], fn(i, xs) {
+    if xs.len() > 1 {
+      return []
+    }
+    return [i]
+  })
+}
+
+// A binding's own type is not a written one, but what holds no capability
+// adds none to it.
+fn emptied(io: Io) -> Int {
+  var a = Some(io)
+  a = None
+  var b = [io]
+  b = same(same([]))
+  var c = Box(Some(io))
+  c = Box.of(None)
+  var d = tupled(Some(io))
+  d = tupled(None)
+  return used(a) + used(b) + used(c) + used(d)
+}
+
+fn joined(io: Io; o: Option<Io>, c: Bool) -> Int {
+  let a = if c { o } else { None }
+  let b = match o {
+    Some(_) => o,
+    None => None,
+  }
+  return used(a) + used(b) + used([o, None])
+}
+
+// `==` asks for `Data`, another mistake.
+fn compared(io: Io; o: Option<Io>) -> Bool {
+  o == None
+}
+
+// The wrong type is the one mistake in the second value.
+fn mismatched(io: Io) -> Int {
+  var b = Box(io)
+  b = Box.of(1)
+  return used(b)
+}
+
+// A capability given again is stored again.
+fn stored_again(io: Io) -> Int {
+  var b = Box(io)
+  b = Box.of(io)
+  var p = (Box.of(io), 1)
+  p = (Box.of(io), 2)
+  return used([b, Box.of(io)]) + used(p)
+}
+
+// No value gave `xs` a capability before `made` did.
+fn first_made(io: Io) -> Int {
+  change(io, [], fn(i, mut xs) {
+    xs = made(tick)
+    return 1
+  })
+}
+
+// What an argument with an error would bring in is not known.
+fn unknown_name(io: Io; cs: List<Io>) -> Int {
+  used(pick(csx, io))
+}
+
+fn unknown_binding(io: Io) -> Int {
+  let a = lost
+  return used(pick(a, io))
+}
+
+fn unknown_element(io: Io) -> Int {
+  used(pick([gone], io))
+}
+
+fn unknown_method(io: Io; cs: List<Io>) -> Int {
+  used(pick(cs.reversd(), io)) + used(pick(nowhere.all().rest, io))
+}
+
+fn unknown_field(io: Io; h: Count) -> Int {
+  used(pick(h.c, io))
+}
+
+fn unknown_type(io: Io; cs: Lst<Io>) -> Int {
+  used(pick(cs, io)) + used(pick(cs.items(), io))
+}
+
+fn unknown_part(io: Io; cs: List<Lsu<Int>>) -> Int {
+  let (a, n): (Lsv<Int>, Int) = (absent, 1)
+  return deep(cs, io) + used(pick(a, io)) + n
+}
+
+// An error elsewhere in the call excuses nothing.
+fn error_beside(io: Io) -> Int {
+  used(pick([], io)) + used(add(same([]), io).lenn())
+}

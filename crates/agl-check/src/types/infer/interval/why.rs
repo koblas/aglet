@@ -659,7 +659,7 @@ impl Prover<'_, '_, '_> {
     /// there and what ended a narrowing.
     fn local_causes(&mut self, read: u32, id: usize, out: &mut Vec<Related>) {
         let w = self.w;
-        let Some(&bn) = self.binds.get(&id) else {
+        let Some(bn) = self.origins.binder(id) else {
             return;
         };
         let name = self.quote(read);

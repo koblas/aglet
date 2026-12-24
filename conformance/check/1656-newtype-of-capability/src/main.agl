@@ -1,0 +1,45 @@
+module app
+
+import std.rand
+
+// A newtype is plain data, so it stores what it wraps: a second-class type
+// in one is reported once, at that type (DOC-SPEC 8, 10; INV-2).
+pub type Key = new rand.Secure
+
+type Wire = new Net
+
+type Job = new Task<Int>
+
+// Inside a tuple, an `Option` or a `List` it is stored there already.
+type Pair = new (Net, Int)
+
+type Maybe = new Option<Net>
+
+type Many = new List<rand.Secure>
+
+// The report is where the capability is written, not at a use of the
+// newtype: a chain, a field, a constructor and `.value` add none.
+type Chain = new Wire
+
+pub type Store = { key: Key }
+
+type Field = { net: Net }
+
+type Holder<T> = new T
+
+type At = { held: Holder<Net> }
+
+fn wire(io: Io) -> Wire {
+  Wire(io.net)
+}
+
+pub fn draw(store: Store) -> String {
+  store.key.value.uuid()
+}
+
+// A generic newtype given one by a call is that call's report.
+fn held(io: Io) -> Int {
+  let h = Holder(io)
+  let _ = h
+  return 1
+}

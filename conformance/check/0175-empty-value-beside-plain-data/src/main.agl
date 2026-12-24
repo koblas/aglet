@@ -1,0 +1,55 @@
+module app
+
+// The accepting side of `check/1623-capability-beside-empty-value`: an
+// empty value beside plain data takes its type (DOC-SPEC 6).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+fn Box<T: Show>.all(xs: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn kcip<T>(x: T, a: List<T>) -> Box<T> {
+  Box(x)
+}
+
+fn tup<T>(a: (List<T>, Int), x: T) -> Box<T> {
+  Box(x)
+}
+
+fn deep<T>(a: Option<Box<T>>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn made<T>(f: fn() -> T) -> T {
+  f()
+}
+
+fn total(n: Int) -> Int {
+  var b = pick([], n)
+  b = Box.of(2)
+  let c = kcip(n, [])
+  let d = tup(([], 1), n)
+  let e = deep(None, n)
+  let f = Box.all([], n)
+  let g = [].first().or(n)
+  let h = made(fn() { n })
+  return b.x + c.x + d.x + e.x + f.x + g + h
+}
+
+// A capability beside an empty value of another type stores nothing.
+fn beside<T>(a: List<T>, x: T, io: Io) -> Result<(), Cancelled> {
+  io.console.print(f"{a.len()}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  beside([], 1, io)?
+  return io.console.print(f"{total(1)}")
+}

@@ -11,6 +11,7 @@
 //! narrowed by the comparisons and patterns that guard it; a `var` only
 //! until the next thing that can change it (design 612).
 
+use super::origins::Origins;
 use super::{Def, Diagnostic, Keyword, Prim, Punct, SyntaxKind, TokenKind, Ty, Walk, WalkEvent};
 use crate::items::{Item, ItemKind};
 use crate::syntax::Ast;
@@ -250,8 +251,8 @@ const ALL: Iv = Iv {
 /// What the prover reads: the walker, and the facts it settles once.
 pub(super) struct Prover<'w, 'e, 'a> {
     w: &'w Walk<'e, 'a>,
-    parents: Vec<u32>,
-    binds: HashMap<usize, u32>,
+    /// Empty for a literal alone ([`Prover::literal_fits`]).
+    origins: Rc<Origins>,
     tys: HashMap<u32, Ty>,
     memo: HashMap<u32, Val>,
     bind_memo: HashMap<usize, Val>,
@@ -364,8 +365,6 @@ struct Memos {
     arm_memo: HashMap<u32, Val>,
 }
 
-const NO_PARENT: u32 = u32::MAX;
-
 /// A call to a function that has a `requires` clause (designs 286, 436):
 /// the call, the callee node, whose `Item` or `StdContract` reach the call
 /// records, the callee, and the argument expression of each parameter by
@@ -472,29 +471,12 @@ struct Judged {
 
 impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     pub(super) fn new(w: &'w Walk<'e, 'a>) -> Self {
-        let mut parents = vec![NO_PARENT; w.ast.tree().len()];
-        let mut stack: Vec<u32> = Vec::new();
-        for ev in w.ast.tree().preorder() {
-            match ev {
-                WalkEvent::Enter(n) => {
-                    if let (Some(&p), Some(slot)) = (stack.last(), parents.get_mut(n as usize)) {
-                        *slot = p;
-                    }
-                    stack.push(n);
-                }
-                WalkEvent::Leave(_) => {
-                    stack.pop();
-                }
-                WalkEvent::Token(_) => {}
-            }
-        }
-        let binds = w.res.binds.iter().map(|(&n, &id)| (id, n)).collect();
         let tys = w
             .node_tys
             .iter()
             .map(|(n, t)| (*n, w.tab.settle(t)))
             .collect();
-        Self::over(w, parents, binds, tys)
+        Self::over(w, Rc::clone(w.origins()), tys)
     }
 
     /// Whether literal `leaf` is proved to fit refinement `t`: what a proof
@@ -502,20 +484,14 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     pub(super) fn literal_fits(w: &'w Walk<'e, 'a>, leaf: u32, t: &Ty) -> bool {
         // A literal is judged by its own text, so nothing around it counts.
         let tys = HashMap::from([(leaf, w.env.root(t))]);
-        let mut p = Self::over(w, Vec::new(), HashMap::new(), tys);
+        let mut p = Self::over(w, Rc::default(), tys);
         p.judge(leaf, &w.refinement_chain(t)).is_none()
     }
 
-    fn over(
-        w: &'w Walk<'e, 'a>,
-        parents: Vec<u32>,
-        binds: HashMap<usize, u32>,
-        tys: HashMap<u32, Ty>,
-    ) -> Self {
+    fn over(w: &'w Walk<'e, 'a>, origins: Rc<Origins>, tys: HashMap<u32, Ty>) -> Self {
         Prover {
             w,
-            parents,
-            binds,
+            origins,
             tys,
             memo: HashMap::new(),
             bind_memo: HashMap::new(),
@@ -543,10 +519,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     }
 
     fn parent(&self, n: u32) -> Option<u32> {
-        self.parents
-            .get(n as usize)
-            .copied()
-            .filter(|&p| p != NO_PARENT)
+        self.origins.parent(n)
     }
 
     fn kind(&self, n: u32) -> Option<SyntaxKind> {
@@ -969,7 +942,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
     /// `match` scrutinee is, and whether it is immutable.
     fn binding(&mut self, id: usize) -> (Val, bool) {
         let w = self.w;
-        let Some(&bn) = self.binds.get(&id) else {
+        let Some(bn) = self.origins.binder(id) else {
             return ((None, false), false);
         };
         let ty = w.bindings.get(&id).map(|t| w.tab.settle(t));
@@ -1385,7 +1358,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
         };
         // A name bound by an arm after one that matches 0 (NZ-3).
         if !var
-            && let Some(&bn) = self.binds.get(&id)
+            && let Some(bn) = self.origins.binder(id)
             && let Some(arm) = self.parent(bn)
             && self.kind(arm) == Some(SyntaxKind::MatchArm)
             && self.w.ast.nodes(arm).next() == Some(bn)
@@ -1488,9 +1461,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
 
     /// Whether local `id` is a `var`.
     fn is_var(&self, id: usize) -> bool {
-        self.binds
-            .get(&id)
-            .is_some_and(|&b| self.kind(b) == Some(SyntaxKind::VarStmt))
+        (self.origins.binder(id)).is_some_and(|b| self.kind(b) == Some(SyntaxKind::VarStmt))
     }
 
     /// Every `var`'s changes (design 612), found in one walk of the file
@@ -1944,7 +1915,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
                         .map(Vec::as_slice);
                 }
                 SyntaxKind::NameExpr => {
-                    let bn = *self.binds.get(w.res.locals.get(&n)?)?;
+                    let bn = self.origins.binder(*w.res.locals.get(&n)?)?;
                     let p = self.parent(bn)?;
                     let typed = w
                         .ast
@@ -2230,7 +2201,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             return None;
         }
         let id = *w.res.locals.get(&leaf)?;
-        let bn = *self.binds.get(&id)?;
+        let bn = self.origins.binder(id)?;
         if self.kind(bn) != Some(SyntaxKind::VarStmt)
             || w.bindings.get(&id).map(|t| w.tab.settle(t)) != Some(Ty::Prim(Prim::Int))
         {

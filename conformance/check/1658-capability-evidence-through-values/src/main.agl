@@ -1,0 +1,174 @@
+module app
+
+import std.fs
+
+// More places a value can get a capability from, each with its one report,
+// and expected types that are not written ones (DOC-SPEC 6, 8; INV-2).
+type Box<T> = { x: T }
+
+fn Box<T>.of(x: T) -> Box<T> {
+  Box(x)
+}
+
+type Two<T> = { xs: List<T>, n: Int }
+
+type Kept<T> = new List<T>
+
+type Hold = { cs: List<Io>, n: Int }
+
+fn Hold.items(self) -> List<Io> {
+  self.cs
+}
+
+type Some2<T> =
+  | Many(xs: List<T>)
+  | Held(cs: List<Io>)
+
+fn pick<T>(a: List<T>, x: T) -> Box<T> {
+  Box(x)
+}
+
+fn feed<T>(x: T, f: fn(List<T>) -> Int) -> Int { 1 }
+
+fn given<T>(x: T, f: fn() -> List<T>) -> Int { 1 }
+
+fn both<A, B>(p: (List<A>, List<B>), a: take A, b: B) -> Int { 1 }
+
+fn same<T>(a: List<T>) -> List<T> { a }
+
+fn used<T>(x: T) -> Int { 1 }
+
+// Written in the closure, at its parameter or its result.
+fn closure_parameter(io: Io) -> Int {
+  feed(io, fn(xs: List<Io>) { xs.len() })
+}
+
+fn closure_result(io: Io) -> Int {
+  given(io, fn() -> List<Io> { [] })
+}
+
+// A closure's early `return` gives its value too.
+fn closure_return(io: Io; cs: List<Io>, c: Bool) -> Int {
+  given(io, fn() {
+    if c {
+      return cs
+    }
+    return []
+  })
+}
+
+// Written where the closure goes: its parameter has it.
+fn closure_annotated(io: Io) -> Int {
+  let f: fn(List<Io>, Io) -> Int = fn(xs, i) { used(pick(xs, i)) }
+  return f([], io)
+}
+
+fn function_value(io: Io; f: fn() -> List<Io>) -> Int {
+  used(pick(f(), io))
+}
+
+// The declaration of `Hold` has the report.
+fn method(io: Io; h: Hold) -> Int {
+  used(pick(h.items(), io))
+}
+
+fn matched(io: Io; s: Some2<Int>) -> Int {
+  match s {
+    Many(_) => 0,
+    Held(cs) => used(pick(cs, io)),
+  }
+}
+
+// `Many([])` holds nothing yet.
+fn matched_empty(io: Io) -> Int {
+  match Many([]) {
+    Many(xs) => used(pick(xs, io)),
+    Held(_) => 0,
+  }
+}
+
+// A record update's base, and a newtype's value.
+fn updated(io: Io) -> Int {
+  let t = Two(xs: [io], n: 1)
+  return used(Two(n: 2, ..t)) + used(pick(Two(n: 3, ..t).xs, io))
+}
+
+fn unwrapped(io: Io; k: Kept<Io>) -> Int {
+  used(pick(k.value, io)) + used(pick(Kept([]).value, io))
+}
+
+fn looped(io: Io; m: Map<Int, List<Io>>) -> Int {
+  var n = 0
+  for (_, v) in m {
+    n = n + used(pick(v, io))
+  }
+  return n
+}
+
+fn guarded(io: Io; r: Result<Int, List<Io>>) -> Int {
+  guard let Ok(n) = r else cs {
+    return used(pick(cs, io))
+  }
+  return n
+}
+
+// A resource in one position excuses no capability in another.
+fn beside_resource(io: Io; f: take fs.File) -> Int {
+  both(([], []), take f, io)
+}
+
+// The first branch's type is not a written one.
+fn branches(io: Io; c: Bool) -> Int {
+  let b = Box.of(io)
+  return used(if c { b } else { Box.of(io) })
+}
+
+// Nor is the left operand's, though `cs` is written.
+fn operand(io: Io; cs: List<Io>) -> Bool {
+  cs == [io]
+}
+
+// Nor is the first arm's of a `select`, whose value is its arms'.
+fn arms(io: Io; rx: Receiver<Int>) -> Result<Int, Cancelled> {
+  let b = select {
+    _ = rx.recv(io) => Box.of(io),
+    _ = rx.recv(io) => Box.of(io),
+  }?
+  return Ok(used(b))
+}
+
+fn arm_values(io: Io; rx: Receiver<Int>, cs: List<Io>) -> Result<Int, Cancelled> {
+  let xs = select {
+    _ = rx.recv(io) => [],
+    _ = rx.recv(io) => cs,
+  }?
+  return Ok(used(pick(xs, io)))
+}
+
+fn run<U>(io: Io, u: U, f: fn(Io, U) -> U) -> U {
+  f(io, u)
+}
+
+// `add` made `U` a list of `Io`, and has the one report: `pick`, later in
+// the closure, takes `xs` from `run`, whose result `add` gave.
+fn returned_early(io: Io; c: Bool) -> Int {
+  let r = run(io, [], fn(i, xs) {
+    if c {
+      return add(xs, i)
+    }
+    if used(pick(xs, i)) > 1 {
+      return []
+    }
+    return xs
+  })
+  return used(r)
+}
+
+fn add<T>(a: List<T>, x: T) -> List<T> { a }
+
+// What a field's declaration writes is, though its record is inferred.
+fn field_written(io: Io; h: Hold) -> Int {
+  var k = h
+  k.cs = [io]
+  return used(pick(same(k.cs), io))
+}
