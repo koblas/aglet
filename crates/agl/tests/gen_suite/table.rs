@@ -752,6 +752,38 @@ fn Key.cmp(self, other: Key) -> Ordering {
 }
 ",
     ),
+    // Keyed items that each hold the `Sender`s of a channel of their own.
+    (
+        "keyed",
+        "fn keyed<T: Data>(io: Io, ends: mut List<Receiver<T>>; many: Int)
+  -> List<(Int, List<Sender<T>>)>
+{
+  var made: List<(Int, List<Sender<T>>)> = []
+  for i in 0..<many {
+    var held: List<Sender<T>> = []
+    ends.push(opened(io, mut held))
+    made.push((i, held))
+  }
+  return made
+}
+",
+    ),
+    // Which channels have closed. The deadline ends the wait for one that
+    // has not.
+    (
+        "shut",
+        "fn shut<T: Data>(io: Io, ends: List<Receiver<T>>) -> List<Bool> {
+  var out: List<Bool> = []
+  for rx in ends {
+    out.push(match io.within(time.ms(1), fn(t) { rx.recv(t) }) {
+      Finished(Ok(None)) => true,
+      _ => false,
+    })
+  }
+  return out
+}
+",
+    ),
     (
         "refilled",
         "fn refilled(io: Io, buffer: mut Bytes; text: String, max: Positive)

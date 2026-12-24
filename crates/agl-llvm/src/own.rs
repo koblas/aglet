@@ -5,6 +5,7 @@
 //! its value is moved or released there rather than at its scope's end
 //! (BK-18). Walks with an explicit stack, as every consumer of the IR does.
 
+use agl_ir::walk::{children, mutated, stmt_children};
 use agl_ir::{Arg, Expr, Lambda, Pat, Slot, Stmt, TypeId, TypeInfo, ValTy};
 use std::collections::{HashMap, HashSet};
 
@@ -255,7 +256,7 @@ struct Mentions {
 
 /// The slots `e` mentions in any way.
 fn slots_in(e: &Expr, lambdas: &[Lambda]) -> HashSet<Slot> {
-    let mut out = crate::own::mutated(e);
+    let mut out = mutated(e);
     let mut todo = vec![e];
     while let Some(e) = todo.pop() {
         match e {
@@ -386,217 +387,13 @@ impl<'a> Walker<'a, '_> {
     }
 }
 
-/// Pushes the expressions directly inside `e`, those of its statements
-/// included, onto `out`.
-pub(crate) fn children<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
-    let args = |args: &'a [Arg], out: &mut Vec<&'a Expr>| {
-        for a in args {
-            if let Arg::Value(x) = a {
-                out.push(x);
-            }
-        }
-    };
-    match e {
-        Expr::Unit
-        | Expr::Bool(_)
-        | Expr::Int(..)
-        | Expr::Float(..)
-        | Expr::Str(_)
-        | Expr::Local(_)
-        | Expr::Move(_)
-        | Expr::Const(_)
-        | Expr::Func(_)
-        | Expr::CtorFunc { .. }
-        | Expr::StdFunc { .. }
-        | Expr::Closure(_)
-        | Expr::Break(_)
-        | Expr::Continue(_)
-        | Expr::Todo(_)
-        | Expr::Foreign { .. }
-        | Expr::Trap { .. }
-        | Expr::Unsupported { .. } => {}
-        Expr::Call { args: a, .. } | Expr::Std { args: a, .. } => args(a, out),
-        Expr::CallValue {
-            callee, args: a, ..
-        } => {
-            out.push(callee);
-            args(a, out);
-        }
-        Expr::Format(xs) | Expr::Tuple(xs) | Expr::List(xs) | Expr::Construct { args: xs, .. } => {
-            out.extend(xs.iter());
-        }
-        Expr::Update { fields, base, .. } => {
-            out.extend(fields.iter().map(|(_, x)| x));
-            out.push(base);
-        }
-        Expr::Show(x)
-        | Expr::Widen { value: x, .. }
-        | Expr::RefineOf { value: x, .. }
-        | Expr::OrdTest { ord: x, .. }
-        | Expr::Field { base: x, .. }
-        | Expr::Unary { expr: x, .. }
-        | Expr::Try { value: x, .. }
-        | Expr::ErrAt { value: x, .. } => out.push(x),
-        Expr::Cmp { lhs, rhs, .. } | Expr::Binary { lhs, rhs, .. } => {
-            out.push(lhs);
-            out.push(rhs);
-        }
-        Expr::And(a, b) | Expr::Or(a, b) => {
-            out.push(a);
-            out.push(b);
-        }
-        Expr::If { cond, then, els } => {
-            out.push(cond);
-            out.push(then);
-            if let Some(x) = els {
-                out.push(x);
-            }
-        }
-        Expr::Match {
-            scrutinee, arms, ..
-        } => {
-            out.push(scrutinee);
-            out.extend(arms.iter().map(|(_, x)| x));
-        }
-        Expr::Block { stmts, tail } => {
-            for s in stmts {
-                stmt_children(s, out);
-            }
-            if let Some(t) = tail {
-                out.push(t);
-            }
-        }
-        Expr::Return(x) => {
-            if let Some(x) = x {
-                out.push(x);
-            }
-        }
-        Expr::Test { test, args, .. } => {
-            out.push(test);
-            out.extend(args.iter());
-        }
-        Expr::Select { arms, els, .. } => {
-            for a in arms {
-                out.extend(a.guard.iter());
-                out.push(&a.chan);
-                out.push(&a.io);
-                out.extend(a.message.iter());
-                out.push(&a.body);
-            }
-            if let Some(x) = els {
-                out.push(x);
-            }
-        }
-    }
-}
-
-/// Pushes the expressions of statement `s` onto `out`.
-fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<&'a Expr>) {
-    match s {
-        Stmt::Let(_, e) | Stmt::Assign(_, e) | Stmt::Defer(e) | Stmt::Expr(e) => out.push(e),
-        Stmt::While { cond, body } => {
-            out.push(cond);
-            out.push(body);
-        }
-        Stmt::WhileSome { value, body, .. }
-        | Stmt::ForEach {
-            items: value, body, ..
-        } => {
-            out.push(value);
-            out.push(body);
-        }
-        Stmt::ForRange {
-            low, high, body, ..
-        } => {
-            out.push(low);
-            out.push(high);
-            out.push(body);
-        }
-        Stmt::Guard { value, els, .. } => {
-            out.push(value);
-            out.push(els);
-        }
-        Stmt::Assert { cond, message, .. } => {
-            out.push(cond);
-            out.push(message);
-        }
-    }
-}
-
-/// The slots `body` can change: assigned, or passed as a `mut` argument
-/// or receiver. A slot not among them keeps its value for the whole frame.
-pub(crate) fn mutated(body: &Expr) -> HashSet<Slot> {
-    let mut out = HashSet::new();
-    let mut todo = vec![body];
-    while let Some(e) = todo.pop() {
-        match e {
-            Expr::Call { args, .. } | Expr::Std { args, .. } | Expr::CallValue { args, .. } => {
-                for a in args {
-                    if let Arg::Mut(p) = a {
-                        out.insert(p.root);
-                    }
-                }
-            }
-            Expr::Move(p) => {
-                out.insert(p.root);
-            }
-            Expr::Block { stmts, .. } => {
-                for s in stmts {
-                    if let Stmt::Assign(p, _) = s {
-                        out.insert(p.root);
-                    }
-                }
-            }
-            _ => {}
-        }
-        children(e, &mut todo);
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agl_ir::{Mode, Place};
+    use agl_ir::Mode;
 
     fn block(stmts: Vec<Stmt>) -> Expr {
         Expr::Block { stmts, tail: None }
-    }
-
-    #[test]
-    fn assigned_and_mut_passed_slots_are_mutated_reads_are_not() {
-        let inner = block(vec![Stmt::Assign(
-            Place {
-                root: 2,
-                fields: Vec::new(),
-            },
-            Expr::Local(1),
-        )]);
-        let body = block(vec![
-            Stmt::Expr(Expr::If {
-                cond: Box::new(Expr::Bool(true)),
-                then: Box::new(inner),
-                els: None,
-            }),
-            Stmt::Expr(Expr::Std {
-                op: 0,
-                args: vec![
-                    Arg::Mut(Place {
-                        root: 3,
-                        fields: Vec::new(),
-                    }),
-                    Arg::Value(Expr::Local(4)),
-                ],
-                loc: agl_ir::Loc::default(),
-                ord: None,
-                codec: None,
-                stream: None,
-                overflow: agl_ir::Overflow::Checked,
-                count: None,
-            }),
-        ]);
-        let m = mutated(&body);
-        assert_eq!(m, HashSet::from([2, 3]));
     }
 
     fn after_of(l: &LastUses, s: &Stmt) -> Vec<Slot> {

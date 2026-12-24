@@ -377,6 +377,40 @@ Tables that hold `Sender`s stay in, though the modes release a dropped table's e
 - a count too high for a while, which copies where a write in place was due: the output is right, so only the copy counts of `work.rs` see it;
 - a wrong move decided in lowering, which all three runs share.
 
+## Amendment: loops (#981)
+**Ruled by the user, 24 Dec 2026:** what a `for` pattern does not name is released when the pass ends, in every `for` loop, whoever else holds the collection (MS-15). `let _ =`, `let`,
+`guard let` and `while let` stay as they are: at once (`agl-run/0255`).
+
+Measured on `main` with three channels per loop, each `Sender` in an item: `agl run` released an unnamed part as the pass began when the loop alone held the list or the map; the interpreter
+that always copies did so whoever held it; a build did so when the pass ended. A second difference showed, also for a part with a name (MS-16). When the body puts another value in the
+variable on a **later** pass, the items of the passes before went at once in the interpreter that copies and in a build's `Map` loop, but in `agl run` and in a build's `List` loop only when that pass ended: the
+loop still held the whole shared list.
+
+**Rule.** A loop holds, of the collection, the item of its pass and those to come. The item's hold ends with the pass, on every way out of it. So:
+- `agl run` keeps, beside the pattern's bindings, each part of the item the pattern does not name (a `_`, or a field that `..` leaves out), and lets go of them after the bindings. Only those
+  parts: a second owner of a named part would make a change to it copy. No item holds a resource (DOC-SPEC 10, resources, rule 6), so no abandon action runs here.
+  A loop over `Data` keeps nothing extra (`Stmt::ForEach { release }` is `ItemRelease::Unseen`): no program can tell, and it would make a pass over strings a third slower.
+- **Items already passed.** A loop needs a list of its own only when a program could tell: its items can hold something whose release is seen (their type is not `Data`; one the checker does not know counts as
+  such), and what holds the collection may let go of it during the loop. That is when the body assigns, passes `mut` or gives away the place the header reads (`xs`, `b.items`), one it is in (`b`) or one in it, but not one beside it (`b.n`); or when the header is not such a
+  place (`f(xs)`, `if c { xs } else { ys }`). Where the header goes through a `?` or a widening, the place is the one before it. In any other loop the place outlives the loop, and nothing is copied. Lowering decides it
+  once, for the interpreter and the build: `ItemRelease::WithPassAlone`, else `WithPass`; types are concrete there, generic functions included.
+- With `WithPassAlone`, a collection that is still shared is replaced by the loop's own copy of the items: in `agl run` after the first pass, so a loop that leaves at once pays nothing (#123); in a build before it, as its `Map` loop
+  does today for every such map. The build's `Map` loop now copies only with `WithPassAlone` too, and otherwise walks the table in place.
+- A build's loop that lets go of items owns its list alone from before its first pass, one its header made included. `agl_rt_list_passed` turns what is left around after the first pass, and each later pass takes the
+  last element, so a loop takes time linear in its items.
+- **`@noalloc`.** NA-9 says a `for` over a list does not allocate. What is left that does is a `WithPassAlone` loop over a shared collection: the copy a change to a shared value makes (DOC-SPEC 10, Copies table),
+  only made by the loop, as the body lets go of what the loop walks. Before this change every `Map` loop of a build over such items allocated.
+- A `Seq` holds its source while it is walked, as a variable would, so a `Sender` in the source of `ends.seq()` goes with the loop, not with its pass, in all three modes, as before. The part of the item itself
+  follows the rule, though no program can tell while the source holds it. This is our reading, not part of the ruling. The same holds for the walks of a `Deque` and the sorted types, which a `for` reads only through `.seq()`. No `Set` item can hold a handle.
+- **An exit past a `defer`.** A build ran the deferred calls of every block an exit leaves and only then released what the inner blocks and loops held, so a call deferred outside a loop still found its items held. It
+  now goes block by block from the inside out, as `agl run` does (TK-10, BK-29): each block's calls, then its releases, the temporaries of the statement left half done and the loops in it included, before the calls
+  of the next block out.
+
+**Cases**, all in `conformance/run`, so in all three modes: `0113-loop-keeps-unnamed-part-for-its-pass` (each source, and each way out of a pass), `0114-loop-lets-go-of-passed-items` (early exits over a shared list included), `0115-exit-releases-before-outer-defer`,
+`1004-loop-unnamed-part-deadlock` (the issue's program: list in the header), `1006-loop-unnamed-part-of-variable-deadlock`.
+
+**The generator** gets loop patterns that leave a `Sender` unnamed, over a header's collection, a variable's, and one the body assigns over on its first or a later pass. Some of these loops leave early with `break`.
+
 ## Errors and recovery
 PRs 1 to 3 emit no diagnostic and change no output.
 
@@ -465,9 +499,7 @@ the others of their binary under `cargo test`.
   it ended (`agl-run/0256`).
   `Cell(old: None, ..c)` shared the box of a field it did not name without counting it, when the field's own type holds no count (`Cell<Cell<Int>>`), so the box was
   freed twice (`agl-run/0257`). Seed 3383 of a long run found it; no seed of the fixed set does.
-- **One difference left, for a ruling (#981, MS-15).** `for (_, note) in [(ends, "x")]`: `agl run` lets go of `ends` as the pass begins, a build as it ends. When a
-  variable holds the list too, the two interpreters differ from each other, so making the build follow `agl run` is no answer (tried: seeds 18 and 149 failed).
-  No generated program has a loop pattern that leaves a `Sender` unnamed.
+- **One difference left, for a ruling (#981, MS-15).** When a loop lets go of what its pattern does not name. Settled since: see *Amendment: loops*.
 - **A missing mark, not a race.** The simulated files' bytes are the worker's record, as the table that holds them, but libc's copy into them was checked
   (`run/0112`). Those copies are now made under `races::mine()`. What they copy from is checked where it is borrowed: `sys::bytes` tells the thread sanitizer of a read
   of the whole text, which also covers the reads of the prebuilt `core`. Control `text` of `0205` holds it.
@@ -480,6 +512,7 @@ the others of their binary under `cargo test`.
 - No variable has a type that holds a `Result`: a value that holds one may not be discarded.
 
 ## Seen, not filed
+- `match [1] { xs is Short => … }`, where `Short` is a refinement: `agl check` accepts it, `agl run` stops with "internal error: a binding with no name".
 - The link refuses a `Sender<T>` in a generic record (`type Held<T> = { tx: Sender<T>, note: String }`), which checks and runs.
 
 ## Review
@@ -511,3 +544,8 @@ the others of their binary under `cargo test`.
 - spec-reviewer (review, PR 5, round 2, 096ef3d6): ship. MS-15 now names a map too.
 - rust-reviewer (review, PR 5, round 2, 096ef3d6): fix-then-ship. 1 MAJOR fixed: a panic left its step on the watchdog's list, which then hid it; a panic is now a failure
   like any other, with its seed.
+- spec-reviewer (design, #981, 646dfa00): fix-then-ship. 3 MAJOR (the copy against `@noalloc` and the cost of read-only loops: now only where the body can let go of what is walked; missing sources, exits and items: added to the cases), 3 MINOR, all taken into the note.
+- spec-reviewer (review, #981, 313f39cf): fix-then-ship. 1 MAJOR fixed in this PR (a build ran an outer block's deferred calls before it released the pass's item; now BK-29, `run/0115-exit-releases-before-outer-defer`),
+  1 MINOR fixed (NA-9 points at MS-16).
+- rust-reviewer (review, #981, 313f39cf): fix-then-ship. 2 MAJOR fixed in this PR (quadratic time over a list the loop owns, and a copy made where only a field beside the walked one changes; no early exit over a copied list in the cases).
+- spec-reviewer and rust-reviewer (review, #981, round 2, a1824f8e): ship, both.

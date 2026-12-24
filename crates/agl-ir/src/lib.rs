@@ -12,6 +12,7 @@
 
 pub mod pattern;
 pub mod query;
+pub mod walk;
 
 use std::sync::Arc;
 
@@ -1022,6 +1023,22 @@ impl Refine {
     }
 }
 
+/// When a `for` over a collection lets go of an item.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ItemRelease {
+    /// No program can tell: the collection is `Data`, so its items hold no
+    /// handle, function or `Seq`.
+    Unseen,
+    /// As its pass ends (decision MS-15). What holds the collection keeps
+    /// it for the whole loop.
+    WithPass,
+    /// As its pass ends, and the loop needs a collection of its own for
+    /// that: the body can change the place the header reads, or the header
+    /// reads none, so what held the collection may let go of it (decision
+    /// MS-16).
+    WithPassAlone,
+}
+
 #[derive(Clone, Debug)]
 pub enum Stmt {
     /// `let p = e` and `var x = e`.
@@ -1052,6 +1069,7 @@ pub enum Stmt {
         items: Expr,
         body: Expr,
         loc: Loc,
+        release: ItemRelease,
     },
     /// `guard let Some(p) = e else { }` or `guard let Ok(p) = e else x { }`.
     Guard {

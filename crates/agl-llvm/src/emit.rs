@@ -40,6 +40,7 @@ mod view;
 
 use self::list::Written;
 use crate::{BuildError, Options};
+use agl_ir::walk::{binds, mutated};
 use agl_ir::{
     Arg, BinOp, Expr, FieldKey, Func, FuncId, IntTy, Known, Loc, Num, Overflow, Pat, Program,
     Shape, Stmt, TypeId, UnOp, ValTy,
@@ -47,6 +48,7 @@ use agl_ir::{
 use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
+use std::rc::Rc;
 
 type R<T> = Result<T, BuildError>;
 
@@ -1258,6 +1260,7 @@ entry:
 ";
 
 /// A loop being emitted: where `continue` and `break` go.
+#[derive(Clone)]
 struct Loop {
     cont: String,
     end: String,
@@ -1271,6 +1274,17 @@ struct Loop {
     /// opened, were open outside the body: `break` and `continue` emit
     /// the calls deferred by those past it.
     defers: usize,
+}
+
+/// A block being emitted.
+#[derive(Clone)]
+struct Block {
+    /// How many loops were open when it opened.
+    loops: usize,
+    /// How many scopes were open once it opened, its own the last.
+    scopes: usize,
+    /// The calls it deferred, in the order written.
+    calls: Vec<Rc<Expr>>,
 }
 
 /// A pending temporary ([`Fn::hold`]): its spill slot, the slot's LLVM
@@ -1292,6 +1306,9 @@ struct Fn<'m, 'p> {
     /// that own a counted value, released newest first at the scope's
     /// end and by every exit that leaves it (design 714).
     scopes: Vec<Vec<(String, ValTy)>>,
+    /// The places in `scopes` that hold a pending temporary
+    /// ([`Fn::hold`]), which goes with its statement, not its scope.
+    temps: HashSet<String>,
     /// Slots that own their value, so an assignment releases the old
     /// one: registered slots and `mut` parameters.
     owned: HashSet<u32>,
@@ -1316,7 +1333,7 @@ struct Fn<'m, 'p> {
     /// Set when this is constant `id`'s initializer, `@ci<id>`.
     konst: Option<u32>,
     /// Slots the body can change: `var`s it assigns or passes `mut`, and
-    /// `mut` parameters ([`crate::own::mutated`]).
+    /// `mut` parameters ([`mutated`]).
     mutable: HashSet<u32>,
     /// The message type of the channel a `let (tx, rx) = …` binds, while
     /// its value is emitted: what `task.channel` makes.
@@ -1337,16 +1354,15 @@ struct Fn<'m, 'p> {
     /// Places only emitted code owns while it runs, released by a trap
     /// unwinding from inside it ([`Fn::guarded`]).
     transient: Vec<(String, ValTy)>,
-    /// Each open block, outermost first: how many loops were open when it
-    /// opened, and the calls it deferred in the order written. Every
-    /// normal exit emits those it leaves inline, innermost first, newest
-    /// first (design 712); while block `j`'s calls are emitted this is cut
-    /// to blocks `0..j` (design 763).
-    defers: Vec<(usize, Vec<Expr>)>,
-    /// While deferred calls are emitted, the ranges of `loops` their
-    /// arguments cannot see: those opened inside the deferring block
-    /// before the walk. `break n` and `continue n` count the rest.
-    skips: Vec<(usize, usize)>,
+    /// Each open block, outermost first. Every normal exit emits the calls
+    /// deferred by those it leaves inline, innermost first, newest first
+    /// (design 712); while block `j`'s calls are emitted this is cut to
+    /// blocks `0..j` (design 763), as `scopes` and `loops` are to what is
+    /// still open ([`Fn::leave`]).
+    defers: Vec<Block>,
+    /// How many walks of deferred calls are being emitted, one inside
+    /// another ([`MAX_DEFER_NESTING`]).
+    walks: usize,
     /// In a std or constructor value's thunk, the `i32` operand of the
     /// site it was called at, which [`Loc::DYNAMIC`] stands for (BK-63).
     dynamic: Option<String>,
@@ -1371,7 +1387,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             );
         };
         let mut me = Fn::blank(m, id, f, types.slots.clone(), types.ret.clone());
-        me.mutable = crate::own::mutated(&f.body);
+        me.mutable = mutated(&f.body);
         me.mutable.extend(
             f.params
                 .iter()
@@ -1403,6 +1419,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             tmp: 0,
             loops: Vec::new(),
             scopes: vec![Vec::new()],
+            temps: HashSet::new(),
             owned: HashSet::new(),
             traces: HashSet::new(),
             narrow: HashMap::new(),
@@ -1422,7 +1439,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             eh: false,
             transient: Vec::new(),
             defers: Vec::new(),
-            skips: Vec::new(),
+            walks: 0,
             entry: HashMap::new(),
             views: None,
             dynamic: None,
@@ -1767,10 +1784,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         // Every exit of the frame releases: each scope, and the list each
         // `for` it leaves holds (design 714).
         self.release_scopes(0)?;
-        let counts: Vec<V> = self.loops.iter().filter_map(|l| l.count.clone()).collect();
-        for c in &counts {
-            self.release(c)?;
-        }
+        self.release_loops(0)?;
         if want != ValTy::Io {
             let mark = self.views.clone();
             self.free_views(mark.as_deref());
@@ -1865,7 +1879,18 @@ impl<'m, 'p> Fn<'m, 'p> {
         let p = self.take(&l);
         self.line(&format!("store {l} {}, ptr {p}", v.op));
         self.own_place(p.clone(), v.ty.clone());
+        self.temps.insert(p.clone());
         Ok(Some((p, l, v.ty.clone())))
+    }
+
+    /// Takes place `p` out of the scope that owns it, if one does.
+    fn disown(&mut self, p: &str) {
+        for scope in self.scopes.iter_mut().rev() {
+            if let Some(i) = scope.iter().rposition(|(q, _)| q == p) {
+                scope.remove(i);
+                break;
+            }
+        }
     }
 
     /// Ends hold `h`: its consumer took the value, or with `release` it is
@@ -1874,12 +1899,8 @@ impl<'m, 'p> Fn<'m, 'p> {
         let Some((p, l, t)) = h else {
             return Ok(());
         };
-        for scope in self.scopes.iter_mut().rev() {
-            if let Some(i) = scope.iter().rposition(|(q, _)| *q == p) {
-                scope.remove(i);
-                break;
-            }
-        }
+        self.disown(&p);
+        self.temps.remove(&p);
         if release {
             self.release_at(&p, &t)?;
         }
@@ -1906,6 +1927,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             .flatten()
             .cloned()
             .collect();
+        self.release_places(&held)
+    }
+
+    /// Releases the places `held`, newest, the last, first.
+    fn release_places(&mut self, held: &[(String, ValTy)]) -> R<()> {
         for (p, t) in held.iter().rev() {
             self.release_at(p, t)?;
             if self.naive_slots.contains(p) {
@@ -1915,53 +1941,100 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// Releases the counts the loops from `from` on hold, leaving them
+    /// open: an exit past them (design 714).
+    fn release_loops(&mut self, from: usize) -> R<()> {
+        let open = self.loops.get(from..).unwrap_or_default();
+        let counts: Vec<V> = open.iter().filter_map(|l| l.count.clone()).collect();
+        for c in &counts {
+            self.release(c)?;
+        }
+        Ok(())
+    }
+
     /// A normal exit past the blocks from `from` on (DOC-SPEC 10, "Defer";
     /// design 712): emits the calls they deferred, innermost block first,
-    /// newest first, each evaluated here (RS-17). `v`, the exit's owned
-    /// value, is held meanwhile, so a deferred `?` that fails, which leaves
-    /// as any `?` does and skips the calls not yet run, releases it.
+    /// newest first, each evaluated here (RS-17), then `end`, which emits
+    /// the releases and the jump of the exit itself. `v`, the exit's owned
+    /// value, is held while the calls run, so a deferred `?` that fails,
+    /// which leaves as any `?` does and skips the calls not yet run,
+    /// releases it.
     ///
-    /// While block `j`'s calls are emitted, `defers` is cut to blocks
-    /// `0..j` and the loops opened inside block `j` are skipped, so a call
-    /// that leaves (ST-14) runs only the calls of the blocks outside `j`,
-    /// and counts its `break n` from the `defer` (design 763).
-    fn deferred_with(&mut self, v: &V, from: usize) -> R<()> {
-        let none = self
-            .defers
-            .get(from..)
-            .unwrap_or_default()
-            .iter()
-            .all(|(_, b)| b.is_empty());
-        if none || matches!(v.ty, ValTy::Never) {
-            return Ok(());
+    /// A block lets go of what it holds after its own calls and before
+    /// those of the blocks outside it (TK-10, BK-29). So what block `j` has
+    /// inside it is released before its calls, and while they and `end` are
+    /// emitted `defers`, `scopes` and `loops` are cut to what is still
+    /// open. A landing pad there, or a call that leaves (ST-14), then
+    /// releases nothing twice; and such a call runs only the calls of the
+    /// blocks outside `j`, and counts its `break n` from the `defer`
+    /// (design 763).
+    fn leave(&mut self, v: &V, from: usize, end: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let left = self.defers.get(from..).unwrap_or_default();
+        if left.iter().all(|b| b.calls.is_empty()) || matches!(v.ty, ValTy::Never) {
+            return end(self);
         }
-        if self.skips.len() >= MAX_DEFER_NESTING {
+        if self.walks >= MAX_DEFER_NESTING {
             // Placed at the innermost expression with a location: the
             // exit inside the deferred call that leaves.
             return no("deferred calls that leave, nested this deep", None);
         }
         let held = self.hold(v)?;
-        let open = self.loops.len();
+        if let Some((p, ..)) = &held {
+            // Owned by the scope of each block in turn instead.
+            self.disown(p);
+        }
+        let open = (self.scopes.clone(), self.loops.clone(), self.defers.clone());
+        self.walks += 1;
+        let r = self.deferred_blocks(held.as_ref(), from);
+        self.walks -= 1;
+        r?;
+        end(self)?;
+        (self.scopes, self.loops, self.defers) = open;
+        self.unhold(held, false)
+    }
+
+    /// The walk of [`Fn::leave`] over the blocks from `from` on, which
+    /// leaves `defers`, `scopes` and `loops` cut.
+    fn deferred_blocks(&mut self, held: Option<&Held>, from: usize) -> R<()> {
         for j in (from..self.defers.len()).rev() {
-            let cut = self.defers.split_off(j);
-            let Some((base, calls)) = cut.first() else {
+            let Some(b) = self.defers.get(j).filter(|b| !b.calls.is_empty()) else {
                 continue;
             };
-            self.skips.push((*base, open));
-            let r = self.deferred_calls(calls);
-            self.skips.pop();
+            let b = b.clone();
             self.defers.truncate(j);
-            self.defers.extend(cut);
-            if !r? {
+            self.release_scopes(b.scopes)?;
+            self.scopes.truncate(b.scopes);
+            self.release_loops(b.loops)?;
+            self.loops.truncate(b.loops);
+            self.release_temps()?;
+            if let Some((p, _, t)) = held {
+                self.own_place(p.clone(), t.clone());
+            }
+            let on = self.deferred_calls(&b.calls)?;
+            if let Some((p, ..)) = held {
+                self.disown(p);
+            }
+            if !on {
                 // The calls after one that never returns are unreachable.
                 break;
             }
         }
-        self.unhold(held, false)
+        Ok(())
+    }
+
+    /// Releases the temporaries of the statement an exit leaves half done,
+    /// taking them out of the innermost scope.
+    fn release_temps(&mut self) -> R<()> {
+        let scope = self.scopes.pop().unwrap_or_default();
+        let (temps, kept): (Vec<_>, Vec<_>) = scope
+            .into_iter()
+            .partition(|(p, _)| self.temps.contains(p) || self.naive.contains(p));
+        self.scopes.push(kept);
+        self.release_places(&temps)
     }
 
     /// Emits `calls`, newest first; false once one never returns.
-    fn deferred_calls(&mut self, calls: &[Expr]) -> R<bool> {
+    fn deferred_calls(&mut self, calls: &[Rc<Expr>]) -> R<bool> {
         for c in calls.iter().rev() {
             let d = self.expr(c, None)?;
             if matches!(d.ty, ValTy::Never) {
@@ -1990,6 +2063,12 @@ impl<'m, 'p> Fn<'m, 'p> {
     fn close_scope(&mut self) -> R<()> {
         let last = self.scopes.len().saturating_sub(1);
         self.release_scopes(last)?;
+        self.drop_scope();
+        Ok(())
+    }
+
+    /// Ends the innermost scope, what it owned released.
+    fn drop_scope(&mut self) {
         if let Some(scope) = self.scopes.pop() {
             for (p, _) in scope {
                 if let Some(s) = p.strip_prefix("%s").and_then(|n| n.parse().ok()) {
@@ -1997,7 +2076,6 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
             }
         }
-        Ok(())
     }
 
     fn lit(&mut self, s: &[u8]) -> V {
@@ -3446,7 +3524,11 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Block { stmts, tail } => {
                 self.scopes.push(Vec::new());
-                self.defers.push((self.loops.len(), Vec::new()));
+                self.defers.push(Block {
+                    loops: self.loops.len(),
+                    scopes: self.scopes.len(),
+                    calls: Vec::new(),
+                });
                 for s in stmts {
                     self.stmt(s)?;
                 }
@@ -3474,9 +3556,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                     None => V::unit(),
                 };
                 let from = self.defers.len().saturating_sub(1);
-                self.deferred_with(&v, from)?;
+                let last = self.scopes.len().saturating_sub(1);
+                self.leave(&v, from, |me| me.release_scopes(last))?;
                 self.defers.pop();
-                self.close_scope()?;
+                self.drop_scope();
                 Ok(v)
             }
             Expr::Return(v) => {
@@ -3488,37 +3571,27 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     None => V::unit(),
                 };
-                self.deferred_with(&v, 0)?;
-                self.ret_value(v)?;
+                self.leave(&v, 0, |me| me.ret_value(v.clone()))?;
                 self.dead();
                 Ok(V::never())
             }
             Expr::Break(n) | Expr::Continue(n) => {
                 let brk = matches!(e, Expr::Break(_));
                 // Inside a deferred call, `n` counts the loops around the
-                // `defer`, not those the exit being run opened (design 763).
-                let ix = (0..self.loops.len())
-                    .rev()
-                    .filter(|i| !self.skips.iter().any(|(a, b)| (*a..*b).contains(i)))
-                    .nth(*n as usize);
-                let Some(l) = ix.and_then(|i| self.loops.get(i)) else {
+                // `defer`: those the exit being run opened are cut
+                // ([`Fn::leave`]).
+                let past = self.loops.len().saturating_sub(*n as usize);
+                let Some(l) = past.checked_sub(1).and_then(|i| self.loops.get(i)) else {
                     return no("a `break` outside a loop", Some(self.f.loc));
                 };
                 let target = if brk { l.end.clone() } else { l.cont.clone() };
                 let (depth, blocks) = (l.depth, l.defers);
-                self.deferred_with(&V::unit(), blocks)?;
                 // Leaves the body's scopes and every inner loop, whose
                 // lists it releases (design 714).
-                let inner: Vec<V> = ix
-                    .and_then(|i| self.loops.get(i + 1..))
-                    .unwrap_or_default()
-                    .iter()
-                    .filter_map(|l| l.count.clone())
-                    .collect();
-                self.release_scopes(depth)?;
-                for c in &inner {
-                    self.release(c)?;
-                }
+                self.leave(&V::unit(), blocks, |me| {
+                    me.release_scopes(depth)?;
+                    me.release_loops(past)
+                })?;
                 self.br(&target);
                 self.dead();
                 Ok(V::never())
@@ -3873,6 +3946,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 items,
                 body,
                 loc,
+                release,
             } => {
                 let v = self.expr(items, None)?;
                 if matches!(v.ty, ValTy::Never) {
@@ -3899,24 +3973,23 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ValTy::Set(x) => self.m.release_observable(x),
                         _ => false,
                     };
-                    if count != list::Traversal::None && observable {
-                        // A table the loop alone owns, from its start or
-                        // since the body assigned the place it was read
-                        // from, lets each pass's entry go after it, where
-                        // that can be seen (SH-12): the loop walks a list
-                        // of the entries, which `for_list` releases pass by
-                        // pass.
+                    if count.alone(*release) && observable {
+                        // Each pass's entry goes after it, where that can
+                        // be seen (SH-12), when the loop made the table or
+                        // its body may let go of it (MS-16): the loop walks
+                        // a list of the entries, which `for_list` releases
+                        // pass by pass.
                         if let Some(l) = self.table_entries(&v)? {
                             if count == list::Traversal::Made {
                                 self.release(&v)?;
                             }
-                            self.for_list(pat, &l, list::Traversal::Made, body)?;
+                            self.for_list(pat, &l, list::Traversal::Made, *release, body)?;
                         }
                     } else {
                         self.for_table(pat, &v, count, body)?;
                     }
                 } else {
-                    self.for_list(pat, &v, count, body)?;
+                    self.for_list(pat, &v, count, *release, body)?;
                 }
             }
             Stmt::While { cond, body } => {
@@ -4109,8 +4182,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 els,
             } => self.guard(pat, value, els)?,
             Stmt::Defer(call) => match self.defers.last_mut() {
-                // Emitted at each normal exit of its block ([`Fn::deferred_with`]).
-                Some((_, block)) => block.push(call.clone()),
+                // Emitted at each normal exit of its block ([`Fn::leave`]).
+                Some(b) => b.calls.push(Rc::new(call.clone())),
                 None => return no(describe_stmt(s), Some(self.f.loc)),
             },
             other => return no(describe_stmt(other), Some(self.f.loc)),
@@ -5700,16 +5773,6 @@ fn describe_stmt(s: &Stmt) -> String {
         Stmt::Assign(..) => "an assignment to a field".into(),
         _ => "this statement".into(),
     }
-}
-
-/// Whether `stmts` bind a slot, so a block of them opens a scope that may
-/// own what its tail reads, or defer a call, which runs after the tail is
-/// read and may end that scope's values: either way the block yields its
-/// tail owned.
-pub(super) fn binds(stmts: &[Stmt]) -> bool {
-    stmts
-        .iter()
-        .any(|s| matches!(s, Stmt::Let(..) | Stmt::Guard { .. } | Stmt::Defer(_)))
 }
 
 /// A limit as the `i64` the runtime reads: one past `i64::MAX` would read

@@ -1,0 +1,290 @@
+module app
+
+import std.task
+import std.time
+
+fn opened(io: Io; rxs: mut List<Receiver<Int>>) -> Sender<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  rxs.push(rx)
+  return tx
+}
+
+// Three items, each with the last `Sender` of a channel of `rxs`.
+fn made(io: Io; rxs: mut List<Receiver<Int>>) -> List<(Sender<Int>, String)> {
+  rxs = []
+  var out: List<(Sender<Int>, String)> = []
+  for i in 0..<3 {
+    out.push((opened(io, rxs: mut rxs), f"i{i}"))
+  }
+  return out
+}
+
+fn mapped(io: Io; rxs: mut List<Receiver<Int>>) -> Map<Int, (Sender<Int>, String)> {
+  var out: Map<Int, (Sender<Int>, String)> = Map.from([])
+  var n = 0
+  for (tx, name) in made(io, rxs: mut rxs) {
+    out.insert(n, (tx, name))
+    n = n + 1
+  }
+  return out
+}
+
+fn closed(io: Io, rx: Receiver<Int>) -> Bool {
+  match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
+    Finished(Ok(None)) => true,
+    _ => false,
+  }
+}
+
+// How many of the channels are closed.
+fn note(io: Io, what: String, rxs: List<Receiver<Int>>) {
+  var n = 0
+  for rx in rxs {
+    if closed(io, rx) {
+      n = n + 1
+    }
+  }
+  let _ = io.console.print(f"{what}: {n}").is_ok()
+}
+
+// An exit leaves its blocks from the inside out: each runs what it deferred,
+// then lets go of what it holds. So a call that an outer block deferred finds
+// all three channels of the blocks and loops inside it closed (BK-29).
+fn list_return(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  var kept = made(io, rxs: mut rxs)
+  defer note(io, "list, return", rxs)
+  for (_, name) in kept {
+    kept = []
+    if name == "i1" {
+      return 1
+    }
+  }
+  return 0
+}
+
+fn map_return(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  var kept = mapped(io, rxs: mut rxs)
+  defer note(io, "map, return", rxs)
+  var n = 0
+  for (_, _) in kept {
+    kept = Map.from([])
+    n = n + 1
+    if n == 2 {
+      return n
+    }
+  }
+  return 0
+}
+
+fn seq_return(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  defer note(io, "seq, return", rxs)
+  for (_, name) in made(io, rxs: mut rxs).seq() {
+    if name == "i1" {
+      return 1
+    }
+  }
+  return 0
+}
+
+fn list_break(io: Io; rxs: mut List<Receiver<Int>>) {
+  outer: for n in 0..<2 {
+    var kept = made(io, rxs: mut rxs)
+    defer note(io, f"list, break {n}", rxs)
+    for (_, name) in kept {
+      kept = []
+      if name == "i1" {
+        break outer
+      }
+    }
+  }
+}
+
+fn map_break(io: Io; rxs: mut List<Receiver<Int>>) {
+  outer: for n in 0..<2 {
+    var kept = mapped(io, rxs: mut rxs)
+    defer note(io, f"map, break {n}", rxs)
+    for (_, _) in kept {
+      kept = Map.from([])
+      break outer
+    }
+  }
+}
+
+fn list_continue(io: Io; rxs: mut List<Receiver<Int>>) {
+  outer: for n in 0..<2 {
+    var kept = made(io, rxs: mut rxs)
+    defer note(io, f"list, continue {n}", rxs)
+    for (_, name) in kept {
+      kept = []
+      if name == "i1" {
+        continue outer
+      }
+    }
+  }
+}
+
+fn map_continue(io: Io; rxs: mut List<Receiver<Int>>) {
+  outer: for n in 0..<2 {
+    var kept = mapped(io, rxs: mut rxs)
+    defer note(io, f"map, continue {n}", rxs)
+    for (_, _) in kept {
+      kept = Map.from([])
+      continue outer
+    }
+  }
+}
+
+// The inner block's own call still finds its `let`, the outer one does not.
+fn let_return(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  defer note(io, "let, outer", rxs)
+  if rxs.len() < 9 {
+    let own = made(io, rxs: mut rxs)
+    defer note(io, "let, inner", rxs)
+    return own.len()
+  }
+  return 0
+}
+
+fn match_return(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  defer note(io, "match, return", rxs)
+  match Some(made(io, rxs: mut rxs)) {
+    Some(own) => {
+      if own.len() == 3 {
+        return 1
+      }
+    },
+    None => {},
+  }
+  return 0
+}
+
+fn both(items: List<(Sender<Int>, String)>, n: Int) -> Int {
+  items.len() + n
+}
+
+// An argument already read goes as the statement is left.
+fn argument(io: Io; stop: Bool, rxs: mut List<Receiver<Int>>) -> Int {
+  defer note(io, "argument", rxs)
+  let n = both(made(io, rxs: mut rxs), if stop { return 1 } else { 2 })
+  return n
+}
+
+fn emptied(xs: mut List<(Sender<Int>, String)>) {
+  xs = []
+}
+
+// The deferred call empties the variable, whose list the loop held too.
+fn late(io: Io; rxs: mut List<Receiver<Int>>) -> Int {
+  var kept = made(io, rxs: mut rxs)
+  defer note(io, "emptied late", rxs)
+  defer emptied(mut kept)
+  for (_, name) in kept {
+    if name == "i1" {
+      return 1
+    }
+  }
+  return kept.len()
+}
+
+fn failing(io: Io, rxs: List<Receiver<Int>>) -> Result<Int, String> {
+  note(io, "failing", rxs)
+  return Err("no")
+}
+
+// A deferred `?` that fails leaves with the outer block's own list still to
+// let go of, and with the value on its way out.
+fn tried(
+  io: Io;
+  rxs: mut List<Receiver<Int>>,
+  outer: mut List<Receiver<Int>>,
+  given: mut List<Receiver<Int>>,
+)
+  -> Result<List<(Sender<Int>, String)>, String>
+{
+  let first = made(io, rxs: mut outer)
+  if first.len() == 3 {
+    var kept = made(io, rxs: mut rxs)
+    defer failing(io, rxs)?
+    for (_, name) in kept {
+      kept = []
+      if name == "i1" {
+        return Ok(made(io, rxs: mut given))
+      }
+    }
+  }
+  return Ok(first)
+}
+
+// A deferred call that leaves replaces the `return`: the first pass goes on
+// to the second, and the first value goes.
+fn replaced(io: Io; rxs: mut List<Receiver<Int>>, given: mut List<Receiver<Int>>)
+  -> List<(Sender<Int>, String)>
+{
+  for i in 0..<2 {
+    note(io, f"given before {i}", given)
+    defer note(io, if i == 0 { continue } else { "replaced" }, rxs)
+    for (_, name) in made(io, rxs: mut rxs) {
+      if name == "i1" {
+        return made(io, rxs: mut given)
+      }
+    }
+  }
+  return []
+}
+
+fn trapping(io: Io, rxs: List<Receiver<Int>>, n: Int) {
+  note(io, "trapping", rxs)
+  let _ = io.console.print(f"{9223372036854775807 + 1 - n}").is_ok()
+}
+
+fn trapped(io: Io, items: List<(Sender<Int>, String)>) -> Int {
+  var rxs: List<Receiver<Int>> = []
+  var kept = made(io, rxs: mut rxs)
+  var others = items
+  defer trapping(io, rxs, others.len())
+  for (_, name) in kept {
+    kept = []
+    for (_, _) in others {
+      others = []
+      if name == "i1" {
+        return 1
+      }
+    }
+    others = items
+  }
+  return 0
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  var rxs: List<Receiver<Int>> = []
+  let _ = list_return(io, rxs: mut rxs)
+  let _ = map_return(io, rxs: mut rxs)
+  let _ = seq_return(io, rxs: mut rxs)
+  list_break(io, rxs: mut rxs)
+  map_break(io, rxs: mut rxs)
+  list_continue(io, rxs: mut rxs)
+  map_continue(io, rxs: mut rxs)
+  let _ = let_return(io, rxs: mut rxs)
+  let _ = match_return(io, rxs: mut rxs)
+  let _ = argument(io, stop: true, rxs: mut rxs)
+  let _ = late(io, rxs: mut rxs)
+  var outer: List<Receiver<Int>> = []
+  var given: List<Receiver<Int>> = []
+  let failed = tried(io, rxs: mut rxs, outer: mut outer, given: mut given).is_err()
+  io.console.print(f"failed {failed}")?
+  note(io, "outer", outer)
+  note(io, "given", given)
+  given = []
+  let got = replaced(io, rxs: mut rxs, given: mut given)
+  note(io, f"got {got.len()}", given)
+  var items = made(io, rxs: mut rxs)
+  match io.isolate(fn(inner) { trapped(inner, items) }) {
+    Ok(_) => io.console.print("no trap")?,
+    Err(_) => io.console.print("trapped")?,
+  }
+  note(io, "held", rxs)
+  items = []
+  note(io, f"let go of {items.len()}", rxs)
+  return Ok(())
+}

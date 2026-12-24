@@ -106,31 +106,33 @@ pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Ret
     }
 }
 
-/// The index a `for` over list `l` reads after its pass over element `i`
-/// (SH-12; `agl-interp`'s `for_items`). While the loop holds `l` alone,
-/// elements `0..=i` are released by `release` and the rest moved to the
-/// front, so the list holds only the elements still to come and the next
-/// pass reads index 0; while another owner shares `l`, or its elements
-/// hold no count, `i + 1`.
+/// Ends a pass of a `for` that has owned list `l` alone since before its
+/// first pass (SH-12; `agl-interp`'s `for_items`): `release` drops the
+/// pass's element `i`, which leaves the list, and the index of the next
+/// pass's element is returned, 0 once none is left.
+///
+/// The first pass reads element 0, and its end turns the rest around: every
+/// later one reads the last element, so that the list holds just the
+/// elements to come and none is moved again.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_list_passed(l: *mut u8, i: i64, esize: i64, release: Retain) -> i64 {
-    let next = i.saturating_add(1);
-    let Some(release) = release else {
-        return next;
-    };
-    if l.is_null() || count::owners(l) != 1 {
-        return next;
-    }
+    debug_assert!(count::owners(l) == 1, "the loop owns its list alone");
     let (n, es) = (len(l), esize.max(0) as usize);
-    let done = (next.max(0) as usize).min(n);
-    for k in 0..done {
-        release(at(l, es, k));
+    let Some(last) = n.checked_sub(1) else {
+        return 0;
+    };
+    let i = (i.max(0) as usize).min(last);
+    if let Some(release) = release {
+        release(at(l, es, i));
     }
-    // SAFETY: `l` holds `n` elements; the `n - done` after the released
-    // ones move to the front, overlapping.
-    unsafe { core::ptr::copy(at(l, es, done), at(l, es, 0), (n - done) * es) };
-    set_len(l, n - done);
-    0
+    if i == 0 {
+        for k in 0..n / 2 {
+            // SAFETY: `k` and `last - k` are two of the `n` elements.
+            unsafe { core::ptr::swap_nonoverlapping(at(l, es, k), at(l, es, last - k), es) };
+        }
+    }
+    set_len(l, last);
+    last.saturating_sub(1) as i64
 }
 
 /// Makes the box in `slot` (`{ i64 count, payload }`, a boxed field,
@@ -404,35 +406,27 @@ mod tests {
     }
 
     #[test]
-    fn a_for_pass_releases_its_element_only_while_the_loop_holds_the_list_alone() {
+    fn a_for_releases_each_element_in_order_after_its_pass() {
         let _g = crate::count::serial();
-        let l = ints(&[1, 2, 3, 4]);
-        head(l).count = 2;
-        assert_eq!(agl_rt_list_passed(l, 0, 8, Some(note)), 1);
-        assert_eq!(read(l), [1, 2, 3, 4]);
-        // The other owner went: the passes run so far are released too.
-        head(l).count = 1;
-        assert_eq!(agl_rt_list_passed(l, 1, 8, Some(note)), 0);
-        assert_eq!(read(l), [3, 4]);
-        assert_eq!(agl_rt_list_passed(l, 0, 8, Some(note)), 0);
-        assert_eq!(read(l), [4]);
-        assert_eq!(RELEASED.with(|r| r.take()), [1, 2, 3]);
-        // Elements that hold no count stay where they are.
-        assert_eq!(agl_rt_list_passed(l, 0, 8, None), 1);
-        assert_eq!(read(l), [4]);
-        // An index past the end releases only the elements there are.
-        assert_eq!(agl_rt_list_passed(l, 5, 8, Some(note)), 0);
-        assert_eq!(read(l), Vec::<i64>::new());
-        assert_eq!(RELEASED.with(|r| r.take()), [4]);
-        assert_eq!(agl_rt_list_passed(l, 0, 8, Some(note)), 0);
-        assert_eq!(RELEASED.with(|r| r.take()), Vec::<i64>::new());
-        count::free_obj(l);
-        // A null list (the empty list) releases nothing.
-        assert_eq!(
-            agl_rt_list_passed(std::ptr::null_mut(), 3, 8, Some(note)),
-            4
-        );
-        assert_eq!(RELEASED.with(|r| r.take()), Vec::<i64>::new());
+        for n in 0..6 {
+            let all: Vec<i64> = (1..=n).collect();
+            let l = ints(&all);
+            // The loop the emitted code runs.
+            let (mut k, mut seen) = (0, Vec::new());
+            while k < len(l) as i64 {
+                let at = read(l);
+                seen.push(at[k as usize]);
+                k = agl_rt_list_passed(l, k, 8, Some(note));
+                // Every element is released or still in the list.
+                assert_eq!(RELEASED.with(|r| r.borrow().clone()), seen);
+                let mut to_come = read(l);
+                to_come.sort_unstable();
+                assert_eq!(to_come, all[seen.len()..]);
+            }
+            assert_eq!(seen, all);
+            assert_eq!(RELEASED.with(|r| r.take()), all);
+            count::free_obj(l);
+        }
     }
 
     #[test]
