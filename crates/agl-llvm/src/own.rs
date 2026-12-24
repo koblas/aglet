@@ -209,8 +209,8 @@ fn any_part(ty: &ValTy, types: &[TypeInfo], hit: impl Fn(&ValTy) -> bool) -> boo
                     todo.extend(info.field_tys.iter().flatten());
                 }
             }
-            ValTy::List(t) | ValTy::Set(t) | ValTy::Seq(t) => todo.push(t),
-            ValTy::Map(k, v) => {
+            ValTy::List(t) | ValTy::Set(t) | ValTy::TreeSet(t) | ValTy::Seq(t) => todo.push(t),
+            ValTy::Map(k, v) | ValTy::TreeMap(k, v) => {
                 todo.push(k);
                 todo.push(v);
             }
@@ -629,6 +629,16 @@ mod tests {
             record(vec![list.clone()]),
         ];
         let named = |ty| ValTy::Named { ty, args: vec![] };
+        let trees = |of: &ValTy| {
+            let of = || Box::new(of.clone());
+            [ValTy::TreeSet(of()), ValTy::TreeMap(of(), of())]
+        };
+        for t in &trees(&list) {
+            assert!(releases_at_last_use(t, &types), "{t:?}");
+        }
+        for t in &trees(&sender) {
+            assert!(!releases_at_last_use(t, &types), "{t:?}");
+        }
         for t in [
             &int,
             &list,

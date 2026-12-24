@@ -19,10 +19,10 @@
     }
   },
   {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Data`, which `Set<T>.from` needs of `T`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {
@@ -76,10 +76,10 @@
     }
   },
   {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
     "fixes": [],
-    "message": "`fn() -> Int` does not implement `Ord`, which `Set<T>.from` needs of `T`: pass a type that implements `Ord`",
+    "message": "`fn() -> Int` does not implement `Data`, which `Set<T>.from` needs of `T`: pass a type that implements `Data`",
     "related": [],
     "severity": "error",
     "span": {

@@ -72,11 +72,15 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
             | Codec::Instant
             | Codec::Duration
             | Codec::Value => {}
-            Codec::List(c) | Codec::Set { item: c, .. } | Codec::Option { some: c, .. } => {
-                work.push(*c);
+            Codec::List(c)
+            | Codec::Set(c)
+            | Codec::TreeSet { item: c, .. }
+            | Codec::Option { some: c, .. }
+            | Codec::Newtype { inner: c, .. }
+            | Codec::Refine { base: c, .. } => work.push(*c),
+            Codec::Map { key, value, .. } | Codec::TreeMap { key, value, .. } => {
+                work.extend([*key, *value]);
             }
-            Codec::Newtype { inner: c, .. } | Codec::Refine { base: c, .. } => work.push(*c),
-            Codec::Map { key, value, .. } => work.extend([*key, *value]),
             Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs) => {
                 work.extend(cs);
             }
@@ -110,11 +114,15 @@ pub(super) fn holds_float(cx: &Cx<'_>, root: CodecId) -> bool {
             | Codec::Bytes
             | Codec::Instant
             | Codec::Duration => {}
-            Codec::List(c) | Codec::Set { item: c, .. } | Codec::Option { some: c, .. } => {
-                work.push(*c);
+            Codec::List(c)
+            | Codec::Set(c)
+            | Codec::TreeSet { item: c, .. }
+            | Codec::Option { some: c, .. }
+            | Codec::Newtype { inner: c, .. }
+            | Codec::Refine { base: c, .. } => work.push(*c),
+            Codec::Map { key, value, .. } | Codec::TreeMap { key, value, .. } => {
+                work.extend([*key, *value]);
             }
-            Codec::Newtype { inner: c, .. } | Codec::Refine { base: c, .. } => work.push(*c),
-            Codec::Map { key, value, .. } => work.extend([*key, *value]),
             Codec::Tuple(cs) | Codec::Record { fields: cs, .. } | Codec::Union(cs) => {
                 work.extend(cs);
             }
@@ -147,8 +155,9 @@ fn build(cx: &Cx<'_>, t: &Ty) -> Codec {
         Ty::Prim(p) => prim(*p),
         Ty::Tuple(ts) => Codec::Tuple(ts.iter().map(|x| codec(cx, x)).collect()),
         Ty::Named(Def::Prelude(n), args) => prelude(cx, n, args),
-        Ty::Named(Def::Std("collections", n @ "SortedMap"), args) => sorted(cx, n, "Map", args),
-        Ty::Named(Def::Std("collections", n @ "SortedSet"), args) => sorted(cx, n, "Set", args),
+        Ty::Named(Def::Std("collections", n @ ("SortedMap" | "SortedSet")), args) => {
+            sorted(cx, n, args)
+        }
         Ty::Named(Def::Std(m, n), _) => std_type(cx, m, n),
         Ty::Named(Def::Pkg { module, name }, args) => package(cx, *module, name, args, t),
         // Generated only: the checker refuses one in JSON (E0253).
@@ -177,7 +186,7 @@ fn prim(p: Prim) -> Codec {
     }
 }
 
-/// The order a `Set` item or `Map` key of type `k` sorts by.
+/// The order an item or key of type `k` sorts by.
 fn order(cx: &Cx<'_>, k: &Ty) -> Result<OrdBy, String> {
     match mono::resolve(cx, &Def::Prelude("Ord"), "cmp", k) {
         Target::Func(f) => Ok(OrdBy::Func(f)),
@@ -193,21 +202,11 @@ fn prelude(cx: &Cx<'_>, name: &str, args: &[Ty]) -> Codec {
     let arg = |i: usize| args.get(i).cloned().unwrap_or(Ty::Unknown);
     match name {
         "List" => Codec::List(codec(cx, &arg(0))),
-        "Set" => match order(cx, &arg(0)) {
-            Ok(ord) => Codec::Set {
-                item: codec(cx, &arg(0)),
-                ord,
-            },
-            Err(why) => Codec::Unsupported(why),
-        },
-        "Map" => match order(cx, &arg(0)) {
-            Ok(ord) => Codec::Map {
-                key: codec(cx, &arg(0)),
-                value: codec(cx, &arg(1)),
-                ord,
-                object: underlying(cx, &arg(0)) == Ty::Prim(Prim::String),
-            },
-            Err(why) => Codec::Unsupported(why),
+        "Set" => Codec::Set(codec(cx, &arg(0))),
+        "Map" => Codec::Map {
+            key: codec(cx, &arg(0)),
+            value: codec(cx, &arg(1)),
+            object: underlying(cx, &arg(0)) == Ty::Prim(Prim::String),
         },
         "Option" => Codec::Option {
             some: codec(cx, &arg(0)),
@@ -412,17 +411,32 @@ fn package(cx: &Cx<'_>, module: usize, name: &str, args: &[Ty], t: &Ty) -> Codec
     }
 }
 
-/// The codec of `collections` type `n`: the record it is, whose one field
-/// is a `tree` over the same type arguments (design 961). It generates and
-/// shrinks values; the checker refuses the JSON of these types.
-fn sorted(cx: &Cx<'_>, n: &'static str, tree: &'static str, args: &[Ty]) -> Codec {
+/// The codec of `collections` type `n`, `SortedMap` or `SortedSet`: the
+/// record it is, whose one field is a tree over the same type arguments
+/// (design 961). It generates and shrinks values; the checker refuses the
+/// JSON of these types.
+fn sorted(cx: &Cx<'_>, n: &'static str, args: &[Ty]) -> Codec {
     let Some(&ty) = cx.ids.std.get(&("collections", n.to_string())) else {
         return unsupported("a `collections` type with no id");
+    };
+    let first = args.first().unwrap_or(&Ty::Unknown);
+    let tree = match (order(cx, first), args.get(1)) {
+        (Ok(ord), Some(value)) => Codec::TreeMap {
+            key: codec(cx, first),
+            value: codec(cx, value),
+            ord,
+        },
+        (Ok(ord), None) => Codec::TreeSet {
+            item: codec(cx, first),
+            ord,
+        },
+        (Err(why), _) => Codec::Unsupported(why),
     };
     Codec::Record {
         ty,
         targs: mono::type_args(cx, args),
-        fields: vec![codec(cx, &Ty::prelude(tree, args.to_vec()))],
+        // No type names the tree, so its codec is not interned by one.
+        fields: vec![push(cx, tree)],
         holds: None,
     }
 }

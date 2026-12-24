@@ -4,17 +4,18 @@
 //! and a value with one owner is updated in place (DOC-SPEC 15).
 
 use crate::counted::{self, Counted};
+use crate::hash::{full, mix, text, unordered};
 use crate::natives::collections::{self, Table};
 use crate::natives::lru::{self, Cache};
 use crate::natives::queues::{self, Ring};
 use crate::natives::sorted;
 use crate::ordered::Ordered;
 use crate::seq::SeqNode;
+use crate::table::{Entry, HashTable};
 use crate::world::WorldRef;
 use agl_ir::{CodecId, FloatTy, FuncId, IntTy, OrdBy, Program, Shape, Slot, TypeArgs, TypeId};
 use std::cmp::Ordering;
 use std::fmt::Write;
-use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, OnceLock};
 
 #[derive(Debug, Default)]
@@ -30,10 +31,14 @@ pub(crate) enum Value {
     /// Never written once made; only a clone of the `Value` shares it.
     Tuple(Arc<Vec<Value>>),
     List(Counted<Vec<Value>>),
-    /// Entries sorted by key, no key twice.
-    Map(Counted<Ordered<(Value, Value)>>),
-    /// Items sorted, none twice.
-    Set(Counted<Ordered<Value>>),
+    Map(Counted<HashTable<(Value, Value)>>),
+    Set(Counted<HashTable<Value>>),
+    /// Entries sorted by key, no key twice: what a `SortedMap` and the
+    /// index of an `Lru` hold (design 962), no value of the language.
+    TreeMap(Counted<Ordered<(Value, Value)>>),
+    /// Items sorted: what a `SortedSet` and a `Heap` hold, the `Heap`'s
+    /// with equal items too.
+    TreeSet(Counted<Ordered<Value>>),
     Data(Counted<Data>),
     Func(Callable),
     /// A lazy sequence: a node of the tree its adapters build (DOC-SPEC
@@ -85,6 +90,8 @@ impl Clone for Value {
             Value::List(items) => Value::List(items.clone()),
             Value::Map(entries) => Value::Map(entries.clone()),
             Value::Set(items) => Value::Set(items.clone()),
+            Value::TreeMap(entries) => Value::TreeMap(entries.clone()),
+            Value::TreeSet(items) => Value::TreeSet(items.clone()),
             Value::Data(d) => Value::Data(d.clone()),
             Value::Func(f) => Value::Func(f.clone()),
             Value::Seq(node) => Value::Seq(Arc::clone(node)),
@@ -498,6 +505,8 @@ fn holds_values(v: &Value) -> bool {
             | Value::List(_)
             | Value::Set(_)
             | Value::Map(_)
+            | Value::TreeSet(_)
+            | Value::TreeMap(_)
             | Value::Data(_)
             | Value::Func(Callable::Closure(_))
             | Value::Seq(_)
@@ -534,12 +543,21 @@ fn take_children(v: &mut Value, work: &mut Vec<Value>) {
                 work.extend(std::mem::take(items).into_items());
             }
         }
+        Value::TreeSet(items) => {
+            if let Some(items) = items.get_mut() {
+                work.extend(std::mem::take(items).into_items());
+            }
+        }
         Value::Map(entries) => {
             if let Some(entries) = entries.get_mut() {
-                for (k, v) in std::mem::take(entries).into_items() {
-                    work.push(k);
-                    work.push(v);
-                }
+                let es = std::mem::take(entries).into_items();
+                work.extend(es.flat_map(|(k, v)| [k, v]));
+            }
+        }
+        Value::TreeMap(entries) => {
+            if let Some(entries) = entries.get_mut() {
+                let es = std::mem::take(entries).into_items();
+                work.extend(es.flat_map(|(k, v)| [k, v]));
             }
         }
         Value::Data(d) => {
@@ -668,7 +686,9 @@ impl Linked {
 /// are equal by their items, wherever their rings hold them (LNK-11), and
 /// two `Lru`s by capacity and by entries in order of use (LNK-21). What it
 /// calls equal [`hash`] gives one hash.
-pub(crate) fn equal(a: &Value, b: &Value, linked: Linked) -> bool {
+pub(crate) fn equal<'v>(a: &'v Value, b: &'v Value, linked: Linked) -> bool {
+    #[cfg(test)]
+    crate::probe::compare();
     let mut work = vec![(a, b)];
     while let Some((a, b)) = work.pop() {
         let same = match (a, b) {
@@ -703,9 +723,21 @@ pub(crate) fn equal(a: &Value, b: &Value, linked: Linked) -> bool {
                     false
                 }
             }
-            // By the items in order: two sets built in different orders
-            // are cut into different chunks.
             (Value::Set(x), Value::Set(y)) => {
+                x.ptr_eq(y)
+                    || x.len() == y.len()
+                        && match_entries(x, y, linked, |a, b, work| work.push((a, b)), &mut work)
+            }
+            (Value::Map(x), Value::Map(y)) => {
+                let both = |a: &'v (Value, Value), b: &'v (Value, Value), work: &mut Work<'v>| {
+                    work.push((&a.0, &b.0));
+                    work.push((&a.1, &b.1));
+                };
+                x.ptr_eq(y) || x.len() == y.len() && match_entries(x, y, linked, both, &mut work)
+            }
+            // By the items in order: two built in different orders are cut
+            // into different chunks.
+            (Value::TreeSet(x), Value::TreeSet(y)) => {
                 if x.ptr_eq(y) {
                     true
                 } else if x.len() == y.len() {
@@ -715,7 +747,7 @@ pub(crate) fn equal(a: &Value, b: &Value, linked: Linked) -> bool {
                     false
                 }
             }
-            (Value::Map(x), Value::Map(y)) => {
+            (Value::TreeMap(x), Value::TreeMap(y)) => {
                 if x.ptr_eq(y) {
                     true
                 } else if x.len() == y.len() {
@@ -769,58 +801,166 @@ pub(crate) fn equal(a: &Value, b: &Value, linked: Linked) -> bool {
     true
 }
 
-/// The hash an `Lru` finds its keys by (LNK-25): two values [`equal`] calls
-/// equal have one hash, so each arm reads no more than its arm there does.
-/// A value's type arguments are left out, since unknown ones equal any.
-pub(crate) fn hash(v: &Value, linked: Linked) -> i64 {
-    let mut h = DefaultHasher::new();
-    let mut work = vec![v];
-    while let Some(v) = work.pop() {
-        match v {
-            Value::Duration(n) | Value::Instant(n) | Value::Int(n, _) => n.hash(&mut h),
-            Value::Seeded(n) => n.hash(&mut h),
-            Value::Bool(b) => b.hash(&mut h),
-            Value::Float(f, _) => {
-                let one = if f.is_nan() {
-                    f64::NAN
-                } else if *f == 0.0 {
-                    0.0
-                } else {
-                    *f
-                };
-                one.to_bits().hash(&mut h);
-            }
-            Value::Str(s) | Value::Bytes(s) => s.bytes().hash(&mut h),
-            Value::Tuple(xs) => work.extend(xs.iter()),
-            Value::List(xs) => {
-                xs.len().hash(&mut h);
-                work.extend(xs.iter());
-            }
-            Value::Set(xs) => {
-                xs.len().hash(&mut h);
-                work.extend(xs.iter());
-            }
-            Value::Map(es) => {
-                es.len().hash(&mut h);
-                work.extend(es.iter().flat_map(|(k, v)| [k, v]));
-            }
-            Value::Data(d) => {
-                (d.ty, d.variant).hash(&mut h);
-                if let Some(r) = linked.ring(d) {
-                    r.len().hash(&mut h);
-                    work.extend(r.items());
-                } else if let Some(c) = linked.cache(d) {
-                    (c.capacity(), c.len()).hash(&mut h);
-                    work.extend(c.items().flat_map(|(k, v)| [k, v]));
-                } else {
-                    work.extend(&d.fields);
+/// The pairs of values [`equal`] has still to compare.
+type Work<'v> = Vec<(&'v Value, &'v Value)>;
+
+/// Puts on `work`, by `both`, each entry of `x` with the one of `y` that
+/// must equal it: the one with its hash. `false` when an entry has none.
+/// Of several that share a hash, which only a chance in 2^64 makes, it
+/// compares the keys here.
+fn match_entries<'v, T: Entry>(
+    x: &'v HashTable<T>,
+    y: &'v HashTable<T>,
+    linked: Linked,
+    both: impl Fn(&'v T, &'v T, &mut Work<'v>),
+    work: &mut Work<'v>,
+) -> bool {
+    x.hashed().all(|(h, a)| {
+        let h = if x.seed() == y.seed() {
+            h
+        } else {
+            full(hash(a.key(), y.seed(), linked), y.seed())
+        };
+        let found = y.of_hash(h);
+        let b = match found.as_slice() {
+            [one] => Some(*one),
+            many => many
+                .iter()
+                .copied()
+                .find(|b| equal(a.key(), b.key(), linked)),
+        };
+        b.is_some_and(|b| {
+            both(a, b, work);
+            true
+        })
+    })
+}
+
+/// One step of [`hash`], on a stack of the hashes begun.
+enum Step<'v> {
+    /// Begins the hash of the value on top.
+    Of(&'v Value),
+    /// Ends the top hash: a part of the one below.
+    Mix,
+    /// Begins the hash of a `Map`'s entry, a pair.
+    Pair,
+    /// Ends the top hash: an entry of the table below, whose sum it joins.
+    Add,
+    /// Ends the sum of a table of this many entries.
+    Table(usize),
+}
+
+/// The hash of `v` under `seed` (design 962), which a table and an `Lru`
+/// find their keys by: two values [`equal`] calls equal have one hash, so
+/// each arm reads no more than its arm there does. A value's type arguments
+/// are left out, since unknown ones equal any. The emitted `Hash` helpers
+/// of `agl-llvm` give the same words. It walks with a worklist, as
+/// [`equal`] does.
+pub(crate) fn hash(v: &Value, seed: u64, linked: Linked) -> u64 {
+    let mut work = vec![Step::Of(v)];
+    let mut done: Vec<u64> = Vec::new();
+    while let Some(step) = work.pop() {
+        match step {
+            Step::Of(v) => done.push(begin(v, seed, linked, &mut work)),
+            Step::Pair => done.push(seed),
+            Step::Mix | Step::Add => {
+                let h = done.pop().unwrap_or(0);
+                if let Some(acc) = done.last_mut() {
+                    *acc = match step {
+                        Step::Mix => mix(*acc, h),
+                        _ => acc.wrapping_add(full(h, seed)),
+                    };
                 }
             }
-            // One value, or none that `equal` compares.
-            _ => {}
+            Step::Table(n) => {
+                if let Some(sum) = done.last_mut() {
+                    *sum = unordered(n, *sum, seed);
+                }
+            }
         }
     }
-    h.finish().cast_signed()
+    done.pop().unwrap_or(0)
+}
+
+/// The hash of `v` before its parts, which go on `work`.
+fn begin<'v>(v: &'v Value, seed: u64, linked: Linked, work: &mut Vec<Step<'v>>) -> u64 {
+    fn parts<'v>(work: &mut Vec<Step<'v>>, vs: impl DoubleEndedIterator<Item = &'v Value>) {
+        work.extend(vs.rev().flat_map(|v| [Step::Mix, Step::Of(v)]));
+    }
+    let with = |h: u64, n: usize| mix(h, n as u64);
+    match v {
+        Value::Duration(n) | Value::Instant(n) | Value::Int(n, _) => *n as u64,
+        Value::Seeded(n) => *n,
+        Value::Bool(b) => u64::from(*b),
+        Value::Float(f, _) => {
+            if f.is_nan() {
+                0x7FF8_0000_0000_0000
+            } else if *f == 0.0 {
+                0
+            } else {
+                f.to_bits()
+            }
+        }
+        Value::Str(s) | Value::Bytes(s) => text(s.bytes(), seed),
+        Value::Tuple(xs) => {
+            parts(work, xs.iter());
+            seed
+        }
+        Value::List(xs) => {
+            parts(work, xs.iter());
+            with(seed, xs.len())
+        }
+        Value::Set(xs) => {
+            // Under one seed the slots hold what is added.
+            if xs.seed() == seed {
+                let sum = xs.hashed().fold(0u64, |sum, (h, _)| sum.wrapping_add(h));
+                return unordered(xs.len(), sum, seed);
+            }
+            work.push(Step::Table(xs.len()));
+            work.extend(xs.iter().flat_map(|x| [Step::Add, Step::Of(x)]));
+            0
+        }
+        Value::Map(es) => {
+            work.push(Step::Table(es.len()));
+            for (k, v) in es.iter() {
+                work.push(Step::Add);
+                parts(work, [k, v].into_iter());
+                work.push(Step::Pair);
+            }
+            0
+        }
+        // Only a record below holds one.
+        Value::TreeSet(_) | Value::TreeMap(_) => seed,
+        Value::Data(d) => {
+            let h = with(seed, d.ty as usize);
+            if let Some(r) = linked.ring(d) {
+                parts(work, r.items());
+                return with(h, r.items().count());
+            }
+            if let Some(c) = linked.cache(d) {
+                let items: Vec<_> = c.items().collect();
+                let n = items.len();
+                parts(work, items.into_iter().flat_map(|(k, v)| [k, v]));
+                return with(mix(h, c.capacity() as u64), n);
+            }
+            match d.fields.first() {
+                Some(Value::TreeSet(xs)) => {
+                    parts(work, xs.iter());
+                    with(h, xs.len())
+                }
+                Some(Value::TreeMap(es)) => {
+                    parts(work, es.iter().flat_map(|(k, v)| [k, v]));
+                    with(h, es.len())
+                }
+                _ => {
+                    parts(work, d.fields.iter());
+                    d.variant.map_or(h, |v| mix(h, u64::from(v)))
+                }
+            }
+        }
+        // One value, or none that `equal` compares.
+        _ => 0,
+    }
 }
 
 /// Whether two values of one type were built with the same type
@@ -876,16 +1016,27 @@ pub(crate) fn show(v: &Value) -> Option<String> {
 /// How much of a value a failure report shows.
 const DEBUG_CAP: usize = 1000;
 
+/// How long the text of a value that has a `Map` or `Set` may be for a
+/// report to look for the first [`DEBUG_CAP`] bytes of it: any entry may be
+/// the first in order, so [`write_debug`] walks them all, and a table that
+/// is shared at each of many levels has a text exponentially longer than
+/// it is. Past this a report shows none of the table's entries. A built
+/// program has no limit of its own (decision BK-24), but it holds the text
+/// of each entry and the table's made from them, so to show more it needs
+/// 2 GiB (HM-17).
+const TEXT_CAP: usize = 1 << 30;
+
 /// A value in `string.debug`'s literal syntax for a failure report: cut
 /// near [`DEBUG_CAP`] bytes, ending with `…` when cut.
 pub(crate) fn debug(prog: &Program, v: &Value) -> String {
+    debug_guarded(prog, v, TEXT_CAP)
+}
+
+/// [`debug`] with `guard` in place of [`TEXT_CAP`].
+fn debug_guarded(prog: &Program, v: &Value, guard: usize) -> String {
     let mut out = String::new();
-    if !write_debug(prog, v, Some(DEBUG_CAP), &mut out) {
-        let mut end = DEBUG_CAP.min(out.len());
-        while !out.is_char_boundary(end) {
-            end -= 1;
-        }
-        out.truncate(end);
+    if !write_debug(prog, v, DEBUG_CAP, guard, &mut out) {
+        out.truncate(out.floor_char_boundary(DEBUG_CAP));
         out.push('…');
     }
     out
@@ -895,7 +1046,7 @@ pub(crate) fn debug(prog: &Program, v: &Value) -> String {
 /// literal syntax, or `None` when it would pass `limit` bytes.
 pub(crate) fn debug_within(prog: &Program, v: &Value, limit: usize) -> Option<String> {
     let mut out = String::new();
-    write_debug(prog, v, Some(limit), &mut out).then_some(out)
+    write_debug(prog, v, limit, limit, &mut out).then_some(out)
 }
 
 enum Piece<'a> {
@@ -903,6 +1054,36 @@ enum Piece<'a> {
     Text(&'a str),
     /// A `collections.Id`: its slot number and generation.
     Id(i128, i128),
+    /// Where an entry of a table starts, or its key or itself ends.
+    Mark,
+    /// This many entries of a table are written, three marks each.
+    Sort(usize),
+}
+
+/// Puts the texts of the last `n` entries of a `Map` or `Set` in `out` in
+/// order, by the bytes of the key's text, ties by the whole entry's, with
+/// `sep` between them (DOC-SPEC 13, "Order in `Map` and `Set`", rule 6).
+/// `marks` ends with three for each: its start, the end of its key, and its
+/// end. They go.
+pub(crate) fn sort_texts(out: &mut String, marks: &mut Vec<usize>, n: usize, sep: &str) {
+    let mine = marks.split_off(marks.len().saturating_sub(n.saturating_mul(3)));
+    if n < 2 {
+        // In order as it is; a copy at each of many levels would add up.
+        return;
+    }
+    let Some(&base) = mine.first() else { return };
+    let part = |from: usize, to: usize| out.get(from..to).unwrap_or_default();
+    let mut texts: Vec<(&str, &str)> = mine
+        .as_chunks()
+        .0
+        .iter()
+        .map(|&[start, key, end]| (part(start, key), part(start, end)))
+        .collect();
+    texts.sort_unstable();
+    let sorted = texts.iter().map(|(_, all)| *all).collect::<Vec<_>>();
+    let sorted = sorted.join(sep);
+    out.truncate(base);
+    out.push_str(&sorted);
 }
 
 /// Pushes the text of `Slots` value `t` (decision LNK-3): its items under
@@ -926,19 +1107,69 @@ fn push_slots<'a>(work: &mut Vec<Piece<'a>>, t: Table<'a>) {
 /// Writes `v` in literal syntax: strings quoted, `Name(field: value)`,
 /// `Name(value)` for one field, `(a, b)`, `[a, b]`, `Map.from([(k, v)])`,
 /// `Set.from([a])`, `bytes.from_hex("0aff")` (decision SR-12). It walks
-/// with a worklist, so depth costs no host stack. With a `cap` it stops
-/// once the text passes it: `false` then.
-fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) -> bool {
+/// with a worklist, so depth costs no host stack.
+///
+/// `true` when `out` is the whole text, of at most `cap` bytes. Else the
+/// text is longer, and `out` agrees with it for `cap + 1` bytes; or it is
+/// longer than `guard`, and `out` may end where a table's entries begin.
+///
+/// The cut waits until the entries of a table are in order, but an entry is
+/// written only until it has `cap + 1` bytes. That is enough: its key's
+/// text starts it, so entries that sorting by such prefixes may put in the
+/// wrong order share their first `cap + 1` bytes, and the table's text is
+/// the same that far whichever comes first. An entry is cut only when the
+/// tables in it are in order, so this holds at every depth.
+fn write_debug(prog: &Program, v: &Value, cap: usize, guard: usize, out: &mut String) -> bool {
     let slots = prog.std_type(collections::SLOTS);
     let linked = Linked::of(prog);
-    let heap = prog.std_type(queues::HEAP);
-    let sorted = [sorted::SORTED_MAP, sorted::SORTED_SET].map(|n| prog.std_type(n));
+    // Each record over a tree, and what its text starts with.
+    let trees = [
+        (queues::HEAP, "Heap.from("),
+        (sorted::SORTED_MAP, "SortedMap.from("),
+        (sorted::SORTED_SET, "SortedSet.from("),
+    ]
+    .map(|(n, open)| (prog.std_type(n), open));
     let mut work = vec![Piece::Value(v)];
+    // Where in `out` the entries of the open tables are, and how many marks
+    // there were when each table was opened.
+    let (mut marks, mut open) = (Vec::<usize>::new(), Vec::<usize>::new());
+    // The whole text has at least `long` bytes, and those of `out` up to
+    // `counted` are among them.
+    let (mut long, mut counted) = (0usize, 0usize);
     while let Some(p) = work.pop() {
-        if cap.is_some_and(|c| out.len() > c) {
+        long = long.saturating_add(out.len().saturating_sub(counted));
+        if long > guard || (open.is_empty() && out.len() > cap) {
+            // Entries not yet in order are not shown.
+            out.truncate(marks.first().copied().unwrap_or(out.len()));
             return false;
         }
+        // The entry being written starts at the first mark after those of
+        // the innermost table's finished entries.
+        let entry = open.last().and_then(|&n| {
+            let finished = marks.len().saturating_sub(n) / 3 * 3;
+            marks.get(n + finished).copied()
+        });
+        let stop = entry.unwrap_or(0).saturating_add(cap);
+        let enough = entry.is_some() && out.len() > stop;
+        if enough {
+            out.truncate(out.ceil_char_boundary(stop.saturating_add(1)));
+        }
+        counted = out.len();
+        if enough && !matches!(p, Piece::Mark) {
+            long = long.saturating_add(1);
+            continue;
+        }
         let v = match p {
+            Piece::Mark => {
+                marks.push(out.len());
+                continue;
+            }
+            Piece::Sort(n) => {
+                sort_texts(out, &mut marks, n, ", ");
+                open.pop();
+                counted = out.len();
+                continue;
+            }
             Piece::Text(s) => {
                 out.push_str(s);
                 continue;
@@ -956,10 +1187,13 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                 let _ = write!(out, "{n}");
             }
             Value::Float(f, ty) => out.push_str(&float_debug(*f, *ty)),
-            Value::Str(s) => quote(s.str(), out),
+            Value::Str(s) => quote(s.str(), stop, out),
             Value::Bytes(b) => {
                 out.push_str("bytes.from_hex(\"");
                 for byte in b.bytes() {
+                    if out.len() > stop {
+                        break;
+                    }
                     let _ = write!(out, "{byte:02x}");
                 }
                 out.push_str("\")");
@@ -977,11 +1211,32 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
             Value::Set(items) => {
                 out.push_str("Set.from([");
                 work.push(Piece::Text("])"));
-                push_items(&mut work, items.iter().map(Piece::Value));
+                work.push(Piece::Sort(items.len()));
+                for x in items.iter() {
+                    work.extend([Piece::Mark, Piece::Mark, Piece::Value(x), Piece::Mark]);
+                }
+                open.push(marks.len());
             }
             Value::Map(entries) => {
                 out.push_str("Map.from([");
                 work.push(Piece::Text("])"));
+                work.push(Piece::Sort(entries.len()));
+                for (k, v) in entries.iter() {
+                    work.extend([Piece::Mark, Piece::Text(")"), Piece::Value(v)]);
+                    work.extend([Piece::Text(", "), Piece::Mark, Piece::Value(k)]);
+                    work.extend([Piece::Text("("), Piece::Mark]);
+                }
+                open.push(marks.len());
+            }
+            // The list inside the text of the type that holds the tree.
+            Value::TreeSet(items) => {
+                out.push('[');
+                work.push(Piece::Text("]"));
+                push_items(&mut work, items.iter().map(Piece::Value));
+            }
+            Value::TreeMap(entries) => {
+                out.push('[');
+                work.push(Piece::Text("]"));
                 push_pairs(&mut work, entries.iter().map(|(k, v)| (k, v)));
             }
             Value::Data(d) => {
@@ -999,28 +1254,10 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
                     push_items(&mut work, r.items().map(Piece::Value));
                     continue;
                 }
-                if heap == Some(d.ty)
-                    && let Some(Value::Set(items)) = d.fields.first()
-                {
-                    out.push_str("Heap.from([");
-                    work.push(Piece::Text("])"));
-                    push_items(&mut work, items.iter().map(Piece::Value));
-                    continue;
-                }
-                if sorted.contains(&Some(d.ty)) {
-                    match d.fields.first() {
-                        Some(Value::Map(entries)) => {
-                            out.push_str("SortedMap.from([");
-                            work.push(Piece::Text("])"));
-                            push_pairs(&mut work, entries.iter().map(|(k, v)| (k, v)));
-                        }
-                        Some(Value::Set(items)) => {
-                            out.push_str("SortedSet.from([");
-                            work.push(Piece::Text("])"));
-                            push_items(&mut work, items.iter().map(Piece::Value));
-                        }
-                        _ => {}
-                    }
+                if let Some((_, open)) = trees.iter().find(|(ty, _)| *ty == Some(d.ty)) {
+                    out.push_str(open);
+                    work.push(Piece::Text(")"));
+                    work.extend(d.fields.first().map(Piece::Value));
                     continue;
                 }
                 // No expression builds one: its entries from the one used
@@ -1089,7 +1326,7 @@ fn write_debug(prog: &Program, v: &Value, cap: Option<usize>, out: &mut String) 
         }
     }
     // The last piece may cross the cap too.
-    !cap.is_some_and(|c| out.len() > c)
+    out.len() <= cap
 }
 
 /// Pushes `pairs` so they pop in order, each as `(k, v)`, separated by
@@ -1119,10 +1356,14 @@ fn push_items<'a>(work: &mut Vec<Piece<'a>>, items: impl DoubleEndedIterator<Ite
     }
 }
 
-/// A string literal with the escapes of DOC-SPEC 1.
-fn quote(s: &str, out: &mut String) {
+/// A string literal with the escapes of DOC-SPEC 1, written only until
+/// `out` is longer than `stop`.
+fn quote(s: &str, stop: usize, out: &mut String) {
     out.push('"');
     for c in s.chars() {
+        if out.len() > stop {
+            return;
+        }
         match c {
             '"' => out.push_str("\\\""),
             '\\' => out.push_str("\\\\"),
@@ -1187,6 +1428,8 @@ pub(crate) fn float_text(f: f64, ty: FloatTy) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::table::tests::keys;
+    use crate::world::{Draw as _, SplitMix64};
 
     #[test]
     fn floats_keep_a_point_and_compare_totally() {
@@ -1222,17 +1465,29 @@ mod tests {
         let float = |f| Value::Float(f, FloatTy::Float);
         let some = |v| Value::data(1, Some(0), vec![v]);
         let none = || Value::data(1, Some(1), Vec::new());
-        let set = |ns: &[i128]| Value::Set(Counted::new(Ordered::from_sorted(ints(ns))));
+        // Of another seed than the hashes below, and of one of them.
+        let set = |ns: &[i128]| Value::Set(Counted::new(keys(1).table(ints(ns))));
+        let turned = |ns: &[i128]| {
+            let items = ints(ns).into_iter().rev();
+            Value::Set(Counted::new(keys(2).table(items)))
+        };
+        let tree_set = |ns: &[i128]| Value::TreeSet(Counted::new(Ordered::from_sorted(ints(ns))));
         // Built one at a time, from the back, so its chunks differ.
         let piled = |ns: std::ops::Range<i128>| {
             let mut s = Ordered::default();
             ns.rev().for_each(|n| s.insert_at(0, int(n)));
-            Value::Set(Counted::new(s))
+            Value::TreeSet(Counted::new(s))
         };
-        let map = |ns: &[i128]| {
+        let map = |ns: &[i128], seed| {
+            let es = ns.iter().map(|n| (int(*n), some(int(*n))));
+            Value::Map(Counted::new(keys(seed).table(es)))
+        };
+        let tree_map = |ns: &[i128]| {
             let es = ns.iter().map(|n| (int(*n), some(int(*n)))).collect();
-            Value::Map(Counted::new(Ordered::from_sorted(es)))
+            Value::TreeMap(Counted::new(Ordered::from_sorted(es)))
         };
+        // The record of a sorted type, over its tree.
+        let sorted = |v| Value::data(12, None, vec![v]);
         let deque = |cells: Vec<Value>, head| {
             Value::data(DEQUE, None, vec![Value::list(cells), int(head), int(2)])
         };
@@ -1251,9 +1506,9 @@ mod tests {
             }
             let mut fields = vec![
                 Value::list(entries),
-                Value::Map(Counted::new(Ordered::from_sorted(index))),
+                Value::TreeMap(Counted::new(Ordered::from_sorted(index))),
             ];
-            fields.extend(ints(&[at[0], at[1], free, 2, 5]));
+            fields.extend(ints(&[at[0], at[1], free, 2, 5, free]));
             Value::data(LRU, None, fields)
         };
         let text = |s: &str| Value::string(s);
@@ -1275,8 +1530,14 @@ mod tests {
                 Value::Tuple(Arc::new(vec![int(1), float(-0.0)])),
             ),
             (Value::list(ints(&[1, 2])), Value::list(ints(&[1, 2]))),
-            (set(&many), piled(0..1000)),
-            (map(&many), map(&many)),
+            (set(&many), turned(&many)),
+            (
+                Value::list(vec![set(&[1, 2])]),
+                Value::list(vec![turned(&[1, 2])]),
+            ),
+            (map(&many, 1), map(&many, 2)),
+            (sorted(tree_set(&many)), sorted(piled(0..1000))),
+            (sorted(tree_map(&many)), sorted(tree_map(&many))),
             (
                 Value::built(3, 0, Some(1), ints(&[1])),
                 Value::built(3, 4, Some(1), ints(&[1])),
@@ -1288,7 +1549,10 @@ mod tests {
             (lru([0, 1], 2), lru([2, 0], 1)),
         ] {
             assert!(equal(&a, &b, linked), "{a:?} {b:?}");
-            assert_eq!(hash(&a, linked), hash(&b, linked), "{a:?} {b:?}");
+            for seed in [2, 3] {
+                let of = |v| hash(v, seed, linked);
+                assert_eq!(of(&a), of(&b), "{a:?} {b:?}");
+            }
         }
         // Near misses, told apart by a hash too, or an `Lru` would be slow.
         for (a, b) in [
@@ -1300,10 +1564,19 @@ mod tests {
                 Value::list(vec![Value::list(vec![]), Value::list(ints(&[1]))]),
             ),
             (none(), some(Value::Unit)),
+            (set(&[1, 2]), set(&[1, 3])),
+            (set(&[]), set(&[0])),
+            (map(&[1, 2], 1), map(&[1, 3], 1)),
+            (sorted(tree_set(&[1, 2])), sorted(tree_set(&[1, 3]))),
+            (sorted(tree_map(&[1, 2])), sorted(tree_map(&[1, 3]))),
             (lru([0, 1], 2), lru([0, 1], -1)),
         ] {
             let same = equal(&a, &b, linked);
-            assert_eq!(hash(&a, linked) == hash(&b, linked), same, "{a:?} {b:?}");
+            assert_eq!(
+                hash(&a, 2, linked) == hash(&b, 2, linked),
+                same,
+                "{a:?} {b:?}"
+            );
         }
     }
 
@@ -1320,7 +1593,7 @@ mod tests {
         let (a, b) = (deep(), deep());
         let linked = Linked::default();
         assert!(equal(&a, &b, linked));
-        assert_eq!(hash(&a, linked), hash(&b, linked));
+        assert_eq!(hash(&a, 2, linked), hash(&b, 2, linked));
         let prog = Program::default();
         let text = debug(&prog, &a);
         assert!(text.ends_with('…'));
@@ -1343,6 +1616,108 @@ mod tests {
             debug_within(&prog, &Value::string(&"x".repeat(1100)), usize::MAX).map(|s| s.len()),
             Some(1102)
         );
+    }
+
+    fn set(items: impl IntoIterator<Item = Value>) -> Value {
+        Value::Set(Counted::new(keys(3).table(items)))
+    }
+
+    fn map(entries: impl IntoIterator<Item = (Value, Value)>) -> Value {
+        Value::Map(Counted::new(keys(3).table(entries)))
+    }
+
+    /// A value whose text is near the report's cut in many ways: tables in
+    /// the keys and values of tables, and strings, escapes and wide
+    /// characters that agree for about [`DEBUG_CAP`] bytes.
+    fn near_the_cut(rng: &mut SplitMix64, depth: u32) -> Value {
+        let mut pick = |n: u64| usize::try_from(rng.next() % n).unwrap();
+        match pick(if depth == 0 { 4 } else { 8 }) {
+            0 => Value::int(pick(12)),
+            1 => Value::string(["", "a", "a!", "\n{", "é"][pick(5)]),
+            2 => {
+                let wide = ["x", "é", "\n", "𝄞"][pick(4)];
+                let last = ["", "a", "b", "\u{1}", "é"][pick(5)];
+                Value::string(&(wide.repeat((970 + pick(40)) / wide.len()) + last))
+            }
+            3 => Value::Bytes(Text::new(vec![pick(2) as u8; 470 + pick(40)])),
+            4 => {
+                let n = pick(4);
+                let items = (0..n).map(|_| near_the_cut(rng, depth - 1));
+                Value::Tuple(Arc::new(items.collect()))
+            }
+            5 | 6 => {
+                let n = pick(5);
+                map((0..n).map(|_| (near_the_cut(rng, depth - 1), near_the_cut(rng, depth - 1))))
+            }
+            _ => {
+                let n = pick(5);
+                set((0..n).map(|_| near_the_cut(rng, depth - 1)))
+            }
+        }
+    }
+
+    #[test]
+    fn a_report_is_the_start_of_the_whole_text() {
+        let prog = Program::default();
+        let mut rng = SplitMix64::new(1);
+        // How many texts fit, and how many were cut.
+        let mut seen = [0, 0];
+        let mut check = |v: &Value| {
+            let whole = debug_within(&prog, v, usize::MAX).unwrap();
+            let mut want = whole.clone();
+            if whole.len() > DEBUG_CAP {
+                want.truncate(whole.floor_char_boundary(DEBUG_CAP));
+                want.push('…');
+            }
+            seen[usize::from(whole.len() > DEBUG_CAP)] += 1;
+            assert_eq!(debug(&prog, v), want);
+            assert_eq!(debug_within(&prog, v, whole.len() - 1), None);
+            assert_eq!(debug_within(&prog, v, whole.len()), Some(whole));
+        };
+        for _ in 0..4000 {
+            check(&near_the_cut(&mut rng, 4));
+        }
+        // Texts of every length about the cut, and entries that first
+        // differ there, by an item, a key or a value.
+        for n in 960..1010 {
+            let s = |last: &str| Value::string(&("x".repeat(n) + last));
+            check(&set([s("")]));
+            check(&set([s("b"), s("a")]));
+            check(&set([s("é"), s("b"), s("è")]));
+            check(&map([(s("b"), Value::int(1)), (s("a"), Value::int(2))]));
+            check(&map([
+                (set([s("b"), s("a")]), s("")),
+                (set([s("a")]), s("")),
+            ]));
+            check(&set([
+                map([(Value::int(1), s("b"))]),
+                map([(Value::int(1), s("a"))]),
+            ]));
+        }
+        assert!(seen.iter().all(|n| *n > 500), "{seen:?}");
+    }
+
+    #[test]
+    fn a_report_gives_up_on_a_text_past_its_guard() {
+        let prog = Program::default();
+        // Each table holds the one below twice, so its text doubles.
+        let mut v = Value::int(0);
+        for _ in 0..60 {
+            v = map([(Value::int(1), v.clone()), (Value::int(2), v)]);
+        }
+        assert_eq!(debug_guarded(&prog, &v, 1 << 16), "Map.from([…");
+        assert_eq!(debug_within(&prog, &v, 1 << 16), None);
+    }
+
+    #[test]
+    fn long_entries_are_not_written_whole() {
+        let prog = Program::default();
+        let s = Value::string(&"0123456789".repeat(1 << 17));
+        let v = map((0..70).map(|n| (Value::int(n), s.clone())));
+        // The whole text is over 80 times longer than this guard.
+        let text = debug_guarded(&prog, &v, 1 << 20);
+        assert!(text.starts_with("Map.from([(0, \"0123456789"), "{text}");
+        assert_eq!(text.len(), DEBUG_CAP + '…'.len_utf8());
     }
 
     /// Scalar indexes of views of `t`, against a walk of `chars`.
@@ -1419,17 +1794,29 @@ mod tests {
     fn deep_maps_and_sets_drop() {
         let mut v = Value::Unit;
         for _ in 0..1_000_000 {
-            v = Value::Map(Counted::new(Ordered::from_sorted(vec![(
+            let e = (Value::Int(1, IntTy::Int), v);
+            v = Value::Map(Counted::new(keys(1).table([e])));
+            // A set under the seed that asks hashes at once.
+            v = Value::Set(Counted::new(keys(1).table([v])));
+        }
+        drop(v);
+    }
+
+    #[test]
+    fn deep_trees_drop() {
+        let mut v = Value::Unit;
+        for _ in 0..1_000_000 {
+            v = Value::TreeMap(Counted::new(Ordered::from_sorted(vec![(
                 Value::Int(1, IntTy::Int),
                 v,
             )])));
-            v = Value::Set(Counted::new(Ordered::from_sorted(vec![v])));
+            v = Value::TreeSet(Counted::new(Ordered::from_sorted(vec![v])));
         }
         drop(v);
     }
 
     /// Each variant `holds_values` names drops a deep chain without
-    /// overflowing the host stack; Tuple, Map and Set are above.
+    /// overflowing the host stack; Tuple, Map, Set and the trees are above.
     #[test]
     fn deep_lists_and_data_drop() {
         let mut v = Value::Unit;
@@ -1444,7 +1831,7 @@ mod tests {
     #[test]
     fn strings_print_with_escapes() {
         let mut out = String::new();
-        quote("a\"b\\{\n\u{1}", &mut out);
+        quote("a\"b\\{\n\u{1}", usize::MAX, &mut out);
         assert_eq!(out, r#""a\"b\\\{\n\u{1}""#);
     }
 

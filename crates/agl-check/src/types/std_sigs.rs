@@ -219,24 +219,11 @@ impl Owner {
 
 /// The std members that sort or search, each with the type parameter whose
 /// `Ord` they use (design 034, decision DI-2): owner, member, parameter.
-/// The listing cannot mark them: `Map.get` and the `Set` members name
-/// owners with no bound.
+/// The listing cannot mark them: a method line names its owner without the
+/// bound.
 const ORDERS: &[(&str, &str, &str)] = &[
     ("List", "sort", "T"),
     ("List", "sort_by", "K"),
-    ("Map", "from", "K"),
-    ("Map", "get", "K"),
-    ("Map", "has", "K"),
-    ("Map", "insert", "K"),
-    ("Map", "remove", "K"),
-    ("Set", "from", "T"),
-    ("Set", "has", "T"),
-    ("Set", "insert", "T"),
-    ("Set", "remove", "T"),
-    ("Set", "union", "T"),
-    ("Set", "intersect", "T"),
-    ("Set", "minus", "T"),
-    ("Seq", "to_set", "T"),
     ("Seq", "min", "T"),
     ("Seq", "max", "T"),
     ("Heap", "from", "T"),

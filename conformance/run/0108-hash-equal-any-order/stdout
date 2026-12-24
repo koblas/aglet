@@ -1,0 +1,13 @@
+true false true
+2 true false
+true
+Set.from([-1, 1, 10, 9])
+[-1,1,10,9]
+{"B":3,"\n":5,"a!":2,"a":1,"é":4}
+Map.from([("B", 3), ("\n", 5), ("a!", 2), ("a", 1), ("é", 4)])
+[[10,"ten"],[9,"nine"]]
+Map.from([(-0.0, 2)])
+[Set.from([0.0]), Set.from([0.0]), Set.from([0.0]), Set.from([0.0])] Map.from([(0.0, 2)])
+[Set.from([-0.0]), Set.from([-0.0]), Set.from([-0.0]), Set.from([-0.0])] Map.from([(-0.0, 2)])
+true
+true

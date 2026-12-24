@@ -74,7 +74,7 @@ fn each_write_copies() {
     let writes = [
         ("a list member", "xs.push(i)", 1),
         ("a map member", "m.insert(i % 3, i)", 1),
-        ("a set member", "s.insert(i % 3)", 1),
+        ("a set member", "s.insert(i)", 1),
         ("a field", "p.n = i", 1),
         // The outer record holds the inner one, which its copy copies too,
         // before the inner one is written.

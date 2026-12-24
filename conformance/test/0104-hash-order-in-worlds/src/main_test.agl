@@ -1,0 +1,16 @@
+module app
+
+// A second simulated world does not change the order, and `keys`, `values`
+// and `entries` line up for any map.
+fn test_a_second_world_has_the_same_order(t: Test) {
+  let before = letters().to_list()
+  let _ = t.simulated(seed: 99)
+  t.equal(letters().to_list(), want: before)
+}
+
+fn test_keys_and_values_line_up(t: Test) {
+  t.forall<Map<Int, Int>>(fn(t, m) {
+    t.equal(m.keys().zip(m.values()), want: m.entries())
+    t.equal(Map.from(m.entries()), want: m)
+  })
+}

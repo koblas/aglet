@@ -6,7 +6,7 @@
 //! of ranks behind `seq` and `between`, and its text.
 
 use super::seq::{Node, nth};
-use super::tree::parts;
+use super::tree::{keyed, parts};
 use super::{Fn, Module, R, V, no};
 use agl_ir::{Arg, Loc, OrdBy, TypeArgs, ValTy};
 
@@ -31,12 +31,21 @@ impl Module<'_> {
         self.fields(t, None).ok()?.first().cloned()
     }
 
-    /// The tree type inside `t`: a `Map` or a `Set` is one, and a sorted
-    /// type holds one.
+    /// The type of the tree that record `t` is, a `Heap` or a sorted type;
+    /// `None` for any other type.
+    pub(super) fn tree_under(&self, t: &ValTy) -> Option<ValTy> {
+        match self.heap(t) {
+            Some(_) => self.fields(t, None).ok()?.first().cloned(),
+            None => self.sorted(t),
+        }
+    }
+
+    /// The type a member of `t` changes: `t` itself when it is laid out as
+    /// a tree or a table, or the tree a sorted type holds.
     pub(super) fn tree_ty(&self, t: &ValTy) -> Option<ValTy> {
-        match t {
-            ValTy::Map(..) | ValTy::Set(_) => Some(t.clone()),
-            _ => self.sorted(t),
+        match keyed(t) {
+            Some(_) => Some(t.clone()),
+            None => self.sorted(t),
         }
     }
 }

@@ -1,0 +1,24 @@
+module app
+
+// A `requires` failure shows the first 1000 bytes of a map's text, in the order
+// of its keys' texts, however long the whole text is: here 70 entries share one
+// string of 1 MiB, so the text is over 70 times longer than the map.
+fn f(n: Int, m: Map<Int, String>) -> Int
+  requires n > 0
+{
+  n + m.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var s = "0123456789abcdef"
+  for _ in 0..<16 {
+    s = f"{s}{s}"
+  }
+  var m: Map<Int, String> = Map.from([])
+  for i in 0..<70 {
+    m.insert(i, s)
+  }
+  io.console.print(f"{f(1, m)}")?
+  io.console.print(f"{f(m.len() - 70, m)}")?
+  return Ok(())
+}

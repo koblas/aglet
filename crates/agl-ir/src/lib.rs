@@ -131,17 +131,25 @@ pub enum Codec {
     /// `json.Value`: the JSON it describes, not a tagged sum.
     Value,
     List(CodecId),
-    Set {
-        item: CodecId,
-        ord: OrdBy,
-    },
+    Set(CodecId),
     /// An object when `object` (the key's underlying type is `String`),
     /// else an array of `[key, value]` pairs.
     Map {
         key: CodecId,
         value: CodecId,
-        ord: OrdBy,
         object: bool,
+    },
+    /// The [`ValTy::TreeSet`] of a sorted type, in the order `ord`:
+    /// generated, never written as JSON (`Json` excludes sorted types).
+    TreeSet {
+        item: CodecId,
+        ord: OrdBy,
+    },
+    /// The [`ValTy::TreeMap`] of a sorted type, as [`Codec::TreeSet`].
+    TreeMap {
+        key: CodecId,
+        value: CodecId,
+        ord: OrdBy,
     },
     Tuple(Vec<CodecId>),
     /// `null` or the value; with `wrap`, `Some(x)` is `[x]`, because the
@@ -404,6 +412,13 @@ pub enum ValTy {
     Map(Box<ValTy>, Box<ValTy>),
     /// `Set<T>`.
     Set(Box<ValTy>),
+    /// A tree of keys and values in the order of the keys, no key twice:
+    /// what `collections.SortedMap` and the index of an `Lru` hold (design
+    /// 962). No source names one.
+    TreeMap(Box<ValTy>, Box<ValTy>),
+    /// A tree of items in order: what `collections.SortedSet` and `Heap`
+    /// hold, the `Heap`'s with equal items too.
+    TreeSet(Box<ValTy>),
     /// `Seq<T>`.
     Seq(Box<ValTy>),
     /// A function value: each parameter's mode and type, and the result.

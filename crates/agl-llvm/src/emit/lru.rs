@@ -1,5 +1,5 @@
 //! `collections.Lru` (DOC-SPEC 13, "Linked structures"; design 939): a
-//! record over a list of entries and a `Map<Int, Int>`, so layout, counts
+//! record over a list of entries and a tree of `Int`s, so layout, counts
 //! and drops are every record's. `agl-rt`'s `lru.rs` finds an entry by the
 //! hash and the `==` of its key and keeps the chains; the members here read
 //! and write the item in it, the `Option` of a key and a value, of whose
@@ -22,6 +22,7 @@ const INDEX: usize = 1;
 const FIRST: usize = 2;
 const LEN: usize = 5;
 const CAPACITY: usize = 6;
+const SEED: usize = 7;
 
 /// Where an entry holds each part this file reads.
 const NEXT: usize = 3;
@@ -109,10 +110,13 @@ impl Fn<'_, '_> {
         self.line(&format!("{index} = call ptr @agl_rt_tree_new()"));
         let index = V {
             op: index,
-            ty: ValTy::Map(Box::new(INT), Box::new(INT)),
+            ty: ValTy::TreeMap(Box::new(INT), Box::new(INT)),
         };
         let [first, last, free, len] = [END, END, END, "0"].map(int);
-        self.build(&t, None, &[entries, index, first, last, free, len, n])
+        let seed = self.t();
+        self.line(&format!("{seed} = call i64 @agl_rt_seed()"));
+        let seed = int(&seed);
+        self.build(&t, None, &[entries, index, first, last, free, len, n, seed])
     }
 
     /// A member that reads `recv`: nothing here allocates. A receiver or a
@@ -310,7 +314,8 @@ impl Fn<'_, '_> {
     /// hash of `k`.
     fn lru_find(&mut self, c: &V, ts: &Types, k: &V) -> R<(String, String)> {
         let kp = self.spill(k)?;
-        let hash = self.hash_at(&kp, &ts.key)?;
+        let seed = self.part(c, SEED)?;
+        let hash = self.hash_at(&kp, &ts.key, &seed)?;
         let (l, index) = (self.part(c, ENTRIES)?, self.part(c, INDEX)?);
         let es = self.esize(&ts.entry)?;
         let eq = self.m.helper(Helper::SameKey, &ts.entry);
@@ -500,7 +505,17 @@ impl Fn<'_, '_> {
             let n = self.part(&a, part)?;
             self.mix(&n);
         }
-        self.each_used(&a, ts, |me, p| me.mix_at(p, &ts.option))
+        self.each_used(&a, ts, |me, p| {
+            let (_, some) = me.parts(p, &ts.option, true)?;
+            let Some((pair, pt)) = some.first().and_then(|ps| ps.first()).cloned() else {
+                return no("the hash of an `Lru` with no items", None);
+            };
+            let (_, kv) = me.parts(&pair, &pt, true)?;
+            for (at, t) in kv.first().into_iter().flatten() {
+                me.mix_at(at, t)?;
+            }
+            Ok(())
+        })
     }
 
     /// `Lru` `c` as `string.debug` writes it: its capacity, and its entries

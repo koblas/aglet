@@ -43,16 +43,6 @@ fn test_a_set_remove_meets_a_trapping_cmp(t: Test) {
   t.equal(s.len(), want: 500)
 }
 
-fn test_intersect_meets_a_trapping_cmp(t: Test) {
-  let probe = Set.from([Hot(-1)])
-  t.equal(probe.intersect(hot_set(500)).len(), want: 0)
-}
-
-fn test_minus_meets_a_trapping_cmp(t: Test) {
-  let probe = Set.from([Hot(-1)])
-  t.equal(probe.minus(hot_set(500)).len(), want: 1)
-}
-
 // The failure report cuts each value near 1000 bytes.
 fn test_a_long_map_in_a_failure_report(t: Test) {
   let m = Map.from(

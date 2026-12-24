@@ -31,6 +31,7 @@ mod slots;
 mod sorted;
 mod stream;
 mod sum;
+mod table;
 mod task;
 mod testing;
 mod text;
@@ -252,8 +253,8 @@ fn has_param(t: &ValTy) -> bool {
         ValTy::Tuple(ts) | ValTy::Union(ts) | ValTy::Named { args: ts, .. } => {
             ts.iter().any(has_param)
         }
-        ValTy::List(x) | ValTy::Set(x) | ValTy::Seq(x) => has_param(x),
-        ValTy::Map(k, v) => has_param(k) || has_param(v),
+        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Seq(x) => has_param(x),
+        ValTy::Map(k, v) | ValTy::TreeMap(k, v) => has_param(k) || has_param(v),
         ValTy::Fn(ps, r) => ps.iter().any(|(_, p)| has_param(p)) || has_param(r),
         _ => false,
     }
@@ -285,6 +286,8 @@ fn subst(t: &ValTy, args: &[ValTy]) -> ValTy {
         ValTy::Set(x) => ValTy::Set(Box::new(subst(x, args))),
         ValTy::Seq(x) => ValTy::Seq(Box::new(subst(x, args))),
         ValTy::Map(k, v) => ValTy::Map(Box::new(subst(k, args)), Box::new(subst(v, args))),
+        ValTy::TreeSet(x) => ValTy::TreeSet(Box::new(subst(x, args))),
+        ValTy::TreeMap(k, v) => ValTy::TreeMap(Box::new(subst(k, args)), Box::new(subst(v, args))),
         ValTy::Fn(ps, r) => ValTy::Fn(
             ps.iter().map(|(m, x)| (*m, subst(x, args))).collect(),
             Box::new(subst(r, args)),
@@ -515,6 +518,8 @@ impl<'p> Module<'p> {
             ValTy::Set(x) => format!("Set<{}>", self.show_ty(x)),
             ValTy::Seq(x) => format!("Seq<{}>", self.show_ty(x)),
             ValTy::Map(k, v) => format!("Map<{}, {}>", self.show_ty(k), self.show_ty(v)),
+            ValTy::TreeSet(x) => format!("a tree of {}", self.show_ty(x)),
+            ValTy::TreeMap(k, v) => format!("a tree of ({}, {})", self.show_ty(k), self.show_ty(v)),
             ValTy::Bytes => "Bytes".into(),
             ValTy::Fn(ps, r) => {
                 let ps: Vec<String> = ps
@@ -705,6 +710,8 @@ impl<'p> Module<'p> {
             ValTy::List(_)
             | ValTy::Map(..)
             | ValTy::Set(_)
+            | ValTy::TreeMap(..)
+            | ValTy::TreeSet(_)
             | ValTy::Io
             | ValTy::Test
             | ValTy::Group
@@ -1086,7 +1093,7 @@ declare void @agl_rt_jw_str(ptr, ptr)
 declare void @agl_rt_jw_bytes(ptr, ptr)
 declare void @agl_rt_jw_instant(ptr, i64)
 declare void @agl_rt_jw_list(ptr, ptr, i64, ptr)
-declare void @agl_rt_jw_tree(ptr, ptr, ptr, ptr, i64, i32)
+declare void @agl_rt_jw_table(ptr, ptr, i64, ptr, ptr, i64, i32)
 declare void @agl_rt_jw_run(ptr, ptr)
 declare ptr @agl_rt_je_new()
 declare void @agl_rt_je_free(ptr)
@@ -1119,7 +1126,7 @@ declare i1 @agl_rt_jd_refine_float(ptr, double, i32, i32, double, i32, double, i
 declare void @agl_rt_je_refine(ptr, ptr, ptr, i64)
 declare void @agl_rt_je_refine_value(ptr, ptr, i64)
 declare i1 @agl_rt_pattern_match(ptr, i64, ptr)
-declare i64 @agl_rt_jd_tree(ptr, ptr, ptr)
+declare i64 @agl_rt_jd_table(ptr, ptr, ptr)
 declare void @agl_rt_debug_instant(ptr, i64)
 declare void @agl_rt_debug_seeded(ptr, i64)
 declare i1 @agl_rt_parse_rfc3339(ptr, ptr)
@@ -1167,12 +1174,25 @@ declare ptr @agl_rt_tree_nth(ptr, i64)
 declare ptr @agl_rt_tree_get(ptr, ptr, ptr)
 declare void @agl_rt_tree_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_tree_remove(ptr, ptr, ptr, ptr)
-declare ptr @agl_rt_tree_from(ptr, ptr)
 declare ptr @agl_rt_tree_list(ptr, i64, i64, ptr)
 declare i1 @agl_rt_tree_eq(ptr, ptr, ptr)
-declare i64 @agl_rt_tree_hash(ptr, ptr)
-declare ptr @agl_rt_tree_union(ptr, ptr, ptr)
-declare ptr @agl_rt_tree_filter(ptr, ptr, ptr, i1)
+declare i64 @agl_rt_tree_hash(ptr, i64, i64, ptr, ptr, i64)
+declare i64 @agl_rt_seed()
+declare i64 @agl_rt_seed_const()
+declare void @agl_rt_seed_back(i64)
+declare i64 @agl_rt_table_len(ptr)
+declare ptr @agl_rt_table_next(ptr, i64, ptr)
+declare ptr @agl_rt_table_get(ptr, ptr, ptr)
+declare void @agl_rt_table_insert(ptr, ptr, ptr)
+declare i1 @agl_rt_table_remove(ptr, ptr, ptr, ptr)
+declare ptr @agl_rt_table_from(ptr, ptr)
+declare ptr @agl_rt_table_union(ptr, ptr, ptr)
+declare ptr @agl_rt_table_filter(ptr, ptr, ptr, i1 zeroext)
+declare ptr @agl_rt_table_list(ptr, i64, i64, i64, ptr)
+declare i1 @agl_rt_table_eq(ptr, ptr, ptr, ptr)
+declare i64 @agl_rt_table_hash(ptr, i64, i64, ptr, i1 zeroext)
+declare void @agl_rt_table_drop(ptr, i64, ptr)
+declare void @agl_rt_text_sort(ptr)
 declare ptr @agl_rt_list_new(i64, i64)
 declare void @agl_rt_list_unique(ptr, i64, ptr)
 declare i64 @agl_rt_list_passed(ptr, i64, i64, ptr)
@@ -1195,7 +1215,7 @@ declare void @agl_rt_lru_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
-declare i64 @agl_rt_str_hash(ptr)
+declare i64 @agl_rt_str_hash(ptr, i64)
 declare i32 @agl_rt_str_cmp(ptr, ptr)
 declare void @llvm.memmove.p0.p0.i64(ptr, ptr, i64, i1)
 
@@ -1733,11 +1753,16 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             let l = self.lty(&want)?;
             self.line(&format!("store {l} {}, ptr %s{}", v.op, c.result));
-            for clause in &c.ensures {
-                // An `ensures` clause traps where it is written.
-                let at = self.m.loc(clause.loc).to_string();
-                self.clause(clause, Some(&v), &at)?;
-            }
+            // A clause that is false, or that traps, releases the result: no
+            // scope of the frame owns it.
+            self.guarded(&format!("%s{}", c.result), &want, |s| {
+                for clause in &c.ensures {
+                    // An `ensures` clause traps where it is written.
+                    let at = s.m.loc(clause.loc).to_string();
+                    s.clause(clause, Some(&v), &at)?;
+                }
+                Ok(())
+            })?;
         }
         // Every exit of the frame releases: each scope, and the list each
         // `for` it leaves holds (design 714).
@@ -2263,14 +2288,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                 }
             }
-            ValTy::Map(k, val) => {
-                let e = ValTy::Tuple(vec![(**k).clone(), (**val).clone()]);
-                self.print_tree(v, e, b"Map.from(")
-            }
-            ValTy::Set(e) => {
-                let e = (**e).clone();
-                self.print_tree(v, e, b"Set.from(")
-            }
+            ValTy::Map(..) => self.print_table(v, b"Map.from(["),
+            ValTy::Set(_) => self.print_table(v, b"Set.from(["),
             ValTy::List(e) => {
                 let e = (**e).clone();
                 let out = self.alloca("%str");
@@ -2317,7 +2336,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
     }
 
-    /// A `Map` or `Set` of entry type `e` as `agl run` prints it:
+    /// The tree `v` of entry type `e` as `agl run` prints it:
     /// `open`, its entries as a list, `)` (SR-12).
     fn print_tree(&mut self, v: &V, e: ValTy, open: &[u8]) -> R<V> {
         let size = self.esize(&e)?;
@@ -2960,7 +2979,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     ValTy::List(_) => self.list_len(&v.op),
                     ValTy::Map(..) | ValTy::Set(_) => {
                         let n = self.t();
-                        self.line(&format!("{n} = call i64 @agl_rt_tree_len(ptr {})", v.op));
+                        self.line(&format!("{n} = call i64 @agl_rt_table_len(ptr {})", v.op));
                         n
                     }
                     _ => return no("a refinement's `of` of no length", None),
@@ -3851,16 +3870,16 @@ impl<'m, 'p> Fn<'m, 'p> {
                         _ => false,
                     };
                     if count == list::Traversal::Made && observable {
-                        // A tree the loop alone owns lets each pass's
+                        // A table the loop alone owns lets each pass's
                         // entry go after it, where that can be seen
                         // (SH-12): the loop walks a list of the entries,
                         // which `for_list` releases pass by pass.
-                        if let Some(l) = self.tree_entries(&v)? {
+                        if let Some(l) = self.table_entries(&v)? {
                             self.release(&v)?;
                             self.for_list(pat, &l, list::Traversal::Made, body)?;
                         }
                     } else {
-                        self.for_tree(pat, &v, count, body)?;
+                        self.for_table(pat, &v, count, body)?;
                     }
                 } else {
                     self.for_list(pat, &v, count, body)?;
@@ -5879,11 +5898,11 @@ mod tests {
         assert_eq!(marks("x.b.items.push(n)", list), (1, true));
         assert_eq!(marks("add(mut x.b.items, n)", " @f"), (2, true));
         assert_eq!(
-            marks("x.b.m.insert(n, n)", "@agl_rt_tree_insert("),
+            marks("x.b.m.insert(n, n)", "@agl_rt_table_insert("),
             (1, true)
         );
         assert_eq!(
-            marks("let _ = x.b.m.remove(n)", "@agl_rt_tree_remove("),
+            marks("let _ = x.b.m.remove(n)", "@agl_rt_table_remove("),
             (1, true)
         );
         // A function value's call: the write is the indirect call, whose

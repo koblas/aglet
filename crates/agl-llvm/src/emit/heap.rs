@@ -1,6 +1,6 @@
 //! `collections.Heap` (DOC-SPEC 13, "Linked structures"; design 939): a
-//! record over a `Set` that holds equal items too, so layout, counts, drops
-//! and `==` are the ones those have. The members are calls of `agl-rt`'s
+//! record over a tree that holds equal items too, so layout, counts, drops
+//! and `==` are the ones trees have. The members are calls of `agl-rt`'s
 //! `tree.rs`. `push` and `from` run the item's `cmp`, and a trap of a
 //! package one is pending when they return: [`Fn::std`] raises it.
 
@@ -34,7 +34,7 @@ impl Fn<'_, '_> {
         let Some((t, item)) = made.and_then(|t| self.m.heap(&t).map(|e| (t, e))) else {
             return no("a `Heap` whose item type is not known here", Some(loc));
         };
-        let set = ValTy::Set(Box::new(item.clone()));
+        let tree = ValTy::TreeSet(Box::new(item.clone()));
         let r = match args {
             [] => {
                 let r = self.t();
@@ -45,7 +45,7 @@ impl Fn<'_, '_> {
                 let Some((items, held)) = self.items_of(x, &item, loc)? else {
                     return Ok(V::never());
                 };
-                let d = self.tree_desc(&set, ord, loc)?;
+                let d = self.tree_desc(&tree, ord, loc)?;
                 let r = self.t();
                 self.line(&format!(
                     "{r} = call ptr @agl_rt_heap_from(ptr {}, ptr {d})",
@@ -56,7 +56,7 @@ impl Fn<'_, '_> {
             }
             _ => return no("`Heap.from` with these arguments", Some(loc)),
         };
-        self.build(&t, None, &[V { op: r, ty: set }])
+        self.build(&t, None, &[V { op: r, ty: tree }])
     }
 
     /// `push` or `pop` on the `Heap` at the receiver's place, which is the
@@ -73,7 +73,7 @@ impl Fn<'_, '_> {
             let Some(item) = me.m.heap(t) else {
                 return no(format!("`Heap.{name}`"), Some(loc));
             };
-            let d = me.tree_desc(&ValTy::Set(Box::new(item.clone())), ord, loc)?;
+            let d = me.tree_desc(&ValTy::TreeSet(Box::new(item.clone())), ord, loc)?;
             match (name, x) {
                 ("push", Some(x)) => {
                     let p = me.spill(x)?;
@@ -140,7 +140,7 @@ impl Fn<'_, '_> {
     pub(super) fn print_heap(&mut self, v: &V, item: ValTy) -> R<V> {
         let tree = V {
             op: self.part(v, 0)?,
-            ty: ValTy::Set(Box::new(item.clone())),
+            ty: ValTy::TreeSet(Box::new(item.clone())),
         };
         self.print_tree(&tree, item, b"Heap.from(")
     }

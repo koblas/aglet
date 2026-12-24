@@ -291,30 +291,12 @@ pub extern "C" fn agl_rt_str_eq(a: *const crate::Str, b: *const crate::Str) -> b
     crate::sys::bytes(a) == crate::sys::bytes(b)
 }
 
-/// The hash of strings or bytes that [`agl_rt_str_eq`] calls equal.
+/// The hash under `seed` of strings or bytes that [`agl_rt_str_eq`] calls
+/// equal.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_str_hash(a: *const crate::Str) -> i64 {
-    hash_bytes(crate::sys::bytes(a))
-}
-
-/// Adds the word `x` to hash `h`, which the emitted `Hash` helpers do in
-/// line the same way (`Fn::mix` in `agl-llvm`).
-pub(crate) fn mix(h: i64, x: i64) -> i64 {
-    // 2^64 over the golden ratio, odd: each step maps words one to one.
-    let m = (h ^ x).wrapping_mul(-0x61c8_8646_80b5_83eb);
-    m ^ (m.cast_unsigned() >> 32).cast_signed()
-}
-
-/// The hash of `b`: its length, then its bytes eight at a time.
-fn hash_bytes(b: &[u8]) -> i64 {
-    b.chunks(8).fold(mix(0, b.len() as i64), |h, chunk| {
-        let mut word = [0; 8];
-        for (to, from) in word.iter_mut().zip(chunk) {
-            *to = *from;
-        }
-        mix(h, i64::from_le_bytes(word))
-    })
+pub extern "C" fn agl_rt_str_hash(a: *const crate::Str, seed: u64) -> u64 {
+    crate::hash::text(crate::sys::bytes(a), seed)
 }
 
 /// The order of strings or bytes: by bytes, which for UTF-8 is the
@@ -373,18 +355,6 @@ mod tests {
         (0..len(l))
             .map(|i| unsafe { *at(l, 8, i).cast::<i64>() })
             .collect()
-    }
-
-    #[test]
-    fn strings_that_differ_by_a_byte_or_the_length_hash_apart() {
-        let text = b"0123456789abcdef\0";
-        for n in 0..text.len() {
-            let (short, long) = (&text[..n], &text[..=n]);
-            assert_ne!(hash_bytes(short), hash_bytes(long));
-            let mut other = long.to_vec();
-            other[n] ^= 1;
-            assert_ne!(hash_bytes(long), hash_bytes(&other));
-        }
     }
 
     #[test]

@@ -1,8 +1,8 @@
 //! `std.collections`: `SortedMap` and `SortedSet` (DOC-SPEC 13, "Linked
 //! structures"; design 961). Each is a record of the program that no
-//! source can name a field of, whose one field is the tree: a `Map` or a
-//! `Set`, as those are here today. The bodies are those of `coll.rs`, over
-//! [`Ordered`].
+//! source can name a field of, whose one field is the tree: a
+//! [`Value::TreeMap`] or a [`Value::TreeSet`]. The bodies are those of
+//! `coll.rs`, over [`Ordered`].
 //!
 //! A member that changes the value searches before it takes it to change,
 //! so a `cmp` that traps leaves it as it was (LNK-15), and a `remove` that
@@ -47,15 +47,17 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["SortedMap", "SortedSet"], "seq", |_, _, a, _| {
         Ok(seq(SeqNode::Items(tree(a)?.clone())))
     }),
-    Entry(&["SortedMap"], "keys", |_, _, a, _| Ok(map_keys(map(a)?))),
+    Entry(&["SortedMap"], "keys", |_, _, a, _| {
+        Ok(map_keys(map(a)?.iter()))
+    }),
     Entry(&["SortedMap"], "values", |_, _, a, _| {
-        Ok(map_values(map(a)?))
+        Ok(map_values(map(a)?.iter()))
     }),
     Entry(&["SortedMap"], "entries", |_, _, a, _| {
-        Ok(map_pairs(map(a)?))
+        Ok(map_pairs(map(a)?.iter()))
     }),
     Entry(&["SortedSet"], "to_list", |_, _, a, _| {
-        Ok(set_items(set(a)?))
+        Ok(set_items(set(a)?.iter()))
     }),
 ];
 
@@ -135,8 +137,8 @@ pub(crate) fn ranks(
     let mut rank = |k: &Value| {
         // No two keys are equal, so an equal one is the first not less.
         let (Ok(at) | Err(at)) = match tree {
-            Value::Map(es) => search(i, es, by_key, k, loc)?,
-            Value::Set(xs) => search(i, xs, itself, k, loc)?,
+            Value::TreeMap(es) => search(i, es, by_key, k, loc)?,
+            Value::TreeSet(xs) => search(i, xs, itself, k, loc)?,
             _ => return internal("a `between` of a value that is no tree"),
         };
         Ok(at)
@@ -147,11 +149,11 @@ pub(crate) fn ranks(
 }
 
 fn new_map(i: &Interp<'_>, es: Ordered<(Value, Value)>) -> Eval<Value> {
-    built(i, SORTED_MAP, Value::Map(Counted::new(es)))
+    built(i, SORTED_MAP, Value::TreeMap(Counted::new(es)))
 }
 
 fn new_set(i: &Interp<'_>, xs: Ordered<Value>) -> Eval<Value> {
-    built(i, SORTED_SET, Value::Set(Counted::new(xs)))
+    built(i, SORTED_SET, Value::TreeSet(Counted::new(xs)))
 }
 
 /// The value of type `name` that holds `tree`.
@@ -176,14 +178,14 @@ fn tree(a: &[Value]) -> Eval<&Value> {
 
 fn map(a: &[Value]) -> Eval<&Ordered<(Value, Value)>> {
     match tree(a)? {
-        Value::Map(es) => Ok(es),
+        Value::TreeMap(es) => Ok(es),
         _ => wrong(),
     }
 }
 
 fn set(a: &[Value]) -> Eval<&Ordered<Value>> {
     match tree(a)? {
-        Value::Set(xs) => Ok(xs),
+        Value::TreeSet(xs) => Ok(xs),
         _ => wrong(),
     }
 }
@@ -192,7 +194,7 @@ fn set(a: &[Value]) -> Eval<&Ordered<Value>> {
 /// shared.
 fn map_mut(a: &mut [Value]) -> Eval<&mut Ordered<(Value, Value)>> {
     if let Value::Data(d) = receiver(a)?
-        && let Some(Value::Map(es)) = d.write().fields.first_mut()
+        && let Some(Value::TreeMap(es)) = d.write().fields.first_mut()
     {
         return Ok(owned(es));
     }
@@ -203,7 +205,7 @@ fn map_mut(a: &mut [Value]) -> Eval<&mut Ordered<(Value, Value)>> {
 /// shared.
 fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
     if let Value::Data(d) = receiver(a)?
-        && let Some(Value::Set(xs)) = d.write().fields.first_mut()
+        && let Some(Value::TreeSet(xs)) = d.write().fields.first_mut()
     {
         return Ok(owned(xs));
     }
@@ -212,8 +214,8 @@ fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
 
 fn len(a: &[Value]) -> Eval<usize> {
     match tree(a)? {
-        Value::Map(es) => Ok(es.len()),
-        Value::Set(xs) => Ok(xs.len()),
+        Value::TreeMap(es) => Ok(es.len()),
+        Value::TreeSet(xs) => Ok(xs.len()),
         _ => wrong(),
     }
 }
@@ -221,8 +223,8 @@ fn len(a: &[Value]) -> Eval<usize> {
 /// The entry or item of rank `at`, as an `Option`.
 fn nth(i: &Interp<'_>, a: &[Value], at: usize) -> Eval<Value> {
     let x = match tree(a)? {
-        Value::Map(es) => es.get(at).map(|(k, v)| pair(k.clone(), v.clone())),
-        Value::Set(xs) => xs.get(at).cloned(),
+        Value::TreeMap(es) => es.get(at).map(|(k, v)| pair(k.clone(), v.clone())),
+        Value::TreeSet(xs) => xs.get(at).cloned(),
         _ => return wrong(),
     };
     Ok(i.option(x))

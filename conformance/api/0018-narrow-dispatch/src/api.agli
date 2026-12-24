@@ -98,6 +98,8 @@ pub fn finished(w: take stream.Writer<stream.Boxed>) -> Result<(), Cancelled | s
   reaches stream.Boxed, stream.Writer
   traps Assertion, Todo
 
+pub fn found(m: Map<Other, Int>, k: Other) -> Option<Int>
+
 pub fn gap(a: Other; b: Other) -> Other
   traps Todo
 
@@ -108,10 +110,10 @@ pub fn label(m: Money) -> String
 pub fn least<T: Ord>(a: T; b: T) -> Bool
   traps Assertion
 
-pub fn lookup(m: Map<Other, Int>, k: Other) -> Option<Int>
+pub fn lookup(m: collections.SortedMap<Other, Int>, k: Other) -> Option<Int>
   traps Assertion
 
-pub fn member(s: Set<Money>, x: Money) -> Bool
+pub fn member(s: collections.SortedSet<Money>, x: Money) -> Bool
 
 pub fn ranked(xs: List<Other>) -> List<Other>
   traps Assertion
@@ -120,6 +122,8 @@ pub fn ranked_money(xs: List<Money>) -> List<Money>
 
 pub fn scale(a: Other; b: Other) -> Other
   traps Assertion
+
+pub fn seen(xs: List<Other>) -> Natural
 
 pub fn short(s: Short) -> String
   traps Todo

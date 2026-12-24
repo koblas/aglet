@@ -76,7 +76,7 @@ and checks that it compiles against the hidden tests and fails all of them.
   error path) goes in that language's section, above its fence, so the body stays neutral.
 - **Parity traps; keep them out of tests:** non-ASCII text (AGL `len` counts scalars, Go
   counts bytes); negative `/` and `%` (both truncate, but say so if a test relies on it);
-  overflow (AGL traps, Go wraps); map order (Go is random: tests compare sorted results, and
+  overflow (AGL traps, Go wraps); map order (random in both: tests compare sorted results, and
   prompts fix the order of every returned list); float text; sort stability (ask for a total
   order).
 - **Signature lines.** Keep each signature in the prompt's blocks on one line, or break it only

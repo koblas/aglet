@@ -22,17 +22,17 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 26,
+        "col": 44,
         "line": 14
       },
       "file": "src/main.agl",
       "start": {
-        "col": 21,
+        "col": 39,
         "line": 14
       }
     }
@@ -41,17 +41,17 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 46,
+        "col": 82,
         "line": 14
       },
       "file": "src/main.agl",
       "start": {
-        "col": 41,
+        "col": 77,
         "line": 14
       }
     }
@@ -60,18 +60,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`(Int, Int)` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "message": "`(Int, Int)` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 35,
-        "line": 18
+        "col": 38,
+        "line": 19
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
-        "line": 18
+        "col": 28,
+        "line": 19
       }
     }
   },
@@ -79,18 +79,75 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Bool` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "message": "`Bool` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 54,
-        "line": 18
+        "col": 32,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Option<Int>` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
         "col": 50,
-        "line": 18
+        "line": 29
       }
     }
   },
@@ -98,18 +155,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Option<Int>` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 75,
-        "line": 18
+        "col": 37,
+        "line": 30
       },
       "file": "src/main.agl",
       "start": {
-        "col": 64,
-        "line": 18
+        "col": 32,
+        "line": 30
       }
     }
   },
@@ -117,75 +174,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 95,
-        "line": 18
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 90,
-        "line": 18
-      }
-    }
-  },
-  {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 46,
-        "line": 22
-      },
-      "file": "src/main.agl",
-      "start": {
         "col": 41,
-        "line": 22
-      }
-    }
-  },
-  {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 24,
-        "line": 23
+        "line": 37
       },
       "file": "src/main.agl",
       "start": {
-        "col": 19,
-        "line": 23
-      }
-    }
-  },
-  {
-    "code": "type-bound-not-satisfied",
-    "docs": "agl explain type-bound-not-satisfied",
-    "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Set`'s parameter `T` needs: pass a type that implements `Ord`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 23,
-        "line": 30
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 18,
-        "line": 30
+        "col": 36,
+        "line": 37
       }
     }
   },
@@ -199,12 +199,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 36
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 22,
-        "line": 36
+        "line": 43
       }
     }
   },
@@ -218,12 +218,12 @@
     "span": {
       "end": {
         "col": 46,
-        "line": 36
+        "line": 43
       },
       "file": "src/main.agl",
       "start": {
         "col": 30,
-        "line": 36
+        "line": 43
       }
     }
   },
@@ -231,18 +231,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`K` does not implement `Ord`, which `Map`'s parameter `K` needs: add the bound `K: Ord`",
+    "message": "`K` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: add the bound `K: Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
-        "line": 38
+        "col": 50,
+        "line": 45
       },
       "file": "src/main.agl",
       "start": {
-        "col": 31,
-        "line": 38
+        "col": 49,
+        "line": 45
       }
     }
   },
@@ -250,18 +250,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`T` does not implement `Ord`, which `Set`'s parameter `T` needs: add the bound `T: Ord`",
+    "message": "`T` does not implement `Ord`, which `collections.SortedSet`'s parameter `T` needs: add the bound `T: Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
-        "line": 40
+        "col": 50,
+        "line": 47
       },
       "file": "src/main.agl",
       "start": {
-        "col": 31,
-        "line": 40
+        "col": 49,
+        "line": 47
       }
     }
   },
@@ -275,12 +275,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 42
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
         "col": 18,
-        "line": 42
+        "line": 49
       }
     }
   },
@@ -294,12 +294,12 @@
     "span": {
       "end": {
         "col": 60,
-        "line": 42
+        "line": 49
       },
       "file": "src/main.agl",
       "start": {
         "col": 37,
-        "line": 42
+        "line": 49
       }
     }
   },
@@ -307,18 +307,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 19,
-        "line": 45
+        "col": 37,
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
-        "col": 14,
-        "line": 45
+        "col": 32,
+        "line": 52
       }
     }
   },
@@ -326,18 +326,18 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`Thing` does not implement `Ord`, which `Map<K, V>.from` needs of `K`: pass a type that implements `Ord`",
+    "message": "`Thing` does not implement `Ord`, which `collections.SortedMap<K, V>.from` needs of `K`: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 36,
-        "line": 45
+        "col": 72,
+        "line": 52
       },
       "file": "src/main.agl",
       "start": {
-        "col": 28,
-        "line": 45
+        "col": 46,
+        "line": 52
       }
     }
   }

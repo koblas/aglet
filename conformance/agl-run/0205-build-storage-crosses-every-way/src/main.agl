@@ -629,6 +629,51 @@ fn sorted_there(io: Io, tree: collections.SortedMap<Int, List<String>>)
   return Ok(f"{seen} {ours}")
 }
 
+// Inserted into a `Map` that crossed before; then each task changes a copy,
+// which copies the whole table, and walks the other's.
+fn hashed(io: Io, n: Int) -> Result<(), Cancelled> {
+  var table = Map.from([(5, [f"h{n}"])])
+  let _ = io.group(fn(g) -> Result<Int, Cancelled> {
+    let t = g.spawn(fn(t) { table.len() })
+    return Ok(table.len() + t.join())
+  })?
+  table.insert(3, [f"h{n}", f"i{n}"])
+  let all = table
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(t) { hashed_there(t, all) })
+    let here = hashed_here(g.io, all)?
+    return Ok((here, t.join()?))
+  })?
+  io.console.print(f"hashed {a} {b}")?
+  return Ok(())
+}
+
+fn rehashed(io: Io, table: Map<Int, List<String>>, add: Int) -> Result<Int, Cancelled> {
+  var seen = 0
+  for i in 0..<3 {
+    var mine = table
+    mine.insert(add + i, [f"{i}"])
+    let _ = mine.remove(5)
+    for (k, v) in table {
+      io.checkpoint()?
+      seen = seen + k * 10 + v.len() + mine.len()
+    }
+  }
+  return Ok(seen)
+}
+
+fn hashed_here(io: Io, table: Map<Int, List<String>>) -> Result<String, Cancelled> {
+  let seen = words(io, table.get(3).or([]), "x")?
+  let ours = rehashed(io, table, 100)?
+  return Ok(f"{seen} {ours}")
+}
+
+fn hashed_there(io: Io, table: Map<Int, List<String>>) -> Result<String, Cancelled> {
+  let seen = words(io, table.get(3).or([]), "y")?
+  let ours = rehashed(io, table, 200)?
+  return Ok(f"{seen} {ours}")
+}
+
 // A module constant: the first task to read it builds it (its flag and its
 // storage are both read by the other), and no hand-over comes between.
 let base: Int = 21
@@ -676,6 +721,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     ("heaped", heaped),
     ("cached", cached),
     ("sorted", sorted),
+    ("hashed", hashed),
     ("constant", constant),
   ]
   for (name, route) in routes {

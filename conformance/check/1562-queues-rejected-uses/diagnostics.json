@@ -193,17 +193,17 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`collections.Deque<Int>` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "message": "`collections.Deque<Int>` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 39,
+        "col": 57,
         "line": 49
       },
       "file": "src/main.agl",
       "start": {
-        "col": 17,
+        "col": 35,
         "line": 49
       }
     }
@@ -356,17 +356,17 @@
     "code": "type-bound-not-satisfied",
     "docs": "agl explain type-bound-not-satisfied",
     "fixes": [],
-    "message": "`collections.Heap<Int>` does not implement `Ord`, which `Map`'s parameter `K` needs: pass a type that implements `Ord`",
+    "message": "`collections.Heap<Int>` does not implement `Ord`, which `collections.SortedMap`'s parameter `K` needs: pass a type that implements `Ord`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 43,
+        "col": 61,
         "line": 77
       },
       "file": "src/main.agl",
       "start": {
-        "col": 22,
+        "col": 40,
         "line": 77
       }
     }

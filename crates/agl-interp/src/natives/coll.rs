@@ -7,9 +7,9 @@ use super::{Entry, arg, bound, index, list, receiver, size};
 use crate::counted::{Counted, Stored};
 use crate::eval::{Eval, Interp, internal};
 use crate::ordered::Ordered;
+use crate::table::HashTable;
 use crate::value::{Value, equal};
 use agl_ir::Loc;
-use std::cmp::Ordering;
 use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
@@ -141,10 +141,18 @@ pub(super) const ENTRIES: &[Entry] = &[
                 .collect(),
         ))
     }),
-    Entry(&["Map"], "keys", |_, _, a, _| Ok(map_keys(entries(a)?))),
-    Entry(&["Map"], "values", |_, _, a, _| Ok(map_values(entries(a)?))),
-    Entry(&["Map"], "entries", |_, _, a, _| Ok(map_pairs(entries(a)?))),
-    Entry(&["Set"], "to_list", |_, _, a, _| Ok(set_items(set(a, 0)?))),
+    Entry(&["Map"], "keys", |_, _, a, _| {
+        Ok(map_keys(entries(a)?.iter()))
+    }),
+    Entry(&["Map"], "values", |_, _, a, _| {
+        Ok(map_values(entries(a)?.iter()))
+    }),
+    Entry(&["Map"], "entries", |_, _, a, _| {
+        Ok(map_pairs(entries(a)?.iter()))
+    }),
+    Entry(&["Set"], "to_list", |_, _, a, _| {
+        Ok(set_items(set(a, 0)?.iter()))
+    }),
     Entry(&["list"], "repeat", |i, _, a, loc| {
         let n = size(i, a, 1, std::mem::size_of::<Value>(), loc)?;
         let item = arg(a, 0)?;
@@ -176,6 +184,57 @@ pub(super) const ENTRIES: &[Entry] = &[
         }
         Ok(pair(Value::list(xs), Value::list(ys)))
     }),
+    Entry(&["Map"], "from", |i, _, a, _| {
+        let es = list(a, 0)?.iter().map(unpair).collect::<Eval<Vec<_>>>()?;
+        Ok(Value::Map(Counted::new(i.keys().table(es))))
+    }),
+    Entry(&["Map"], "get", |i, _, a, _| {
+        let e = entries(a)?.get(arg(a, 1)?, i.linked);
+        Ok(i.option(e.map(|e| e.1.clone())))
+    }),
+    Entry(&["Map"], "has", |i, _, a, _| {
+        let e = entries(a)?.get(arg(a, 1)?, i.linked);
+        Ok(Value::Bool(e.is_some()))
+    }),
+    Entry(&["Map"], "insert", |i, _, a, _| {
+        let e = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
+        i.keys().insert(map_mut(a)?, e);
+        Ok(Value::Unit)
+    }),
+    Entry(&["Map"], "remove", |i, _, a, _| {
+        let k = arg(a, 1)?.clone();
+        let e = i.keys().remove(map_mut(a)?, &k);
+        Ok(i.option(e.map(|e| e.1)))
+    }),
+    Entry(&["Set"], "from", |i, _, a, _| {
+        let xs = i.keys().table(list(a, 0)?.iter().cloned());
+        Ok(Value::Set(Counted::new(xs)))
+    }),
+    Entry(&["Set"], "has", |i, _, a, _| {
+        let x = set(a, 0)?.get(arg(a, 1)?, i.linked);
+        Ok(Value::Bool(x.is_some()))
+    }),
+    Entry(&["Set"], "insert", |i, _, a, _| {
+        let x = arg(a, 1)?.clone();
+        i.keys().insert(set_mut(a)?, x);
+        Ok(Value::Unit)
+    }),
+    Entry(&["Set"], "remove", |i, _, a, _| {
+        let x = arg(a, 1)?.clone();
+        i.keys().remove(set_mut(a)?, &x);
+        Ok(Value::Unit)
+    }),
+    // The receiver, then each item of the other it lacks: with none to add
+    // it is the receiver itself.
+    Entry(&["Set"], "union", |i, _, a, _| {
+        let mut out = set(a, 0)?.clone();
+        for x in set(a, 1)?.iter() {
+            i.keys().insert(&mut out, x.clone());
+        }
+        Ok(Value::Set(out))
+    }),
+    Entry(&["Set"], "intersect", |i, _, a, _| set_filter(i, a, true)),
+    Entry(&["Set"], "minus", |i, _, a, _| set_filter(i, a, false)),
 ];
 
 /// The members that order their items or keys through `Interp::order`:
@@ -189,62 +248,6 @@ pub(super) const ORDERED: &[Entry] = &[
         Ok(Value::list(sort(i, xs, itself, loc)?))
     }),
     Entry(&["List"], "sort_by", sort_by),
-    Entry(&["Map"], "from", |i, _, a, loc| {
-        Ok(Value::Map(Counted::new(map_from(i, list(a, 0)?, loc)?)))
-    }),
-    Entry(&["Map"], "get", |i, _, a, loc| {
-        map_get(i, entries(a)?, arg(a, 1)?, loc)
-    }),
-    Entry(&["Map"], "has", |i, _, a, loc| {
-        let (es, k) = (entries(a)?, arg(a, 1)?);
-        Ok(Value::Bool(search(i, es, by_key, k, loc)?.is_ok()))
-    }),
-    Entry(&["Map"], "insert", |i, _, a, loc| {
-        let (k, v) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
-        let found = search(i, entries(a)?, by_key, &k, loc)?;
-        map_put(map_mut(a)?, found, k, v);
-        Ok(Value::Unit)
-    }),
-    Entry(&["Map"], "remove", |i, _, a, loc| {
-        let k = arg(a, 1)?.clone();
-        let v = match search(i, entries(a)?, by_key, &k, loc)? {
-            Ok(at) => map_mut(a)?.remove_at(at).map(|e| e.1),
-            Err(_) => None,
-        };
-        Ok(i.option(v))
-    }),
-    Entry(&["Set"], "from", |i, _, a, loc| {
-        let xs = set_from(i, list(a, 0)?.to_vec(), loc)?;
-        Ok(Value::Set(Counted::new(xs)))
-    }),
-    Entry(&["Set"], "has", |i, _, a, loc| {
-        let (xs, x) = (set(a, 0)?, arg(a, 1)?);
-        Ok(Value::Bool(search(i, xs, itself, x, loc)?.is_ok()))
-    }),
-    Entry(&["Set"], "insert", |i, _, a, loc| {
-        let x = arg(a, 1)?.clone();
-        let found = search(i, set(a, 0)?, itself, &x, loc)?;
-        let xs = set_mut(a)?;
-        // Of an equal item the stored one stays.
-        if let Err(at) = found {
-            xs.insert_at(at, x);
-        }
-        Ok(Value::Unit)
-    }),
-    Entry(&["Set"], "remove", |i, _, a, loc| {
-        let x = arg(a, 1)?.clone();
-        if let Ok(at) = search(i, set(a, 0)?, itself, &x, loc)? {
-            set_mut(a)?.remove_at(at);
-        }
-        Ok(Value::Unit)
-    }),
-    Entry(&["Set"], "union", |i, _, a, loc| union(i, a, loc)),
-    Entry(&["Set"], "intersect", |i, _, a, loc| {
-        set_filter(i, a, true, loc)
-    }),
-    Entry(&["Set"], "minus", |i, _, a, loc| {
-        set_filter(i, a, false, loc)
-    }),
 ];
 
 fn truth(v: Value) -> Eval<bool> {
@@ -276,18 +279,18 @@ fn items_mut(a: &mut [Value]) -> Eval<&mut Vec<Value>> {
     }
 }
 
-/// The entries of the `Map` receiver, to change.
-fn map_mut(a: &mut [Value]) -> Eval<&mut Ordered<(Value, Value)>> {
+/// The entries of the `Map` receiver, for [`crate::table::Keys`] to change.
+fn map_mut(a: &mut [Value]) -> Eval<&mut Counted<HashTable<(Value, Value)>>> {
     match receiver(a)? {
-        Value::Map(es) => Ok(owned(es)),
+        Value::Map(es) => Ok(es),
         _ => internal("a `Map` member of a value that is no Map"),
     }
 }
 
-/// The items of the `Set` receiver, to change.
-fn set_mut(a: &mut [Value]) -> Eval<&mut Ordered<Value>> {
+/// The items of the `Set` receiver, as [`map_mut`].
+fn set_mut(a: &mut [Value]) -> Eval<&mut Counted<HashTable<Value>>> {
     match receiver(a)? {
-        Value::Set(xs) => Ok(owned(xs)),
+        Value::Set(xs) => Ok(xs),
         _ => internal("a `Set` member of a value that is no Set"),
     }
 }
@@ -346,14 +349,14 @@ fn sort_by(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value
     Ok(Value::list(keyed.into_iter().map(|(_, x)| x).collect()))
 }
 
-fn entries(a: &[Value]) -> Eval<&Ordered<(Value, Value)>> {
+fn entries(a: &[Value]) -> Eval<&HashTable<(Value, Value)>> {
     match arg(a, 0)? {
         Value::Map(es) => Ok(es),
         _ => internal("a `Map` member of a value that is no Map"),
     }
 }
 
-fn set(a: &[Value], i: usize) -> Eval<&Ordered<Value>> {
+fn set(a: &[Value], i: usize) -> Eval<&Counted<HashTable<Value>>> {
     match arg(a, i)? {
         Value::Set(xs) => Ok(xs),
         _ => internal("a `Set` member of a value that is no Set"),
@@ -419,54 +422,25 @@ pub(super) fn map_put(
     }
 }
 
-pub(super) fn map_keys(es: &Ordered<(Value, Value)>) -> Value {
-    Value::list(es.iter().map(|e| e.0.clone()).collect())
+pub(super) fn map_keys<'a>(es: impl Iterator<Item = &'a (Value, Value)>) -> Value {
+    Value::list(es.map(|e| e.0.clone()).collect())
 }
 
-pub(super) fn map_values(es: &Ordered<(Value, Value)>) -> Value {
-    Value::list(es.iter().map(|e| e.1.clone()).collect())
+pub(super) fn map_values<'a>(es: impl Iterator<Item = &'a (Value, Value)>) -> Value {
+    Value::list(es.map(|e| e.1.clone()).collect())
 }
 
-pub(super) fn map_pairs(es: &Ordered<(Value, Value)>) -> Value {
-    Value::list(es.iter().map(|(k, v)| pair(k.clone(), v.clone())).collect())
+pub(super) fn map_pairs<'a>(es: impl Iterator<Item = &'a (Value, Value)>) -> Value {
+    Value::list(es.map(|(k, v)| pair(k.clone(), v.clone())).collect())
 }
 
-pub(super) fn set_items(xs: &Ordered<Value>) -> Value {
-    Value::list(xs.iter().cloned().collect())
-}
-
-/// A merge of two sorted sets; of equal items the receiver's stays.
-fn union(i: &mut Interp<'_>, a: &[Value], loc: Loc) -> Eval<Value> {
-    let (xs, ys) = (set(a, 0)?, set(a, 1)?);
-    let mut out = Vec::with_capacity(xs.len() + ys.len());
-    let (mut xi, mut yi) = (xs.iter().peekable(), ys.iter().peekable());
-    loop {
-        let next = match (xi.peek(), yi.peek()) {
-            (Some(x), Some(y)) => match i.order(x, y, loc)? {
-                Ordering::Less => xi.next(),
-                Ordering::Greater => yi.next(),
-                Ordering::Equal => {
-                    yi.next();
-                    xi.next()
-                }
-            },
-            (Some(_), None) => xi.next(),
-            (None, Some(_)) => yi.next(),
-            (None, None) => break,
-        };
-        out.extend(next.cloned());
-    }
-    Ok(Value::Set(Counted::new(Ordered::from_sorted(out))))
+pub(super) fn set_items<'a>(xs: impl Iterator<Item = &'a Value>) -> Value {
+    Value::list(xs.cloned().collect())
 }
 
 /// The items of the receiver that are (`keep`) or are not in the other.
-fn set_filter(i: &mut Interp<'_>, a: &[Value], keep: bool, loc: Loc) -> Eval<Value> {
+fn set_filter(i: &Interp<'_>, a: &[Value], keep: bool) -> Eval<Value> {
     let (xs, ys) = (set(a, 0)?, set(a, 1)?);
-    let mut out = Vec::new();
-    for x in xs.iter() {
-        if search(i, ys, itself, x, loc)?.is_ok() == keep {
-            out.push(x.clone());
-        }
-    }
-    Ok(Value::Set(Counted::new(Ordered::from_sorted(out))))
+    let kept = xs.iter().filter(|x| ys.get(x, i.linked).is_some() == keep);
+    Ok(Value::Set(Counted::new(i.keys().table(kept.cloned()))))
 }

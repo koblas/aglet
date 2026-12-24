@@ -1,0 +1,65 @@
+module app
+
+import std.json
+import std.string
+
+// Two maps or sets with the same entries are equal and hash alike, however
+// they were built, and the text of one never shows the order of a walk.
+fn up(n: Int) -> Set<Int> {
+  var s: Set<Int> = Set.from([])
+  for i in 0..<n {
+    s.insert(i)
+  }
+  return s
+}
+
+fn down(n: Int) -> Set<Int> {
+  var s: Set<Int> = Set.from([])
+  // Grown past its final size, then cut back.
+  for i in 0..<n * 4 {
+    s.insert(n * 4 - 1 - i)
+  }
+  for i in n..<n * 4 {
+    s.remove(i)
+  }
+  return s
+}
+
+/// Which of two equal numbers each way to join them keeps: `insert` into a
+/// set and a map, `union`, `intersect` and `to_set`.
+fn kept(first: Float; second: Float) -> String {
+  var s = Set.from([first])
+  s.insert(second)
+  var m = Map.from([(first, 1)])
+  m.insert(second, 2)
+  let (one, two) = (Set.from([first]), Set.from([second]))
+  let sets = [s, one.union(two), one.intersect(two), [first, second].seq().to_set()]
+  return f"{string.debug(sets)} {string.debug(m)}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  out.print(f"{up(50) == down(50)} {up(50) == down(49)} {up(0) == down(0)}")?
+  let outer = Set.from([up(20), down(20), up(3)])
+  out.print(f"{outer.len()} {outer.has(down(3))} {outer.has(down(4))}")?
+  let one = Map.from([(up(5), Map.from([("a", 1), ("b", 2)]))])
+  let two = Map.from([(down(5), Map.from([("b", 2), ("a", 1)]))])
+  out.print(f"{one == two}")?
+  // By the text of the key: `10` before `9`, and `"a!"` before `"a"`.
+  out.print(string.debug(Set.from([9, 10, 1, -1])))?
+  out.print(json.encode(Set.from([9, 10, 1, -1])))?
+  out.print(json.encode(Map.from([("a", 1), ("a!", 2), ("B", 3), ("é", 4), ("\n", 5)])))?
+  out.print(string.debug(Map.from([("a", 1), ("a!", 2), ("B", 3), ("é", 4), ("\n", 5)])))?
+  out.print(json.encode(Map.from([(10, "ten"), (9, "nine")])))?
+  // A later pair's value wins, and the key already present stays.
+  let zeros = Map.from([(-0.0, 1), (0.0, 2)])
+  out.print(string.debug(zeros))?
+  // `-0.0` equals `0.0`: the one present stays.
+  out.print(kept(0.0, second: -0.0))?
+  out.print(kept(-0.0, second: 0.0))?
+  let twice: Result<Map<String, Int>, json.Error> = json.decode("{\"a\":1,\"b\":2,\"a\":3}")
+  out.print(f"{twice.is_err()}")?
+  let pairs: Result<Set<Int>, json.Error> = json.decode("[3,1,3]")
+  out.print(f"{pairs.is_err()}")?
+  return Ok(())
+}

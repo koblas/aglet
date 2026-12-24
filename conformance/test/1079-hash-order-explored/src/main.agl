@@ -1,0 +1,6 @@
+module app
+
+// Wrong: which item comes first is not specified.
+pub fn smallest(items: Set<Int>) -> Int {
+  items.to_list().first().or(0)
+}

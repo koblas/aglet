@@ -42,7 +42,7 @@ fn encode(c: collections.Lru<Int, Int>) -> String {
   json.encode(c)
 }
 
-fn members(s: Set<collections.Lru<Int, Int>>) -> Natural {
+fn members(s: collections.SortedSet<collections.Lru<Int, Int>>) -> Natural {
   s.len()
 }
 

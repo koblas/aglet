@@ -41,6 +41,7 @@ mod fiber;
 mod float;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod grow;
+mod hash;
 mod host_fs;
 // reason: some of it only `agl-interp` calls.
 #[allow(dead_code)]
@@ -66,6 +67,7 @@ mod slots;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod stdin;
 mod stream;
+mod table;
 mod testing;
 mod text;
 mod time;
@@ -1603,6 +1605,7 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
     }
     stats_from_env();
     cap::start_clock();
+    table::start();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
     // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and

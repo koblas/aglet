@@ -2,7 +2,8 @@
 //! flake (#370): copies of a collection buffer a `mut self` member made
 //! because the buffer was shared, pulls of a sequence cursor, and the
 //! sequences a chain cursor copied into a queue of its own (IN-G3), and the
-//! items a `Map` or `Set` insert or remove moved (#377). Each is
+//! items an insert into or a remove from a table or a sorted buffer moved
+//! (#377). Each is
 //! one relaxed add, process-wide, so a test that reads them runs alone in
 //! its own test binary (`crates/agl/tests/work.rs`).
 
@@ -43,6 +44,23 @@ pub(crate) fn shifts() -> usize {
 /// The sequences chain cursors copied into queues, counted so far.
 pub(crate) fn queue_copies() -> usize {
     QUEUED.load(Ordering::Relaxed)
+}
+
+#[cfg(test)]
+thread_local! {
+    static COMPARED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Counts a call of `value::equal`, in this crate's unit tests alone.
+#[cfg(test)]
+pub(crate) fn compare() {
+    COMPARED.set(COMPARED.get() + 1);
+}
+
+/// The calls of `value::equal` on this thread, counted so far.
+#[cfg(test)]
+pub(crate) fn compared() -> usize {
+    COMPARED.get()
 }
 
 /// The copies and the pulls counted so far.

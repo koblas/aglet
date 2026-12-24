@@ -1,0 +1,7 @@
+module app
+
+// A report shows the first 1000 bytes of a map's text, and any entry may be the
+// first in order: here `0`, `1`, `10`, `100`, by the text of the key.
+fn test_a_report_shows_the_first_entries(t: Test) {
+  t.equal(many(60000), want: many(60001))
+}

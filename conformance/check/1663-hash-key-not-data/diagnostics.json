@@ -1,0 +1,78 @@
+[
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Data`, which `Map`'s parameter `K` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`Seq<Int>` does not implement `Data`, which `Set`'s parameter `T` needs: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`K` does not implement `Data`, which `Map`'s parameter `K` needs: add the bound `K: Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`fn(Int) -> Int` does not implement `Data`, which `Seq<T>.to_set` needs of `T`: pass a type that implements `Data`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  }
+]

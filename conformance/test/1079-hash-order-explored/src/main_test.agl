@@ -1,0 +1,6 @@
+module app
+
+// Passes under some seeds only; `--explore` finds one it fails under.
+fn test_smallest(t: Test) {
+  t.equal(smallest(Set.from([1, 2])), want: 1)
+}

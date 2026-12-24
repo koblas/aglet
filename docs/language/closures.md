@@ -116,6 +116,7 @@ fn low_stock(counts: Map<String, Int>; threshold: Int) -> List<String> {
     .filter(fn((_, count)) { count < threshold })
     .map(fn((sku, _)) { sku })
     .to_list()
+    .sort()
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -148,7 +149,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 `doubled` builds a list of four items and then a list of three. `first_big`
 builds no list, and stops at the second price: `find` asks for items one at a
 time. `squares_below` starts from `Seq.count_from(1)`, which has no end, and
-`keep_while` bounds it.
+`keep_while` bounds it. `low_stock` sorts its list, because a `Map` gives its
+entries in no promised order.
 
 | | `List` method | `Seq` |
 | --- | --- | --- |

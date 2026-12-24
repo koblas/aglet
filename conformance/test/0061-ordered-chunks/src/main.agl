@@ -1,10 +1,13 @@
 module app
 
-// Maps and sets large enough to span many of the runtime's chunks
+import std.collections
+
+// Sorted maps and sets large enough to span many of the runtime's chunks
 // (design 377): each result must match the one a single sorted run gives.
 
 /// Ordered by `rank` alone: two values with one rank are equal under
-/// `cmp` and differ in `tag`, so which one a `Map` or `Set` keeps shows.
+/// `cmp` and differ in `tag`, so which one a
+/// `SortedMap` or `SortedSet` keeps shows.
 pub type Tagged = { rank: Int, tag: String }
 
 pub fn Tagged.cmp(self, other: Tagged) -> Ordering {
@@ -29,8 +32,8 @@ pub fn scrambled(n: Positive) -> List<Int> {
 }
 
 /// A map from each key to twice it, built by `insert` in the given order.
-pub fn doubled(keys: List<Int>) -> Map<Int, Int> {
-  var m: Map<Int, Int> = Map.from([])
+pub fn doubled(keys: List<Int>) -> collections.SortedMap<Int, Int> {
+  var m: collections.SortedMap<Int, Int> = collections.SortedMap.from([])
   for k in keys {
     m.insert(k, k * 2)
   }
@@ -38,8 +41,8 @@ pub fn doubled(keys: List<Int>) -> Map<Int, Int> {
 }
 
 /// A set built by `insert` in the given order.
-pub fn set_of(items: List<Int>) -> Set<Int> {
-  var s: Set<Int> = Set.from([])
+pub fn set_of(items: List<Int>) -> collections.SortedSet<Int> {
+  var s: collections.SortedSet<Int> = collections.SortedSet.from([])
   for x in items {
     s.insert(x)
   }

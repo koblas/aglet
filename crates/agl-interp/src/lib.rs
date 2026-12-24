@@ -19,6 +19,12 @@ mod host;
 #[allow(dead_code)]
 #[path = "../../agl-rt/src/http1.rs"]
 mod http1;
+// `agl-rt`'s hash of a table's keys and where it puts them: one
+// implementation, so one seed gives one walk order (design 962).
+// reason: some of it only `agl-rt` calls.
+#[allow(dead_code)]
+#[path = "../../agl-rt/src/hash.rs"]
+mod hash;
 mod jsontext;
 mod limits;
 mod natives;
@@ -28,6 +34,7 @@ mod sched;
 mod select;
 mod seq;
 mod slots;
+mod table;
 mod trace;
 mod value;
 mod world;

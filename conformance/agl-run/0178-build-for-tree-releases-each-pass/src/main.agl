@@ -2,8 +2,8 @@ module app
 
 // A `for` that alone owns a `Map` of senders lets each pass's entry go
 // after the pass, so its listener sees the channel close before the next
-// pass, built as under `agl run` (SH-12; #893).
-
+// pass, built as under `agl run` (SH-12; #893). Its entries act alike, so
+// which goes first does not show.
 import std.task
 
 fn open(g: Group, name: String) -> Sender<Int> {
@@ -22,19 +22,20 @@ fn open(g: Group, name: String) -> Sender<Int> {
 }
 
 fn mk(g: Group) -> Map<Int, Sender<Int>> {
-  return Map.from([(1, open(g, "a")), (2, open(g, "b"))])
+  return Map.from([(1, open(g, "a")), (2, open(g, "a"))])
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   return io.group(fn(g) -> Result<(), Cancelled> {
-    for (k, tx) in mk(g) {
-      match tx.send(g.io, k) {
+    for (_, tx) in mk(g) {
+      match tx.send(g.io, 7) {
         Ok(_) => {},
         Err(_) => g.io.console.print("send failed")?,
       }
-      g.io.checkpoint()?
-      g.io.checkpoint()?
-      g.io.console.print(f"pass {k}")?
+      for _ in 0..<6 {
+        g.io.checkpoint()?
+      }
+      g.io.console.print("pass")?
     }
     return Ok(())
   })

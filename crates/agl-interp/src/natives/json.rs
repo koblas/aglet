@@ -5,17 +5,14 @@
 //! reader keeps at most [`jsontext::MAX_DEPTH`] deep. A decode failure is
 //! an `Err(json.Error)`, never a trap.
 
-use super::order::sort;
 use super::text::{from_base64, to_base64};
 use super::{Entry, arg, text};
 use crate::counted::Counted;
 use crate::eval::{Eval, Interp, Stop, fail, internal, refine_holds};
 use crate::jsontext::{self, Json};
-use crate::ordered::Ordered;
-use crate::value::{Text, Value, debug_within, float_text};
+use crate::value::{Text, Value, debug_within, float_text, sort_texts};
 use crate::world;
-use agl_ir::{Codec, CodecId, FloatTy, Holds, IntTy, Loc, OrdBy, Program, Shape};
-use std::cmp::Ordering;
+use agl_ir::{Codec, CodecId, FloatTy, Holds, IntTy, Loc, Program, Shape};
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -128,7 +125,18 @@ fn record(prog: &Program, ty: u32, fields: &[(&str, Value)]) -> Eval<Value> {
 enum Piece<'v> {
     Value(&'v Value, CodecId),
     Text(&'static str),
+    /// An object's key, quoted.
     Key(&'v str),
+    /// Where an entry of a table starts, or its key or itself ends.
+    Mark,
+    /// This many entries of a table are written ([`sort_texts`]).
+    Sort(usize),
+}
+
+/// Pushes one member of an object made of a `Map`, to pop in order.
+fn push_member<'v>(work: &mut Vec<Piece<'v>>, k: &'v str, v: Piece<'v>) {
+    work.extend([Piece::Mark, v, Piece::Text(":")]);
+    work.extend([Piece::Mark, Piece::Key(k), Piece::Mark]);
 }
 
 /// `value` as compact JSON (DOC-SPEC 13, "Text formats").
@@ -137,6 +145,7 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
     let mut out = String::new();
     let mut checked = 1024;
     let mut work = vec![Piece::Value(value, c)];
+    let mut marks = Vec::new();
     while let Some(p) = work.pop() {
         // The text and the work stack both grow with the value.
         let held = out
@@ -153,7 +162,14 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
             }
             Piece::Key(k) => {
                 jsontext::write_str(k, &mut out);
-                out.push(':');
+                continue;
+            }
+            Piece::Mark => {
+                marks.push(out.len());
+                continue;
+            }
+            Piece::Sort(n) => {
+                sort_texts(&mut out, &mut marks, n, ",");
                 continue;
             }
             Piece::Value(v, c) => (v, c),
@@ -173,8 +189,13 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
             (Codec::List(x), Value::List(xs)) => {
                 array(&mut work, &mut out, xs.iter().map(|v| Piece::Value(v, *x)));
             }
-            (Codec::Set { item: x, .. }, Value::Set(xs)) => {
-                array(&mut work, &mut out, xs.iter().map(|v| Piece::Value(v, *x)));
+            (Codec::Set(x), Value::Set(xs)) => {
+                out.push('[');
+                work.push(Piece::Text("]"));
+                work.push(Piece::Sort(xs.len()));
+                for v in xs.iter() {
+                    work.extend([Piece::Mark, Piece::Mark, Piece::Value(v, *x), Piece::Mark]);
+                }
             }
             (Codec::Tuple(cs), Value::Tuple(xs)) if cs.len() == xs.len() => {
                 array(
@@ -190,23 +211,23 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
                 Value::Map(es),
             ) => {
                 if *object {
-                    let mut members = Vec::with_capacity(es.len());
+                    out.push('{');
+                    work.push(Piece::Text("}"));
+                    work.push(Piece::Sort(es.len()));
                     for (k, v) in es.iter() {
                         let Some(k) = key_text(prog, *key, k) else {
                             return mismatch();
                         };
-                        members.push((k, Piece::Value(v, *value)));
+                        push_member(&mut work, k, Piece::Value(v, *value));
                     }
-                    object_of(&mut work, &mut out, members);
                 } else {
                     out.push('[');
                     work.push(Piece::Text("]"));
-                    for (n, (k, v)) in es.iter().enumerate().rev() {
-                        work.push(Piece::Text("]"));
-                        work.push(Piece::Value(v, *value));
-                        work.push(Piece::Text(","));
-                        work.push(Piece::Value(k, *key));
-                        work.push(Piece::Text(if n > 0 { ",[" } else { "[" }));
+                    work.push(Piece::Sort(es.len()));
+                    for (k, v) in es.iter() {
+                        work.extend([Piece::Mark, Piece::Text("]"), Piece::Value(v, *value)]);
+                        work.extend([Piece::Text(","), Piece::Mark, Piece::Value(k, *key)]);
+                        work.extend([Piece::Text("["), Piece::Mark]);
                     }
                 }
             }
@@ -246,14 +267,15 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
                         array(&mut work, &mut out, xs.iter().map(|v| Piece::Value(v, c)));
                     }
                     (Some("Object"), Some(Value::Map(es))) => {
-                        let mut members = Vec::with_capacity(es.len());
+                        out.push('{');
+                        work.push(Piece::Text("}"));
+                        work.push(Piece::Sort(es.len()));
                         for (k, v) in es.iter() {
                             let Value::Str(k) = k else {
                                 return mismatch();
                             };
-                            members.push((k.str(), Piece::Value(v, c)));
+                            push_member(&mut work, k.str(), Piece::Value(v, c));
                         }
-                        object_of(&mut work, &mut out, members);
                     }
                     _ => return mismatch(),
                 }
@@ -287,6 +309,7 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
                 work.push(Piece::Text("}"));
                 for ((n, v), c) in info.fields.iter().zip(&d.fields).zip(cs).rev() {
                     work.push(Piece::Value(v, *c));
+                    work.push(Piece::Text(":"));
                     work.push(Piece::Key(n));
                     work.push(Piece::Text(","));
                 }
@@ -349,6 +372,7 @@ fn object_of<'v>(work: &mut Vec<Piece<'v>>, out: &mut String, members: Vec<(&'v 
     work.push(Piece::Text("}"));
     for (n, (k, p)) in members.into_iter().enumerate().rev() {
         work.push(p);
+        work.push(Piece::Text(":"));
         work.push(Piece::Key(k));
         if n > 0 {
             work.push(Piece::Text(","));
@@ -607,20 +631,17 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         (Codec::Tuple(cs), j) => {
             return Ok(expected(&format!("an array of {} items", cs.len()), j));
         }
-        (Codec::List(_) | Codec::Set { .. }, j) if !matches!(j, Json::Arr(_)) => {
+        (Codec::List(_) | Codec::Set(_), j) if !matches!(j, Json::Arr(_)) => {
             return Ok(expected("an array", j));
         }
-        (Codec::Set { item, ord }, Json::Arr(js)) => {
-            let (item, ord) = (*item, *ord);
+        (Codec::Set(item), Json::Arr(js)) => {
+            let item = *item;
             let xs = match items(i, js.iter().map(|j| (item, j)), loc)? {
                 Ok(xs) => xs,
                 Err(e) => return Ok(Err(e)),
             };
-            let keyed: Vec<(usize, Value)> = xs.into_iter().enumerate().collect();
-            match sorted(i, keyed, ord, |(_, v)| v, loc)? {
-                Ok(xs) => Value::Set(Counted::new(Ordered::from_sorted(
-                    xs.into_iter().map(|(_, v)| v).collect(),
-                ))),
+            match i.keys().distinct(xs) {
+                Ok(xs) => Value::Set(Counted::new(xs)),
                 Err(at) => {
                     return Ok(Err(
                         DecodeError::new("duplicate item".into()).at(Seg::Index(at))
@@ -628,17 +649,9 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
                 }
             }
         }
-        (
-            Codec::Map {
-                key,
-                value,
-                ord,
-                object,
-            },
-            j,
-        ) => {
-            let (key, value, ord, object) = (*key, *value, *ord, *object);
-            match map(i, key, value, ord, object, j, loc)? {
+        (Codec::Map { key, value, object }, j) => {
+            let (key, value, object) = (*key, *value, *object);
+            match map(i, key, value, object, j, loc)? {
                 Ok(v) => v,
                 Err(e) => return Ok(Err(e)),
             }
@@ -741,7 +754,10 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         }
         // `Json` excludes error unions (E0253).
         (Codec::Union(_), _) => return internal("a JSON codec of an error union"),
-        (Codec::List(_) | Codec::Set { .. }, _) => return mismatch(),
+        (Codec::TreeSet { .. } | Codec::TreeMap { .. }, _) => {
+            return internal("a JSON codec of a sorted type");
+        }
+        (Codec::List(_) | Codec::Set(_), _) => return mismatch(),
     };
     Ok(Ok(v))
 }
@@ -815,15 +831,14 @@ fn map(
     i: &mut Interp<'_>,
     key: CodecId,
     value: CodecId,
-    ord: OrdBy,
     object: bool,
     j: &Json,
     loc: Loc,
 ) -> Eval<Decoded> {
-    let mut es: Vec<(usize, (Value, Value))> = Vec::new();
+    let mut es: Vec<(Value, Value)> = Vec::new();
     match (object, j) {
         (true, Json::Obj(ms)) => {
-            for (n, (k, vj)) in ms.iter().enumerate() {
+            for (k, vj) in ms {
                 i.room_for_one(&es, loc)?;
                 let seg = || Seg::Key(k.clone());
                 let kv = match decode(i, key, &Json::Str(k.clone()), loc)? {
@@ -831,7 +846,7 @@ fn map(
                     Err(e) => return Ok(Err(e.at(seg()))),
                 };
                 match decode(i, value, vj, loc)? {
-                    Ok(v) => es.push((n, (kv, v))),
+                    Ok(v) => es.push((kv, v)),
                     Err(e) => return Ok(Err(e.at(seg()))),
                 }
             }
@@ -850,7 +865,7 @@ fn map(
                     Err(e) => return Ok(Err(e.at(Seg::Index(0)).at(Seg::Index(n)))),
                 };
                 match decode(i, value, vj, loc)? {
-                    Ok(v) => es.push((n, (kv, v))),
+                    Ok(v) => es.push((kv, v)),
                     Err(e) => return Ok(Err(e.at(Seg::Index(1)).at(Seg::Index(n)))),
                 }
             }
@@ -858,11 +873,9 @@ fn map(
         (true, j) => return Ok(expected("an object", j)),
         (false, j) => return Ok(expected("an array of pairs", j)),
     }
-    match sorted(i, es, ord, |(_, (k, _))| k, loc)? {
-        Ok(es) => Ok(Ok(Value::Map(Counted::new(Ordered::from_sorted(
-            es.into_iter().map(|(_, e)| e).collect(),
-        ))))),
-        // Two member names equal under the key's order: path of the later.
+    match i.keys().distinct(es) {
+        Ok(es) => Ok(Ok(Value::Map(Counted::new(es)))),
+        // Two keys are equal: the path of the later (decision JS-5).
         Err(at) => {
             let seg = match j {
                 Json::Obj(ms) => match ms.get(at) {
@@ -882,38 +895,6 @@ fn pair_len(p: &Json) -> usize {
         Json::Arr(xs) => xs.len(),
         _ => 0,
     }
-}
-
-/// `xs`, each with its index in the text, sorted by `key` under `ord`;
-/// `Err(index)` of the later of two equal keys (decision JS-5).
-fn sorted<T: Clone>(
-    i: &mut Interp<'_>,
-    xs: Vec<(usize, T)>,
-    ord: OrdBy,
-    key: impl Fn(&(usize, T)) -> &Value,
-    loc: Loc,
-) -> Eval<Result<Vec<(usize, T)>, usize>> {
-    let outer = i.ord.replace(ord);
-    let r = sorted_by(i, xs, key, loc);
-    i.ord = outer;
-    r
-}
-
-fn sorted_by<T: Clone>(
-    i: &mut Interp<'_>,
-    xs: Vec<(usize, T)>,
-    key: impl Fn(&(usize, T)) -> &Value,
-    loc: Loc,
-) -> Eval<Result<Vec<(usize, T)>, usize>> {
-    let xs = sort(i, xs, &key, loc)?;
-    for w in xs.windows(2) {
-        if let [a, b] = w
-            && i.order(key(a), key(b), loc)? == Ordering::Equal
-        {
-            return Ok(Err(a.0.max(b.0)));
-        }
-    }
-    Ok(Ok(xs))
 }
 
 // ---- parse ----
@@ -960,20 +941,12 @@ fn value_of(i: &mut Interp<'_>, json: &Json, loc: Loc) -> Eval<Decoded> {
             for (k, j) in ms {
                 i.room_for_one(&out, loc)?;
                 match value_of(i, j, loc)? {
-                    Ok(v) => out.push((k.as_str(), v)),
+                    Ok(v) => out.push((Value::string(k), v)),
                     Err(e) => return Ok(Err(e.at(Seg::Key(k.clone())))),
                 }
             }
-            // The reader keeps no key twice.
-            out.sort_by(|a, b| a.0.cmp(b.0));
-            let es = out
-                .into_iter()
-                .map(|(k, v)| (Value::string(k), v))
-                .collect();
-            (
-                "Object",
-                vec![Value::Map(Counted::new(Ordered::from_sorted(es)))],
-            )
+            let es = i.keys().table(out);
+            ("Object", vec![Value::Map(Counted::new(es))])
         }
     };
     let v = variant(name)?;

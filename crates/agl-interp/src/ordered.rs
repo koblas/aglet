@@ -1,5 +1,5 @@
-//! The sorted buffer behind `Map` and `Set` (DOC-SPEC 13, "Collections";
-//! design 377): items in order, cut into chunks of at most [`B`]. Each
+//! The sorted buffer behind `SortedMap` and `SortedSet` (DOC-SPEC 13,
+//! "Collections"; design 377): items in order, cut into chunks of at most [`B`]. Each
 //! insert or remove costs O(log n) compares (in [`Ordered::find`]), moves
 //! O(B) items, and does O(n/B) directory work: chunk headers shifted when
 //! a chunk is added or dropped, and the start indices after the changed
@@ -52,7 +52,7 @@ impl<T> Default for Ordered<T> {
 }
 
 impl<T> Ordered<T> {
-    /// `xs`, which must be sorted, and for a `Map` or `Set` with no two
+    /// `xs`, which must be sorted, and for a map or set with no two
     /// equal, cut into chunks of [`B`].
     pub(crate) fn from_sorted(xs: Vec<T>) -> Self {
         let mut out = Ordered {

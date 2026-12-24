@@ -10,12 +10,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 8
+            "line": 9
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 8
+            "line": 9
           }
         }
       }
@@ -24,12 +24,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 10
+        "line": 11
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 10
+        "line": 11
       }
     }
   },
@@ -44,12 +44,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 13
+            "line": 14
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 13
+            "line": 14
           }
         }
       }
@@ -58,12 +58,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 15
+        "line": 16
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 15
+        "line": 16
       }
     }
   },
@@ -78,12 +78,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 18
+            "line": 19
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 18
+            "line": 19
           }
         }
       }
@@ -92,12 +92,12 @@
     "span": {
       "end": {
         "col": 7,
-        "line": 20
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 20
+        "line": 21
       }
     }
   },
@@ -112,12 +112,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 23
+            "line": 24
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 23
+            "line": 24
           }
         }
       }
@@ -126,12 +126,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 25
+        "line": 26
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 25
+        "line": 26
       }
     }
   },
@@ -146,12 +146,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 28
+            "line": 29
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 28
+            "line": 29
           }
         }
       }
@@ -160,12 +160,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 30
+        "line": 31
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 30
+        "line": 31
       }
     }
   },
@@ -180,12 +180,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 33
+            "line": 34
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 33
+            "line": 34
           }
         }
       }
@@ -194,12 +194,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 35
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 35
+        "line": 36
       }
     }
   },
@@ -214,12 +214,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 33
+            "line": 34
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 33
+            "line": 34
           }
         }
       }
@@ -228,12 +228,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 35
+        "line": 36
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 35
+        "line": 36
       }
     }
   },
@@ -248,12 +248,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 39
+            "line": 40
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 39
+            "line": 40
           }
         }
       }
@@ -262,12 +262,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 41
+        "line": 42
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 41
+        "line": 42
       }
     }
   },
@@ -275,19 +275,19 @@
     "code": "contract-allocation-forbidden",
     "docs": "agl explain contract-allocation-forbidden",
     "fixes": [],
-    "message": "this `Map.get` compares keys with `Version.cmp`, which is not marked `@noalloc`",
+    "message": "this `SortedMap.get` compares keys with `Version.cmp`, which is not marked `@noalloc`",
     "related": [
       {
         "message": "`looks` is marked `@noalloc` here",
         "span": {
           "end": {
             "col": 9,
-            "line": 54
+            "line": 55
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 54
+            "line": 55
           }
         }
       }
@@ -296,12 +296,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 56
+        "line": 57
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 56
+        "line": 57
       }
     }
   },
@@ -309,19 +309,19 @@
     "code": "contract-allocation-forbidden",
     "docs": "agl explain contract-allocation-forbidden",
     "fixes": [],
-    "message": "this `Map.get` compares keys with `Ord.cmp` through the bound on `K`, which is not marked `@noalloc`",
+    "message": "this `SortedMap.get` compares keys with `Ord.cmp` through the bound on `K`, which is not marked `@noalloc`",
     "related": [
       {
         "message": "`bound` is marked `@noalloc` here",
         "span": {
           "end": {
             "col": 9,
-            "line": 59
+            "line": 60
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 59
+            "line": 60
           }
         }
       }
@@ -330,12 +330,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 61
+        "line": 62
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 61
+        "line": 62
       }
     }
   },
@@ -350,12 +350,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 68
+            "line": 69
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 68
+            "line": 69
           }
         }
       }
@@ -364,12 +364,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 70
+        "line": 71
       },
       "file": "src/main.agl",
       "start": {
         "col": 6,
-        "line": 70
+        "line": 71
       }
     }
   },
@@ -384,12 +384,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 73
+            "line": 74
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 73
+            "line": 74
           }
         }
       }
@@ -398,12 +398,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 75
+        "line": 76
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 75
+        "line": 76
       }
     }
   },
@@ -411,19 +411,19 @@
     "code": "contract-allocation-forbidden",
     "docs": "agl explain contract-allocation-forbidden",
     "fixes": [],
-    "message": "this `Map.get` compares keys with `time.Duration.cmp`, which is not marked `@noalloc`",
+    "message": "this `SortedMap.get` compares keys with `time.Duration.cmp`, which is not marked `@noalloc`",
     "related": [
       {
         "message": "`waits` is marked `@noalloc` here",
         "span": {
           "end": {
             "col": 9,
-            "line": 78
+            "line": 79
           },
           "file": "src/main.agl",
           "start": {
             "col": 1,
-            "line": 78
+            "line": 79
           }
         }
       }
@@ -432,12 +432,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 80
+        "line": 81
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 80
+        "line": 81
       }
     }
   }

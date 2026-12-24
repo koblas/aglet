@@ -5,6 +5,7 @@ module app
 // record's field and over a call's result, an empty map, and a body that
 // removes and inserts while the loop walks the value it began with (#893,
 // #909).
+import std.string
 
 type E = { code: Int }
 
@@ -35,7 +36,7 @@ fn first_big(m: Map<String, List<String>>) -> Option<String> {
 }
 
 fn mk() -> Map<String, List<String>> {
-  return Map.from([("a", ["x"]), ("b", ["y", "z"]), ("c", ["w", "q"])])
+  return Map.from([("a", ["x"]), ("b", ["y", "z"]), ("c", ["w"])])
 }
 
 fn sum(m: Map<Int, Int>) -> Result<Int, Cancelled> {
@@ -66,7 +67,7 @@ fn first_p(m: Set<String>) -> Int {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let a = walk(Map.from([("a", 1), ("b", 2)]))
-  let b = walk(Map.from([("a", 1), ("b", 3), ("c", 9)]))
+  let b = walk(Map.from([("a", 1), ("b", 3), ("c", 2)]))
   match a {
     Ok(n) => io.console.print(f"ok {n}")?,
     Err(e) => io.console.print(f"err {e.code}")?,
@@ -76,37 +77,43 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     Err(e) => io.console.print(f"err {e.code}")?,
   }
   let big = Set.from(["a", "b", "c"])
+  // Each item stops the inner loop at its own place: 0, 1 and 2 passes.
+  var before = 0
   for x in big {
     for y in big {
-      if y == "b" {
+      if y == x {
         break
       }
-      io.console.print(f"{x}{y}")?
+      before = before + 1
     }
   }
+  io.console.print(f"{before}")?
   var live = Map.from([(1, "a"), (2, "b"), (3, "c"), (4, "d")])
+  var walked: List<String> = []
   for (k, v) in live {
     let _ = live.remove(k + 1)
     live.insert(k * 10, v)
-    io.console.print(f"{k}{v} {live.len()}")?
+    walked.push(f"{k}{v}")
   }
-  for (k, v) in live {
-    io.console.print(f"{k}={v}")?
-  }
+  io.console.print(f"{string.debug(walked.sort())} {string.debug(live)}")?
   let fb = first_big(mk())
   io.console.print(fb.or("-"))?
   let r = Rec(m: mk(), s: Set.from(["p", "q"]))
+  var pairs: List<String> = []
   for (k, v) in r.m {
     for x in r.s {
-      io.console.print(f"{k}{x}{v.len()}")?
+      pairs.push(f"{k}{x}{v.len()}")
     }
   }
+  io.console.print(string.debug(pairs.sort()))?
+  var letters = 0
   for (k, v) in mk() {
-    if k == "b" {
+    if letters > 0 {
       break
     }
-    io.console.print(f"{k} {v.len()}")?
+    letters = k.len() + v.first().or("").len()
   }
+  io.console.print(f"{letters}")?
   let fq = find(r.s, "q")
   let fz = find(r.s, "z")
   io.console.print(f"{fq} {fz}")?
@@ -116,14 +123,16 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   }
   let t = sum(Map.from([(1, 2), (3, 4)]))?
   io.console.print(f"{t}")?
+  pairs = []
   for (k, _) in mk() {
     for (k2, _) in mk() {
       if k2 == "b" {
         continue
       }
-      io.console.print(f"{k}{k2}")?
+      pairs.push(f"{k}{k2}")
     }
   }
+  io.console.print(string.debug(pairs.sort()))?
   io.console.print(f"{first_p(r.s)}")?
   return Ok(())
 }

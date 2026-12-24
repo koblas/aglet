@@ -1,0 +1,23 @@
+module app
+
+// No member of a `Map` or `Set` calls the key's own `cmp`, so one that traps
+// changes nothing, whatever the order of the list.
+type Key = { n: Int }
+
+impl Ord for Key
+
+pub fn Key.cmp(self, other: Key) -> Ordering {
+  assert self.n != 2, "2 on the left"
+  return self.n.cmp(other.n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for keys in [[Key(1), Key(2)], [Key(2), Key(1)]] {
+    let m = Map.from(keys.map(fn(k) { (k, k.n) }))
+    let s = Set.from(keys)
+    let q = keys.seq().to_set()
+    io.console.print(f"{m.len()} {s.len()} {q.len()} {s == q} {m.get(Key(2)).or(0)}")?
+    io.console.print(f"{s.union(q).len()} {s.minus(q).len()} {s.intersect(q).len()}")?
+  }
+  return Ok(())
+}

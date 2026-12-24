@@ -4,23 +4,23 @@ import std.stream
 import std.time
 
 // A written std type's arguments meet its declaration's bounds, and a
-// `Map` key or a `Set` element is `Ord` (DOC-SPEC 4, decision SB-3).
+// `Map` key or a `Set` item is `Data` (DOC-SPEC 13, decision SB-3).
 
-// A refinement key is `Ord` through its base, as in DOC-SPEC 7's
-// `low_stock`; `Float` and `time.Duration` are `Ord` too.
+// A refinement key is `Data` through its base, as in DOC-SPEC 7's
+// `low_stock`; `Float` and `time.Duration` are `Data` too.
 pub type Sku = String matching "[A-Z]-[0-9]{3}"
 
 pub fn others(m: Map<Sku, Natural>, f: Set<Float>, d: Set<time.Duration>) -> Int {
   m.len() + f.len() + d.len()
 }
 
-pub type Keyed<K: Ord, V> = { m: Map<K, V>, s: Set<K> }
+pub type Keyed<K: Data, V> = { m: Map<K, V>, s: Set<K> }
 
 pub fn sizes(m: Map<String, List<Int>>, s: Set<Int>, n: Set<Natural>) -> Int {
   m.len() + s.len() + n.len()
 }
 
-pub fn generic<K: Ord, V>(m: Map<K, V>) -> Int {
+pub fn generic<K: Data, V>(m: Map<K, V>) -> Int {
   m.len()
 }
 

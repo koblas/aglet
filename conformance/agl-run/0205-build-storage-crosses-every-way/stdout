@@ -18,4 +18,5 @@ queued  r0x0-r0s0-s0 r0x1-r0s0-s0  r0y0-r0s0-s0 r0y1-r0s0-s0
 heaped  x0-t0-t0 x1-t0-t0 t022 t022 t022   y0-t0-t0 y1-t0-t0 t022 t022 t022 
 cached  v0x0-v0w0-w0 v0x1-v0w0-w0 66  v0y0-v0w0-w0 v0y1-v0w0-w0 66
 sorted  o0x0-o0p0-p0 o0x1-o0p0-p0 261  o0y0-o0p0-p0 o0y1-o0p0-p0 261
+hashed  h0x0-h0i0-i0 h0x1-h0i0-i0 261  h0y0-h0i0-i0 h0y1-h0i0-i0 261
 constant  v21x0-v21w21-w21 v21x1-v21w21-w21  v21y0-v21w21-w21 v21y1-v21w21-w21 0

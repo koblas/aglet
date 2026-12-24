@@ -322,8 +322,8 @@ Which map or set to use:
 | Reads entries in key order, the first or last one, or a range of keys | `SortedMap`, `SortedSet` |
 | Passes a large map or set around, where several holders each change their copy | `SortedMap`, `SortedSet` |
 
-`agl` keeps a `Map` and a `Set` in key order today, and the language does not
-promise it: a program that needs an order states it by using a sorted type.
+A `Map` and a `Set` are in no promised order, and the order may change from
+run to run: a program that needs an order states it by using a sorted type.
 
 ## Notes
 

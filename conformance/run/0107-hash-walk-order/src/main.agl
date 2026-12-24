@@ -1,0 +1,87 @@
+module app
+
+import std.collections
+import std.math
+import std.string
+
+// The order of a walk comes from the seed, so with one seed `agl run` and a
+// built program walk a map or set of every kind of key alike.
+type Color =
+  | Red
+  | Green
+  | Blue
+  | Mixed(parts: List<Color>)
+
+type Point = { x: Float, y: Float }
+
+type Small = Int in 0..=9
+
+type Name = new String
+
+let evens: Set<Int> = Set.from([2, 4, 6, 8, 10, 12, 14, 16])
+
+let evens_walked: List<Int> = evens.to_list()
+
+fn walked<T: Data>(items: List<T>) -> String {
+  var s = Set.from(items)
+  let first = string.debug(s.to_list())
+  for i in items {
+    s.insert(i)
+  }
+  if string.debug(s.to_list()) != first || string.debug(s.seq().to_list()) != first {
+    return "moved"
+  }
+  return first
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  out.print(walked([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, -2]))?
+  out.print(walked(["", "a", "b", "eight ch", "nine char", "é"]))?
+  out.print(walked([1.5, 0.0, -0.0, math.nan, math.inf, -2.25]))?
+  out.print(walked([true, false]))?
+  out.print(walked([Red, Green, Blue, Mixed([Red]), Mixed([Red, Blue]), Mixed([])]))?
+  out.print(walked([Point(x: 0.0, y: 1.0), Point(x: 1.0, y: 0.0), Point(x: 2.0, y: 2.0)]))?
+  out.print(walked([(1, "a"), (2, "b"), (1, "b"), (2, "a")]))?
+  out.print(walked([Some(1), None, Some(2), Some(3)]))?
+  out.print(walked([Name("x"), Name("y"), Name("z")]))?
+  let wide: List<UInt64> = [18446744073709551615, 0, 1]
+  out.print(walked(wide))?
+  let bytes: List<Int8> = [-1, 127, 0]
+  out.print(walked(bytes))?
+  let single: List<Float32> = [0.5, -1.5, 3.0]
+  out.print(walked(single))?
+  let small: List<Small> = [3, 1, 2]
+  out.print(walked(small))?
+  let nested = [Set.from([1, 2]), Set.from([3]), Set.from([2, 1]), Set.from([])]
+  out.print(f"{walked(nested)}")?
+  let maps = [Map.from([(1, Red), (2, Blue)]), Map.from([(2, Red), (1, Blue)])]
+  out.print(walked(maps))?
+  let sorted = [collections.SortedSet.from([2, 1]), collections.SortedSet.from([3])]
+  out.print(walked(sorted))?
+  out.print(string.debug(evens_walked))?
+  out.print(f"{evens_walked == evens.to_list()}")?
+  // A copy that is changed takes the program's seed.
+  var more = evens
+  more.insert(18)
+  out.print(string.debug(more.to_list()))?
+  // `keys`, `values`, `entries`, `seq` and `for` line up, after removals too.
+  var m: Map<Int, Int> = Map.from([])
+  for n in 0..<40 {
+    m.insert(n, n * n)
+  }
+  for n in 0..<40 {
+    if n % 3 == 0 {
+      let _ = m.remove(n)
+    }
+  }
+  var looped: List<(Int, Int)> = []
+  for (k, v) in m {
+    looped.push((k, v))
+  }
+  out.print(string.debug(m.keys()))?
+  let squares = m.keys()
+    .map(fn(k) { k * k })
+  out.print(f"{squares == m.values()} {m.entries() == looped} {m.seq().to_list() == looped}")?
+  return Ok(())
+}

@@ -1,38 +1,42 @@
 FAIL  app.test_map_shrinks_to_one_entry
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:7:5: t.check: the map has an entry
-      src/main_test.agl:6:3: t.forall: failed for Map.from([("", 0)]) after 1 shrink
+      src/main_test.agl:8:5: t.check: the map has an entry
+      src/main_test.agl:7:3: t.forall: failed for Map.from([("", 0)]) after 1 shrink
 FAIL  app.test_set_shrinks_to_one_item
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:12:36: t.check: the set has an item
-      src/main_test.agl:12:3: t.forall: failed for Set.from([0]) after 0 shrinks
+      src/main_test.agl:13:36: t.check: the set has an item
+      src/main_test.agl:13:3: t.forall: failed for Set.from([0]) after 0 shrinks
 FAIL  app.test_json_value_shrinks
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:16:38: t.check: not null
-      src/main_test.agl:16:3: t.forall: failed for Number(0.0) after 1 shrink
+      src/main_test.agl:17:38: t.check: not null
+      src/main_test.agl:17:3: t.forall: failed for Number(0.0) after 1 shrink
 FAIL  app.test_matching_shrinks
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:20:32: t.check: three letters or more
-      src/main_test.agl:20:3: t.forall: failed for "aaa" after 3 shrinks
+      src/main_test.agl:21:32: t.check: three letters or more
+      src/main_test.agl:21:3: t.forall: failed for "aaa" after 3 shrinks
 FAIL  app.test_union_member_fails
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:26:23: t.fail: a late error
-      src/main_test.agl:24:3: t.forall: failed for Err(Late(0)) after 1 shrink
-FAIL  app.test_set_by_package_order_drops_only
+      src/main_test.agl:27:23: t.fail: a late error
+      src/main_test.agl:25:3: t.forall: failed for Err(Late(0)) after 1 shrink
+FAIL  app.test_set_items_shrink
       seed 0: replay with `agl test --seed 0`
       src/main_test.agl:36:5: t.check: an item of 3 or more
-      src/main_test.agl:35:3: t.forall: failed for Set.from([Rev(5)]) after 2 shrinks
+      src/main_test.agl:35:3: t.forall: failed for Set.from([Rev(3)]) after 2 shrinks
+FAIL  app.test_set_by_package_order_drops_only
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:48:5: t.check: an item of 3 or more
+      src/main_test.agl:47:3: t.forall: failed for SortedSet.from([Rev(5)]) after 2 shrinks
 FAIL  app.test_map_by_package_order_drops_only
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:47:5: t.check: a key of 3 or more
-      src/main_test.agl:46:3: t.forall: failed for Map.from([(Rev(5), 0)]) after 3 shrinks
+      src/main_test.agl:59:5: t.check: a key of 3 or more
+      src/main_test.agl:58:3: t.forall: failed for SortedMap.from([(Rev(5), 0)]) after 3 shrinks
 FAIL  app.test_a_trapping_order_while_generating
       seed 0: replay with `agl test --seed 0`
       src/main.agl:22:3: trap Assertion: no order
-      src/main_test.agl:56:3: t.forall: trapped while generating a value
+      src/main_test.agl:68:3: t.forall: trapped while generating a value
 FAIL  app.test_an_unmet_refinement
       seed 0: replay with `agl test --seed 0`
-      src/main_test.agl:60:3: t.forall: no value of `Long` found
+      src/main_test.agl:74:3: t.forall: no value of `Long` found
 FAIL  app.first.contract
       seed 0: replay with `agl test --seed 0`
       src/main.agl:34:8: contract test: no value of `Long` found
@@ -47,4 +51,4 @@ FAIL  app.Boom.Ord.transitive.law
       src/main.agl:22:3: trap Assertion: no order
       src/main.agl:26:6: law test: failed for (Boom(0), Boom(0), Boom(0)) after 3 shrinks
 
-14 tests: 2 passed, 12 failed
+15 tests: 2 passed, 13 failed

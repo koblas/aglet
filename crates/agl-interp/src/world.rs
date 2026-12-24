@@ -291,6 +291,9 @@ pub(crate) struct World {
     /// calls run compiled and so are not built here (decision SI-5).
     pub(crate) integration: bool,
     pub(crate) rand: Rand,
+    /// The seed of the `Map`s and `Set`s made now (design 962): one for the
+    /// whole test or program, whichever of its worlds is current.
+    pub(crate) table_seed: u64,
     /// The stream readers, writers and memory sources, connections and
     /// listeners made so far, by the index a `Value::Res` holds (designs
     /// 044 and 048).
@@ -371,6 +374,7 @@ impl World {
             current: WorldRef::default(),
             integration: false,
             rand: Rand::Sim(SplitMix64::new(seed)),
+            table_seed: crate::hash::sim_seed(seed),
             res: Slots::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),
@@ -463,6 +467,7 @@ impl World {
             start: now,
             real: Some(wall),
             rand: Rand::Host(Box::new(crate::host::Entropy::new())),
+            table_seed: crate::host::table_seed(),
             ..World::new(0)
         }
     }
@@ -531,6 +536,7 @@ impl World {
             current: WorldRef::default(),
             integration: false,
             rand: Rand::Sim(SplitMix64::new(0)),
+            table_seed: 0,
             res: Slots::new(),
             live_res: Vec::new(),
             live_foreign: BTreeSet::new(),

@@ -1,5 +1,6 @@
 module app
 
+import std.collections
 import std.time
 
 // DOC-SPEC 10: a `@noalloc` function calls only `@noalloc` functions; a
@@ -41,7 +42,7 @@ pub fn fallback(o: Option<Int>) -> Result<Int, String> {
   o.ok_or("none")
 }
 
-// `Map.get` compares keys: a `cmp` not marked, or one through a bound, is
+// `SortedMap.get` compares keys: a `cmp` not marked, or one through a bound, is
 // what it runs (NA-17).
 pub type Version = { major: Int }
 
@@ -52,12 +53,12 @@ pub fn Version.cmp(self, other: Version) -> Ordering {
 impl Ord for Version
 
 @noalloc
-pub fn looks(m: Map<Version, Int>, v: Version) -> Int {
+pub fn looks(m: collections.SortedMap<Version, Int>, v: Version) -> Int {
   m.get(v).or(0)
 }
 
 @noalloc
-pub fn bound<K: Ord>(m: Map<K, Int>, k: K) -> Int {
+pub fn bound<K: Ord>(m: collections.SortedMap<K, Int>, k: K) -> Int {
   m.get(k).or(0)
 }
 
@@ -76,6 +77,6 @@ pub fn chain_map(m: Map<String, Chain>) -> Bool {
 }
 
 @noalloc
-pub fn waits(m: Map<time.Duration, Int>, d: time.Duration) -> Int {
+pub fn waits(m: collections.SortedMap<time.Duration, Int>, d: time.Duration) -> Int {
   m.get(d).or(0)
 }

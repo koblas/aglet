@@ -1,0 +1,4 @@
+ok    app.test_a_second_world_has_the_same_order
+ok    app.test_keys_and_values_line_up
+
+2 tests: 2 passed, 0 failed

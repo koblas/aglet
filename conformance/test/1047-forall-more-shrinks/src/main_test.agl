@@ -1,5 +1,6 @@
 module app
 
+import std.collections
 import std.json
 
 fn test_map_shrinks_to_one_entry(t: Test) {
@@ -29,10 +30,21 @@ fn test_union_member_fails(t: Test) {
   })
 }
 
+// A `Set` asks no `cmp`, so an item is shrunk whatever its order.
+fn test_set_items_shrink(t: Test) {
+  t.forall<Set<Rev>>(fn(each, s) {
+    each.check(
+      that: s.to_list()
+        .all(fn(r) { r.n < 3 }),
+      reason: "an item of 3 or more",
+    )
+  })
+}
+
 // A package `cmp` is not asked while shrinking: items are dropped, not
 // shrunk, so the one left keeps its value (`Rev(5)`) rather than reaching `Rev(3)`.
 fn test_set_by_package_order_drops_only(t: Test) {
-  t.forall<Set<Rev>>(fn(each, s) {
+  t.forall<collections.SortedSet<Rev>>(fn(each, s) {
     each.check(
       that: s.to_list()
         .all(fn(r) { r.n < 3 }),
@@ -43,7 +55,7 @@ fn test_set_by_package_order_drops_only(t: Test) {
 
 // Keys are never shrunk; the values are.
 fn test_map_by_package_order_drops_only(t: Test) {
-  t.forall<Map<Rev, Int>>(fn(each, m) {
+  t.forall<collections.SortedMap<Rev, Int>>(fn(each, m) {
     each.check(
       that: m.keys()
         .all(fn(r) { r.n < 3 }),
@@ -53,7 +65,9 @@ fn test_map_by_package_order_drops_only(t: Test) {
 }
 
 fn test_a_trapping_order_while_generating(t: Test) {
-  t.forall<Set<Boom>>(fn(each, s) { each.check(that: s.len() >= 0, reason: "never") })
+  t.forall<collections.SortedSet<Boom>>(fn(each, s) {
+    each.check(that: s.len() >= 0, reason: "never")
+  })
 }
 
 fn test_an_unmet_refinement(t: Test) {

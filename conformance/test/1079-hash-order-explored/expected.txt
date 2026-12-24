@@ -1,0 +1,7 @@
+FAIL  app.test_smallest
+      seed 1: replay with `agl test --seed 1`
+      src/main_test.agl:5:3: t.equal: the values differ
+          got:  2
+          want: 1
+
+1 test: 0 passed, 1 failed

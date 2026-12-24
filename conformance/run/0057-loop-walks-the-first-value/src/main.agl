@@ -37,7 +37,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let _ = m.remove(k + 1)
     m.insert(k + 10, v)
   }
-  io.console.print(f"map {string.debug(pairs)} {string.debug(m)}")?
+  io.console.print(f"map {string.debug(pairs.sort())} {string.debug(m)}")?
 
   var s = Set.from([1, 2, 3])
   var sum = 0

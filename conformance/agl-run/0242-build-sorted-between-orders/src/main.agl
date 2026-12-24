@@ -4,7 +4,7 @@ import std.collections
 
 // A walk of `between` searches by the order of its own keys, whatever the
 // member that pulls from it orders by: here a newtype of `Int` that orders
-// the other way, pulled by `min`, `max` and `to_set` of `Int`s.
+// the other way, pulled by `min` and `max` of `Int`s.
 type Rank = new Int
 
 fn Rank.cmp(self, other: Rank) -> Ordering {
@@ -24,7 +24,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let ints = down.between(low: Rank(5), high: Rank(2))
     .map(fn(r) { r.value })
   io.console.print(f"{ints.first().or(0)} {ints.min().or(0)} {ints.max().or(0)}")?
-  for n in ints.chain(up.between(low: 2, high: 5)).to_set() {
+  for n in ints.chain(up.between(low: 2, high: 5)).to_set().to_list().sort() {
     io.console.print(f"{n}")?
   }
 

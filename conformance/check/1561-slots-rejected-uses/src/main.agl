@@ -30,7 +30,7 @@ fn encode_all(s: collections.Slots<Node>) -> String {
   json.encode(s)
 }
 
-fn seen(ids: Set<collections.Id<Node>>) -> Natural {
+fn seen(ids: collections.SortedSet<collections.Id<Node>>) -> Natural {
   ids.len()
 }
 

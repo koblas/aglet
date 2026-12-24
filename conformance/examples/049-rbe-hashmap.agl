@@ -2,8 +2,8 @@
 //   https://doc.rust-lang.org/rust-by-example/std/hash.html
 // Intent: A key-value store: insert, look up (an Option), overwrite, remove, and
 //   iterate over every entry; matching on text values.
-// Adaptation: `Map<K, V>` is ordered by key, so iteration order is fixed (Rust's
-//   HashMap order is unspecified). The two-line replies are `"""` blocks, which strip
+// Adaptation: a `Map<K, V>` is walked in an order that changes from run to run, as
+//   Rust's HashMap is. The two-line replies are `"""` blocks, which strip
 //   the indentation their lines share. String literals are legal patterns.
 
 module hashmap

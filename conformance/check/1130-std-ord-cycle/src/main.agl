@@ -1,5 +1,7 @@
 module app
 
+import std.collections
+
 // A std member that needs `Ord` of a type larger than the impl's own
 // asks for a copy of the impl at that type, each round (decision DI-3c).
 pub type W<T> = { v: T }
@@ -14,11 +16,11 @@ pub fn W<T: Ord + Data>.cmp(self, other: W<T>) -> Ordering {
 
 impl<T: Ord + Data> Ord for W<T>
 
-/// Through a `Map` key.
+/// Through a `SortedMap` key.
 pub type K<T> = { v: T }
 
 pub fn K<T: Ord + Data>.cmp(self, other: K<T>) -> Ordering {
-  let m: Map<K<K<T>>, Int> = Map.from([(K(self), 1)])
+  let m: collections.SortedMap<K<K<T>>, Int> = collections.SortedMap.from([(K(self), 1)])
   if m.len() > 1 {
     return Less
   }
@@ -27,11 +29,11 @@ pub fn K<T: Ord + Data>.cmp(self, other: K<T>) -> Ordering {
 
 impl<T: Ord + Data> Ord for K<T>
 
-/// Through a `Set` element.
+/// Through a `SortedSet` item.
 pub type E<T> = { v: T }
 
 pub fn E<T: Ord + Data>.cmp(self, other: E<T>) -> Ordering {
-  let s: Set<E<E<T>>> = Set.from([E(self)])
+  let s: collections.SortedSet<E<E<T>>> = collections.SortedSet.from([E(self)])
   if s.len() > 1 {
     return Less
   }

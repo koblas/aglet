@@ -17,7 +17,7 @@ pub type Wide = { small: Int8, tiny: UInt8, huge: UInt64, f: Float32 }
 
 pub type Nested = { items: List<Item>, by: Map<String, List<Int>> }
 
-/// Names equal when they have the same length.
+/// Its `cmp` calls names of one length equal; `Map` and `Set` go by `==`.
 pub type Loose = { n: String }
 
 pub fn Loose.cmp(self, other: Loose) -> Ordering {
@@ -149,14 +149,21 @@ fn collections(io: Io) -> Result<(), Cancelled> {
   line(io, "set three equal", text: show(json.decode<Set<Int>>("[1,1,1]")))?
   line(io, "map duplicate key", text: show(json.decode<Map<String, Int>>("{\"a\":1,\"a\":2}")))?
   line(io, "pair duplicate", text: show(json.decode<Map<Int, Int>>("[[1,1],[1,2]]")))?
+  // The first repeat of the text, whichever item it repeats.
+  line(io, "set two repeats", text: show(json.decode<Set<Float>>("[1.0,2.0,2.0,1.0]")))?
   line(
     io,
-    "loose duplicate",
+    "pair two repeats",
+    text: show(json.decode<Map<Float, Int>>("[[1.0,1],[2.0,2],[2.0,3],[1.0,4]]")),
+  )?
+  line(
+    io,
+    "loose keys",
     text: show(json.decode<Map<Loose, Int>>("[[{\"n\":\"a\"},1],[{\"n\":\"b\"},2]]")),
   )?
   line(
     io,
-    "loose set duplicate",
+    "loose items",
     text: show(json.decode<Set<Loose>>("[{\"n\":\"a\"},{\"n\":\"bb\"},{\"n\":\"c\"}]")),
   )?
   line(io, "tuple long", text: show(json.decode<(Int, Int)>("[1,2,3]")))?

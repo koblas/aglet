@@ -1,8 +1,9 @@
 module app
 
+import std.collections
 import std.task
 
-// A package `cmp` that traps while a `Map` or `Set` in a cell looks for a
+// A package `cmp` that traps while a `SortedMap` or `SortedSet` in a cell looks for a
 // key: the collection stays as it was (DOC-SPEC 11; decision TK-28).
 type Key = { n: Int, bad: Bool }
 
@@ -29,7 +30,7 @@ fn trapped(r: Result<Result<(), Cancelled>, Trap>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let bad = Key(n: args.len(), bad: true)
-  let start = Map.from([1, 2, 3, 4, 5].map(fn(n) { (good(n), f"v{n}") }))
+  let start = collections.SortedMap.from([1, 2, 3, 4, 5].map(fn(n) { (good(n), f"v{n}") }))
   let map = task.locked(io, start)
   let put = io.isolate(fn(inner) {
     map.with(inner, fn(mut m) {
@@ -46,11 +47,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   })
   io.console.print(trapped(gone))?
   let m = map.read(io)?
-  for (k, v) in m {
+  for (k, v) in m.entries() {
     io.console.print(f"{k.n} {v}")?
   }
 
-  let set = task.locked(io, Set.from([1, 2, 3].map(good)))
+  let set = task.locked(io, collections.SortedSet.from([1, 2, 3].map(good)))
   let add = io.isolate(fn(inner) {
     set.with(inner, fn(mut s) { s.insert(bad) })
   })

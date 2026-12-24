@@ -237,13 +237,13 @@ impl Fn<'_, '_> {
             "to_set" => {
                 let l = self.gather(&src, &t, &site)?;
                 let st = ValTy::Set(Box::new(t));
-                let d = self.tree_desc(&st, ord, loc)?;
+                let d = self.table_desc(&st)?;
                 let r = self.t();
                 self.line(&format!(
-                    "{r} = call ptr @agl_rt_tree_from(ptr {}, ptr {d})",
+                    "{r} = call ptr @agl_rt_table_from(ptr {}, ptr {d})",
                     l.op
                 ));
-                // `tree_from` retained each item: the gathered list goes.
+                // `table_from` retained each item: the gathered list goes.
                 self.release(&l)?;
                 Ok(V { op: r, ty: st })
             }
@@ -849,6 +849,41 @@ impl Fn<'_, '_> {
         )
     }
 
+    /// `seq()` of a `Map` or `Set` of entries `e`, in walk order. The `Seq`
+    /// owns the table, so a cursor, the slot to look from, holds no count,
+    /// and nothing is copied.
+    fn over_table(&mut self, xs: V, e: ValTy) -> R<V> {
+        self.node(
+            Node {
+                kind: "table",
+                tys: vec![e.clone()],
+                item: e.clone(),
+                env: vec![xs],
+                state: vec!["ptr".into(), "i64".into()],
+                subs: Vec::new(),
+                owned: Vec::new(),
+            },
+            |_, env| Ok(vec![nth(env, 0)?.op, "0".into()]),
+            move |me, s| {
+                let (hp, ip) = (nth(s, 0)?, nth(s, 1)?);
+                let size = me.esize(&e)?;
+                let (h, at, end) = (me.t(), me.t(), me.t());
+                me.line(&format!("{h} = load ptr, ptr {hp}"));
+                me.line(&format!(
+                    "{at} = call ptr @agl_rt_table_next(ptr {h}, i64 {size}, ptr {ip})"
+                ));
+                me.line(&format!("{end} = icmp eq ptr {at}, null"));
+                me.stop_if(&end);
+                let x = me.load(e.clone(), &at)?;
+                me.retain(&x)?;
+                let xl = me.lty(&e)?;
+                me.line(&format!("store {xl} {}, ptr %out", x.op));
+                me.line("ret i1 1");
+                Ok(())
+            },
+        )
+    }
+
     /// `seq()` of any collection: a traversal is an owner of it (BK-15).
     fn over(&mut self, xs: V) -> R<V> {
         if self.m.sorted(&xs.ty).is_some() {
@@ -861,43 +896,25 @@ impl Fn<'_, '_> {
         if let Some(ts) = self.m.slots(&xs.ty) {
             return self.over_slots(xs, ts);
         }
-        let (kind, e) = match &xs.ty {
-            ValTy::List(e) => ("items", (**e).clone()),
-            ValTy::Map(k, v) => ("tree", ValTy::Tuple(vec![(**k).clone(), (**v).clone()])),
-            ValTy::Set(e) => ("tree", (**e).clone()),
-            _ => return no("`seq()` of a value that is no collection", None),
+        if let Some((e, ..)) = super::table::parts(&xs.ty) {
+            return self.over_table(xs, e);
+        }
+        let ValTy::List(e) = &xs.ty else {
+            return no("`seq()` of a value that is no collection", None);
         };
-        let (ei, es) = (e.clone(), e.clone());
-        // A tree's traversal owns the entries list it takes.
-        let owned = if kind == "tree" {
-            vec![(0, ValTy::List(Box::new(e.clone())))]
-        } else {
-            Vec::new()
-        };
+        let e = (**e).clone();
+        let es = e.clone();
         self.node(
             Node {
-                kind,
+                kind: "items",
                 tys: vec![e.clone()],
                 item: e,
                 env: vec![xs],
                 state: vec!["ptr".into(), "i64".into()],
                 subs: Vec::new(),
-                owned,
+                owned: Vec::new(),
             },
-            move |me, env| {
-                let h = nth(env, 0)?.op;
-                if kind == "items" {
-                    return Ok(vec![h, "0".into()]);
-                }
-                // The entries in key order, taken when the traversal starts.
-                let size = me.esize(&ei)?;
-                let r = me.retain_fn(&ei);
-                let l = me.t();
-                me.line(&format!(
-                    "{l} = call ptr @agl_rt_tree_list(ptr {h}, i64 0, i64 {size}, ptr {r})"
-                ));
-                Ok(vec![l, "0".into()])
-            },
+            |_, env| Ok(vec![nth(env, 0)?.op, "0".into()]),
             move |me, s| {
                 let (lp, ip) = (nth(s, 0)?, nth(s, 1)?);
                 let l = me.t();

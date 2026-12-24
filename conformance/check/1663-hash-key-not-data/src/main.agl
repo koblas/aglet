@@ -1,0 +1,20 @@
+module app
+
+// A `Map` key and a `Set` item must be `Data`. A function and a `Seq` are
+// not, and a type parameter that is only `Ord` does not say that it is.
+pub fn by_function(m: Map<fn(Int) -> Int, Int>) -> Natural {
+  m.len()
+}
+
+pub fn of_seqs(s: Set<Seq<Int>>) -> Natural {
+  s.len()
+}
+
+pub fn ordered<K: Ord>(m: Map<K, Int>) -> Natural {
+  m.len()
+}
+
+pub fn gathered(fs: Seq<fn(Int) -> Int>) -> Natural {
+  let s = fs.to_set()
+  return s.len()
+}

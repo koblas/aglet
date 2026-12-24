@@ -64,6 +64,7 @@
 # #900: `testing.stand_in`, `testing.handle` and foreign resource types.
 0037-foreign-handles #900 the type `A`
 0077-dependency-foreign-stand-in #900 `testing.stand_in`
+0104-hash-order-in-worlds #895 `t.simulated`
 1011-foreign-handle-failures #900 `testing.handle`
 
 # #901: limits the compiled build does not enforce (BK-107).

@@ -23,7 +23,7 @@ and every line of output here comes from running `agl`.
 - [If and else](if-else.md): `if` as a statement and as a value.
 - [Match](match.md): what Go writes as `switch`, checked for a missing case.
 - [Lists](lists.md): what Go writes as a slice.
-- [Maps](maps.md): keys to values, kept in key order.
+- [Maps](maps.md): keys to values, in no promised order.
 - [Sets](sets.md): values without repeats.
 - [Linked structures](linked-structures.md): trees and graphs of nodes that
   name each other by id, queues, priority queues, caches, and sorted maps and

@@ -48,7 +48,7 @@ fn test_ord_in_collections(t: Test) {
   t.equal(xs.seq().max(), want: Some(usd(3)))
   let m = Map.from([(usd(2), "b"), (usd(1), "a")])
   t.equal(m.get(usd(1)), want: Some("a"))
-  t.equal(m.keys(), want: [usd(1), usd(2)])
+  t.equal(m.keys().sort(), want: [usd(1), usd(2)])
   let s = Set.from(xs)
   t.equal(s.has(usd(2)), want: true)
   t.equal(xs.seq().max(), want: Some(usd(3)))

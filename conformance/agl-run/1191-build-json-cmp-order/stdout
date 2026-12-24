@@ -1,12 +1,13 @@
-set encode: [{"n":3},{"n":2},{"n":1}]
-set decode: Ok(Set.from([Rank(3), Rank(2), Rank(1)]))
-map encode: [[{"n":2},"b"],[{"n":1},"a"]]
-map decode: Ok(Map.from([(Rank(3), 3), (Rank(2), 2), (Rank(1), 1)]))
+set encode: [{"n":1},{"n":2},{"n":3}]
+set decode: Ok(Set.from([Rank(1), Rank(2), Rank(3)]))
+map encode: [[{"n":1},"a"],[{"n":2},"b"]]
+map decode: Ok(Map.from([(Rank(1), 1), (Rank(2), 2), (Rank(3), 3)]))
 set duplicate: Err(Error(message: "duplicate item", path: "/2"))
 map duplicate: Err(Error(message: "duplicate key", path: "/2"))
 loose object map: Ok(Map.from([(Loose("a"), 1), (Loose("bb"), 2)]))
-loose duplicate member: Err(Error(message: "duplicate key", path: "/1"))
-loose duplicate item: Err(Error(message: "duplicate item", path: "/2"))
+loose keys: Ok(Map.from([(Loose("a"), 1), (Loose("b"), 2)]))
+loose items: Ok(Set.from([Loose("a"), Loose("bb"), Loose("c")]))
 loose in a list: Err(Error(message: "duplicate item", path: "/1/1"))
 unlucky without 13: Ok(Set.from([Unlucky(1), Unlucky(2), Unlucky(3)]))
+unlucky with 13: Ok(Set.from([Unlucky(1), Unlucky(13), Unlucky(2)]))
 isolated trap: unlucky

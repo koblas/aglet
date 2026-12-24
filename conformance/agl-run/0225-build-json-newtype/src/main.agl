@@ -5,8 +5,8 @@ import std.string
 
 // A package newtype under `json.encode` and `json.decode` (DOC-SPEC 13,
 // JS-2, JS-5, JS-10): written as its underlying value, `Option` wrapping,
-// an object-form `Map` key, decode errors, and a package `cmp` ordering a
-// `Set` and a `Map`. Built by `agl build` since #810 (BK-82).
+// an object-form `Map` key, decode errors, and a `Set` and a `Map` whose
+// key has a package `cmp`, which they do not ask. Built by `agl build` since #810 (BK-82).
 pub type Id = new Int
 
 pub type Maybe = new Option<Int>
@@ -22,7 +22,7 @@ pub fn Rank.cmp(self, other: Rank) -> Ordering {
 
 impl Ord for Rank
 
-/// Names equal when they have the same length.
+/// Its `cmp` calls names of one length equal; `==` does not.
 pub type Loose = new String
 
 pub fn Loose.cmp(self, other: Loose) -> Ordering {
@@ -54,8 +54,8 @@ fn encode(io: Io) -> Result<(), Cancelled> {
   let b: Option<Maybe> = Some(none)
   let d: Option<Maybe> = Some(some)
   line(io, "encode option of maybe", text: json.encode([a, b, d]))?
-  line(io, "set by cmp", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
-  line(io, "map by cmp", text: json.encode(Map.from([(Rank(1), "a"), (Rank(2), "b")])))?
+  line(io, "set", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
+  line(io, "map", text: json.encode(Map.from([(Rank(1), "a"), (Rank(2), "b")])))?
   line(io, "ord key map", text: json.encode(Map.from([(Rank(1), 1)])))?
   return Ok(())
 }
@@ -67,7 +67,7 @@ fn decode(io: Io) -> Result<(), Cancelled> {
   line(io, "decode some none", text: string.debug(json.decode<Option<Maybe>>("[null]")))?
   line(io, "decode some some", text: string.debug(json.decode<Option<Maybe>>("[1]")))?
   line(io, "decode in list", text: string.debug(json.decode<List<Maybe>>("[null,2]")))?
-  line(io, "set by cmp", text: string.debug(json.decode<Set<Rank>>("[1,3,2]")))?
+  line(io, "set", text: string.debug(json.decode<Set<Rank>>("[1,3,2]")))?
   line(io, "rank map", text: string.debug(json.decode<Map<Rank, Int>>("[[1,1],[3,3]]")))?
   line(io, "set duplicate", text: string.debug(json.decode<Set<Rank>>("[1,2,1]")))?
   return Ok(())
@@ -75,8 +75,8 @@ fn decode(io: Io) -> Result<(), Cancelled> {
 
 fn errors(io: Io) -> Result<(), Cancelled> {
   line(io, "wrong kind", text: show(json.decode<Id>("\"1\"")))?
-  line(io, "loose duplicate", text: show(json.decode<Map<Loose, Int>>("{\"a\":1,\"b\":2}")))?
-  line(io, "loose set duplicate", text: show(json.decode<Set<Loose>>("[\"a\",\"bb\",\"c\"]")))?
+  line(io, "loose keys", text: show(json.decode<Map<Loose, Int>>("{\"a\":1,\"b\":2}")))?
+  line(io, "loose items", text: show(json.decode<Set<Loose>>("[\"a\",\"bb\",\"c\"]")))?
   return Ok(())
 }
 

@@ -1,12 +1,13 @@
 module app
 
+import std.collections
 import std.json
 import std.string
 
-// A `Set` or `Map` keeps the order of its key's `Ord`, here a package `cmp`
-// (JS-5, JS-10): the order of the decoded items, the duplicate the order
-// finds, and a `cmp` that traps while decoding, which is a trap and no
-// `Err` (BK-54, BK-25).
+// A package `cmp` has no say in the JSON of a `Set` or `Map` (JS-5, JS-10;
+// DOC-SPEC 13, "Order in `Map` and `Set`"): the text is in the order of the
+// items' own texts, `==` finds a duplicate, and a `cmp` that traps is not
+// called. It is by the `SortedSet` made of what was decoded, which traps.
 pub type Rank = { n: Int }
 
 pub fn Rank.cmp(self, other: Rank) -> Ordering {
@@ -15,7 +16,7 @@ pub fn Rank.cmp(self, other: Rank) -> Ordering {
 
 impl Ord for Rank
 
-/// Names equal when they have the same length.
+/// Names its `cmp` calls equal when they have the same length.
 pub type Loose = { n: String }
 
 pub fn Loose.cmp(self, other: Loose) -> Ordering {
@@ -69,12 +70,12 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   )?
   line(
     io,
-    "loose duplicate member",
+    "loose keys",
     text: string.debug(json.decode<Map<Loose, Int>>("[[{\"n\":\"a\"},1],[{\"n\":\"b\"},2]]")),
   )?
   line(
     io,
-    "loose duplicate item",
+    "loose items",
     text: string.debug(json.decode<Set<Loose>>("[{\"n\":\"a\"},{\"n\":\"bb\"},{\"n\":\"c\"}]")),
   )?
   line(
@@ -89,17 +90,22 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     "unlucky without 13",
     text: string.debug(json.decode<Set<Unlucky>>("[{\"n\":3},{\"n\":1},{\"n\":2}]")),
   )?
-  let caught = io.isolate(fn(inner) -> Int {
-    match json.decode<Set<Unlucky>>("[{\"n\":1},{\"n\":13},{\"n\":2}]") {
-      Ok(s) => return s.len(),
-      Err(_) => return 0 - 1,
-    }
-  })
-  match caught {
-    Ok(n) => line(io, "isolated", text: f"no trap {n}")?,
-    Err(t) => line(io, "isolated trap", text: t.message)?,
+  line(
+    io,
+    "unlucky with 13",
+    text: string.debug(json.decode<Set<Unlucky>>("[{\"n\":1},{\"n\":13},{\"n\":2}]")),
+  )?
+  let read = json.decode<List<Unlucky>>("[{\"n\":5},{\"n\":13},{\"n\":7}]")
+  match read {
+    Ok(items) => {
+      let caught = io.isolate(fn(inner) { collections.SortedSet.from(items).len() })
+      match caught {
+        Ok(n) => line(io, "isolated", text: f"no trap {n}")?,
+        Err(t) => line(io, "isolated trap", text: t.message)?,
+      }
+      line(io, "unreached", text: f"{collections.SortedSet.from(items).len()}")?
+    },
+    Err(e) => line(io, "not read", text: e.message)?,
   }
-  let r = json.decode<Set<Unlucky>>("[{\"n\":5},{\"n\":13},{\"n\":7}]")
-  line(io, "unreached", text: string.debug(r))?
   return Ok(())
 }

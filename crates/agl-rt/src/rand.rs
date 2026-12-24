@@ -280,6 +280,14 @@ fn host_next() -> u64 {
     u64::from_le_bytes(word)
 }
 
+/// 64 bits of the operating system's entropy, or `None` when it gives none.
+#[cfg(not(test))]
+pub(crate) fn entropy() -> Option<u64> {
+    let mut word = [0u8; 8];
+    fill(&mut word, os_read).ok()?;
+    Some(u64::from_le_bytes(word))
+}
+
 /// Reads entropy into `buf`: how many bytes, or the `errno`.
 #[cfg(all(not(test), target_os = "macos"))]
 fn os_read(buf: &mut [u8]) -> Result<usize, i32> {

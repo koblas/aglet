@@ -1,0 +1,39 @@
+module app
+
+import std.collections
+
+// A `Map` key and a `Set` item need only be `Data`: a sum, a tuple, a record,
+// a list, an `Id` and a type parameter bounded by `Data` have no order.
+pub type Color = | Red | Green | Blue
+
+pub type Point = { x: Float, y: Float }
+
+pub type Node = { name: String }
+
+pub fn count(colors: List<Color>) -> Map<Color, Int> {
+  Map.from(colors.map(fn(c) { (c, 1) }))
+}
+
+pub fn places(points: Set<Point>, at: Map<(Color, Int), String>) -> Natural {
+  points.len() + at.len()
+}
+
+pub fn paths(seen: Set<List<Color>>) -> Bool {
+  seen.has([Red, Blue])
+}
+
+pub fn visited(ids: Set<collections.Id<Node>>) -> Natural {
+  ids.len()
+}
+
+pub fn distinct<T: Data>(items: Seq<T>) -> Set<T> {
+  items.to_set()
+}
+
+pub fn tally<K: Data>(keys: List<K>) -> Map<K, Int> {
+  var out: Map<K, Int> = Map.from([])
+  for k in keys {
+    out.insert(k, out.get(k).or(0) + 1)
+  }
+  return out
+}

@@ -98,11 +98,11 @@ fn test_maps(t: Test) {
   t.equal(m.has(1), want: true)
   m.insert(0, "o")
   m.insert(1, "A")
-  t.equal(m.keys(), want: [0, 1, 2])
-  t.equal(m.values(), want: ["o", "A", "z"])
+  t.equal(m.keys().sort(), want: [0, 1, 2])
+  t.equal(m.values().sort(), want: ["A", "o", "z"])
   t.equal(m.remove(0), want: Some("o"))
   t.equal(m.remove(0), want: None)
-  t.equal(m.entries(), want: [(1, "A"), (2, "z")])
+  t.equal(Map.from(m.entries()), want: Map.from([(1, "A"), (2, "z")]))
   t.equal(m == Map.from([(2, "z"), (1, "A")]), want: true)
   let zeros = Map.from([(0.0, "a"), (-0.0, "b")])
   t.equal(zeros.len(), want: 1)
@@ -116,11 +116,11 @@ fn test_sets(t: Test) {
   t.equal(s.has(3), want: true)
   s.insert(0)
   s.remove(3)
-  t.equal(s.to_list(), want: [0, 1, 2])
+  t.equal(s.to_list().sort(), want: [0, 1, 2])
   let other = Set.from([2, 5])
-  t.equal(s.union(other).to_list(), want: [0, 1, 2, 5])
+  t.equal(s.union(other).to_list().sort(), want: [0, 1, 2, 5])
   t.equal(s.intersect(other).to_list(), want: [2])
-  t.equal(s.minus(other).to_list(), want: [0, 1])
+  t.equal(s.minus(other).to_list().sort(), want: [0, 1])
   t.equal(Set.from([1, 2]) == Set.from([2, 1]), want: true)
   let zeros = Set.from([0.0, -0.0])
   t.equal(f"{zeros.to_list().first().or(9.0)}", want: "0.0")
@@ -135,19 +135,19 @@ fn test_for_walks_the_value_at_the_start(t: Test) {
   }
   t.equal(seen, want: 2)
   var m = Map.from([("a", 1), ("b", 2)])
-  var keys = ""
+  var keys: List<String> = []
   for (k, v) in m {
     m.insert(f"{k}{v}", v)
-    keys = f"{keys}{k}"
+    keys.push(k)
   }
-  t.equal(keys, want: "ab")
+  t.equal(keys.sort(), want: ["a", "b"])
   var s = Set.from([2, 1])
   var total = 0
   for x in s {
     s.insert(x + 10)
-    total = total * 10 + x
+    total = total + x
   }
-  t.equal(total, want: 12)
+  t.equal(total, want: 3)
 }
 
 fn test_list_functions(t: Test) {

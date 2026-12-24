@@ -1,0 +1,53 @@
+module app
+
+import std.string
+
+// A constant is made under a seed of its own. A trap that stops one half
+// made leaves the program's seed in place: a walk after it is as it was
+// before (design 962).
+fn count(n: Int) -> Set<Int> {
+  if n == 0 {
+    return Set.from([])
+  }
+  var s = count(n - 1)
+  s.insert(n)
+  return s
+}
+
+let made: Set<Int> = count(200)
+
+// Reads the constant `n` calls down.
+fn dive(n: Int) -> Int {
+  if n == 0 {
+    return made.len()
+  }
+  return dive(n - 1)
+}
+
+fn walk() -> List<Int> {
+  Set.from([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).to_list()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let before = walk()
+  // From too deep to read the constant at all, by steps shorter than its own
+  // calls, to where it is made: one of them runs out of stack inside it.
+  var traps = 0
+  var same = 0
+  var n = 51000
+  while n > 48000 {
+    match io.isolate(fn(inner) { dive(n) }) {
+      Ok(_) => {},
+      Err(_) => {
+        traps = traps + 1
+      },
+    }
+    if walk() == before {
+      same = same + 1
+    }
+    n = n - 100
+  }
+  io.console.print(f"{traps > 0} {traps < 30} {same}")?
+  io.console.print(string.debug(before))?
+  return Ok(())
+}

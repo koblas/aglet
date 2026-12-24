@@ -82,7 +82,7 @@ fn collections(io: Io) -> Result<(), Cancelled> {
   line(io, "set unsorted", text: string.debug(json.decode<Set<Int>>("[3,1,2]")))?
   line(
     io,
-    "set by cmp",
+    "set of records",
     text: string.debug(json.decode<Set<Rank>>("[{\"n\":1},{\"n\":3},{\"n\":2}]")),
   )?
   line(io, "string map", text: string.debug(json.decode<Map<String, Int>>("{\"b\":2,\"a\":1}")))?

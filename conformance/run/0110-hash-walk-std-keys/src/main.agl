@@ -1,0 +1,95 @@
+module app
+
+import std.collections
+import std.json
+import std.rand
+import std.string
+import std.time
+
+// As 0107, for keys of the types of `std` and of error unions, and for the
+// sets the members make from others.
+type NotFound = { id: Int }
+
+type Denied = { id: Int }
+
+let start: Set<Int> = Set.from([1, 2, 3, 4, 5])
+
+fn walked<T: Data>(items: List<T>) -> String {
+  string.debug(Set.from(items).to_list())
+}
+
+fn failed(id: Int; found: Bool) -> Result<(), NotFound | Denied> {
+  if id == 0 {
+    return Ok(())
+  }
+  if found {
+    return Err(Denied(id))
+  }
+  return Err(NotFound(id))
+}
+
+fn ids() -> List<collections.Id<String>> {
+  var s: collections.Slots<String> = collections.Slots.empty()
+  let a = s.insert("a")
+  let b = s.insert("b")
+  let c = s.insert("c")
+  return [a, b, c]
+}
+
+fn cache(key: Int) -> collections.Lru<Int, String> {
+  var c: collections.Lru<Int, String> = collections.Lru.sized(2)
+  let _ = c.insert(key, "x")
+  let _ = c.insert(7, "y")
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  out.print(
+    walked(
+      [
+        failed(1, found: true),
+        failed(1, found: false),
+        failed(0, found: true),
+        failed(2, found: false),
+      ],
+    ),
+  )?
+  out.print(walked(["a".to_bytes(), "b".to_bytes(), "".to_bytes()]))?
+  out.print(walked([time.seconds(1), time.seconds(2), time.seconds(-1)]))?
+  out.print(walked(ids()))?
+  out.print(walked([rand.Seeded.from(1), rand.Seeded.from(2), rand.Seeded.from(3)]))?
+  out.print(walked([collections.Deque.from([1, 2]), collections.Deque.from([2, 1])]))?
+  out.print(walked([collections.Heap.from([1, 2]), collections.Heap.from([3])]))?
+  out.print(walked([cache(1), cache(2), cache(3)]))?
+  let maps = [
+    collections.SortedMap.from([(1, "a"), (2, "b")]),
+    collections.SortedMap.from([(1, "b"), (2, "a")]),
+  ]
+  out.print(walked(maps))?
+  out.print(walked([json.Null, json.Boolean(true), json.Text("x"), json.Array([json.Null])]))?
+  let other = Set.from([4, 5, 6, 7, 8])
+  let none: Set<Int> = Set.from([])
+  out.print(string.debug(other.union(start).to_list()))?
+  // Nothing is added, so the result is the constant's own table.
+  out.print(f"{start.union(none).to_list() == start.to_list()}")?
+  out.print(string.debug(start.union(other).to_list()))?
+  out.print(string.debug(other.intersect(start).to_list()))?
+  out.print(string.debug(other.minus(start).to_list()))?
+  out.print(string.debug([5, 6, 7, 8].seq().to_set().to_list()))?
+  let read: Result<Set<Int>, json.Error> = json.decode("[1,2,3,4,5,6]")
+  let s = read.or(none)
+  out.print(string.debug(s.to_list()))?
+  // A change that changes nothing leaves the order alone.
+  var copy = start
+  copy.insert(3)
+  copy.remove(99)
+  out.print(f"{copy.to_list() == start.to_list()}")?
+  let same = io.group(fn(g) {
+    let there = g.spawn(fn(t) { Set.from([1, 2, 3, 4, 5, 6]).to_list() })
+    let here = Set.from([1, 2, 3, 4, 5, 6]).to_list()
+    return there.join() == here
+  })
+  out.print(f"{same}")?
+  return Ok(())
+}

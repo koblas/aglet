@@ -88,14 +88,14 @@ fn collections(io: Io) -> Result<(), Cancelled> {
   line(io, "empty list", text: json.encode(empty))?
   line(io, "list of lists", text: json.encode([[1], [], [2, 3]]))?
   line(io, "set", text: json.encode(Set.from([3, 1, 2])))?
-  line(io, "set by cmp", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
+  line(io, "set of records", text: json.encode(Set.from([Rank(1), Rank(3), Rank(2)])))?
   line(io, "string map", text: json.encode(Map.from([("b", 2), ("a", 1)])))?
   let none: Map<String, Int> = Map.from([])
   line(io, "empty string map", text: json.encode(none))?
   let none2: Map<Int, Int> = Map.from([])
   line(io, "empty int map", text: json.encode(none2))?
   line(io, "int map", text: json.encode(Map.from([(2, "x"), (1, "y")])))?
-  line(io, "ord key map", text: json.encode(Map.from([(Rank(1), 1)])))?
+  line(io, "record key map", text: json.encode(Map.from([(Rank(1), 1)])))?
   let k: Code = "ab"
   let m: Map<Code, Int> = Map.from([(k, 1)])
   line(io, "refined key map", text: json.encode(m))?

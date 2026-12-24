@@ -695,16 +695,13 @@ impl Walk<'_, '_> {
         }
         if !matches!(
             (owner, name),
-            ("Map" | "SortedMap", "get" | "has") | ("Set" | "SortedSet", "has")
+            ("SortedMap", "get" | "has") | ("SortedSet", "has")
         ) {
             return None;
         }
         let base = self.ast.nodes(callee).next()?;
         let t = self.tab.settle(&self.resolved_ty_of(base)?);
-        let Ty::Named(
-            Def::Prelude("Map" | "Set") | Def::Std("collections", "SortedMap" | "SortedSet"),
-            args,
-        ) = self.env.root(&t)
+        let Ty::Named(Def::Std("collections", "SortedMap" | "SortedSet"), args) = self.env.root(&t)
         else {
             return None;
         };

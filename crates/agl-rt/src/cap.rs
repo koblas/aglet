@@ -57,6 +57,14 @@ fn read(clock: i32) -> i64 {
     t.sec.saturating_mul(NS_PER_SEC).saturating_add(t.nsec)
 }
 
+/// A word that differs from one process to the next where the system gives
+/// no entropy: both clocks.
+#[cfg(not(test))]
+pub(crate) fn moment() -> u64 {
+    let (wall, mono) = (read(CLOCK_REALTIME), read(CLOCK_MONOTONIC));
+    crate::hash::mix(wall.cast_unsigned(), mono.cast_unsigned())
+}
+
 /// Reads the wall time once, at the process entry, as `agl run`'s clock
 /// does when the run starts.
 pub(crate) fn start_clock() {

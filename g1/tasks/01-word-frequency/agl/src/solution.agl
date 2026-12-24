@@ -35,6 +35,7 @@ fn top_words(text: String, n: Natural) -> List<(String, Int)> {
     counts.insert(w, counts.get(w).or(0) + 1)
   }
   let ranked = counts.entries()
+    .sort_by(fn((w, _)) { w })
     .sort_by(fn((_, c)) { 0 - c })
   return ranked.slice(from: 0, to: n.min(ranked.len()))
 }

@@ -336,7 +336,13 @@ impl Fn<'_, '_> {
         let a = self.load(t.clone(), "%a")?;
         let n = self.part(&a, LEN)?;
         self.mix(&n);
-        self.each_cell(&a, ts, |me, p, _| me.mix_at(p, &ts.option))
+        self.each_cell(&a, ts, |me, p, _| {
+            let (_, some) = me.parts(p, &ts.option, true)?;
+            for (at, t) in some.first().into_iter().flatten() {
+                me.mix_at(at, t)?;
+            }
+            Ok(())
+        })
     }
 
     /// `Deque` `d` as `string.debug` writes it (LNK-13).

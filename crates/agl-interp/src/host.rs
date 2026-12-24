@@ -99,6 +99,22 @@ impl Wall {
 /// `EIO` on Linux and macOS alike.
 const EIO: i32 = 5;
 
+/// The seed of a program's tables under the real `Io`: 64 bits of the
+/// system's entropy, and the clock and an address where it gives none, for
+/// a program that uses no `Rand` must still start (design 962).
+pub(crate) fn table_seed() -> u64 {
+    seed_from(Entropy::new())
+}
+
+fn seed_from(mut source: Entropy) -> u64 {
+    let word = source.next();
+    if source.failed.is_none() {
+        return word;
+    }
+    let clock = Wall::start().now() as u64;
+    crate::hash::mix(clock, (&raw const source).addr() as u64)
+}
+
 #[derive(Debug)]
 pub(crate) struct Entropy {
     path: &'static str,
@@ -211,6 +227,14 @@ mod tests {
         let (a, b) = (e.next(), e.next());
         assert!(e.failure().is_none());
         assert_ne!(a, b);
+    }
+
+    #[test]
+    fn a_table_seed_needs_no_entropy() {
+        let none = || seed_from(Entropy::at("/nonexistent/agl-entropy"));
+        let (a, b) = (none(), none());
+        assert!(a != 0 && a != b);
+        assert_ne!(table_seed(), table_seed());
     }
 
     #[test]
