@@ -684,8 +684,11 @@ impl Fn<'_, '_> {
         self.line(&format!("{s} = icmp eq ptr {env}, {STD_ENV}"));
         let (skip, push) = (self.label("stdcall"), self.label("framecall"));
         self.line(&format!("br i1 {s}, label %{skip}, label %{push}"));
+        // A frame slot: the block that pops is not only reached from here.
+        let slot = self.take("i64");
         self.start(&push);
-        self.push(at)?;
+        let depth = self.push(at)?;
+        self.line(&format!("store i64 {depth}, ptr {slot}"));
         self.br(&skip);
         self.start(&skip);
         let r = self.t();
@@ -694,7 +697,10 @@ impl Fn<'_, '_> {
         let (pop, popped) = (self.label("pop"), self.label("popped"));
         self.line(&format!("br i1 {s}, label %{popped}, label %{pop}"));
         self.start(&pop);
-        self.line("call void @agl_rt_pop()");
+        let depth = self.t();
+        self.line(&format!("{depth} = load i64, ptr {slot}"));
+        self.give("i64".into(), slot);
+        self.pop(&depth);
         self.br(&popped);
         self.start(&popped);
         if ret == ValTy::Never {

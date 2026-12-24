@@ -1,0 +1,6 @@
+src/main.agl:19:3: trap Assertion: not below zero
+  src/main.agl:19:3
+  src/main.agl:28:31
+  src/main.agl:15:10
+  src/main.agl:28:17
+  src/main.agl:23:1

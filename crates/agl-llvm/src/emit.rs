@@ -913,6 +913,7 @@ impl<'p> Module<'p> {
         }
         head.push_str(&std::mem::take(&mut self.out));
         head.push_str(&std::mem::take(&mut self.globals));
+        head.push_str(FRAMES);
         // Unwind tables on every function: a trap unwinds through them.
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         head
@@ -941,6 +942,45 @@ impl<'p> Module<'p> {
         ))
     }
 }
+
+/// The frame of an AGL call, opened and closed inline: `agl-rt`'s `Frames`.
+/// `@agl_push` gives the depth before the frame, or -1 when the call is past
+/// the `calls` limit and the runtime reported the trap. `@agl_pop` stores
+/// that depth back rather than count down from memory: a count read back
+/// there would make each call wait for the store of the one before. It is
+/// an index, since a deeper call may move the stack as it grows. The reads
+/// and writes are atomic, as the runtime's are: a task switch orders nothing.
+const FRAMES: &str = "\
+@agl_rt_frames = external global { ptr, i64, i64 }
+
+define internal i64 @agl_push(i32 %site) alwaysinline #0 {
+entry:
+  %dp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 2
+  %cp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 1
+  %depth = load atomic i64, ptr %dp monotonic, align 8
+  %cap = load atomic i64, ptr %cp monotonic, align 8
+  %room = icmp ult i64 %depth, %cap
+  br i1 %room, label %open, label %full
+open:
+  %stack = load atomic ptr, ptr @agl_rt_frames monotonic, align 8
+  %at = getelementptr i32, ptr %stack, i64 %depth
+  store i32 %site, ptr %at
+  %next = add i64 %depth, 1
+  store atomic i64 %next, ptr %dp monotonic, align 8
+  ret i64 %depth
+full:
+  %deep = call i1 @agl_rt_push(i32 %site)
+  %r = select i1 %deep, i64 -1, i64 %depth
+  ret i64 %r
+}
+
+define internal void @agl_pop(i64 %depth) alwaysinline #0 {
+  %dp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 2
+  store atomic i64 %depth, ptr %dp monotonic, align 8
+  ret void
+}
+
+";
 
 const RUNTIME_DECLS: &str = "declare void @agl_rt_retain(ptr)
 declare void @agl_rt_release(ptr, ptr)
@@ -2523,15 +2563,17 @@ impl<'m, 'p> Fn<'m, 'p> {
     }
 
     /// Opens the frame of a call at `at` (an `i32` operand); past the call
-    /// limit the runtime reports the trap and this frame raises it.
-    fn push(&mut self, at: &str) -> R<()> {
+    /// limit the runtime reports the trap and this frame raises it. Gives
+    /// the depth before it, for [`Fn::pop`].
+    fn push(&mut self, at: &str) -> R<String> {
         self.push_or(at, None)
     }
 
     /// As [`Fn::push`], with the line `undo` emitted before the raise.
-    fn push_or(&mut self, at: &str, undo: Option<&str>) -> R<()> {
-        let deep = self.t();
-        self.line(&format!("{deep} = call i1 @agl_rt_push(i32 {at})"));
+    fn push_or(&mut self, at: &str, undo: Option<&str>) -> R<String> {
+        let (depth, deep) = (self.t(), self.t());
+        self.line(&format!("{depth} = call i64 @agl_push(i32 {at})"));
+        self.line(&format!("{deep} = icmp slt i64 {depth}, 0"));
         let (raise, go) = (self.label("deep"), self.label("pushed"));
         self.line(&format!("br i1 {deep}, label %{raise}, label %{go}"));
         self.start(&raise);
@@ -2540,7 +2582,14 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
         self.raise()?;
         self.start(&go);
-        Ok(())
+        Ok(depth)
+    }
+
+    /// Closes the frame [`Fn::push`] opened at `depth`, where the call has
+    /// returned. A landing pad calls `@agl_rt_pop`, as `-O0` may hand it a
+    /// stale register ([`Fn::save_depth`]).
+    fn pop(&mut self, depth: &str) {
+        self.line(&format!("call void @agl_pop(i64 {depth})"));
     }
 
     /// In a cleanup pad: releases what a trap unwinding from here leaves,
@@ -4620,7 +4669,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             ops.push(format!("i64 {mask}"));
         }
         let rl = self.lty(&types.ret)?;
-        self.push(&at.to_string())?;
+        let depth = self.push(&at.to_string())?;
         // The `take` arguments are the callee's once it runs.
         let given: Vec<String> = held
             .iter()
@@ -4630,7 +4679,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         let r = self.t();
         let call = format!("{rl} @f{func}({})", ops.join(", "));
         self.call_marking(Some(&r), &call, &given, &written)?;
-        self.line("call void @agl_rt_pop()");
+        self.pop(&depth);
         self.mark_places(&written, types.ret != ValTy::Never);
         for (h, release) in held.into_iter().rev() {
             self.unhold(h, release && types.ret != ValTy::Never)?;
@@ -6190,6 +6239,27 @@ mod tests {
         let ir = ir.unwrap();
         assert!(ir.contains("select i1"), "the tag is remapped");
         assert!(ir.contains("load [2 x i64]"), "the payload is copied");
+    }
+
+    #[test]
+    fn a_call_opens_and_closes_its_frame_inline() {
+        let (_, ir) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  if n < 2 {{\n    return n\n  }}\n  return run(n - 1) + run(n - 2)\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        // Each frame closes with the depth its own push gave, in order.
+        let depths = |call: &str, end: char| -> Vec<String> {
+            (ir.lines().filter(|l| l.contains(call)))
+                .map(|l| l.trim().trim_end_matches(')'))
+                .map(|l| l.rsplit(end).next().unwrap_or(l).to_owned())
+                .collect()
+        };
+        let pushed: Vec<String> = (ir.lines())
+            .filter_map(|l| l.trim().split_once(" = call i64 @agl_push("))
+            .map(|(d, _)| d.to_owned())
+            .collect();
+        assert_eq!(pushed.len(), 3, "two in `run`, one in `main`");
+        assert_eq!(depths("call void @agl_pop(", ' '), pushed);
     }
 
     #[test]
