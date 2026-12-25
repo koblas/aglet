@@ -2,7 +2,9 @@ module app
 
 // DOC-SPEC 11's program over two readers in memory: a `select` takes
 // lines from both, carrying on with one when the other closes. The
-// 30-second idle arm never fires.
+// 30-second idle arm never fires. With a timer pending, how the two readers'
+// lines fall together hangs on the clock (BK-112), so each reader's lines are
+// printed once both have closed.
 import std.stream
 import std.time
 
@@ -14,24 +16,46 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
     let alpha = g.lines(take mem("a1\na2\na3\n"))
     let beta = g.lines(take mem("b1\nb2\n"))
+    var alphas: List<Result<String, stream.Error>> = []
+    var betas: List<Result<String, stream.Error>> = []
     var alpha_open = true
     var beta_open = true
     while alpha_open || beta_open {
       select {
-        line = alpha.recv(g.io) if alpha_open => { alpha_open = show(g.io.console, "alpha", line)? },
-        line = beta.recv(g.io) if beta_open => { beta_open = show(g.io.console, "beta", line)? },
-        _ = g.io.clock.after(time.seconds(30)).recv(g.io) => { return g.io.console.print("idle") },
+        line = alpha.recv(g.io) if alpha_open => {
+          match line {
+            Some(l) => alphas.push(l),
+            None => {
+              alpha_open = false
+            },
+          }
+        },
+        line = beta.recv(g.io) if beta_open => {
+          match line {
+            Some(l) => betas.push(l),
+            None => {
+              beta_open = false
+            },
+          }
+        },
+        _ = g.io.clock.after(time.seconds(30)).recv(g.io) => {
+          return g.io.console.print("idle")
+        },
       }?
+    }
+    for line in alphas {
+      show(g.io.console, "alpha", line)?
+    }
+    for line in betas {
+      show(g.io.console, "beta", line)?
     }
     return Ok(())
   })
 }
 
-fn show(out: Console, name: String, item: Option<Result<String, stream.Error>>) -> Result<Bool, Cancelled> {
-  guard let Some(line) = item else { return Ok(false) }
+fn show(out: Console, name: String, line: Result<String, stream.Error>) -> Result<(), Cancelled> {
   match line {
-    Ok(text) => out.print(f"{name}: {text}")?,
-    Err(e) => out.print(f"{name} failed {e}")?,
+    Ok(text) => out.print(f"{name}: {text}"),
+    Err(e) => out.print(f"{name} failed {e}"),
   }
-  return Ok(true)
 }
