@@ -1,0 +1,2 @@
+src/main.agl:21:45: deadlock: no task can run
+  `main` waits at src/main.agl:21:45 to receive on channel 0

@@ -5,19 +5,20 @@
 //! [`Failure`] that ends the running test; nothing here panics on a
 //! program, however it is written.
 
-use crate::counted::Counted;
+use crate::counted::{Counted, Stored};
 use crate::hash::CONST_SEED;
 use crate::limits::{Budget, Exceeded, Limits, show_bytes};
 use crate::natives::{self, Native};
 use crate::table::{HashTable, Keys};
 use crate::trace::{self, Site, SiteKind};
 use crate::value::{
-    self, Callable, Cap, CapKind, Closure, Linked, Value, compare, data_name, equal, field_index,
+    self, Callable, Cap, CapKind, Closure, Data, Linked, Value, compare, data_name, equal,
+    field_index,
 };
 use crate::world::{World, WorldRef};
 use agl_ir::{
-    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, Loc, Mode, Num, OrdBy, Overflow,
-    Pat, Place, Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
+    Arg, BinOp, CodecId, Expr, FieldKey, FloatTy, FuncId, IntTy, ItemRelease, Loc, Mode, Num,
+    OrdBy, Overflow, Pat, Place, Program, Refine, Shape, Stmt, StreamImpl, TestOp, UnOp,
 };
 use std::cmp::Ordering;
 use std::sync::Arc;
@@ -1778,8 +1779,9 @@ impl<'p> Interp<'p> {
                 items,
                 body,
                 loc,
+                release,
             } => {
-                let out = self.for_each(pat, items, body, *loc);
+                let out = self.for_each(pat, items, body, *loc, *release);
                 let released = self.release(pat);
                 merge(out, released)
             }
@@ -1870,7 +1872,14 @@ impl<'p> Interp<'p> {
 
     /// A `for` loop over a collection's items; `at` is the iterable's
     /// location.
-    fn for_each(&mut self, pat: &Pat, items: &Expr, body: &Expr, at: Loc) -> Eval<()> {
+    fn for_each(
+        &mut self,
+        pat: &Pat,
+        items: &Expr,
+        body: &Expr,
+        at: Loc,
+        release: ItemRelease,
+    ) -> Eval<()> {
         // The collection as it was when the loop began; a `Map` gives
         // `(key, value)` (DOC-SPEC 4).
         let collection = self.eval(items)?;
@@ -1878,12 +1887,12 @@ impl<'p> Interp<'p> {
             Value::List(xs) => {
                 let xs = xs.clone();
                 drop(collection);
-                self.for_items(pat, body, xs, |x| x, || Value::Unit)
+                self.for_items(pat, body, xs, release, |x| x, || Value::Unit)
             }
             Value::Set(xs) => {
                 let xs = xs.clone();
                 drop(collection);
-                self.for_items(pat, body, xs, |x| x, || Value::Unit)
+                self.for_items(pat, body, xs, release, |x| x, || Value::Unit)
             }
             Value::Map(es) => {
                 let es = es.clone();
@@ -1892,6 +1901,7 @@ impl<'p> Interp<'p> {
                     pat,
                     body,
                     es,
+                    release,
                     |(k, v)| Value::Tuple(Arc::new(vec![k, v])),
                     || (Value::Unit, Value::Unit),
                 )
@@ -1902,10 +1912,9 @@ impl<'p> Interp<'p> {
                 // The body's location, else the iterable's (BK-17).
                 let loc = loc_of(body).unwrap_or(at);
                 let mut c = self.cursor(&collection, loc)?;
+                let mut whole = keeps_nothing(release);
                 while let Some(item) = self.next(&mut c, loc)? {
-                    self.bind(pat, &item)?;
-                    drop(item);
-                    if !self.pass(pat, body)? {
+                    if !self.for_pass(pat, body, item, &mut whole)? {
                         break;
                     }
                 }
@@ -1917,19 +1926,23 @@ impl<'p> Interp<'p> {
 
     /// The passes of a `for` over a collection's buffer, read in place
     /// rather than copied first, so a loop that breaks early pays only for
-    /// the passes it ran (#123). Only the pattern holds an item while the
-    /// body runs (NS-9): while the loop owns the buffer alone, each item is
-    /// taken out of it, and those already passed are cleared the first
-    /// time it does; while another value shares it, an item is cloned,
-    /// and that value keeps the items alive in any case.
-    fn for_items<B: Buf>(
+    /// the passes it ran (#123). The buffer does not hold an item its pass
+    /// has: while the loop owns it alone, each item is taken out of it, and
+    /// those already passed are cleared the first time it does; while
+    /// another value shares it, an item is cloned. That value may let go of
+    /// the items during a loop that is `WithPassAlone`, which so goes on
+    /// with a copy of the buffer after its first pass (MS-16); in any other
+    /// loop it keeps them alive.
+    fn for_items<B: Buf + Stored>(
         &mut self,
         pat: &Pat,
         body: &Expr,
         mut buf: Counted<B>,
+        release: ItemRelease,
         item: impl Fn(B::Item) -> Value,
         blank: impl Fn() -> B::Item,
     ) -> Eval<()> {
+        let mut whole = keeps_nothing(release);
         let (mut next, mut cleared) = (0, 0);
         loop {
             let taken = match buf.get_mut() {
@@ -1950,14 +1963,40 @@ impl<'p> Interp<'p> {
             let Some(taken) = taken else {
                 break;
             };
-            let v = item(taken);
-            self.bind(pat, &v)?;
-            drop(v);
-            if !self.pass(pat, body)? {
+            if !self.for_pass(pat, body, item(taken), &mut whole)? {
                 break;
+            }
+            let alone = release == ItemRelease::WithPassAlone;
+            if alone && !buf.sole() && buf.slot(next).is_some() {
+                buf.write();
             }
         }
         Ok(())
+    }
+
+    /// One pass of a `for` over `item`. While the body runs the pattern's
+    /// bindings hold what it names of the item, alone, so that a change to
+    /// a part copies nothing (NS-9), and the pass holds the rest: that goes
+    /// after the bindings, on every way out of the pass (MS-15). `whole`
+    /// is whether the pattern names all of an item that a program could
+    /// tell the release of; if not known yet, the first pass sets it: a
+    /// loop's pattern matches every item, so they are all of one shape.
+    fn for_pass(
+        &mut self,
+        pat: &Pat,
+        body: &Expr,
+        item: Value,
+        whole: &mut Option<bool>,
+    ) -> Eval<bool> {
+        let mut rest = Vec::new();
+        if !*whole.get_or_insert_with(|| names_all(self.prog, pat, &item)) {
+            unnamed(self.prog, pat, &item, &mut rest);
+        }
+        self.bind(pat, &item)?;
+        drop(item);
+        let on = self.pass(pat, body);
+        drop(rest);
+        on
     }
 
     /// A `while let Some(..)` loop.
@@ -2110,16 +2149,7 @@ impl<'p> Interp<'p> {
                     return Ok(false);
                 }
                 for (key, p) in fields {
-                    let x = match key {
-                        FieldKey::Only => d.fields.first(),
-                        FieldKey::Name(n) => {
-                            field_index(self.prog, d, n).and_then(|i| d.fields.get(i))
-                        }
-                        FieldKey::Bare(n) if d.fields.len() != 1 => {
-                            field_index(self.prog, d, n).and_then(|i| d.fields.get(i))
-                        }
-                        FieldKey::Bare(_) => d.fields.first(),
-                    };
+                    let x = key_index(self.prog, d, key).and_then(|i| d.fields.get(i));
                     let Some(x) = x.cloned() else {
                         return internal("a pattern field the value lacks");
                     };
@@ -3155,6 +3185,65 @@ fn bound_slots(p: &Pat, out: &mut Vec<u32>) {
         | Pat::Range { .. }
         | Pat::Unit
         | Pat::Unsupported { .. } => {}
+    }
+}
+
+/// What [`Interp::for_pass`] knows of `whole` before the first pass: over
+/// `Data` a pass need keep nothing, as no program can tell.
+fn keeps_nothing(release: ItemRelease) -> Option<bool> {
+    (release == ItemRelease::Unseen).then_some(true)
+}
+
+/// The field of `d` that `key` of a constructor pattern names.
+fn key_index(prog: &Program, d: &Data, key: &FieldKey) -> Option<usize> {
+    match key {
+        FieldKey::Name(n) => field_index(prog, d, n),
+        FieldKey::Bare(n) if d.fields.len() != 1 => field_index(prog, d, n),
+        FieldKey::Only | FieldKey::Bare(_) => Some(0),
+    }
+}
+
+/// Whether pattern `p`, which matches `v`, names every part of it: it has
+/// no `_` and leaves no field out.
+fn names_all(prog: &Program, p: &Pat, v: &Value) -> bool {
+    match (p, v) {
+        (Pat::Wild, _) => false,
+        (Pat::Tuple(ps), Value::Tuple(vs)) => {
+            ps.iter().zip(vs.iter()).all(|(p, v)| names_all(prog, p, v))
+        }
+        (Pat::Is { pat, .. } | Pat::Traced { pat, .. }, _) => names_all(prog, pat, v),
+        (Pat::Ctor { fields, .. }, Value::Data(d)) => {
+            fields.len() == d.fields.len()
+                && fields.iter().all(|(key, p)| {
+                    let v = key_index(prog, d, key).and_then(|i| d.fields.get(i));
+                    v.is_none_or(|v| names_all(prog, p, v))
+                })
+        }
+        _ => true,
+    }
+}
+
+/// Gathers in `out` the parts of `v` that pattern `p`, which matches it,
+/// does not name ([`names_all`]), but for plain numbers and the like, which
+/// hold nothing to release.
+fn unnamed(prog: &Program, p: &Pat, v: &Value, out: &mut Vec<Value>) {
+    match (p, v) {
+        (Pat::Wild, Value::Unit | Value::Bool(_) | Value::Int(..) | Value::Float(..)) => {}
+        (Pat::Wild, _) => out.push(v.clone()),
+        (Pat::Tuple(ps), Value::Tuple(vs)) => {
+            for (p, v) in ps.iter().zip(vs.iter()) {
+                unnamed(prog, p, v, out);
+            }
+        }
+        (Pat::Is { pat, .. } | Pat::Traced { pat, .. }, _) => unnamed(prog, pat, v, out),
+        (Pat::Ctor { fields, .. }, Value::Data(d)) => {
+            for (i, v) in d.fields.iter().enumerate() {
+                let named = |(key, _): &&(FieldKey, Pat)| key_index(prog, d, key) == Some(i);
+                let p = fields.iter().find(named).map_or(&Pat::Wild, |(_, p)| p);
+                unnamed(prog, p, v, out);
+            }
+        }
+        _ => {}
     }
 }
 

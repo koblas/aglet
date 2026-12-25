@@ -614,6 +614,92 @@ pub fn passes<'p>(r: &mut Render<'p>, _: &'p Op) {
     };
     r.line(&format!("for {part} in {over} {{\n{body}}}"));
     r.show("passes");
+    lets_go(r, &text, "List");
+    lets_go(r, &text, "Map");
+}
+
+/// Where the collection of [`lets_go`]'s loop is, by the tag it prints: made
+/// in the header, in a variable the body leaves alone, or in one it puts
+/// another value in, on its first pass or on a later one.
+const HELD: [&str; 4] = ["header", "untouched", "first", "later"];
+
+/// What the pattern of [`lets_go`]'s loop does with the part of an item that
+/// holds the `Sender`s, by the tag it prints.
+const PARTS: [&str; 4] = ["named", "unnamed", "wild", "only"];
+
+/// The tags [`lets_go`] prints.
+pub fn loops() -> impl Iterator<Item = String> {
+    let made = |of: &str| {
+        let all = HELD.iter().flat_map(|h| PARTS.iter().map(move |p| (h, p)));
+        all.map(|(held, part)| tag(of, held, part))
+            .collect::<Vec<_>>()
+    };
+    made("List").into_iter().chain(made("Map"))
+}
+
+fn tag(of: &str, held: &str, part: &str) -> String {
+    format!("{of}-{held}-{part}")
+}
+
+/// A loop over a `List` or `Map` whose items each hold the last `Sender`s of
+/// a channel of `text`. Every pass, and what follows the loop, prints which
+/// channels have closed: those of the passes before this one, unless
+/// something else still holds the items, and never its own or a later one.
+/// A loop left by `break` lets go of the later ones as it is left.
+fn lets_go(r: &mut Render<'_>, text: &str, of: &str) {
+    let io = r.my_io();
+    let held = *r.rng.pick(&HELD).expect("there are some");
+    let part = *r.rng.pick(&PARTS).expect("there are some");
+    let [ends, items, n, key, txs] = ["ends", "items", "n", "key", "txs"].map(|name| r.fresh(name));
+    let list = format!("keyed({io}, mut {ends}, many: 3)");
+    let (ty, value, none) = match of {
+        "Map" => ("Map<Int, ", format!("Map.from({list})"), "Map.from([])"),
+        _ => ("List<(Int, ", list, "[]"),
+    };
+    let close = if of == "Map" { ">" } else { ")>" };
+    r.line(&format!("var {ends}: List<Receiver<{text}>> = []"));
+    // The pass that lets go of the collection.
+    let at = match held {
+        "first" => Some(1),
+        "later" => Some(2 + r.rng.below(2)),
+        _ => None,
+    };
+    let over = if held == "header" {
+        value
+    } else {
+        r.line(&format!(
+            "var {items}: {ty}List<Sender<{text}>>{close} = {value}"
+        ));
+        items.clone()
+    };
+    let (pat, shown) = match part {
+        "named" => (
+            format!("({key}, {txs})"),
+            format!(" {{{key}}} {{{txs}.len()}}"),
+        ),
+        "unnamed" => (format!("({key}, _)"), format!(" {{{key}}}")),
+        "wild" => ("_".to_string(), String::new()),
+        _ => (format!("(_, {txs})"), format!(" {{{txs}.len()}}")),
+    };
+    let tag = tag(of, held, part);
+    let empties = at.map_or(String::new(), |at| {
+        format!("if {n} == {at} {{\n{items} = {none}\n}}\n")
+    });
+    let after =
+        format!("{io}.console.print(f\"#{tag} after {{string.debug(shut({io}, {ends}))}}\")?");
+    // Some loops leave before the last pass, with items still to come.
+    let leaves = if r.rng.chance(1, 3) {
+        format!("if {n} == {} {{\nbreak\n}}\n", 1 + r.rng.below(2))
+    } else {
+        String::new()
+    };
+    r.line(&format!(
+        "var {n} = 0\nfor {pat} in {over} {{\n{n} = {n} + 1\n{empties}{io}.console.print(f\"#{tag} {{{n}}}{shown} {{string.debug(shut({io}, {ends}))}}\")?\n{leaves}}}\n{after}"
+    ));
+    if held == "untouched" {
+        // Only now does the variable let go of them.
+        r.line(&format!("{items} = {none}\n{after}"));
+    }
 }
 
 /// Reads of a file into a buffer that others may hold a view of, and a file

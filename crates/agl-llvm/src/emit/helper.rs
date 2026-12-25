@@ -187,8 +187,7 @@ impl Module<'_> {
     /// it is or holds a channel end, a `Locked`, a stream or network
     /// handle, or a function or sequence, which may capture one. Dropping
     /// anything else only frees memory, so a `for` need not release its
-    /// elements early (SH-12): `agl_rt_list_passed` moves the rest of the
-    /// list on each pass, which over a long list costs quadratic time.
+    /// elements early (SH-12), nor make a shared list its own for that.
     pub(super) fn release_observable(&self, t: &ValTy) -> bool {
         let mut seen: Vec<ValTy> = Vec::new();
         let mut todo = vec![t.clone()];

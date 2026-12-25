@@ -1,0 +1,326 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+import std.time
+
+// The part of an item that a `for` pattern does not name goes when the pass
+// ends, whoever else holds the collection (#981, MS-15). Each item holds the
+// last `Sender` of a channel.
+type Item = { tx: Sender<Int>, name: String }
+
+fn opened(io: Io; rxs: mut List<Receiver<Int>>) -> Sender<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  rxs.push(rx)
+  return tx
+}
+
+fn made(io: Io; rxs: mut List<Receiver<Int>>) -> List<(Sender<Int>, String)> {
+  rxs = []
+  var out: List<(Sender<Int>, String)> = []
+  for i in 0..<3 {
+    out.push((opened(io, rxs: mut rxs), f"i{i}"))
+  }
+  return out
+}
+
+fn mapped(io: Io; rxs: mut List<Receiver<Int>>) -> Map<Int, (Sender<Int>, String)> {
+  var out: Map<Int, (Sender<Int>, String)> = Map.from([])
+  var n = 0
+  for (tx, name) in made(io, rxs: mut rxs) {
+    out.insert(n, (tx, name))
+    n = n + 1
+  }
+  return out
+}
+
+fn records(io: Io; rxs: mut List<Receiver<Int>>) -> List<Item> {
+  var out: List<Item> = []
+  for (tx, name) in made(io, rxs: mut rxs) {
+    out.push(Item(tx: tx, name: name))
+  }
+  return out
+}
+
+fn closed(io: Io, rx: Receiver<Int>) -> Bool {
+  match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
+    Finished(Ok(None)) => true,
+    _ => false,
+  }
+}
+
+// How many of the three channels are closed: a pass sees those of the passes
+// before it, not its own.
+fn say(io: Io, what: String, rxs: List<Receiver<Int>>) -> Result<(), Cancelled> {
+  var n = 0
+  for rx in rxs {
+    if closed(io, rx) {
+      n = n + 1
+    }
+  }
+  io.console.print(f"{what}: {n}")?
+  return Ok(())
+}
+
+fn lists(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  for (_, name) in made(io, rxs: mut rxs) {
+    say(io, f"list header {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  for _ in made(io, rxs: mut rxs) {
+    say(io, "list header wild", rxs)?
+  }
+  say(io, "after", rxs)?
+  for Item(tx: _, name) in records(io, rxs: mut rxs) {
+    say(io, f"record header {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  for Item(name, ..) in records(io, rxs: mut rxs) {
+    say(io, f"field left out {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  let held = made(io, rxs: mut rxs)
+  for (_, name) in held {
+    say(io, f"list let {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  var kept = made(io, rxs: mut rxs)
+  for (_, name) in kept {
+    kept = []
+    say(io, f"list var reassigned {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  kept = made(io, rxs: mut rxs)
+  for (_, name) in kept {
+    let _ = kept.pop()
+    say(io, f"list var popped {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  kept = made(io, rxs: mut rxs)
+  for (_, name) in if rxs.len() > 0 { kept } else { made(io, rxs: mut rxs) } {
+    kept = []
+    say(io, f"list if {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  let seqs = made(io, rxs: mut rxs)
+  for (_, (tx, _)) in [(1, (seqs, "x"))] {
+    say(io, f"nested list {tx.len()}", rxs)?
+  }
+  return Ok(())
+}
+
+fn maps(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  for (_, (_, _)) in mapped(io, rxs: mut rxs) {
+    say(io, "map header", rxs)?
+  }
+  say(io, "after", rxs)?
+  for (_, _) in mapped(io, rxs: mut rxs) {
+    say(io, "map header parts", rxs)?
+  }
+  say(io, "after", rxs)?
+  for _ in mapped(io, rxs: mut rxs) {
+    say(io, "map header wild", rxs)?
+  }
+  say(io, "after", rxs)?
+  let held = mapped(io, rxs: mut rxs)
+  for (_, (_, _)) in held {
+    say(io, "map let", rxs)?
+  }
+  say(io, "after", rxs)?
+  var kept = mapped(io, rxs: mut rxs)
+  for (_, _) in kept {
+    kept = Map.from([])
+    say(io, "map var reassigned", rxs)?
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+fn seqs(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  for (_, name) in made(io, rxs: mut rxs).seq() {
+    say(io, f"seq header {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  var kept = made(io, rxs: mut rxs)
+  for (_, name) in kept.seq() {
+    kept = []
+    say(io, f"seq reassigned list {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  var s = made(io, rxs: mut rxs).seq()
+  for (_, name) in s {
+    s = Seq.empty()
+    say(io, f"seq reassigned {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  for (_, _) in mapped(io, rxs: mut rxs).seq() {
+    say(io, "seq of map", rxs)?
+  }
+  say(io, "after", rxs)?
+  for (_, (_, name)) in made(io, rxs: mut rxs).seq().enumerate() {
+    say(io, f"seq adapter {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  for (_, name) in collections.Deque.from(made(io, rxs: mut rxs)).seq() {
+    say(io, f"deque {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  for (n, _) in collections.SortedMap.from(mapped(io, rxs: mut rxs).seq().to_list()).seq() {
+    say(io, f"sorted map {n}", rxs)?
+  }
+  say(io, "after", rxs)?
+  let left = made(io, rxs: mut rxs)
+  let step = fn(l: List<(Sender<Int>, String)>)
+    -> Option<((Sender<Int>, String), List<(Sender<Int>, String)>)>
+  {
+    var l = l
+    return match l.pop() {
+      Some(x) => Some((x, l)),
+      None => None,
+    }
+  }
+  for (_, name) in Seq.unfold(left, step) {
+    say(io, f"seq unfold {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+fn leaves(io: Io; rxs: mut List<Receiver<Int>>) -> Result<Int, Cancelled> {
+  for (_, name) in made(io, rxs: mut rxs) {
+    if name == "i1" {
+      say(io, f"return {name}", rxs)?
+      return Ok(1)
+    }
+  }
+  return Ok(2)
+}
+
+fn fails(n: String) -> Result<Int, String> {
+  if n == "i1" {
+    return Err(n)
+  }
+  return Ok(1)
+}
+
+fn traps(io: Io; rxs: mut List<Receiver<Int>>) -> Bool {
+  let items = made(io, rxs: mut rxs)
+  return io.isolate(fn(t) { trapped(items) })
+    .is_err()
+}
+
+fn trapped(items: List<(Sender<Int>, String)>) -> Int {
+  var items = items
+  for (_, name) in items {
+    items = []
+    assert name != "i1", "at the second pass"
+  }
+  return 1
+}
+
+fn asks(io: Io; rxs: mut List<Receiver<Int>>) -> Result<Int, String> {
+  for (_, name) in made(io, rxs: mut rxs) {
+    let _ = fails(name)?
+  }
+  return Ok(2)
+}
+
+// Other values hold a `Sender` too: a function, a `Seq`, a list in an `Option`.
+fn holders(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var fns: List<(fn(Int) -> Int, String)> = []
+  for item in made(io, rxs: mut rxs) {
+    let (_, name) = item
+    let measure = fn(n: Int) -> Int {
+      let (_, word) = item
+      return n + word.len()
+    }
+    fns.push((measure, name))
+  }
+  for (_, name) in fns {
+    fns = []
+    say(io, f"function {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  var seqs: List<(Seq<(Sender<Int>, String)>, Int)> = []
+  for item in made(io, rxs: mut rxs) {
+    seqs.push(([item].seq(), seqs.len()))
+  }
+  for (_, n) in seqs {
+    seqs = []
+    say(io, f"seq part {n}", rxs)?
+  }
+  say(io, "after", rxs)?
+  var maybes: List<(Option<List<Sender<Int>>>, String)> = []
+  for (tx, name) in made(io, rxs: mut rxs) {
+    maybes.push((Some([tx]), name))
+  }
+  for (_, name) in maybes {
+    maybes = []
+    say(io, f"option {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+fn exits(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  for (_, name) in made(io, rxs: mut rxs) {
+    say(io, f"break {name}", rxs)?
+    if name == "i1" {
+      break
+    }
+  }
+  say(io, "after", rxs)?
+  for (_, name) in made(io, rxs: mut rxs) {
+    say(io, f"continue {name}", rxs)?
+    if name != "i9" {
+      continue
+    }
+    say(io, "never", rxs)?
+  }
+  say(io, "after", rxs)?
+  outer: for (_, name) in made(io, rxs: mut rxs) {
+    for n in [1, 2] {
+      say(io, f"outer {name} {n}", rxs)?
+      if name == "i1" {
+        break outer
+      }
+      continue outer
+    }
+  }
+  say(io, "after", rxs)?
+  let _ = leaves(io, rxs: mut rxs)?
+  say(io, "after", rxs)?
+  io.console.print(string.debug(asks(io, rxs: mut rxs)))?
+  say(io, "after", rxs)?
+  io.console.print(f"trapped {traps(io, rxs: mut rxs)}")?
+  say(io, "after", rxs)?
+  for (_, name) in made(io, rxs: mut rxs).seq() {
+    say(io, f"seq break {name}", rxs)?
+    if name == "i1" {
+      break
+    }
+  }
+  say(io, "after", rxs)?
+  for (_, _) in mapped(io, rxs: mut rxs) {
+    say(io, "map break", rxs)?
+    break
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  lists(io)?
+  maps(io)?
+  seqs(io)?
+  holders(io)?
+  exits(io)?
+  return Ok(())
+}

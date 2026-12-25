@@ -1,0 +1,242 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+fn opened(io: Io; rxs: mut List<Receiver<Int>>) -> Sender<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  rxs.push(rx)
+  return tx
+}
+
+fn made(io: Io; rxs: mut List<Receiver<Int>>) -> List<(Sender<Int>, String)> {
+  rxs = []
+  var out: List<(Sender<Int>, String)> = []
+  for i in 0..<3 {
+    out.push((opened(io, rxs: mut rxs), f"i{i}"))
+  }
+  return out
+}
+
+fn mapped(io: Io; rxs: mut List<Receiver<Int>>) -> Map<Int, (Sender<Int>, String)> {
+  var out: Map<Int, (Sender<Int>, String)> = Map.from([])
+  var n = 0
+  for (tx, name) in made(io, rxs: mut rxs) {
+    out.insert(n, (tx, name))
+    n = n + 1
+  }
+  return out
+}
+
+fn closed(io: Io, rx: Receiver<Int>) -> Bool {
+  match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
+    Finished(Ok(None)) => true,
+    _ => false,
+  }
+}
+
+// How many of the three channels are closed.
+fn say(io: Io, what: String, rxs: List<Receiver<Int>>) -> Result<(), Cancelled> {
+  var n = 0
+  for rx in rxs {
+    if closed(io, rx) {
+      n = n + 1
+    }
+  }
+  io.console.print(f"{what}: {n}")?
+  return Ok(())
+}
+
+// A loop holds an item for its own pass only. So once the body puts another
+// list in the variable, what the passes before it had goes at once, and what
+// this pass has goes when it ends (#981, MS-15).
+fn lists(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var kept = made(io, rxs: mut rxs)
+  for (_, name) in kept {
+    if name == "i1" {
+      kept = []
+    }
+    say(io, f"part {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  kept = made(io, rxs: mut rxs)
+  for item in kept {
+    let (_, name) = item
+    if name == "i1" {
+      kept = []
+    }
+    say(io, f"whole {name}", rxs)?
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+// Nor does it keep them in a list that another name shares.
+fn shared(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var kept = made(io, rxs: mut rxs)
+  var other = kept
+  for (_, name) in kept {
+    if name == "i0" {
+      kept = []
+    }
+    if name == "i1" {
+      other = []
+    }
+    say(io, f"shared {name}", rxs)?
+  }
+  say(io, f"after {other.len()}", rxs)?
+  return Ok(())
+}
+
+type Held = { items: List<(Sender<Int>, String)>, n: Int }
+
+fn emptied(b: mut Held) {
+  b.items = []
+}
+
+// Nor when the body empties the field it walks through a `mut` call.
+fn field(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var b = Held(items: made(io, rxs: mut rxs), n: 0)
+  for (_, name) in b.items {
+    if name == "i1" {
+      emptied(mut b)
+    }
+    say(io, f"field {name}", rxs)?
+  }
+  say(io, f"after {b.n}", rxs)?
+  return Ok(())
+}
+
+fn walk<T>(io: Io, rxs: List<Receiver<Int>>; items: mut List<(T, String)>)
+  -> Result<(), Cancelled>
+{
+  for (_, name) in items {
+    if name == "i1" {
+      items = []
+    }
+    say(io, f"generic {name}", rxs)?
+  }
+  return Ok(())
+}
+
+// Nor in a generic function, through its `mut` parameter.
+fn generic(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var kept = made(io, rxs: mut rxs)
+  walk(io, rxs, items: mut kept)?
+  say(io, f"after {kept.len()}", rxs)?
+  return Ok(())
+}
+
+fn maps(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var kept = mapped(io, rxs: mut rxs)
+  var n = 0
+  for (_, _) in kept {
+    n = n + 1
+    if n == 2 {
+      kept = Map.from([])
+    }
+    say(io, "map", rxs)?
+  }
+  say(io, "after", rxs)?
+  return Ok(())
+}
+
+// How a loop is left, or its pass.
+type Way = | Break | Continue | Return | Try | Outer
+
+fn fails() -> Result<Int, String> {
+  Err("no")
+}
+
+// The loop's list is shared with `other`, and the body lets go of `kept`, so
+// the loop goes on with a list of its own. It leaves on its second pass; with
+// `drops` that pass lets go of `other` too.
+fn left(
+  io: Io,
+  way: Way,
+  rxs: List<Receiver<Int>>;
+  drops: Bool,
+  other: mut List<(Sender<Int>, String)>,
+)
+  -> Result<Int, String>
+{
+  var kept = other
+  outer: for _ in 0..<2 {
+    run: for (_, name) in kept {
+      kept = []
+      if drops && name == "i1" {
+        other = []
+      }
+      let _ = say(io, f"{string.debug(way)} {name}", rxs).is_ok()
+      if name == "i1" {
+        match way {
+          Break => break run,
+          Continue => continue run,
+          Return => return Ok(1),
+          Try => {
+            let _ = fails()?
+          },
+          Outer => continue outer,
+        }
+      }
+    }
+  }
+  return Ok(0)
+}
+
+// However the loop is left, its own list goes then and there, and nothing of
+// the list `other` still holds does.
+fn exits(io: Io) -> Result<(), Cancelled> {
+  for way in [Break, Continue, Return, Try, Outer] {
+    for drops in [false, true] {
+      var rxs: List<Receiver<Int>> = []
+      var other = made(io, rxs: mut rxs)
+      let ok = left(io, way, rxs, drops: drops, other: mut other).is_ok()
+      say(io, f"left {ok}", rxs)?
+      other = []
+      say(io, f"after {other.len()}", rxs)?
+    }
+  }
+  return Ok(())
+}
+
+fn trapping(io: Io, rxs: List<Receiver<Int>>, other: List<(Sender<Int>, String)>) -> Int {
+  var kept = other
+  var n = 9223372036854775806
+  for (_, name) in kept {
+    kept = []
+    let _ = say(io, f"trap {name}", rxs).is_ok()
+    n = n + 1
+  }
+  return n
+}
+
+// Nor does a trap that leaves it keep or release too much.
+fn trapped(io: Io) -> Result<(), Cancelled> {
+  var rxs: List<Receiver<Int>> = []
+  var other = made(io, rxs: mut rxs)
+  let ok = io.isolate(fn(inner) { trapping(inner, rxs, other) })
+    .is_ok()
+  say(io, f"left {ok}", rxs)?
+  other = []
+  say(io, f"after {other.len()}", rxs)?
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  lists(io)?
+  shared(io)?
+  field(io)?
+  generic(io)?
+  maps(io)?
+  exits(io)?
+  trapped(io)?
+  return Ok(())
+}

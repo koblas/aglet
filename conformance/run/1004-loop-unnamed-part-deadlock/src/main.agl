@@ -1,0 +1,24 @@
+module app
+
+import std.string
+import std.task
+
+fn opened(io: Io; ends: mut List<Sender<Int>>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  ends.push(tx)
+  return rx
+}
+
+// The list the pattern does not name goes when the pass ends, so the pass
+// waits for a close that only its own end would bring (#981, MS-15).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  var ends: List<Sender<Int>> = []
+  let rx = opened(io, ends: mut ends)
+  for (_, name) in [(ends, "x")] {
+    ends = []
+    io.console.print(f"{name} waits")?
+    io.console.print(f"{name} {string.debug(rx.recv(io)?)}")?
+  }
+  return Ok(())
+}

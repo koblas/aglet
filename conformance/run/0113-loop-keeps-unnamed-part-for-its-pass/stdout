@@ -1,0 +1,118 @@
+list header i0: 0
+list header i1: 1
+list header i2: 2
+after: 3
+list header wild: 0
+list header wild: 1
+list header wild: 2
+after: 3
+record header i0: 0
+record header i1: 1
+record header i2: 2
+after: 3
+field left out i0: 0
+field left out i1: 1
+field left out i2: 2
+after: 3
+list let i0: 0
+list let i1: 0
+list let i2: 0
+after: 0
+list var reassigned i0: 0
+list var reassigned i1: 1
+list var reassigned i2: 2
+after: 3
+list var popped i0: 0
+list var popped i1: 0
+list var popped i2: 2
+after: 3
+list if i0: 0
+list if i1: 1
+list if i2: 2
+after: 3
+nested list 3: 0
+map header: 0
+map header: 1
+map header: 2
+after: 3
+map header parts: 0
+map header parts: 1
+map header parts: 2
+after: 3
+map header wild: 0
+map header wild: 1
+map header wild: 2
+after: 3
+map let: 0
+map let: 0
+map let: 0
+after: 0
+map var reassigned: 0
+map var reassigned: 1
+map var reassigned: 2
+after: 3
+seq header i0: 0
+seq header i1: 0
+seq header i2: 0
+after: 3
+seq reassigned list i0: 0
+seq reassigned list i1: 0
+seq reassigned list i2: 0
+after: 3
+seq reassigned i0: 0
+seq reassigned i1: 0
+seq reassigned i2: 0
+after: 3
+seq of map: 0
+seq of map: 0
+seq of map: 0
+after: 3
+seq adapter i0: 0
+seq adapter i1: 0
+seq adapter i2: 0
+after: 3
+deque i0: 0
+deque i1: 0
+deque i2: 0
+after: 3
+sorted map 0: 0
+sorted map 1: 0
+sorted map 2: 0
+after: 3
+seq unfold i2: 0
+seq unfold i1: 0
+seq unfold i0: 0
+after: 0
+function i0: 0
+function i1: 1
+function i2: 2
+after: 3
+seq part 0: 0
+seq part 1: 1
+seq part 2: 2
+after: 3
+option i0: 0
+option i1: 1
+option i2: 2
+after: 3
+break i0: 0
+break i1: 1
+after: 3
+continue i0: 0
+continue i1: 1
+continue i2: 2
+after: 3
+outer i0 1: 0
+outer i1 1: 1
+after: 3
+return i1: 1
+after: 3
+Err("i1")
+after: 3
+trapped true
+after: 3
+seq break i0: 0
+seq break i1: 0
+after: 3
+map break: 0
+after: 3

@@ -900,6 +900,7 @@ facts!(
     fits,
     known,
     show_tys,
+    loop_tys,
     is_pats,
     ctor_pats,
     bindings,

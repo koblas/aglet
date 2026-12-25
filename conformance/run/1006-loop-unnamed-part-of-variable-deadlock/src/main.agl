@@ -1,0 +1,24 @@
+module app
+
+import std.string
+import std.task
+
+fn opened(io: Io; items: mut Map<Int, (Sender<Int>, String)>) -> Receiver<Int> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  items.insert(1, (tx, "x"))
+  return rx
+}
+
+// A variable that held the map as the pass began, and no longer does, makes
+// no difference: the pass keeps the `Sender` it does not name (#981, MS-15).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  var items: Map<Int, (Sender<Int>, String)> = Map.from([])
+  let rx = opened(io, items: mut items)
+  for (_, (_, name)) in items {
+    items = Map.from([])
+    io.console.print(f"{name} waits")?
+    io.console.print(f"{name} {string.debug(rx.recv(io)?)}")?
+  }
+  return Ok(())
+}

@@ -80,6 +80,19 @@ pub fn total(xs: List<Int>) -> Int {
   return t
 }
 
+// Accepted too, but for the loops of MS-16 the rule does not hold: this one
+// copies what it still has to walk when `fs` is shared, as its body lets go
+// of `fs`.
+@noalloc
+pub fn replaced(with: List<fn(Int) -> Int>; fs: mut List<fn(Int) -> Int>) -> Int {
+  var n = 0
+  for _ in fs {
+    fs = with
+    n = n + 1
+  }
+  return n
+}
+
 // A function literal that captures nothing.
 @noalloc
 pub fn picker(n: Int) -> fn(Int) -> Int {

@@ -117,7 +117,7 @@ impl Fn<'_, '_> {
             {
                 return true;
             }
-            crate::own::children(e, &mut todo);
+            agl_ir::walk::children(e, &mut todo);
         }
         false
     }

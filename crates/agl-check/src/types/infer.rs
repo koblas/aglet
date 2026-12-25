@@ -386,6 +386,8 @@ pub(crate) struct Walk<'e, 'a> {
     facts: Facts,
     /// Each `f` literal placeholder and its type, for `facts.show_tys`.
     placeholders: Vec<(u32, Ty)>,
+    /// Each `for` over a collection and its type, for `facts.loop_tys`.
+    loops: Vec<(u32, Ty)>,
     /// Each value that enters a refinement: its node, the expected and
     /// its own type, whether its own type is a literal's, and
     /// Whether the expectation came from the other operand of an operator,
@@ -859,6 +861,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             called: HashSet::new(),
             facts: Facts::default(),
             placeholders: Vec::new(),
+            loops: Vec::new(),
             refine_sites: Vec::new(),
             mut_arg_params: Vec::new(),
             mut_self_calls: Vec::new(),
@@ -940,6 +943,10 @@ impl<'e, 'a> Walk<'e, 'a> {
             let name = self.name_of(&self.env.root(&t));
             self.facts.show_names.insert(n, name);
             self.facts.show_tys.insert(n, t);
+        }
+        for (n, t) in std::mem::take(&mut self.loops) {
+            let t = self.tab.settle(&t);
+            self.facts.loop_tys.insert(n, t);
         }
         self.settle_dispatch_facts();
         let judged = self.out.len();
@@ -1085,6 +1092,8 @@ pub(crate) struct Facts {
     pub(crate) known: HashMap<u32, (i128, i128)>,
     /// Each `f` literal placeholder: its type.
     pub(crate) show_tys: HashMap<u32, Ty>,
+    /// Each `for` over a collection: the collection's type.
+    pub(crate) loop_tys: HashMap<u32, Ty>,
     /// Each `is` pattern: the member type it names.
     pub(crate) is_pats: HashMap<u32, Ty>,
     /// Each constructor pattern that type-checked: the type owning its
@@ -7167,6 +7176,7 @@ impl Walk<'_, '_> {
         if f.range {
             return self.range_bounds_ty();
         }
+        let node = f.node;
         let Some((iter, t)) = f.kids.first().cloned() else {
             return Ty::Unknown;
         };
@@ -7185,6 +7195,7 @@ impl Walk<'_, '_> {
         self.default_lits_in(f.lits_at, self.ast.span(iter));
         let raw = self.tab.shallow(&t);
         let t = self.tab.resolve(&t);
+        self.loops.push((node, t.clone()));
         // A refinement is walked as its root (DOC-SPEC 12); a chain with no
         // root has its own E0254.
         let written = self.tab.shallow(&t);

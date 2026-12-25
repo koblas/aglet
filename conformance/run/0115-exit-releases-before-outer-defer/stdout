@@ -1,0 +1,26 @@
+list, return: 3
+map, return: 3
+seq, return: 3
+list, break 0: 3
+map, break 0: 3
+list, continue 0: 3
+list, continue 1: 3
+map, continue 0: 3
+map, continue 1: 3
+let, inner: 0
+let, outer: 3
+match, return: 3
+argument: 3
+emptied late: 3
+failing: 3
+failed true
+outer: 3
+given: 3
+given before 0: 0
+given before 1: 3
+replaced: 3
+got 3: 0
+trapping: 3
+trapped
+held: 0
+let go of 0: 3

@@ -111,6 +111,7 @@ pub fn wanted() -> Vec<String> {
     let calls = calls.iter().map(|c| c.tag());
     let reuses = table::REUSES.iter().map(|r| r.tag.to_string());
     let all = kinds.chain(calls).chain(reuses).chain(types).chain(ends);
+    let all = all.chain(tasks::loops());
     all.filter(|tag| !tag.is_empty()).collect()
 }
 

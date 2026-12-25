@@ -1,0 +1,70 @@
+part i0: 0
+part i1: 1
+part i2: 2
+after: 3
+whole i0: 0
+whole i1: 1
+whole i2: 2
+after: 3
+shared i0: 0
+shared i1: 1
+shared i2: 2
+after 0: 3
+field i0: 0
+field i1: 1
+field i2: 2
+after 0: 3
+generic i0: 0
+generic i1: 1
+generic i2: 2
+after 0: 3
+map: 0
+map: 1
+map: 2
+after: 3
+Break i0: 0
+Break i1: 0
+left true: 0
+after 0: 3
+Break i0: 0
+Break i1: 1
+left true: 3
+after 0: 3
+Continue i0: 0
+Continue i1: 0
+Continue i2: 0
+left true: 0
+after 0: 3
+Continue i0: 0
+Continue i1: 1
+Continue i2: 2
+left true: 3
+after 0: 3
+Return i0: 0
+Return i1: 0
+left true: 0
+after 0: 3
+Return i0: 0
+Return i1: 1
+left true: 3
+after 0: 3
+Try i0: 0
+Try i1: 0
+left false: 0
+after 0: 3
+Try i0: 0
+Try i1: 1
+left false: 3
+after 0: 3
+Outer i0: 0
+Outer i1: 0
+left true: 0
+after 0: 3
+Outer i0: 0
+Outer i1: 1
+left true: 3
+after 0: 3
+trap i0: 0
+trap i1: 0
+left false: 0
+after 0: 3

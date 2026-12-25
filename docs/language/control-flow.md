@@ -135,6 +135,10 @@ the limit.
 - The name after `for` is a pattern that matches every element: a name, `_`
   or a tuple pattern. `for (i, x) in xs.enumerate()` gives each position with
   its element.
+- A pass holds the whole element until it ends, the parts that the pattern
+  does not name included. In `for (_, name) in pairs`, a `Sender` in the
+  place of the `_` is released as the pass ends, so its
+  [channel](concurrency.md#channels) does not close before that.
 - A `String` is not a collection: `for c in "text"` is
   `type-value-not-iterable`.
 - There is no C-style `for (i = 0; i < n; i++)`. It is `foreign-c-for-loop`,

@@ -8,7 +8,8 @@
 
 use super::helper::Helper;
 use super::{Fn, Loop, Module, R, V, no, record_names};
-use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Place, TypeId, ValTy};
+use agl_ir::walk::read_root;
+use agl_ir::{Arg, Expr, IntTy, ItemRelease, Loc, OrdBy, Place, TypeId, ValTy};
 
 const INT: ValTy = ValTy::Int(IntTy::Int);
 
@@ -109,16 +110,15 @@ impl Fn<'_, '_> {
     /// Emits a loop over the elements of `l`, calling `body` with each
     /// element, its index and the label that leaves the loop. With
     /// `loop_`, `break` and `continue` inside reach this loop, and an
-    /// exit past it releases the count it holds, if any; while it holds
-    /// one and the release of an element can be seen
-    /// (`Module::release_observable`), each pass ends through
-    /// `agl_rt_list_passed`, which drops the passed elements once no other
-    /// owner shares `l`.
+    /// exit past it releases the count it holds, if any; while it owns `l`
+    /// alone, each pass ends through `agl_rt_list_passed`, which releases
+    /// the pass's element and reorders those to come, so the index `body`
+    /// gets is then no position.
     pub(super) fn each(
         &mut self,
         l: &str,
         e: &ValTy,
-        loop_: Option<Option<V>>,
+        loop_: Option<Walked>,
         mut body: impl FnMut(&mut Self, V, &str, &str) -> R<()>,
     ) -> R<()> {
         let k = self.alloca("i64");
@@ -139,13 +139,13 @@ impl Fn<'_, '_> {
         self.line(&format!("br i1 {more}, label %{inner}, label %{end}"));
         self.start(&inner);
         let x = self.elem(l, e, &i)?;
-        if let Some(count) = &loop_ {
+        if let Some(w) = &loop_ {
             self.loops.push(Loop {
                 cont: step.clone(),
                 end: end.clone(),
                 depth: self.scopes.len(),
                 defers: self.defers.len(),
-                count: count.clone(),
+                count: w.count.clone(),
             });
         }
         let r = body(self, x, &i, &end);
@@ -156,11 +156,8 @@ impl Fn<'_, '_> {
         self.br(&step);
         self.start(&step);
         let nx = self.t();
-        if matches!(loop_, Some(Some(_))) && self.m.release_observable(e) {
-            // A loop that holds a count on the list releases each pass's
-            // element after it while it holds the list alone (SH-12),
-            // when that release can be seen; otherwise the list's own
-            // release frees them, and no pass moves the rest.
+        if loop_.is_some_and(|w| w.alone) {
+            // Otherwise the list's own release frees its elements.
             let es = self.esize(e)?;
             let r = self.release_fn(e);
             self.line(&format!(
@@ -234,25 +231,44 @@ impl Fn<'_, '_> {
 
     /// `for pat in items { body }` over a list: the loop owns the list
     /// while it runs as `count` says, and releases it at its end (design
-    /// 714).
+    /// 714). Where each pass lets go of its item ([`Traversal::alone`]) and
+    /// that can be seen, it first makes the list one it shares with no
+    /// other owner, whoever held it.
     pub(super) fn for_list(
         &mut self,
         pat: &agl_ir::Pat,
         items: &V,
         count: Traversal,
+        release: ItemRelease,
         body: &Expr,
     ) -> R<()> {
         let ValTy::List(e) = &items.ty else {
             return no("a `for` over this value", None);
         };
         let e = (**e).clone();
-        let l = items.op.clone();
         if count == Traversal::Retain {
-            self.inc(&l);
+            self.inc(&items.op);
         }
-        let owned = (count != Traversal::None).then(|| items.clone());
+        let alone = count.alone(release) && self.m.release_observable(&e);
+        let l = if alone {
+            let slot = self.take("ptr");
+            self.line(&format!("store ptr {}, ptr {slot}", items.op));
+            let l = self.unique(&slot, &e, None)?;
+            self.give("ptr".into(), slot);
+            l
+        } else {
+            items.op.clone()
+        };
+        let items = &V {
+            op: l.clone(),
+            ty: items.ty.clone(),
+        };
+        let walked = Walked {
+            count: (count != Traversal::None).then(|| items.clone()),
+            alone,
+        };
         let pass = self.loop_open(None, body, false);
-        self.each(&l, &e, Some(owned), |me, x, _, _| {
+        self.each(&l, &e, Some(walked), |me, x, _, _| {
             me.pass(&pass);
             let p = me.spill(&x)?;
             let fail = me.label("forpat");
@@ -1318,31 +1334,32 @@ pub(super) enum Traversal {
     Made,
 }
 
-/// Whether `e` yields a value some place still holds: a place read, a
-/// field of one, a payload `?` takes out of one or a widening of one, or
-/// the tail of a block that binds nothing. A block that binds retains
-/// such a tail itself, before its scope releases the place; an `if` or
-/// `match` retains such an arm itself, so it always yields a made value;
-/// a field of a made record is retained as the record goes.
-pub(super) fn reads_place(e: &Expr) -> bool {
-    read_root(e).is_some()
-}
-
-/// The place `e` reads, as [`reads_place`] walks it: the `Local` or
-/// `Const` it starts at, if any.
-fn read_root(e: &Expr) -> Option<&Expr> {
-    let mut e = e;
-    loop {
-        match e {
-            Expr::Local(_) | Expr::Const(_) => return Some(e),
-            Expr::Block {
-                stmts,
-                tail: Some(t),
-            } if !super::binds(stmts) => e = t,
-            Expr::Try { value, .. }
-            | Expr::Widen { value, .. }
-            | Expr::Field { base: value, .. } => e = value,
-            _ => return None,
+impl Traversal {
+    /// Whether the loop walks a collection of its own, so that each pass
+    /// lets go of its item where that can be seen (SH-12): one its header
+    /// made, or one what holds it may let go of (MS-16).
+    pub(super) fn alone(self, release: ItemRelease) -> bool {
+        match self {
+            Traversal::None => false,
+            Traversal::Retain => release == ItemRelease::WithPassAlone,
+            Traversal::Made => true,
         }
     }
+}
+
+/// What a `for` holds of the list it walks ([`Fn::each`]).
+pub(super) struct Walked {
+    /// The list, when the loop holds a count on it.
+    count: Option<V>,
+    /// Whether the loop is its one owner, from before the first pass.
+    alone: bool,
+}
+
+/// Whether `e` yields a value some place still holds ([`read_root`]). A
+/// block that binds retains a place its tail reads itself, before its scope
+/// releases it; an `if` or `match` retains such an arm itself, so it always
+/// yields a made value; a field of a made record is retained as the record
+/// goes.
+pub(super) fn reads_place(e: &Expr) -> bool {
+    read_root(e).is_some()
 }

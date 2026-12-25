@@ -7,10 +7,11 @@ use super::valty;
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
-use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Ty};
+use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Tri, Ty};
+use agl_ir::walk::{changed, read_place};
 use agl_ir::{
-    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, Known, Loc, MAX_DEPTH, Mode,
-    OrdBy, Overflow, Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
+    self as ir, Arg, BinOp, Expr, FieldKey, FloatTy, FuncId, IntTy, ItemRelease, Known, Loc,
+    MAX_DEPTH, Mode, OrdBy, Overflow, Pat, Place, Shape, Stmt, TestOp, TypeInfo, UnOp,
 };
 use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
@@ -2493,12 +2494,28 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         let pat = self.pattern(p);
         let items = self.expr(it);
+        let body = self.expr(b);
+        let release = if self.loops_over_data(n) {
+            ItemRelease::Unseen
+        } else if may_let_go(&items, &body) {
+            ItemRelease::WithPassAlone
+        } else {
+            ItemRelease::WithPass
+        };
         Stmt::ForEach {
             pat,
+            release,
             items,
-            body: self.expr(b),
+            body,
             loc: self.loc(it),
         }
+    }
+
+    /// Whether the collection that `for` statement `n` walks is known to be
+    /// `Data`, so no program can tell when it releases an item.
+    fn loops_over_data(&self, n: u32) -> bool {
+        let t = self.facts().and_then(|f| f.loop_tys.get(&n));
+        t.is_some_and(|t| self.cx.env.is_data(&self.ty(t)) == Tri::Yes)
     }
 
     fn guard(&mut self, n: u32) -> Stmt {
@@ -2779,6 +2796,24 @@ fn place_expr(p: Place) -> Expr {
         })
 }
 
+/// Whether what holds `items`, the collection a `for` walks, may let go of
+/// it while the loop runs `body`: the body can change the place `items`
+/// reads, something it is in or something in it, or `items` reads no place
+/// at all.
+fn may_let_go(items: &Expr, body: &Expr) -> bool {
+    let Some((root, path)) = read_place(items) else {
+        return true;
+    };
+    let Expr::Local(root) = root else {
+        return false;
+    };
+    // The shorter path being the start of the other is one place in the
+    // other, or both the same.
+    changed(body)
+        .iter()
+        .any(|p| p.root == *root && p.fields.iter().zip(&path).all(|(a, b)| a == b))
+}
+
 fn is_expr(k: SyntaxKind) -> bool {
     matches!(
         k,
@@ -2899,7 +2934,128 @@ fn float_ty(t: Option<&Ty>) -> FloatTy {
 #[cfg(test)]
 mod tests {
     use crate::{PackageSource, lower_package};
+    use agl_ir::{Expr, ItemRelease, Stmt};
     use std::fmt::Write;
+
+    /// No output shows a loop that copies its list for nothing, so the
+    /// loops that must not are asked here, and each kind that must beside
+    /// them (decision MS-16).
+    #[test]
+    fn a_loop_lets_go_only_when_its_body_may_and_a_program_can_tell() {
+        let src = "module app
+
+type Box = { fs: Fs, n: Int }
+
+let all: Fs = [fn(n: Int) -> Int { n }]
+
+fn untouched(fs: Fs) {
+  for _ in fs {}
+}
+
+fn constant() {
+  for _ in all {}
+}
+
+fn field(b: Box) {
+  for _ in b.fs {}
+}
+
+fn data(; xs: mut List<Int>) {
+  for _ in xs {
+    xs = []
+  }
+}
+
+fn other(fs: Fs; more: mut Fs) {
+  for _ in fs {
+    more = []
+  }
+}
+
+fn yes_assigned(; fs: mut Fs) {
+  for _ in fs {
+    fs = []
+  }
+}
+
+fn yes_passed(; b: mut Box) {
+  for _ in b.fs {
+    yes_assigned(fs: mut b.fs)
+  }
+}
+
+fn beside(; b: mut Box) {
+  for _ in b.fs {
+    b.n = 1
+  }
+}
+
+fn yes_field(; b: mut Box) {
+  for _ in b.fs {
+    b.fs = []
+  }
+}
+
+fn yes_record(other: Box; b: mut Box) {
+  for _ in b.fs {
+    b = other
+  }
+}
+
+type Outer = { some: Option<Box>, n: Int }
+
+fn yes_past_a_try(; o: mut Outer) -> Option<Int> {
+  for _ in o.some?.fs {
+    o.some = None
+  }
+  return None
+}
+
+fn yes_made(fs: Fs) {
+  for _ in fs.slice(from: 0, to: 1) {}
+}
+
+fn walk<T>(; xs: mut List<T>) {
+  for _ in xs {
+    xs = []
+  }
+}
+
+fn both(; xs: mut List<Int>, fs: mut Fs) {
+  walk(xs: mut xs)
+  walk(xs: mut fs)
+}
+"
+        .replace("Fs", "List<fn(Int) -> Int>");
+        let pkg = PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".into(), src.into())],
+        };
+        let (report, prog) = lower_package(pkg);
+        let diags: Vec<_> = report.files.iter().map(|f| &f.diagnostics).collect();
+        let prog = prog.unwrap_or_else(|| panic!("{diags:?} {:?}", report.internal));
+        let mut loops = 0;
+        for f in &prog.funcs {
+            let Expr::Block { stmts, .. } = &f.body else {
+                continue;
+            };
+            for s in stmts {
+                if let Stmt::ForEach { release, .. } = s {
+                    let over_fns = f.name.contains("fn");
+                    let want = if f.name.contains("data") || f.name.contains("walk") && !over_fns {
+                        ItemRelease::Unseen
+                    } else if f.name.contains("yes_") || f.name.contains("walk") {
+                        ItemRelease::WithPassAlone
+                    } else {
+                        ItemRelease::WithPass
+                    };
+                    assert_eq!(*release, want, "{}", f.name);
+                    loops += 1;
+                }
+            }
+        }
+        assert_eq!(loops, 14, "twelve loops and two of `walk`");
+    }
 
     /// A lambda's frame holds its captures, parameters and own bindings,
     /// however many bindings the body around it has (#378).
