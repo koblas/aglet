@@ -17,7 +17,7 @@
 //! task and one for the program, checked as each ends (design 940, PR 4).
 //! It always quarantines, but few objects when the stats are off.
 
-use crate::{races, sys};
+use crate::{pool, races, sys};
 use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
 /// The count bit of a static object.
@@ -161,10 +161,10 @@ pub(crate) mod ledger {
     }
 }
 
-/// The bytes of live object `p`, as libc gave them.
+/// The bytes of live object `p`, as its allocator gave them.
 #[cfg(agl_sanitize_thread)]
 pub(crate) fn size(p: *mut u8) -> usize {
-    sys::block_size(ledger::block(p)).saturating_sub(ledger::HEAD)
+    pool::size(ledger::block(p)).saturating_sub(ledger::HEAD)
 }
 
 /// The worklist of objects whose last owner went.
@@ -238,7 +238,7 @@ pub(crate) fn task_gone() {
 pub(crate) fn new_obj(n: usize) -> *mut u8 {
     #[cfg(test)]
     held();
-    let p = ledger::enter(sys::alloc(n.max(8).saturating_add(ledger::HEAD)));
+    let p = ledger::enter(pool::alloc(n.max(8).saturating_add(ledger::HEAD)));
     LIVE.fetch_add(1, Ordering::Relaxed);
     ALLOCS.fetch_add(1, Ordering::Relaxed);
     p
@@ -279,9 +279,9 @@ pub(crate) fn free_obj(p: *mut u8) {
         } else {
             (1 << 10, 1 << 20)
         };
-        hold_back(block, sys::block_size(block), objects, bytes);
+        hold_back(block, pool::size(block), objects, bytes);
     } else {
-        sys::free_raw(block);
+        pool::free(block);
     }
 }
 
@@ -298,7 +298,7 @@ static Q_HEAD: AtomicUsize = AtomicUsize::new(0);
 static Q_LEN: AtomicUsize = AtomicUsize::new(0);
 static Q_BYTES: AtomicUsize = AtomicUsize::new(0);
 
-/// Holds back from libc block `p` of a freed object, `size` bytes, so that
+/// Holds back from its allocator block `p` of a freed object, `size` bytes, so that
 /// a retain or release of the object finds the poisoned count. Past
 /// `objects` (no more than the ring's length) or `max_bytes` the oldest
 /// block held is really freed, so a long run's memory stays bounded.
@@ -317,11 +317,8 @@ fn hold_back(p: *mut u8, size: usize, objects: usize, max_bytes: usize) {
             s.swap(core::ptr::null_mut(), Ordering::Relaxed)
         });
         if !old.is_null() {
-            Q_BYTES.store(
-                bytes.saturating_sub(sys::block_size(old)),
-                Ordering::Relaxed,
-            );
-            sys::free_raw(old);
+            Q_BYTES.store(bytes.saturating_sub(pool::size(old)), Ordering::Relaxed);
+            pool::free(old);
         }
         Q_HEAD.store((head + 1) % QUARANTINE_OBJECTS, Ordering::Relaxed);
         Q_LEN.store(len - 1, Ordering::Relaxed);

@@ -362,16 +362,33 @@ const MAP_FLAGS: i32 = 0x0002 | 0x0020 | 0x4000;
 /// size the hosts use.
 const GUARD: usize = 64 << 10;
 
+/// A mapping of `len` bytes with protection `prot`; `MAP_NORESERVE`, so an
+/// untouched page costs nothing. `None` when the host refuses it.
+fn map(len: usize, prot: i32) -> Option<*mut u8> {
+    // SAFETY: an anonymous private mapping.
+    let p = unsafe { mmap(core::ptr::null_mut(), len, prot, MAP_FLAGS, -1, 0) };
+    (!p.is_null() && p as isize != -1).then_some(p)
+}
+
+/// `len` bytes of address space, none to be touched before [`open`]: so no
+/// host counts them as memory promised. `None` when the host refuses them.
+pub(crate) fn reserve(len: usize) -> Option<*mut u8> {
+    map(len, PROT_NONE)
+}
+
+/// Makes `len` bytes at `p`, part of a [`reserve`], memory to read and
+/// write, zeroed; false when the host refuses.
+pub(crate) fn open(p: *mut u8, len: usize) -> bool {
+    // SAFETY: part of a mapping of the runtime's that nothing uses yet.
+    unsafe { mprotect(p, len, PROT_RW) == 0 }
+}
+
 /// A reservation of `len` bytes for a task's stack, a guard at its
-/// bottom; `MAP_NORESERVE`, so an untouched page costs nothing. `None`
-/// when the host refuses it.
+/// bottom. `None` when the host refuses it.
 pub(crate) fn map_stack(len: usize) -> Option<*mut u8> {
-    // SAFETY: an anonymous private mapping, then a guard inside it.
+    let p = map(len, PROT_RW)?;
+    // SAFETY: a guard inside the mapping just made.
     unsafe {
-        let p = mmap(core::ptr::null_mut(), len, PROT_RW, MAP_FLAGS, -1, 0);
-        if p.is_null() || p as isize == -1 {
-            return None;
-        }
         if len < GUARD || mprotect(p, GUARD, PROT_NONE) != 0 {
             munmap(p, len);
             return None;
