@@ -218,11 +218,26 @@ mod os {
 const SIGSEGV: i32 = 11;
 const EINTR: i32 = 4;
 
-/// The shadow stack: one location index per open frame, `main`'s first.
-/// It holds `CAP` entries and grows on demand, up to the `calls` limit.
-static STACK: AtomicPtr<i32> = AtomicPtr::new(core::ptr::null_mut());
-static CAP: AtomicUsize = AtomicUsize::new(0);
-static DEPTH: AtomicUsize = AtomicUsize::new(0);
+/// The running task's shadow stack: one location index per open frame,
+/// `main`'s first. It grows on demand, up to the `calls` limit.
+///
+/// Emitted code reads and writes this layout itself, as an AGL call opens
+/// and closes its frame (`agl-llvm`'s `FRAMES`): keep the two in step.
+#[repr(C)]
+pub struct Frames {
+    stack: AtomicPtr<i32>,
+    /// How many entries `stack` holds.
+    cap: AtomicUsize,
+    /// How many frames are open.
+    depth: AtomicUsize,
+}
+
+#[cfg_attr(not(test), unsafe(export_name = "agl_rt_frames"))]
+static FRAMES: Frames = Frames {
+    stack: AtomicPtr::new(core::ptr::null_mut()),
+    cap: AtomicUsize::new(0),
+    depth: AtomicUsize::new(0),
+};
 /// The running task's trap report (BK-33): `REPORT_LEN` bytes of a
 /// `REPORT_CAP`-byte block, written to stderr only when `main` ends.
 static REPORT: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
@@ -731,19 +746,20 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 /// reports a `StackOverflow` trap at `site`, as `agl run` does, opens no
 /// frame and returns true: the caller raises.
 ///
-/// Every AGL call runs this, so it holds only the common path, which needs
-/// no stack of its own. One test finds both rare cases: `CAP` is never
+/// An AGL call opens its frame inline (`agl-llvm`'s `FRAMES`) and comes
+/// here only when there is no room. The calls the emitter does not inline
+/// come here for each frame. One test finds both rare cases: `cap` is never
 /// past the `calls` limit ([`stack_cap`]).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
-    let depth = DEPTH.load(Ordering::Relaxed);
-    if depth >= CAP.load(Ordering::Relaxed) {
+    let depth = FRAMES.depth.load(Ordering::Relaxed);
+    if depth >= FRAMES.cap.load(Ordering::Relaxed) {
         return push_full(depth, site);
     }
-    // SAFETY: the stack holds `CAP > depth` entries.
-    unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
-    DEPTH.store(depth + 1, Ordering::Relaxed);
+    // SAFETY: the stack holds `cap > depth` entries.
+    unsafe { *FRAMES.stack.load(Ordering::Relaxed).add(depth) = site };
+    FRAMES.depth.store(depth + 1, Ordering::Relaxed);
     false
 }
 
@@ -778,8 +794,8 @@ fn push_full(depth: usize, site: i32) -> bool {
     }
     grow(depth, limit);
     // SAFETY: `grow` left room for more than `depth` entries.
-    unsafe { *STACK.load(Ordering::Relaxed).add(depth) = site };
-    DEPTH.store(depth + 1, Ordering::Relaxed);
+    unsafe { *FRAMES.stack.load(Ordering::Relaxed).add(depth) = site };
+    FRAMES.depth.store(depth + 1, Ordering::Relaxed);
     false
 }
 
@@ -787,18 +803,18 @@ fn push_full(depth: usize, site: i32) -> bool {
 /// No memory for it ends the process with `agl: out of memory`.
 #[cfg(not(test))]
 fn grow(depth: usize, limit: usize) {
-    let cap = stack_cap(CAP.load(Ordering::Relaxed), depth, limit);
+    let cap = stack_cap(FRAMES.cap.load(Ordering::Relaxed), depth, limit);
     let p = cap
         .checked_mul(core::mem::size_of::<i32>())
-        // SAFETY: `STACK` is null or a block `malloc`/`realloc` returned.
-        .map(|bytes| unsafe { realloc(STACK.load(Ordering::Relaxed).cast(), bytes) })
+        // SAFETY: `stack` is null or a block `malloc`/`realloc` returned.
+        .map(|bytes| unsafe { realloc(FRAMES.stack.load(Ordering::Relaxed).cast(), bytes) })
         .unwrap_or(core::ptr::null_mut());
     if p.is_null() {
         err(b"agl: out of memory\n");
         die(101);
     }
-    STACK.store(p.cast(), Ordering::Relaxed);
-    CAP.store(cap, Ordering::Relaxed);
+    FRAMES.stack.store(p.cast(), Ordering::Relaxed);
+    FRAMES.cap.store(cap, Ordering::Relaxed);
 }
 
 /// The next shadow-stack size from `cap`: double, at least 1024, at most
@@ -814,8 +830,10 @@ fn stack_cap(cap: usize, depth: usize, limit: usize) -> usize {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_pop() {
-    let depth = DEPTH.load(Ordering::Relaxed);
-    DEPTH.store(depth.saturating_sub(1), Ordering::Relaxed);
+    let depth = FRAMES.depth.load(Ordering::Relaxed);
+    FRAMES
+        .depth
+        .store(depth.saturating_sub(1), Ordering::Relaxed);
 }
 
 /// The running task's shadow-stack depth, which a catch point other than
@@ -823,14 +841,16 @@ pub extern "C" fn agl_rt_pop() {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_depth() -> i64 {
-    DEPTH.load(Ordering::Relaxed) as i64
+    FRAMES.depth.load(Ordering::Relaxed) as i64
 }
 
 /// Restores a depth [`agl_rt_depth`] gave.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_set_depth(depth: i64) {
-    DEPTH.store(usize::try_from(depth).unwrap_or(0), Ordering::Relaxed);
+    FRAMES
+        .depth
+        .store(usize::try_from(depth).unwrap_or(0), Ordering::Relaxed);
 }
 
 /// The per-task runtime state the scheduler swaps at a switch: the
@@ -864,9 +884,9 @@ impl Regs {
     /// The running task's state.
     pub(crate) fn save() -> Regs {
         Regs {
-            stack: STACK.load(Ordering::Relaxed),
-            cap: CAP.load(Ordering::Relaxed),
-            depth: DEPTH.load(Ordering::Relaxed),
+            stack: FRAMES.stack.load(Ordering::Relaxed),
+            cap: FRAMES.cap.load(Ordering::Relaxed),
+            depth: FRAMES.depth.load(Ordering::Relaxed),
             pending: unwind::pending(),
             report: REPORT.load(Ordering::Relaxed),
             report_len: REPORT_LEN.load(Ordering::Relaxed),
@@ -877,9 +897,9 @@ impl Regs {
 
     /// Makes this the running task's state.
     pub(crate) fn load(&self) {
-        STACK.store(self.stack, Ordering::Relaxed);
-        CAP.store(self.cap, Ordering::Relaxed);
-        DEPTH.store(self.depth, Ordering::Relaxed);
+        FRAMES.stack.store(self.stack, Ordering::Relaxed);
+        FRAMES.cap.store(self.cap, Ordering::Relaxed);
+        FRAMES.depth.store(self.depth, Ordering::Relaxed);
         unwind::put_pending(self.pending);
         REPORT.store(self.report, Ordering::Relaxed);
         REPORT_LEN.store(self.report_len, Ordering::Relaxed);
@@ -1041,8 +1061,8 @@ impl<'a> Held<'a> {
 /// Keeps the running task's trap as data, replacing any held.
 #[cfg(not(test))]
 fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
-    let depth = DEPTH.load(Ordering::Relaxed);
-    let stack = STACK.load(Ordering::Relaxed);
+    let depth = FRAMES.depth.load(Ordering::Relaxed);
+    let stack = FRAMES.stack.load(Ordering::Relaxed);
     let head = core::mem::size_of::<TrapData>();
     let sites = depth.saturating_mul(4);
     let p = alloc(

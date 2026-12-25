@@ -1,0 +1,31 @@
+module app
+
+// DOC-SPEC 9: a trap's trace is the calls open when it was raised. A call
+// 3,000 deep makes the record of calls move as it grows, and then returns: a
+// later trap shows the calls open now, `main`'s first, through a function
+// value too, and none of those that ended.
+fn down(n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return down(n - 1) + 1
+}
+
+fn twice(f: fn(Int) -> Int; n: Int) -> Int {
+  return f(n) + f(n)
+}
+
+fn check(n: Int) -> Int {
+  assert n < 0, "not below zero"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let deep = down(3000)
+  io.console.print(f"{deep}")?
+  let again = twice(fn(n) { down(n) }, n: 3000)
+  io.console.print(f"{again}")?
+  let trapped = twice(fn(n) { check(down(n)) }, n: 5)
+  io.console.print(f"{trapped}")?
+  return Ok(())
+}

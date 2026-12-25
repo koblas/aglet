@@ -1011,8 +1011,9 @@ impl Fn<'_, '_> {
             // the runtime: a trap is caught here, noted as pending and
             // answered `Equal`; the runtime returns and its compiled caller
             // raises it again (design 712).
-            let deep = self.t();
-            self.line(&format!("{deep} = call i1 @agl_rt_push(i32 {site})"));
+            let (depth, deep) = (self.t(), self.t());
+            self.line(&format!("{depth} = call i64 @agl_push(i32 {site})"));
+            self.line(&format!("{deep} = icmp slt i64 {depth}, 0"));
             let (go, ok) = (self.label("go"), self.label("ok"));
             let (caught, failed, done) = (
                 self.label("caught"),
@@ -1026,7 +1027,7 @@ impl Fn<'_, '_> {
                 "{o} = invoke {rl} @f{f}({l} {x}, {l} {y}{extra}) to label %{ok} unwind label %{caught}"
             ));
             self.start(&ok);
-            self.line("call void @agl_rt_pop()");
+            self.pop(&depth);
             // `Less`, `Equal`, `Greater` are variants 0, 1 and 2.
             let tag = self.t();
             self.line(&format!("{tag} = extractvalue {rl} {o}, 0"));
