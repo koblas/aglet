@@ -1233,9 +1233,10 @@ mod tests {
 
     #[test]
     fn the_real_clock_follows_the_host_and_waiting_takes_real_time() {
+        // Before the world reads its clock, so a pause between them only adds.
+        let host = std::time::Instant::now();
         let mut w = World::real();
         assert!(w.now > EPOCH);
-        let host = std::time::Instant::now();
         let to = w.now + 5_000_000;
         w.wait_until(to);
         assert!(host.elapsed() >= std::time::Duration::from_millis(5));
