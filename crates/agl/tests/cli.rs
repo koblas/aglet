@@ -1254,6 +1254,66 @@ fn build_with_a_failing_clang_writes_nothing() {
     build_with_broken_clang("build-clang-fails", "false");
 }
 
+/// Builds the package at `root` into `out` through a clang that keeps, in
+/// `out`, its arguments (`args`) and the module it was given (`prog.ll`).
+#[cfg(unix)]
+fn build_seen(root: &Path, out: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    let cc = out.join("cc");
+    std::fs::write(
+        &cc,
+        "#!/bin/sh\nprintf '%s\\n' \"$@\" >\"$SEEN/args\"\nfor a; do case $a in *.ll) cp \"$a\" \"$SEEN/prog.ll\" ;; esac; done\nexec \"$REAL_CLANG\" \"$@\"\n",
+    )
+    .unwrap();
+    std::fs::set_permissions(&cc, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let real = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let o = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .arg("build")
+        .arg("-o")
+        .arg(out.join("prog"))
+        .current_dir(root)
+        .env("AGL_CLANG", &cc)
+        .env("REAL_CLANG", real)
+        .env("SEEN", out)
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 0, "{o:?}");
+}
+
+/// BK-118: a plain `agl build` optimises, with clang's `-O1`.
+#[cfg(unix)]
+#[test]
+fn build_compiles_the_program_with_optimisation() {
+    let d = package("build-optimised", &[("src/main.agl", BUILD_MAIN)]);
+    build_seen(&d, &d);
+    let args = read(&d.join("args"));
+    let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
+    assert_eq!(levels, ["-O1"], "{args}");
+}
+
+/// BK-119: every call to the C library's math is one clang must leave alone.
+/// The case's output shows it for `pow` only, as today's clang replaces no
+/// other with one that answers differently.
+#[cfg(unix)]
+#[test]
+fn build_keeps_each_math_call() {
+    let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/agl-run");
+    let out = dir("build-math-calls");
+    build_seen(&cases.join("0277-build-pow-constant-operand"), &out);
+    let module = read(&out.join("prog.ll"));
+    for f in ["pow", "sin", "exp"] {
+        let calls: Vec<&str> = module
+            .lines()
+            .filter(|l| l.contains(&format!("call double @{f}(")))
+            .collect();
+        assert!(!calls.is_empty(), "no call to {f}");
+        assert!(
+            calls.iter().all(|l| l.ends_with(" nobuiltin")),
+            "{calls:#?}"
+        );
+    }
+}
+
 #[test]
 fn a_built_program_says_when_its_native_stack_runs_out() {
     let d = package(

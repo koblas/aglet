@@ -1033,7 +1033,7 @@ declare ptr @agl_rt_enter(ptr)
 declare i64 @agl_rt_views()
 declare void @agl_rt_views_free(i64)
 declare void @agl_rt_leave(ptr)
-declare void @agl_rt_scope_child(ptr, ptr, i64, i1)
+declare void @agl_rt_scope_child(ptr, ptr, i64, i1 zeroext)
 declare void @agl_rt_scope_shielded(ptr, ptr, i64)
 declare i1 @agl_rt_scope_timed_out(ptr)
 declare void @agl_rt_caught(ptr, i64, ptr, ptr, ptr, ptr)
@@ -1128,7 +1128,7 @@ declare ptr @agl_rt_jw_new()
 declare void @agl_rt_jw_raw(ptr, ptr, i64)
 declare void @agl_rt_jw_text(ptr, ptr, i64)
 declare void @agl_rt_jw_push(ptr, ptr, ptr)
-declare void @agl_rt_jw_bool(ptr, i1)
+declare void @agl_rt_jw_bool(ptr, i1 zeroext)
 declare void @agl_rt_jw_int(ptr, i64, i32)
 declare void @agl_rt_jw_float(ptr, double, i32)
 declare void @agl_rt_jw_str(ptr, ptr)
@@ -5855,6 +5855,21 @@ mod tests {
             destructor: None,
         };
         assert_eq!(names(foreign), None);
+    }
+
+    /// The runtime's Rust takes a `bool` as a whole register of 0 or 1. An
+    /// `i1` with no `zeroext` leaves the bits above the first unset.
+    #[test]
+    fn a_bool_argument_fills_its_register() {
+        let bare: Vec<&str> = RUNTIME_DECLS
+            .lines()
+            .filter(|l| l.contains("@agl_rt_"))
+            .filter(|l| {
+                let params = l.split_once('(').map_or("", |(_, p)| p);
+                params.trim_end_matches(')').split(", ").any(|p| p == "i1")
+            })
+            .collect();
+        assert!(bare.is_empty(), "no `zeroext`: {bare:#?}");
     }
 
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.

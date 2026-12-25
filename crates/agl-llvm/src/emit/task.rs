@@ -329,7 +329,7 @@ impl Fn<'_, '_> {
             ));
         } else {
             self.line(&format!(
-                "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 {}, i1 true)",
+                "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 {}, i1 zeroext true)",
                 io.op, limit.op
             ));
         }
@@ -403,7 +403,7 @@ impl Fn<'_, '_> {
         let slot = self.alloca(&resl);
         let s = self.alloca(SCOPE_LTY);
         self.line(&format!(
-            "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 0, i1 false)",
+            "call void @agl_rt_scope_child(ptr {s}, ptr {}, i64 0, i1 zeroext false)",
             io.op
         ));
         let at = self.m.loc(loc).to_string();

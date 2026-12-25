@@ -71,6 +71,25 @@ jobs:
       # comparing against them.
       - run: cargo nextest run --workspace --locked --no-fail-fast
 
+  # The `agl` crate's tests again on macOS, for the programs `agl build` makes
+  # there: another linker, unwinder, C library and processor, and Apple's clang.
+  test-macos:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - run: clang --version
+      - run: cargo nextest run -p agl --locked --no-fail-fast
+
   # The compiled conformance programs under the address and the thread sanitizer,
   # and the runtime's unit tests under the first (design 940). A front-end change
   # can alter the retains and releases a program has, so it runs on every change.

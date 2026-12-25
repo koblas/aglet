@@ -16,7 +16,7 @@ fn clang() -> String {
 }
 
 /// Links LLVM module `ll` with the runtime into the executable `out`
-/// (`clang -O0`). Nothing is written at `out`, nor its directory made,
+/// (`clang -O1`, BK-118). Nothing is written at `out`, nor its directory made,
 /// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
 pub(crate) fn link(ll: &str, out: &Path) -> Result<(), String> {
     let dir = TempDir::new()?;
@@ -31,7 +31,7 @@ fn link_in(dir: &Path, ll: &str, out: &Path) -> Result<(), String> {
     write_new(&rt_path, agl_llvm::RUNTIME)?;
     let cc = clang();
     let output = Command::new(&cc)
-        .args(["-O0", "-w"])
+        .args(["-O1", "-w"])
         .arg(&ll_path)
         .arg(&rt_path)
         .arg("-lpthread")

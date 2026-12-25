@@ -1,0 +1,31 @@
+module app
+
+import std.math
+
+// DOC-SPEC 4: a built program works out a power as `agl run` does, whether or
+// not its base or exponent is known when it is built (BK-119). `one` is known
+// only at run time, so the second power of each pair always is a call.
+fn count(xs: List<Float>, differs: fn(Float) -> Bool) -> Int {
+  xs.filter(differs).len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = (args.len() + 1).to_float()
+  var xs: List<Float> = []
+  for i in 0..<3000 {
+    xs.push(0.013 + i.to_float() * 0.0371)
+  }
+  let two = count(xs, fn(x) { 2.0.pow(x) != (2.0 * one).pow(x) })
+  let eight = count(xs, fn(x) { 8.0.pow(x) != (8.0 * one).pow(x) })
+  let ten = count(xs, fn(x) { 10.0.pow(x) != (10.0 * one).pow(x) })
+  io.console.print(f"base: {two} {eight} {ten}")?
+  let square = count(xs, fn(x) { x.pow(2.0) != x.pow(2.0 * one) })
+  let root = count(xs, fn(x) { x.pow(0.5) != x.pow(0.5 * one) })
+  let inverse = count(xs, fn(x) { x.pow(-1.0) != x.pow(-1.0 * one) })
+  io.console.print(f"exponent: {square} {root} {inverse}")?
+  io.console
+    .print(
+      f"both: {0.7.pow(0.7) == (0.7 * one).pow(0.7)} {math.sin(1.1) == math.sin(1.1 * one)} {math.exp(1.3) == math.exp(1.3 * one)}",
+    )?
+  return Ok(())
+}
