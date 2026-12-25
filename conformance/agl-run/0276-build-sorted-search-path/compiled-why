@@ -1,0 +1,1 @@
+`Any` breaks the `Ord` laws, and a built search goes down its tree from the root (BK-116).

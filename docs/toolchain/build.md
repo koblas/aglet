@@ -2,10 +2,14 @@
 
 `agl build` checks a package as `agl run` does, then compiles `main` and the
 functions it calls to one native executable through LLVM. The executable prints,
-traps and exits as `agl run` does on the same package, unless the result depends
-on the order in which tasks run: that order is
-[not defined](../language/concurrency.md#what-runs-today), and the two may differ
-in it. Only part of the language compiles yet; a program that uses the rest is
+traps and exits as `agl run` does on the same package, but for two things that
+are not defined, in which the two may differ:
+
+- the order in which [tasks run](../language/concurrency.md#what-runs-today);
+- which keys a `SortedMap`, `SortedSet` or `Heap` compares. Only a `cmp` that
+  breaks the laws of `Ord`, or that traps for some keys, can tell.
+
+Only part of the language compiles yet; a program that uses the rest is
 refused before anything is written.
 
 ## Synopsis

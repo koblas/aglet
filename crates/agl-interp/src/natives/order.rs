@@ -135,10 +135,10 @@ mod tests {
         assert_eq!(seen, [(1, 3), (3, 4), (4, 5), (5, 5), (5, 5)]);
     }
 
-    /// `agl-rt`'s `tree.rs` has the same two lists: a `cmp` sees the same
-    /// pairs in the same order in both.
+    /// `agl-rt`'s `tree.rs` has the same first list: `from` compares the same
+    /// pairs in the same order in both. A push here is a binary search.
     #[test]
-    fn a_heap_compares_the_pairs_the_build_compares() {
+    fn a_heap_compares_the_pairs_of_a_sort_then_those_of_a_search() {
         let mut seen = Vec::new();
         let xs = merge(vec![5, 3, 5, 1, 4, 5], |y: &i64, x| {
             seen.push((*y, *x));

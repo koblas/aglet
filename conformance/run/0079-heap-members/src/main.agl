@@ -14,8 +14,9 @@ fn Job.cmp(self, other: Job) -> Ordering {
 
 impl Ord for Job
 
-// A `cmp` that breaks the `Ord` laws. Which items it compares, and in which
-// argument order, decides what leaves when: the same in both builds.
+// A `cmp` that breaks the `Ord` laws. Which items `from` compares, and in which
+// argument order, decides what leaves when: the same in both builds. A push
+// compares others in each (BK-116).
 type Odd = { n: Int }
 
 fn Odd.cmp(self, other: Odd) -> Ordering {
@@ -105,10 +106,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   for n in 0..<24 {
     odds.push(Odd(n * 5 % 24))
   }
-  var odd = collections.Heap.from(odds)
-  for n in 24..<48 {
-    odd.push(Odd(n))
-  }
+  let odd = collections.Heap.from(odds)
   io.console.print(string.debug(drained(odd).map(fn(o) { o.n })))?
   return Ok(())
 }
