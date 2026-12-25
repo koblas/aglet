@@ -73,6 +73,9 @@ jobs:
 
   # The `agl` crate's tests again on macOS, for the programs `agl build` makes
   # there: another linker, unwinder, C library and processor, and Apple's clang.
+  # Not the two suites that run `agl run` against the host: the runner allows
+  # too few threads for case 0184's 5,000 tasks (TK-13a, #920), and is too slow
+  # for the docs' real sleeps of 20 to 150 ms. Both run on Linux, above.
   test-macos:
     runs-on: macos-latest
     timeout-minutes: 45
@@ -88,28 +91,9 @@ jobs:
         with:
           tool: nextest
       - run: clang --version
-      # Temporary: how many task stacks this host maps.
-      - run: |
-          ulimit -a; sysctl hw.memsize machdep.virtual_address_size kern.hv_vmm_present
-          cat > /tmp/probe.c <<'E'
-          #include <errno.h>
-          #include <stdio.h>
-          #include <string.h>
-          #include <sys/mman.h>
-          int main(void) {
-            size_t len = 960ul << 20;
-            for (int n = 0; n < 8000; n++) {
-              char *p = mmap(0, len, 3, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
-              if (p == MAP_FAILED) { printf("mmap %d: %s\n", n, strerror(errno)); return 0; }
-              if (mprotect(p, 65536, 0)) { printf("mprotect %d: %s\n", n, strerror(errno)); return 0; }
-              p[len - 1] = 1;
-              if (n == 0) printf("first %p\n", (void *)p);
-            }
-            puts("8000 stacks mapped");
-          }
-          E
-          clang -w /tmp/probe.c -o /tmp/probe && /tmp/probe
-      - run: cargo nextest run -p agl --locked --no-fail-fast
+      - run: >-
+          cargo nextest run -p agl --locked --no-fail-fast
+          -E 'not (binary(run_suite) | binary(docs_output))'
 
   # The compiled conformance programs under the address and the thread sanitizer,
   # and the runtime's unit tests under the first (design 940). A front-end change
