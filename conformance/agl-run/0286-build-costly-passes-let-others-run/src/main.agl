@@ -1,0 +1,77 @@
+module app
+
+import std.math
+import std.stream
+import std.task
+import std.time
+
+// A loop gives up its turn after a time slice whatever its passes do: few
+// that each sort a list, ones that go past the switch point in their body, and
+// a read that asks a package source again and again.
+fn wake(io: Io, flag: task.Locked<Bool>) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  return flag.with(io, fn(mut f) { f = true })
+}
+
+pub resource type Drops = { left: Int }
+
+pub fn Drops.fill(mut self, buffer: mut Bytes; max: Positive)
+  -> Result<Option<Positive>, stream.Error | Cancelled>
+{
+  if self.left == 0 {
+    return Ok(None)
+  }
+  self.left = self.left - 1
+  buffer = "drop".to_bytes()
+  return Ok(Some(4))
+}
+
+impl stream.Source for Drops
+
+fn during(io: Io, name: String, work: fn(Io) -> Int) -> Result<(), Cancelled> {
+  let flag = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let waker = g.spawn(fn(t) { wake(t, flag) })
+    let made = work(g.io)
+    g.io.console.print(f"{name}, {made}: {flag.read(g.io)?}")?
+    return waker.join()
+  })
+}
+
+fn rarely(io: Io) -> Result<Int, Cancelled> {
+  var x = 0.5
+  var i = 0
+  while i < 1000000 {
+    x = math.sin(x + 1.0)
+    if x > 2.0 {
+      io.console.print("never")?
+    }
+    i = i + 1
+  }
+  return Ok(i)
+}
+
+fn drained() -> Int {
+  let r = stream.Reader.over(take Drops(600000))
+  return match r.read_all(max: 4000000) {
+    Ok(all) => all.len(),
+    Err(_) => 0,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var big = [0]
+  for i in 0..<20000 {
+    big.push(i * 7919 % 20011)
+  }
+  let mixed = big
+  during(io, "sorts", fn(_i) {
+    var n = 0
+    for _ in 0..<30 {
+      n = n + mixed.sort().len()
+    }
+    return n
+  })?
+  during(io, "goes past a print", fn(i) { rarely(i).or(0) })?
+  return during(io, "reads", fn(_i) { drained() })
+}

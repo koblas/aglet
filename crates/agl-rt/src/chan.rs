@@ -688,10 +688,12 @@ pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
     OK
 }
 
-/// `Locked.with` takes the value out to `out`, leaving the slot empty.
+/// `Locked.with` takes the value out to `out`, leaving the slot empty: no
+/// other task runs until [`agl_rt_with_put`] fills it.
 pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
     let st = read(c, cancelled, out);
     if st == OK {
+        crate::sched::hold();
         // SAFETY: a live cell.
         unsafe { (*c).full = false };
     }
@@ -703,6 +705,7 @@ pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_with_put(c: *mut Cell, v: *const u8) {
     put_value(c, v);
+    crate::sched::let_go();
 }
 
 /// The last owner of cell `c` went: its value, unless the slot is empty,

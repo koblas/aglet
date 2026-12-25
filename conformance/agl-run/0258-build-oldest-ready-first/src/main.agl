@@ -54,19 +54,25 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   })?
   return io.group(fn(g) -> Result<(), Cancelled> {
     let sleeper = g.spawn(fn(t) -> Result<(), Cancelled> {
-      t.clock.sleep(time.ms(100))?
+      t.clock.sleep(time.ms(10))?
       return t.console.print("sleeper goes on")
     })
     let timer = g.spawn(fn(t) -> Result<(), Cancelled> {
-      let _ = t.clock.after(time.ms(101)).recv(t)?
+      let _ = t.clock.after(time.ms(11)).recv(t)?
       return t.console.print("timer fired")
     })
     for _ in 0..<8 {
       g.io.checkpoint()?
     }
-    // Both are due before the next decision.
-    let start = g.io.clock.now()
-    while g.io.clock.now().since(start) < time.ms(130) {}
+    // A loop gives up its turn after 1 ms, but not in the body of a `with`
+    // (BK-122). This one takes longer than 11 ms, so both waits fall due
+    // before one decision.
+    task.locked(g.io, 0)
+      .with(g.io, fn(mut n) {
+        for i in 0..<10000000 {
+          n = (n * 31 + i) % 1000003
+        }
+      })?
     sleeper.join()?
     return timer.join()
   })

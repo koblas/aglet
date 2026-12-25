@@ -19,6 +19,16 @@ fn pick(io: Io, a: Receiver<String>, out: Sender<String>, n: Int; b: Receiver<St
   }
 }
 
+// Called twice, not in a loop, which may give up its turn (BK-122) and miss
+// the second message when the body ends first.
+fn woken(io: Io, c: Receiver<Int>; d: Receiver<Int>) -> Result<(), Cancelled> {
+  let got = select {
+    m = c.recv(io) => f"c {string.debug(m)}",
+    m = d.recv(io) => f"d {string.debug(m)}",
+  }?
+  return io.console.print(f"woke with {got}")
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (atx, arx) = task.channel<String>(io, capacity: 4)
   let (btx, brx) = task.channel<String>(io, capacity: 4)
@@ -44,13 +54,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let (ctx, crx) = task.channel<Int>(g.io, capacity: 1)
     let (dtx, drx) = task.channel<Int>(g.io, capacity: 1)
     let waiter = g.spawn(fn(t) -> Result<(), Cancelled> {
-      for _ in 0..<2 {
-        let got = select {
-          m = crx.recv(t) => f"c {string.debug(m)}",
-          m = drx.recv(t) => f"d {string.debug(m)}",
-        }?
-        t.console.print(f"woke with {got}")?
-      }
+      woken(t, crx, d: drx)?
+      woken(t, crx, d: drx)?
       let last = select {
         m = crx.recv(t) => f"c {string.debug(m)}",
       }

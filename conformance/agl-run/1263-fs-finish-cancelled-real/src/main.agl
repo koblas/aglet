@@ -17,7 +17,7 @@ fn names(files: Fs, dir: String) -> Result<String, fs.Error | Cancelled> {
 // the file that never came: status 1.
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
   io.fs.make_dir("o")?
-  let r = io.within(time.ms(20), fn(inner) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let r = io.within(time.ms(200), fn(inner) -> Result<(), fs.Error | stream.Error | Cancelled> {
     let w = inner.fs.create("o/out")?
     w.write_string("data")?
     inner.clock.sleep(time.ms(500)).or(())

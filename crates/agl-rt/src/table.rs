@@ -404,8 +404,8 @@ fn filter(a: *mut u8, b: *mut u8, d: &Desc, seed: u64, keep: bool) -> *mut u8 {
 // ---- the current seed ----
 
 /// The seed of a table made now: the program's, or [`hash::CONST_SEED`]
-/// while a constant is evaluated. One thread runs all tasks, and a
-/// constant's initializer cannot switch them.
+/// while a constant is evaluated. One thread runs all tasks, and no other
+/// runs until the constant's initializer ends ([`crate::sched::hold`]).
 static SEED: AtomicU64 = AtomicU64::new(0);
 
 fn seed() -> u64 {
@@ -433,17 +433,19 @@ pub extern "C" fn agl_rt_seed() -> u64 {
     seed()
 }
 
-/// Makes the seed of constants the current one, and gives the one that was,
-/// for [`agl_rt_seed_back`].
+/// A constant's initializer begins: makes the seed of constants the current
+/// one, and gives the one that was, for [`agl_rt_seed_back`].
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_seed_const() -> u64 {
+    crate::sched::hold();
     SEED.swap(hash::CONST_SEED, Ordering::Relaxed)
 }
 
-/// Makes `s` the current seed again.
+/// The initializer returned or trapped: makes `s` the current seed again.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_seed_back(s: u64) {
     SEED.store(s, Ordering::Relaxed);
+    crate::sched::let_go();
 }
 
 // ---- the calls ----

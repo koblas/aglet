@@ -14,6 +14,7 @@ use super::closure::FN_LTY;
 use super::helper::Helper;
 use super::slots::Types;
 use super::sorted::Bounds;
+use super::task::{CALL_STRIP, Passes, SKIP_ADDS, SKIP_STRIP, Strip};
 use super::tree::parts;
 use super::{Fn, Loop, R, V, loc_of, no};
 use agl_ir::{Arg, Expr, IntTy, Loc, OrdBy, Pat, ValTy};
@@ -281,7 +282,7 @@ impl Fn<'_, '_> {
         // iterable's (BK-17).
         let loc = loc_of(body).unwrap_or(at);
         let site = self.m.loc(loc).to_string();
-        let pass = self.loop_open(None, body, false);
+        let pass = self.loop_open(None, body, Passes::Stepped);
         self.drain(items, &t, &site, true, |me, x, _| {
             me.pass(&pass);
             // Each item is owned by its pass: the pattern's bindings
@@ -607,6 +608,23 @@ impl Fn<'_, '_> {
         self.start(&go);
     }
 
+    /// In a `next` that may step the cursor below more than once for an
+    /// item: starts at `head` the loop that does, which has a preemption
+    /// check. The loop is begun once for each item, and as a rule makes a
+    /// few steps, so it adds nothing to the program's count as it begins.
+    fn steps(&mut self, head: &str) -> Strip {
+        let strip = self.strip_local(SKIP_STRIP);
+        self.br(head);
+        self.start(head);
+        strip
+    }
+
+    /// Goes back to `head` of [`Fn::steps`] for the next step.
+    fn again(&mut self, strip: &Strip, head: &str) {
+        self.strip_add(strip, SKIP_ADDS);
+        self.br(head);
+    }
+
     fn not(&mut self, c: &str) -> String {
         let r = self.t();
         self.line(&format!("{r} = xor i1 {c}, true"));
@@ -714,7 +732,8 @@ impl Fn<'_, '_> {
 
     /// Calls `body` with each item of `s`, stepped for a consumer at
     /// `site`, and the label that leaves the loop. With `loop_`, `break`
-    /// and `continue` inside reach this loop.
+    /// and `continue` inside reach this loop, whose passes `body` counts
+    /// for the preemption check.
     fn drain(
         &mut self,
         s: &V,
@@ -740,6 +759,7 @@ impl Fn<'_, '_> {
             self.label("item"),
             self.label("drained"),
         );
+        let strip = (!loop_).then(|| self.strip_open(CALL_STRIP));
         self.br(&head);
         self.start(&head);
         let ok = self.guarded(&cp, &cur.ty, |me| me.next_of(&c, site, &out))?;
@@ -758,6 +778,9 @@ impl Fn<'_, '_> {
             self.loops.pop();
             r
         } else {
+            if let Some(s) = &strip {
+                self.strip_pass(s);
+            }
             self.guarded(&cp, &cur.ty, |me| body(me, x, &end))
         };
         r?;
@@ -1172,8 +1195,7 @@ impl Fn<'_, '_> {
             }
             "filter" | "filter_map" => {
                 let head = self.label("seek");
-                self.br(&head);
-                self.start(&head);
+                let strip = self.steps(&head);
                 let tmp = if kind == "filter" {
                     "%out".to_string()
                 } else {
@@ -1191,14 +1213,17 @@ impl Fn<'_, '_> {
                     self.line(&format!("br i1 {}, label %{yes}, label %{drop}", y.op));
                     self.start(&drop);
                     self.release(&x)?;
-                    self.br(&head);
+                    self.again(&strip, &head);
                     self.start(&yes);
                 } else {
                     self.release(&x)?;
                     let tag = self.tag(&y)?;
                     let some = self.t();
                     self.line(&format!("{some} = icmp eq i32 {tag}, 0"));
-                    self.line(&format!("br i1 {some}, label %{yes}, label %{head}"));
+                    let none = self.label("reject");
+                    self.line(&format!("br i1 {some}, label %{yes}, label %{none}"));
+                    self.start(&none);
+                    self.again(&strip, &head);
                     self.start(&yes);
                     let p = self.payload_moved(&y, 0)?;
                     self.line(&format!("store {il} {}, ptr %out", p.op));
@@ -1212,8 +1237,7 @@ impl Fn<'_, '_> {
                     self.label("found"),
                     self.label("outer"),
                 );
-                self.br(&head);
-                self.start(&head);
+                let strip = self.steps(&head);
                 let inner = self.t();
                 self.line(&format!("{inner} = load {FN_LTY}, ptr {ip}"));
                 let ok = self.next_of(&inner, "%site", "%out")?;
@@ -1239,7 +1263,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("store {FN_LTY} {}, ptr {sp}", sq.op));
                 let c = self.start_of(&sq.op, "%site")?;
                 self.line(&format!("store {FN_LTY} {c}, ptr {ip}"));
-                self.br(&head);
+                self.again(&strip, &head);
             }
             "keep_while" => {
                 let dp = nth(s, 2)?;
@@ -1269,8 +1293,7 @@ impl Fn<'_, '_> {
                     self.label("take"),
                     self.label("found"),
                 );
-                self.br(&head);
-                self.start(&head);
+                let strip = self.steps(&head);
                 self.pull(&cp, "%out")?;
                 let k = self.t();
                 self.line(&format!("{k} = load i1, ptr {kp}"));
@@ -1285,7 +1308,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("br i1 {}, label %{drop}, label %{take}", b.op));
                 self.start(&drop);
                 self.release(&x)?;
-                self.br(&head);
+                self.again(&strip, &head);
                 self.start(&take);
                 self.line(&format!("store i1 false, ptr {kp}"));
                 self.br(&yes);
@@ -1403,8 +1426,7 @@ impl Fn<'_, '_> {
                     self.label("short"),
                     self.label("rest"),
                 );
-                self.br(&head);
-                self.start(&head);
+                let strip = self.steps(&head);
                 let left = self.t();
                 self.line(&format!("{left} = load i64, ptr {ap}"));
                 let z = self.t();
@@ -1424,7 +1446,7 @@ impl Fn<'_, '_> {
                 self.start(&gone);
                 let x = self.load(t.clone(), &tmp)?;
                 self.release(&x)?;
-                self.br(&head);
+                self.again(&strip, &head);
                 self.start(&end);
                 self.line(&format!("store i64 0, ptr {ap}"));
                 self.line("ret i1 0");
@@ -1505,8 +1527,7 @@ impl Fn<'_, '_> {
                     self.label("add"),
                     self.label("full"),
                 );
-                self.br(&head);
-                self.start(&head);
+                let strip = self.steps(&head);
                 let l = self.t();
                 self.line(&format!("{l} = load ptr, ptr {slot}"));
                 let n = self.list_len(&l);
@@ -1526,7 +1547,7 @@ impl Fn<'_, '_> {
                 self.start(&add);
                 let x = self.load(t.clone(), &tmp)?;
                 self.push_to(&slot, t, &x)?;
-                self.br(&head);
+                self.again(&strip, &head);
                 self.start(&fin);
                 let l = self.t();
                 self.line(&format!("{l} = load ptr, ptr {slot}"));

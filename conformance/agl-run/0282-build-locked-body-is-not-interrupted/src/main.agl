@@ -1,0 +1,41 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11: `with` has the cell to itself. Its body here loops for longer
+// than a time slice while other tasks want the same cell; none of them may
+// run until it is done, or an update is lost.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<1000000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn add(io: Io, cell: task.Locked<List<Int>>, who: Int) -> Result<(), Cancelled> {
+  for round in 0..<3 {
+    cell.with(io, fn(mut xs) {
+      if slow(who + round) >= 0 {
+        xs.push(who)
+      }
+    })?
+    io.checkpoint()?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none: List<Int> = []
+  let cell = task.locked(io, none)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { add(t, cell, 1) })
+    let b = g.spawn(fn(t) { add(t, cell, 2) })
+    add(g.io, cell, 3)?
+    a.join()?
+    return b.join()
+  })?
+  let xs = cell.read(io)?
+  let sum = xs.fold(0, fn(a, x) { a + x })
+  return io.console.print(f"{xs.len()} updates, sum {sum}")
+}

@@ -333,9 +333,10 @@ fn save(r: *mut Reader, member: Member, acc: Gathered, total: i64) -> i32 {
 
 /// The progress `member` kept on `r` when it gave [`NEED`], if any.
 ///
-/// The emitted driver calls the member again right after it supplies
-/// the fill, with no switch point between the [`NEED`] and the call, and
-/// no std source is stepped: so what is kept is the calling member's.
+/// The emitted driver calls the member again once it has supplied the
+/// fill. Another task may run in between, in the `fill` or at the driver's
+/// preemption check, but none that can call a member on `r`: a reader is a
+/// resource, with one owner. So what is kept is the calling member's.
 /// Progress another member kept is released, not resumed, should that
 /// premise ever break.
 fn resume(r: *mut Reader, member: Member) -> Option<Saved> {

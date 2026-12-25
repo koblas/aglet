@@ -1,0 +1,72 @@
+module app
+
+import std.list
+import std.math
+import std.task
+import std.time
+
+// The passes of short loops add up, nested or in called functions: no loop of
+// `nested` or `calls` makes enough of them to give up its turn by its own
+// count, and each still gives it up after a time slice. The loop inside one
+// `fold` counts its own.
+fn wake(io: Io, flag: task.Locked<Bool>) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  return flag.with(io, fn(mut f) { f = true })
+}
+
+fn nested(from: Float) -> Float {
+  var x = from
+  for _ in 0..<100 {
+    for _ in 0..<100 {
+      for _ in 0..<100 {
+        x = math.sin(x + 1.0)
+      }
+    }
+  }
+  return x
+}
+
+fn slow(from: Float) -> Float {
+  return math.sin(math.cos(math.sin(math.cos(from + 1.0))))
+}
+
+fn short(from: Float) -> Float {
+  var x = from
+  for _ in 0..<20 {
+    x = slow(x)
+  }
+  return x
+}
+
+fn middle(from: Float) -> Float {
+  var x = from
+  for _ in 0..<100 {
+    x = short(x)
+  }
+  return x
+}
+
+fn calls(from: Float) -> Float {
+  var x = from
+  for _ in 0..<200 {
+    x = middle(x)
+  }
+  return x
+}
+
+fn during(io: Io, name: String, work: fn(Float) -> Float) -> Result<(), Cancelled> {
+  let flag = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let waker = g.spawn(fn(t) { wake(t, flag) })
+    let x = work(0.5)
+    g.io.console.print(f"{name}: {flag.read(g.io)? && x < 2.0}")?
+    return waker.join()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  during(io, "nested", nested)?
+  during(io, "calls", calls)?
+  let xs = list.repeat(1.0, count: 1000000)
+  return during(io, "fold", fn(from) { xs.fold(from, fn(x, step) { math.sin(x + step) }) })
+}

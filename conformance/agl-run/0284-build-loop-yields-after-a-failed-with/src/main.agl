@@ -1,0 +1,49 @@
+module app
+
+import std.math
+import std.task
+import std.time
+
+// A `with` in a cancelled scope never starts; one whose body traps
+// ends. Neither may leave the loops after it unable to give up their turn.
+fn wake(io: Io, flag: task.Locked<Bool>) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  return flag.with(io, fn(mut f) { f = true })
+}
+
+fn during(io: Io, name: String) -> Result<(), Cancelled> {
+  let flag = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let waker = g.spawn(fn(t) { wake(t, flag) })
+    var x = 0.5
+    var left = 1000000
+    while !flag.read(g.io)? && left > 0 {
+      x = math.sin(x + 1.0)
+      left = left - 1
+    }
+    g.io.console.print(f"{name}: {flag.read(g.io)?}")?
+    return waker.join()
+  })
+}
+
+fn picky(n: Int) -> Int {
+  assert n > 1000, "too small"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, 0)
+  match io.within(time.ms(0), fn(i) {
+    cell.with(i, fn(mut n) { n = n + 1 })
+  }) {
+    Finished(r) => io.console.print(f"cancelled: {r.is_err()}")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  io.console.print(f"added: {cell.read(io)?}")?
+  during(io, "after a cancelled with")?
+  let caught = io.isolate(fn(i) {
+    cell.with(i, fn(mut n) { n = picky(n) })
+  })
+  io.console.print(f"trapped: {caught.is_err()}")?
+  return during(io, "after a trap in with")
+}

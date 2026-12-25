@@ -4,9 +4,10 @@
 //! (`agl-interp` `World::decide`): one draw of the seeded stream among the
 //! ready tasks in id order when two or more are (TK-2), so both write one
 //! trace. Under the real `Io` the task ready longest runs, with no draw
-//! (BK-111), and a call that can complete may keep the turn (BK-112;
-//! design 980), so tasks may run in another order than under `agl run`
-//! (BK-110).
+//! (BK-111), a call that can complete may keep the turn (BK-112; design
+//! 980), and a loop that cannot block gives it up after a time slice
+//! (BK-122; design 984), so tasks may run in another order than under
+//! `agl run` (BK-110).
 //!
 //! `agl run` judges every task at each decision; here a decision judges
 //! only the *candidates*: the tasks an event, the clock or a cancellation
@@ -23,6 +24,7 @@
 //! with the task's record ([`crate::Regs`]) at each switch.
 
 use crate::wake::{Board, Node, Order};
+use core::sync::atomic::{AtomicU32, Ordering};
 
 /// What each live spawned task is charged against the heap limit: a 4 KiB
 /// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
@@ -294,31 +296,70 @@ impl Turn {
     /// A count and not a time slice, so that a program with no host wait
     /// and no timer runs its tasks in one order each time.
     const CALLS: u32 = 32;
-    /// How long a turn may keep another task's host wait, sleep, deadline
-    /// or timer from being looked at, in nanoseconds.
-    const GAP: i64 = 1_000_000;
+    /// The time slice, in nanoseconds: how long a turn may keep another
+    /// task's host wait, sleep, deadline or timer from being looked at, and
+    /// a loop that cannot block may keep the worker (BK-122). The thread
+    /// sanitizer's runtime has none, so every check there yields.
+    const GAP: i64 = if cfg!(agl_sanitize_thread) {
+        0
+    } else {
+        1_000_000
+    };
 
-    pub(crate) const fn new() -> Turn {
-        Turn { kept: 0, since: 0 }
+    /// The turn of a task that runs from `now` on.
+    pub(crate) const fn new(now: i64) -> Turn {
+        Turn {
+            kept: 0,
+            since: now,
+        }
     }
 
     /// A decision at `now` picked the task that runs.
     pub(crate) fn start(&mut self, now: i64) {
-        *self = Turn {
-            kept: 0,
-            since: now,
-        };
+        *self = Turn::new(now);
+    }
+
+    /// Whether the turn has had its time slice at `now`.
+    pub(crate) fn is_over(&self, now: i64) -> bool {
+        now.saturating_sub(self.since) >= Turn::GAP
     }
 
     /// Whether the task goes on at one more call, which then counts. `now`
     /// is given only once a decision may have a wait or a timer to end
     /// ([`Board::timely`]).
     pub(crate) fn keep(&mut self, now: Option<i64>) -> bool {
-        let goes_on = self.kept < Turn::CALLS
-            && now.is_none_or(|now| now.saturating_sub(self.since) < Turn::GAP);
+        let goes_on = self.kept < Turn::CALLS && now.is_none_or(|now| !self.is_over(now));
         self.kept += u32::from(goes_on);
         goes_on
     }
+}
+
+/// The `Locked.with` bodies and constants' initializers under way, each of
+/// which must end before another task runs: the first left its cell empty,
+/// the second changed the seed of new tables. A loop inside one does not
+/// yield (BK-122).
+static HELD: AtomicU32 = AtomicU32::new(0);
+
+/// Such a body begins.
+pub(crate) fn hold() {
+    HELD.store(HELD.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+}
+
+/// The last begun ends, or traps.
+pub(crate) fn let_go() {
+    HELD.store(HELD.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
+}
+
+/// Whether one is under way.
+pub(crate) fn held() -> bool {
+    HELD.load(Ordering::Relaxed) > 0
+}
+
+/// Whether a loop that cannot block is to ask for the time (BK-122): while
+/// another task on `b` lives, and never under simulation, where a loop
+/// yields to no one (DOC-SPEC 11 Scheduling).
+pub(crate) fn asks(b: &Board, simulated: bool) -> bool {
+    !simulated && b.live_len() > 1
 }
 
 /// The instant a sleep of `span` from `now` wakes at (`agl-interp`
@@ -655,37 +696,47 @@ pub(crate) mod run {
     static WORLD: AtomicPtr<World> = AtomicPtr::new(null_mut());
 
     /// The scheduler's state, made on first use. One thread uses it, and
-    /// no reference is held across a switch.
+    /// no reference is held across a switch. Inline, since each switch asks
+    /// for it several times.
+    #[inline]
     fn world<'a>() -> &'a mut World {
         let mut w = WORLD.load(Ordering::Relaxed);
         if w.is_null() {
-            w = alloc(core::mem::size_of::<World>()).cast();
-            // SAFETY: a fresh block the size of a `World`.
-            unsafe {
-                w.write(World {
-                    main: task(null_mut(), null_mut()),
-                    board: Board::new(Order::of_program()),
-                    running: null_mut(),
-                    turn: super::Turn::new(),
-                    rng: SplitMix64::new(crate::seed()),
-                    zombie: Zombie::NONE,
-                    next_task: 1,
-                    next_chan: 0,
-                    timers: Heap::new(),
-                    #[cfg(agl_audit)]
-                    timed: crate::grow::Grow::new(),
-                    since_poll: 0,
-                    last_poll: 0,
-                });
-                (*w).running = &raw mut (*w).main;
-                (*w).main.state = State::Running;
-                (*w).main.fiber = races::Fiber::running();
-                (*w).board.add(&raw mut (*w).main.node);
-            }
-            WORLD.store(w, Ordering::Relaxed);
+            w = new_world();
         }
         // SAFETY: see above.
         unsafe { &mut *w }
+    }
+
+    /// Makes the scheduler's state, with `main` running.
+    #[cold]
+    #[inline(never)]
+    fn new_world() -> *mut World {
+        let w: *mut World = alloc(core::mem::size_of::<World>()).cast();
+        // SAFETY: a fresh block the size of a `World`.
+        unsafe {
+            w.write(World {
+                main: task(null_mut(), null_mut()),
+                board: Board::new(Order::of_program()),
+                running: null_mut(),
+                turn: super::Turn::new(cap::agl_rt_clock_now()),
+                rng: SplitMix64::new(crate::seed()),
+                zombie: Zombie::NONE,
+                next_task: 1,
+                next_chan: 0,
+                timers: Heap::new(),
+                #[cfg(agl_audit)]
+                timed: crate::grow::Grow::new(),
+                since_poll: 0,
+                last_poll: 0,
+            });
+            (*w).running = &raw mut (*w).main;
+            (*w).main.state = State::Running;
+            (*w).main.fiber = races::Fiber::running();
+            (*w).board.add(&raw mut (*w).main.node);
+        }
+        WORLD.store(w, Ordering::Relaxed);
+        w
     }
 
     /// A task record in `group`, its scope a child of `parent`.
@@ -1445,21 +1496,28 @@ pub(crate) mod run {
         }
     }
 
-    /// The running task's preemption flag (GT-3), which a loop with no
-    /// switch point loads once per strip of at most 4096 passes. One
-    /// worker runs one task at a time, so the worker's flag is the running
-    /// task's. Nothing sets it yet (BK-114).
+    /// The preemption flag (GT-3), which a loop with no switch point loads
+    /// once per strip of at most 4096 passes: whether another task is
+    /// alive ([`super::asks`]), so the loop calls [`agl_rt_preempt`].
     // reason: the symbol name emitted code links against.
     #[allow(non_upper_case_globals)]
     #[unsafe(no_mangle)]
     pub static agl_rt_preempt_flag: AtomicU8 = AtomicU8::new(0);
 
-    /// A loop's strip check found the flag set: clears it and yields, a
-    /// switch point no program can see (DOC-SPEC 11 Scheduling).
+    /// Sets the flag anew, after a task began or ended.
+    fn flag_loops() {
+        let on = super::asks(&world().board, crate::simulated());
+        agl_rt_preempt_flag.store(u8::from(on), Ordering::Relaxed);
+    }
+
+    /// A loop's strip check found the flag set: yields once the turn has
+    /// had its time slice (DOC-SPEC 11 Scheduling; BK-122), unless the loop
+    /// runs in code that must end first ([`super::hold`]).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_preempt() {
-        agl_rt_preempt_flag.store(0, Ordering::Relaxed);
-        yield_now();
+        if !super::held() && world().turn.is_over(now()) {
+            yield_now();
+        }
     }
 
     /// `main`'s `Io`: the root scope.
@@ -1683,6 +1741,7 @@ pub(crate) mod run {
             w.board.add(&raw mut (*t).node);
             w.board.go(&raw mut (*t).node);
         }
+        flag_loops();
         crate::count::task_made();
         t
     }
@@ -1851,6 +1910,7 @@ pub(crate) mod run {
                 let _mine = races::mine();
                 w.board.end(&raw mut (*t).node);
             }
+            flag_loops();
             w.zombie = Zombie {
                 stack: (*t).stack,
                 len: (*t).stack_len,
@@ -2389,7 +2449,7 @@ mod tests {
 
     #[test]
     fn a_turn_keeps_32_calls_until_a_decision_starts_the_next() {
-        let mut t = Turn::new();
+        let mut t = Turn::new(0);
         for start in [5, 9] {
             t.start(start);
             assert_eq!((0..40).filter(|_| t.keep(None)).count(), 32);
@@ -2399,13 +2459,50 @@ mod tests {
 
     #[test]
     fn a_turn_ends_after_1_ms_once_something_waits() {
-        let mut t = Turn::new();
-        t.start(7);
+        let mut t = Turn::new(7);
         assert!(t.keep(Some(7 + 999_999)));
         assert!(!t.keep(Some(7 + 1_000_000)));
         assert!(t.keep(None), "nothing for a decision to end");
+        assert!(t.is_over(7 + 1_000_000));
         t.start(7 + 1_000_000);
         assert!(t.keep(Some(7 + 1_000_000)));
+        assert!(!t.is_over(7 + 1_999_999));
+    }
+
+    #[test]
+    fn loops_ask_for_the_time_while_another_task_lives() {
+        let mut b = Board::new(Order::Oldest);
+        let mut nodes: Vec<_> = (0..3).map(|id| Box::new(Node::new(id))).collect();
+        let nodes: Vec<*mut Node> = nodes.iter_mut().map(|n| &raw mut **n).collect();
+        b.add(nodes[0]);
+        assert!(!asks(&b, false), "one task");
+        b.add(nodes[1]);
+        b.add(nodes[2]);
+        assert!(asks(&b, false));
+        assert!(!asks(&b, true), "simulated");
+        b.end(nodes[1]);
+        assert!(asks(&b, false));
+        b.end(nodes[2]);
+        assert!(!asks(&b, false), "one is left");
+    }
+
+    #[test]
+    fn a_with_body_and_a_constant_hold_a_yield_off_until_both_end() {
+        let _g = crate::count::serial();
+        let v = 5i64;
+        let c = crate::chan::agl_rt_locked((&raw const v).cast(), 8, None);
+        let mut out = 0i64;
+        let out = (&raw mut out).cast::<u8>();
+        crate::chan::take(c, true, out);
+        assert!(!held(), "a cancelled `with` opens nothing");
+        crate::chan::take(c, false, out);
+        let seed = crate::table::agl_rt_seed_const();
+        assert!(held());
+        crate::table::agl_rt_seed_back(seed);
+        assert!(held(), "the `with` goes on");
+        crate::chan::agl_rt_with_put(c, out);
+        assert!(!held());
+        crate::count::agl_rt_release(c.cast(), Some(crate::chan::agl_rt_cell_drop));
     }
 
     #[test]

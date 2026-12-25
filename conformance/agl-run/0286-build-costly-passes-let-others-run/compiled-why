@@ -1,0 +1,1 @@
+`agl run` never takes the turn from a loop with no switch point; a built program does after a time slice (BK-122).
