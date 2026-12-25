@@ -88,6 +88,27 @@ jobs:
         with:
           tool: nextest
       - run: clang --version
+      # Temporary: how many task stacks this host maps.
+      - run: |
+          ulimit -a; sysctl hw.memsize machdep.virtual_address_size kern.hv_vmm_present
+          cat > /tmp/probe.c <<'E'
+          #include <errno.h>
+          #include <stdio.h>
+          #include <string.h>
+          #include <sys/mman.h>
+          int main(void) {
+            size_t len = 960ul << 20;
+            for (int n = 0; n < 8000; n++) {
+              char *p = mmap(0, len, 3, MAP_PRIVATE | MAP_ANON | MAP_NORESERVE, -1, 0);
+              if (p == MAP_FAILED) { printf("mmap %d: %s\n", n, strerror(errno)); return 0; }
+              if (mprotect(p, 65536, 0)) { printf("mprotect %d: %s\n", n, strerror(errno)); return 0; }
+              p[len - 1] = 1;
+              if (n == 0) printf("first %p\n", (void *)p);
+            }
+            puts("8000 stacks mapped");
+          }
+          E
+          clang -w /tmp/probe.c -o /tmp/probe && /tmp/probe
       - run: cargo nextest run -p agl --locked --no-fail-fast
 
   # The compiled conformance programs under the address and the thread sanitizer,
