@@ -1,0 +1,35 @@
+module app
+
+import std.json
+
+type Day = | Mon | Tue | Wed | Thu | Fri | Sat | Sun | Holiday
+
+// A `Bool` worked out in a register reaches the runtime as one bit, whatever
+// the optimiser left in the rest of the register (BK-120): on x86-64 these
+// printed text from past the end of `true`.
+fn is_open(d: Day) -> Bool {
+  match d {
+    Mon => true,
+    Tue => false,
+    Wed => false,
+    Thu => true,
+    Fri => false,
+    Sat => true,
+    Sun => true,
+    Holiday => false,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len().to_float()
+  let nan = zero / zero
+  let sum = (zero + 1.0) / (zero + 1.0) + nan
+  io.console.print(json.encode(nan == sum))?
+  for d in [Mon, Tue, Wed, Thu, Fri, Sat, Sun, Holiday] {
+    io.console.print(json.encode(is_open(d)))?
+  }
+  let scores = Map.from([(1, nan)])
+  let same = Map.from([(1, sum)])
+  io.console.print(f"{scores == same}")?
+  return Ok(())
+}

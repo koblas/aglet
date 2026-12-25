@@ -20,6 +20,8 @@ impl Module<'_> {
     pub(super) fn test_driver(&mut self, roots: &[FuncId]) -> R<()> {
         let mut cases = String::new();
         let mut blocks = String::new();
+        // A slot for each type of result, which one test of a run fills.
+        let mut slots: Vec<String> = Vec::new();
         for (i, &id) in roots.iter().enumerate() {
             let f = self.func(id)?;
             let at = self.loc(f.loc);
@@ -40,9 +42,13 @@ impl Module<'_> {
                 let _ = write!(args, "{sep}i32 {at}, i64 0");
             }
             let rl = self.lty(&ret)?;
+            let r = slots.iter().position(|s| *s == rl).unwrap_or_else(|| {
+                slots.push(rl.clone());
+                slots.len() - 1
+            });
             let release = if self.counted(&ret) {
                 format!(
-                    "  call void {}(ptr %r{i})\n",
+                    "  call void {}(ptr %r{r})\n",
                     self.helper(helper::Helper::Release, &ret)
                 )
             } else {
@@ -51,7 +57,7 @@ impl Module<'_> {
             // `Err` is tag 1; the tag is read before the value is released.
             let returned_err = if self.is_result(&ret) {
                 format!(
-                    "  %g{i} = load i32, ptr %r{i}\n  %b{i} = icmp ne i32 %g{i}, 0\n  %e{i} = zext i1 %b{i} to i32\n"
+                    "  %g{i} = load i32, ptr %r{r}\n  %b{i} = icmp ne i32 %g{i}, 0\n  %e{i} = zext i1 %b{i} to i32\n"
                 )
             } else {
                 format!("  %e{i} = add i32 0, 0\n")
@@ -59,12 +65,16 @@ impl Module<'_> {
             let _ = writeln!(cases, "    i64 {i}, label %t{i}");
             let _ = write!(
                 blocks,
-                "t{i}:\n  %r{i} = alloca {rl}\n  %d{i} = call i1 @agl_rt_push(i32 {at})\n  br i1 %d{i}, label %trapped, label %go{i}\ngo{i}:\n  %v{i} = invoke {rl} @f{id}({args}) to label %back{i} unwind label %caught\nback{i}:\n  store {rl} %v{i}, ptr %r{i}\n{returned_err}{release}  %s{i} = call i32 @agl_rt_test_end(i32 %e{i})\n  ret i32 %s{i}\n"
+                "t{i}:\n  %d{i} = call i1 @agl_rt_push(i32 {at})\n  br i1 %d{i}, label %trapped, label %go{i}\ngo{i}:\n  %v{i} = invoke {rl} @f{id}({args}) to label %back{i} unwind label %caught\nback{i}:\n  store {rl} %v{i}, ptr %r{r}\n{returned_err}{release}  %s{i} = call i32 @agl_rt_test_end(i32 %e{i})\n  ret i32 %s{i}\n"
             );
+        }
+        let mut allocas = String::new();
+        for (r, rl) in slots.iter().enumerate() {
+            let _ = writeln!(allocas, "  %r{r} = alloca {rl}");
         }
         let _ = write!(
             self.out,
-            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n  %ix = call i64 @agl_rt_test_index(i64 {n})\n  switch i64 %ix, label %none [\n{cases}  ]\nnone:\n  unreachable\n{blocks}caught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  ret i32 101\n}}\n\n",
+            "define i32 @agl_program_main() #0 personality ptr @agl_rt_personality {{\nentry:\n{allocas}  %ix = call i64 @agl_rt_test_index(i64 {n})\n  switch i64 %ix, label %none [\n{cases}  ]\nnone:\n  unreachable\n{blocks}caught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  br label %trapped\ntrapped:\n  ret i32 101\n}}\n\n",
             n = roots.len(),
         );
         Ok(())

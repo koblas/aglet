@@ -398,7 +398,7 @@ impl Fn<'_, '_> {
             }
             self.real_http_served(k, item_ty, ret, at, loc)?;
         } else {
-            let (load_arg, arg, done, unsent) = if http {
+            let (slot, load_arg, arg, done, unsent) = if http {
                 if *mode == agl_ir::Mode::Take {
                     return no(format!("{what} of this handler"), Some(loc));
                 }
@@ -407,17 +407,19 @@ impl Fn<'_, '_> {
                 let (_, size) = self.m.layout(ret, 0)?;
                 let gone = format!("  call void @agl_rt_release(ptr %c, ptr {item_drop})\n");
                 (
+                    format!("  %vs = alloca {rl}\n"),
                     format!(
                         "  %rp = call ptr @agl_rt_http_item_request(ptr %c)\n  %rq = load {il}, ptr %rp\n"
                     ),
                     format!("{il} %rq"),
                     format!(
-                        "  %vs = alloca {rl}\n  store {rl} %v, ptr %vs\n  call void @agl_rt_mark_into(ptr %vs, ptr {rel})\n  %b = call ptr @agl_rt_box(ptr %vs, i64 {size}, ptr {rel})\n  call void @agl_rt_http_reply(ptr %c, ptr %b)\n{gone}"
+                        "  store {rl} %v, ptr %vs\n  call void @agl_rt_mark_into(ptr %vs, ptr {rel})\n  %b = call ptr @agl_rt_box(ptr %vs, i64 {size}, ptr {rel})\n  call void @agl_rt_http_reply(ptr %c, ptr %b)\n{gone}"
                     ),
                     gone,
                 )
             } else {
                 (
+                    String::new(),
                     String::new(),
                     String::from("ptr %c"),
                     String::new(),
@@ -426,7 +428,7 @@ impl Fn<'_, '_> {
             };
             let _ = write!(
                 self.m.out,
-                "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n  %c = load ptr, ptr %slot\n{load_arg}  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {arg}) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n{done}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n{unsent}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
+                "define i32 @served{k}(ptr %t, ptr %f, ptr %env, ptr %slot) #0 personality ptr @agl_rt_personality {{\nentry:\n{slot}  %c = load ptr, ptr %slot\n{load_arg}  call i1 @agl_rt_push(i32 {at})\n  %v = invoke {rl} %f(ptr %env, i32 {at}, ptr %t, {arg}) to label %ok unwind label %caught\nok:\n  call void @agl_rt_pop()\n{done}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\ncaught:\n  %lp = landingpad {{ ptr, i32 }} catch ptr null\n  call void @agl_rt_leave(ptr null)\n  call void @agl_rt_handler_trapped()\n{unsent}  call void @agl_rt_release_env(ptr %env)\n  ret i32 0\n}}\n\n"
             );
         }
         let g = self.t();

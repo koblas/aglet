@@ -319,7 +319,9 @@ impl Fn<'_, '_> {
             (Codec::Bool, ValTy::Bool) => {
                 let b = self.t();
                 self.line(&format!("{b} = load i1, ptr %p"));
-                self.line(&format!("call void @agl_rt_jw_bool(ptr %w, i1 {b})"));
+                self.line(&format!(
+                    "call void @agl_rt_jw_bool(ptr %w, i1 zeroext {b})"
+                ));
             }
             (Codec::Int(_), ValTy::Int(it)) => {
                 let it = *it;
@@ -547,7 +549,9 @@ impl Fn<'_, '_> {
                 "Boolean" => {
                     let b = self.t();
                     self.line(&format!("{b} = load i1, ptr {field}"));
-                    self.line(&format!("call void @agl_rt_jw_bool(ptr %w, i1 {b})"));
+                    self.line(&format!(
+                        "call void @agl_rt_jw_bool(ptr %w, i1 zeroext {b})"
+                    ));
                 }
                 "Number" => {
                     let d = self.t();

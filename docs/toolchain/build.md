@@ -147,7 +147,9 @@ agl: `agl build --release` is not compiled yet (#636)
 ```
 
 `agl build` runs `clang` to compile and link. Set `AGL_CLANG` to use another
-one.
+one. The program is always optimised, at clang's `-O1`; there is no flag for
+the level. Optimising changes how fast a program runs, not what it prints or
+how it traps.
 
 ## Exit status
 

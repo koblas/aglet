@@ -918,6 +918,7 @@ impl<'p> Module<'p> {
         head.push_str(FRAMES);
         // Unwind tables on every function: a trap unwinds through them.
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
+        debug_assert_eq!(late_slot(&head), None, "a stack slot past the entry block");
         head
     }
 
@@ -943,6 +944,26 @@ impl<'p> Module<'p> {
             "define void @agl_release_globals() #0 {{\nentry:\n{body}  ret void\n}}\n\n"
         ))
     }
+}
+
+/// The first stack slot of module text `ir` made past its function's entry
+/// block, and that function's `define` line. Such a slot moves the stack
+/// pointer as the program runs. Apple's clang, probing the stack at `-O1`,
+/// moves it by the slot's own size, and arm64 faults on a stack pointer
+/// that is not a multiple of 16 (BK-121).
+fn late_slot(ir: &str) -> Option<(&str, &str)> {
+    let mut function = "";
+    let mut labels = 0;
+    for line in ir.lines() {
+        if line.starts_with("define ") {
+            (function, labels) = (line, 0);
+        } else if line.ends_with(':') && !line.starts_with(' ') {
+            labels += 1;
+        } else if labels > 1 && line.contains(" = alloca ") {
+            return Some((function, line));
+        }
+    }
+    None
 }
 
 /// The frame of an AGL call, opened and closed inline: `agl-rt`'s `Frames`.
@@ -1033,7 +1054,7 @@ declare ptr @agl_rt_enter(ptr)
 declare i64 @agl_rt_views()
 declare void @agl_rt_views_free(i64)
 declare void @agl_rt_leave(ptr)
-declare void @agl_rt_scope_child(ptr, ptr, i64, i1)
+declare void @agl_rt_scope_child(ptr, ptr, i64, i1 zeroext)
 declare void @agl_rt_scope_shielded(ptr, ptr, i64)
 declare i1 @agl_rt_scope_timed_out(ptr)
 declare void @agl_rt_caught(ptr, i64, ptr, ptr, ptr, ptr)
@@ -1128,7 +1149,7 @@ declare ptr @agl_rt_jw_new()
 declare void @agl_rt_jw_raw(ptr, ptr, i64)
 declare void @agl_rt_jw_text(ptr, ptr, i64)
 declare void @agl_rt_jw_push(ptr, ptr, ptr)
-declare void @agl_rt_jw_bool(ptr, i1)
+declare void @agl_rt_jw_bool(ptr, i1 zeroext)
 declare void @agl_rt_jw_int(ptr, i64, i32)
 declare void @agl_rt_jw_float(ptr, double, i32)
 declare void @agl_rt_jw_str(ptr, ptr)
@@ -5855,6 +5876,32 @@ mod tests {
             destructor: None,
         };
         assert_eq!(names(foreign), None);
+    }
+
+    /// The runtime's Rust takes a `bool` as a whole register of 0 or 1. An
+    /// `i1` with no `zeroext` leaves the bits above the first unset.
+    #[test]
+    fn a_bool_argument_fills_its_register() {
+        let bare: Vec<&str> = RUNTIME_DECLS
+            .lines()
+            .filter(|l| l.contains("@agl_rt_"))
+            .filter(|l| {
+                let params = l.split_once('(').map_or("", |(_, p)| p);
+                params.trim_end_matches(')').split(", ").any(|p| p == "i1")
+            })
+            .collect();
+        assert!(bare.is_empty(), "no `zeroext`: {bare:#?}");
+    }
+
+    #[test]
+    fn a_stack_slot_past_the_entry_block_is_found() {
+        let f = "define void @f() {\nentry:\n  %a = alloca i64\n  br label %b\nb:\n";
+        let ok = format!("{f}  ret void\n}}\n");
+        assert_eq!(late_slot(&format!("{ok}{ok}")), None);
+        assert_eq!(
+            late_slot(&format!("{ok}{f}  %c = alloca i8\n")),
+            Some(("define void @f() {", "  %c = alloca i8"))
+        );
     }
 
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.

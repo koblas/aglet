@@ -22,6 +22,10 @@ use std::fmt::Write as _;
 /// test `the_entry_starts_where_the_emitted_node_drop_reads_it` pins it.
 const NODE_ENTRY: u64 = 40;
 
+/// The signature of [`Helper::Eq`] and [`Helper::SameKey`], which the
+/// runtime calls too: its `bool` is a whole register, so `zeroext`.
+const SAME_SIG: &str = "zeroext i1 @h{k}(ptr %a, ptr %b)";
+
 /// The fields of a value, each a pointer and its type, per variant; and
 /// where the tag is, for a sum or union.
 pub(super) type Parts = (Option<String>, Vec<Vec<(String, ValTy)>>);
@@ -1172,7 +1176,7 @@ impl Fn<'_, '_> {
             }
             Helper::Eq => {
                 me.eq_body(&t)?;
-                ("i1 @h{k}(ptr %a, ptr %b)", Some("i1"), String::new())
+                (SAME_SIG, Some("i1"), String::new())
             }
             Helper::Hash => {
                 me.hash_body(&t)?;
@@ -1180,7 +1184,7 @@ impl Fn<'_, '_> {
             }
             Helper::SameKey => {
                 me.same_key_body(&t)?;
-                ("i1 @h{k}(ptr %a, ptr %b)", Some("i1"), String::new())
+                (SAME_SIG, Some("i1"), String::new())
             }
             Helper::Cmp(ord) => {
                 me.cmp_body(&t, ord)?;

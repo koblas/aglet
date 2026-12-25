@@ -26,7 +26,10 @@ pub(super) fn float_const(f: f64, t: FloatTy) -> String {
     format!("0x{:016X}", f.to_bits())
 }
 
-/// The C library functions `math` calls, by member name.
+/// The C library functions `math` calls, by member name. Each call to one,
+/// and to `pow`, is `nobuiltin`: clang's optimiser would put another
+/// function in its place (`exp2` for `8.0.pow(x)`), or work out a constant
+/// one itself, and the last digit could differ from `agl run`'s (BK-119).
 fn libm(name: &str) -> Option<(&'static str, usize)> {
     Some(match name {
         "sin" => ("sin", 1),
@@ -238,7 +241,10 @@ impl Fn<'_, '_> {
                 let ps = vec!["double"; n].join(", ");
                 self.declare(format!("declare double @{c}({ps})\n"));
                 let r = self.t();
-                self.line(&format!("{r} = call double @{c}({})", ops.join(", ")));
+                self.line(&format!(
+                    "{r} = call double @{c}({}) nobuiltin",
+                    ops.join(", ")
+                ));
                 Ok(float(FloatTy::Float, r))
             }
             ("Float", "abs" | "sqrt") => {
@@ -256,7 +262,7 @@ impl Fn<'_, '_> {
                 self.declare("declare double @pow(double, double)\n".into());
                 let r = self.t();
                 self.line(&format!(
-                    "{r} = call double @pow(double {}, double {})",
+                    "{r} = call double @pow(double {}, double {}) nobuiltin",
                     x.op, y.op
                 ));
                 Ok(float(FloatTy::Float, r))
