@@ -173,6 +173,11 @@ scope, or after its last use. A change to a value with one owner is made in
 place, so `xs.push(x)` in a loop takes amortized constant time. A shared value
 is copied once, on its next change.
 
+Small values, up to 512 bytes each, share pages that the program manages itself,
+so making and freeing one is cheap. It keeps up to 16 MiB of 256 KiB pages it no
+longer uses. Of each further one it gives the memory back to the system, except
+the first 4 KiB (16 KiB on macOS).
+
 The `heap_mib` limit applies in full to `agl run`, `agl test` and the
 constants of `agl check`. A compiled program counts only its tasks against it:
 each live spawned task is charged 20 KiB, and a spawn past the limit raises

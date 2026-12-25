@@ -54,6 +54,9 @@ mod net;
 mod pattern;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod poll;
+// reason: a build with a sanitizer leaves the pool out.
+#[cfg_attr(any(agl_sanitize, agl_sanitize_thread), allow(dead_code))]
+mod pool;
 mod proc;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod races;
