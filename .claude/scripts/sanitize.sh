@@ -55,7 +55,7 @@ if [ -z "${DEVENV_ROOT:-}" ] && command -v devenv >/dev/null 2>&1; then
 fi
 # UPDATE_EXPECT would bless; the others would change what is built or reported.
 unset UPDATE_EXPECT AGL_SANITIZE_BUG ASAN_OPTIONS TSAN_OPTIONS RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
-unset AGL_GEN_SEEDS AGL_GEN_WANT AGL_GEN_REPEAT AGL_GEN_REPORTS
+unset AGL_TEST_REUSE AGL_TEST_REUSE_LOG AGL_GEN_SEEDS AGL_GEN_WANT AGL_GEN_REPEAT AGL_GEN_REPORTS
 
 target=${CARGO_TARGET_DIR:-$root/target}
 mkdir -p "$target/sanitize" || exit 2

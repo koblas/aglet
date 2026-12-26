@@ -1,6 +1,6 @@
 //! Tests run compiled (design 866, BK-101): every `conformance/test/`
 //! case and every G1 task's reference solution, `g1/tasks/*/agl`, with its
-//! tests built into one executable (`driver::link_tests`) and run one test
+//! tests built into one executable (`driver::emit_tests`) and run one test
 //! a process. Each test's outcome, its failed checks and how it ended, must
 //! equal what `agl_interp::run_tests` gives in-process. Only
 //! `Program::unit_tests` are compared, test functions and doc
@@ -23,7 +23,8 @@
 //! [`NOT_CHECKING`] names; an unfiltered suite must compare some test.
 //! clang (`$AGL_CLANG`, else `clang`) must be present: without it the test
 //! fails rather than skips (BK-8). `AGL_TEST_BUILD_FILTER` keeps only the
-//! roots whose name contains it.
+//! roots whose name contains it. With `AGL_TEST_REUSE` a root whose module is
+//! unchanged is compared by what it printed before ([`reuse`]).
 
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
@@ -33,6 +34,8 @@
 mod alone;
 #[allow(dead_code)]
 mod common;
+#[path = "common/reuse.rs"]
+mod reuse;
 #[path = "common/shard.rs"]
 mod shard;
 
@@ -244,6 +247,7 @@ fn check(
     listed: Option<&str>,
     unchecked: bool,
     ran: &AtomicUsize,
+    store: &reuse::Store,
 ) -> Vec<String> {
     if listed.and_then(limit).is_some() {
         // A limit the build does not enforce: neither built nor run.
@@ -263,7 +267,16 @@ fn check(
         };
     };
     let tests: Vec<&agl_ir::TestFn> = prog.unit_tests().collect();
-    let built = driver::link_tests(&prog, exe, driver::options(Limits::DEFAULT));
+    let ll = driver::emit_tests(&prog, driver::options(Limits::DEFAULT));
+    let kept = ll
+        .as_ref()
+        .ok()
+        .map(|ll| store.kept(&[ll.as_bytes(), include_bytes!("test_build_suite.rs")]));
+    let before = kept.as_ref().and_then(|k| k.read(3 * tests.len()));
+    let built = ll.and_then(|ll| match before {
+        Some(_) => Ok(()),
+        None => driver::link_module(&ll, exe, driver::Level::Plain),
+    });
     match judge_build(name, built, listed) {
         Ok(true) => {}
         Ok(false) => return Vec::new(),
@@ -273,19 +286,27 @@ fn check(
     // tests may be slow, as the package's own limits do not apply here.
     let run = agl_interp::run_tests(&prog, None);
     let mut failures = Vec::new();
+    let mut now = reuse::Run::new();
     for (i, t) in tests.iter().enumerate() {
         // The tests run first, in order (decision TG-4).
         let Some(r) = run.results.get(i).filter(|r| r.name == t.name) else {
             failures.push(format!("{name}: {}: no interpreter result", t.name));
             continue;
         };
-        let mut cmd = Command::new(exe);
-        cmd.arg(i.to_string())
-            .current_dir(dir)
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap_or_default());
         ran.fetch_add(1, Ordering::Relaxed);
-        let got = match output_within(cmd, None) {
+        let out = match &before {
+            Some(run) => run.get(3 * i..3 * i + 3).and_then(reuse::output),
+            None => {
+                let mut cmd = Command::new(exe);
+                cmd.arg(i.to_string())
+                    .current_dir(dir)
+                    .env_clear()
+                    .env("PATH", std::env::var_os("PATH").unwrap_or_default());
+                output_within(cmd, None)
+            }
+        };
+        now.extend(out.iter().flat_map(reuse::parts));
+        let got = match out {
             Some(out) => compiled(&out),
             None => Err(format!("ran past {DEADLINE:?}")),
         };
@@ -304,6 +325,15 @@ fn check(
         }
     }
     let _ = std::fs::remove_file(exe);
+    match (kept, before, failures.is_empty()) {
+        (Some(kept), None, true) => kept.keep(&now),
+        // No failure rests on what was kept: build it again.
+        (Some(kept), Some(_), false) => {
+            kept.forget();
+            return check(dir, name, exe, listed, unchecked, ran, store);
+        }
+        _ => {}
+    }
     failures
 }
 
@@ -363,6 +393,7 @@ fn suite(
     let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(suite);
     std::fs::create_dir_all(&out_dir).unwrap();
     let ran = AtomicUsize::new(0);
+    let store = reuse::Store::from_env();
     // Lowering and the evaluator recurse: the stack `agl` gives them.
     std::thread::scope(|s| {
         std::thread::Builder::new()
@@ -373,7 +404,7 @@ fn suite(
                     let skip = listed.get(&name).map(String::as_str);
                     let not_checking = unchecked.iter().any(|(n, _)| *n == name);
                     let got = std::panic::catch_unwind(|| {
-                        check(&dir, &name, &exe, skip, not_checking, &ran)
+                        check(&dir, &name, &exe, skip, not_checking, &ran, &store)
                     })
                     .unwrap_or_else(|_| vec![format!("{name}: panicked")]);
                     failures.extend(got);
@@ -429,7 +460,8 @@ fn g1_tasks_run_compiled() {
 }
 
 /// The rejecting case runs each of its ten tests compiled, so a suite
-/// that compared nothing cannot pass for one that agreed.
+/// that compared nothing cannot pass for one that agreed. So does its kept
+/// run, the second time.
 #[test]
 fn each_test_of_a_root_runs_compiled() {
     let _turn = alone();
@@ -438,16 +470,20 @@ fn each_test_of_a_root_runs_compiled() {
     std::fs::create_dir_all(&out_dir).unwrap();
     let ran = AtomicUsize::new(0);
     let exe = out_dir.join("1068");
-    let failures = std::thread::scope(|s| {
-        std::thread::Builder::new()
-            .stack_size(agl_interp::STACK_SIZE)
-            .spawn_scoped(s, || check(&case, "1068", &exe, None, false, &ran))
-            .unwrap()
-            .join()
-            .unwrap()
-    });
-    assert_eq!(failures, Vec::<String>::new());
-    assert_eq!(ran.into_inner(), 10);
+    let store = reuse::Store::empty(&out_dir.join("runs"));
+    for total in [10, 20] {
+        let failures = std::thread::scope(|s| {
+            std::thread::Builder::new()
+                .stack_size(agl_interp::STACK_SIZE)
+                .spawn_scoped(s, || check(&case, "1068", &exe, None, false, &ran, &store))
+                .unwrap()
+                .join()
+                .unwrap()
+        });
+        assert_eq!(failures, Vec::<String>::new());
+        assert_eq!(ran.load(Ordering::Relaxed), total);
+    }
+    assert_eq!(store.log(), ["built", "reused"]);
 }
 
 /// A listed root passes only when refused with its reason's text, so a

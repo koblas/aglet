@@ -291,21 +291,30 @@ pub fn options(limits: agl_interp::Limits) -> agl_llvm::Options {
     }
 }
 
-/// Links `prog`'s test executable into `out` (design 866, BK-101): its
+/// The module of `prog`'s test executable (design 866, BK-101): its
 /// non-integration tests as roots, one run a process, picked by index in
 /// `prog.tests`' order without the integration tests. No `main` needed;
 /// no command calls it, only the compiled test suite. `Err` as [`link`].
-pub fn link_tests(
-    prog: &agl_ir::Program,
-    out: &Path,
-    opts: agl_llvm::Options,
-) -> Result<(), String> {
+pub fn emit_tests(prog: &agl_ir::Program, opts: agl_llvm::Options) -> Result<String, String> {
     let opts = agl_llvm::Options {
         tests: true,
         ..opts
     };
-    let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
-    crate::build::link(&ll, out, Level::Plain).map_err(|why| format!("agl: internal error: {why}"))
+    agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))
+}
+
+/// The module of `prog`'s executable. `Err` as [`link_at`].
+pub fn emit(prog: &agl_ir::Program, opts: agl_llvm::Options) -> Result<String, String> {
+    if prog.main.is_none() {
+        return Err("agl: no `pub fn main` in the root module".into());
+    }
+    agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))
+}
+
+/// Links the emitted module `ll` into the executable `out`, optimised at
+/// `level`. `Err` as [`link_at`].
+pub fn link_module(ll: &str, out: &Path, level: Level) -> Result<(), String> {
+    crate::build::link(ll, out, level).map_err(|why| format!("agl: internal error: {why}"))
 }
 
 /// [`link_at`] the level of a plain `agl build`.
@@ -323,11 +332,7 @@ pub fn link_at(
     opts: agl_llvm::Options,
     level: Level,
 ) -> Result<(), String> {
-    if prog.main.is_none() {
-        return Err("agl: no `pub fn main` in the root module".into());
-    }
-    let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
-    crate::build::link(&ll, out, level).map_err(|why| format!("agl: internal error: {why}"))
+    link_module(&emit(prog, opts)?, out, level)
 }
 
 #[cfg(test)]
