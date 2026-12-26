@@ -305,14 +305,17 @@ fn first_even(xs: List<Int>) -> Option<Int> {
   return None
 }
 
-fn halvings(n: Positive) -> Int {
-  var m = n.to_int()
-  var steps = 0
-  while m % 2 == 0 {
-    m = m / 2
-    steps = steps + 1
+// Visits the jobs it adds: `for` would not.
+fn worklist(first: Int) -> List<Int> {
+  var jobs = [first]
+  var i = 0
+  while let Some(n) = jobs.get(i) {
+    if n > 0 {
+      jobs.push(n - 1)
+    }
+    i = i + 1
   }
-  return steps
+  return jobs
 }
 
 fn countdown(from: Int) -> List<Int> {
@@ -329,14 +332,15 @@ fn countdown(from: Int) -> List<Int> {
 }
 ```
 
-`for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`); `for i in a..<b` counts
-with `b` excluded, `a..=b` included. A range between two bounds always says which, in a `for`, a
-pattern or a refinement: a bare `a..b` is `syntax-range-end-ambiguous`, and `..` alone is left for a
-refinement with no upper bound, `Int in 0..`. The bounds share one integer type, any of them (a
-refinement counts as its base, a literal takes the other bound's type; `UInt8` against `Int32` is
-`type-range-bounds-mismatch`), and the loop name has it. `while c { }`, the endless `for { }` with `break`, and
-`while let Some(x) = e { }` are the other loops; `continue` skips to the next pass. `while let`
-runs while `e`, an `Option`, is `Some` (no other pattern), which is how input is read:
+`for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`) as it was when the loop
+began; use `while` to see changes. `x` is a copy: to change an item, walk `xs.enumerate()` and call
+`xs.replace(i, new)`. `for i in a..<b` counts with `b` excluded, `a..=b` included. A bare `a..b` is
+`syntax-range-end-ambiguous`; `..` alone is for a refinement with no upper bound (`0..`). The
+bounds share one integer type (a refinement counts as its base, a literal takes the other bound's;
+`UInt8` against `Int32` is `type-range-bounds-mismatch`), and the loop name has it. `while c { }`,
+the endless `for { }` with `break`, and `while let Some(x) = e { }` loop too; `continue` skips to
+the next pass. `while let` runs while `e` is `Some` (no other pattern). It reads
+input:
 
 ```agl file=src/input.agl
 module app
