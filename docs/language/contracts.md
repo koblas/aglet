@@ -628,9 +628,10 @@ not a run-time panic here, it is `contract-divisor-zero`.
 
 ## Not built yet
 
-- `agl build`, and with it the `--release` rule that keeps `requires` on
-  `pub` functions and drops the other clauses, is not built yet. `agl run` and
-  `agl test` check every clause.
+- The specification has `agl build --release` keep `requires` on `pub`
+  functions and the clauses of `pub` types, and drop the others. That is not
+  built yet: a release checks every clause that `agl run`, `agl test` and
+  `agl build` check.
 
 ## Look it up
 

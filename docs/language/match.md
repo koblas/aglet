@@ -379,9 +379,6 @@ borrowed forms.
 
 ## Not built yet
 
-- `agl build` is not built yet, and with it the rule that
-  `agl build --release` rejects a `todo` that is left. `agl check` and
-  `agl run` accept one.
 - The specification names a command, `agl query wildcards`, that lists every
   `_` and bare-name arm over a sum type. `agl query` does not have it.
 - A guard and an or-pattern are reported as `syntax-token-unexpected`, with no

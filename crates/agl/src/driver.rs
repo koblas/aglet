@@ -5,6 +5,7 @@
 //! (design 707). Nothing here prints; each failure is returned as the
 //! text `agl` would print.
 
+pub use crate::build::Level;
 use agl_syntax::{Child, Parsed, Punct, Span, SyntaxKind, TokenKind};
 use std::path::{Path, PathBuf};
 
@@ -304,18 +305,29 @@ pub fn link_tests(
         ..opts
     };
     let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
-    crate::build::link(&ll, out).map_err(|why| format!("agl: internal error: {why}"))
+    crate::build::link(&ll, out, Level::Plain).map_err(|why| format!("agl: internal error: {why}"))
 }
 
-/// Emits `prog` under `opts` and links it into the executable `out`
-/// (design 707). `Err` is the one line `agl build` prints, exit 2: no
-/// `main`, a construct the backend does not compile, or a failed link.
+/// [`link_at`] the level of a plain `agl build`.
 pub fn link(prog: &agl_ir::Program, out: &Path, opts: agl_llvm::Options) -> Result<(), String> {
+    link_at(prog, out, opts, Level::Plain)
+}
+
+/// Emits `prog` under `opts` and links it into the executable `out`,
+/// optimised at `level` (design 707). `Err` is the one line `agl build`
+/// prints, exit 2: no `main`, a construct the backend does not compile, or
+/// a failed link.
+pub fn link_at(
+    prog: &agl_ir::Program,
+    out: &Path,
+    opts: agl_llvm::Options,
+    level: Level,
+) -> Result<(), String> {
     if prog.main.is_none() {
         return Err("agl: no `pub fn main` in the root module".into());
     }
     let ll = agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))?;
-    crate::build::link(&ll, out).map_err(|why| format!("agl: internal error: {why}"))
+    crate::build::link(&ll, out, level).map_err(|why| format!("agl: internal error: {why}"))
 }
 
 #[cfg(test)]

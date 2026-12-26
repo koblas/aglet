@@ -1,0 +1,17 @@
+module app
+
+// DOC-SPEC 7: `todo` type-checks anywhere and `agl build --release` rejects
+// it. Neither `todo` of this package is reached from `main`, so `agl run`
+// and a plain `agl build` give the program; a release build reports both,
+// the one in the test file too (`release-stdout`, BK-140).
+fn discount(total: Int) -> Int {
+  if total < 100 {
+    return 0
+  }
+  todo
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("ran")?
+  return Ok(())
+}

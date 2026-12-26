@@ -15,15 +15,38 @@ fn clang() -> String {
     std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into())
 }
 
-/// Links LLVM module `ll` with the runtime into the executable `out`
-/// (`clang -O1`, BK-118). Nothing is written at `out`, nor its directory made,
-/// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
-pub(crate) fn link(ll: &str, out: &Path) -> Result<(), String> {
-    let dir = TempDir::new()?;
-    link_in(&dir.0, ll, out)
+/// How far clang optimises a program. Nothing else differs between the two:
+/// both get the same module, with every check (BK-140).
+#[derive(Clone, Copy, Debug)]
+pub enum Level {
+    /// `agl build`, and the tests' executable.
+    Plain,
+    /// `agl build --release`.
+    Release,
 }
 
-fn link_in(dir: &Path, ll: &str, out: &Path) -> Result<(), String> {
+impl Level {
+    /// clang's flags for the level (BK-118, BK-140). `-O2` alone also joins
+    /// neighbouring `Float` loads and stores into wide ones, and on x86-64 a
+    /// wide load just after two narrow stores waits for both: `nbody` took
+    /// 25% longer than at `-O1`.
+    fn flags(self) -> &'static [&'static str] {
+        match self {
+            Level::Plain => &["-O1"],
+            Level::Release => &["-O2", "-fno-slp-vectorize"],
+        }
+    }
+}
+
+/// Links LLVM module `ll` with the runtime into the executable `out`,
+/// optimised at `level`. Nothing is written at `out`, nor its directory made,
+/// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
+pub(crate) fn link(ll: &str, out: &Path, level: Level) -> Result<(), String> {
+    let dir = TempDir::new()?;
+    link_in(&dir.0, ll, out, level)
+}
+
+fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String> {
     let ll_path = dir.join("prog.ll");
     let rt_path = dir.join("libagl_rt.a");
     let exe = dir.join("prog");
@@ -31,7 +54,8 @@ fn link_in(dir: &Path, ll: &str, out: &Path) -> Result<(), String> {
     write_new(&rt_path, agl_llvm::RUNTIME)?;
     let cc = clang();
     let output = Command::new(&cc)
-        .args(["-O1", "-w"])
+        .args(level.flags())
+        .arg("-w")
         .arg(&ll_path)
         .arg(&rt_path)
         .arg("-lpthread")
