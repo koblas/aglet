@@ -1015,9 +1015,7 @@ impl Fn<'_, '_> {
             // the runtime: a trap is caught here, noted as pending and
             // answered `Equal`; the runtime returns and its compiled caller
             // raises it again (design 712).
-            let (depth, deep) = (self.t(), self.t());
-            self.line(&format!("{depth} = call i64 @agl_push(i32 {site})"));
-            self.line(&format!("{deep} = icmp slt i64 {depth}, 0"));
+            let (depth, deep) = self.open_frame(&site);
             let (go, ok) = (self.label("go"), self.label("ok"));
             let (caught, failed, done) = (
                 self.label("caught"),
