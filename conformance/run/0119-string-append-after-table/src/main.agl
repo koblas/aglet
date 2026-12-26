@@ -1,0 +1,36 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 10, rule 1: a value never changes under another name. A longer
+// string made from one whose positions a built program has already indexed
+// (design 1004) has positions of its own, and the old one keeps its own.
+fn ends(s: String) -> String {
+  let n = s.len()
+  let (first, middle, last) = (
+    s.slice(from: 0, to: 3),
+    s.slice(from: n / 2, to: n / 2 + 3),
+    s.slice(from: n - 3, to: n),
+  )
+  return f"{n} {first} {middle} {last}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 150 + args.len()
+  for piece in ["ab", "é日"] {
+    var s = string.concat(list.repeat(piece, count: n))
+    let first = s
+    io.console.print(ends(s))?
+    for _ in 0..<3 {
+      s = f"{s}é"
+      io.console.print(ends(s))?
+    }
+    let old = s
+    s = string.concat([s, "日本", s])
+    io.console.print(f"{ends(s)} / {ends(old)} / {ends(first)}")?
+    s = s.replace(from: "é", to: "e").upper()
+    io.console.print(f"{ends(s)} / {ends(old)}")?
+  }
+  return Ok(())
+}

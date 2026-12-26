@@ -18,6 +18,7 @@ compiler itself: `agl check` and `agl build` of every program. None of this is a
 | `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined, 400 and 1,000 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926, #980) |
 | `par-map` | A pure CPU-bound function over 200k numbers with `par_map` |
 | `pipeline` | A producer, 8 workers and a collector joined by two bounded channels |
+| `scan` | 2,000 passes over a text of 1,000 characters by character position, ASCII and mixed: `String.len` and `slice` |
 | `select-fan-in` | 8 producers on their own channels, and one loop that takes from them with `select` and a timeout |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
@@ -153,6 +154,11 @@ One directory per benchmark, `bench/suite/<name>/`:
 | `agl.toml`, `src/main.agl` | The AGL program; the package name and the `module` line match the directory (`-` becomes `_`) |
 | `go/go.mod`, `go/main.go` | The Go program, module `bench`, standard library only |
 | `bench.json` | How to run it: `{"kind": "cpu", "args": ["<size>"], "what": "<one line>"}` |
+
+`scan` breaks one of the rules below: its Go program runs for less than half a second. It asks
+whether a position in a text still costs the same wherever it is (#1004), and when it does not, a
+size that kept Go busy for that long would keep AGL busy for minutes. It counts towards nothing in
+`bar.py`.
 
 The rules every benchmark keeps:
 

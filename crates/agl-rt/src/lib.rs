@@ -57,6 +57,7 @@ mod poll;
 // reason: a build with a sanitizer leaves the pool out.
 #[cfg_attr(any(agl_sanitize, agl_sanitize_thread), allow(dead_code))]
 mod pool;
+mod positions;
 mod proc;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod races;
@@ -1759,7 +1760,7 @@ fn stats_from_env() {
 
 /// The names of the counters [`count::stats`] gives, in its order.
 #[cfg(not(test))]
-const STAT_NAMES: [&[u8]; 7] = [
+const STAT_NAMES: [&[u8]; 8] = [
     b"live",
     b"copies",
     b"allocs",
@@ -1767,6 +1768,7 @@ const STAT_NAMES: [&[u8]; 7] = [
     b"tasks-peak",
     b"views-peak",
     b"fs-live",
+    b"tables",
 ];
 
 /// Writes the counters to the `AGL_RT_STATS` file, a `name N` line each,
