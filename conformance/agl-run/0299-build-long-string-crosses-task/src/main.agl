@@ -1,0 +1,36 @@
+module app
+
+import std.list
+import std.string
+import std.task
+
+// DOC-SPEC 10, "Sharing between tasks": a string of more than 256 bytes, whose
+// built storage starts one word earlier than a shorter one's (design 1004),
+// is captured by a task, sent to it, returned from it, and freed once. A debug
+// build's ledger finds the owner of each (design 940).
+fn made(piece: String; times: Int) -> String {
+  string.concat(list.repeat(piece, count: times.max(0)))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let n = 100 + args.len()
+  let (tx, rx) = task.channel<String>(io, capacity: 1)
+  let back = io.group(fn(g) -> Result<String, task.Closed | Cancelled> {
+    let held = made("abc", times: n)
+    let t = g.spawn(fn(t) -> Result<String, Cancelled> {
+      var out = held.slice(from: 1, to: 280)
+      for _ in 0..<2 {
+        guard let Some(s) = rx.recv(t)? else {
+          return Ok(out)
+        }
+        out = f"{out.slice(from: 270, to: 279)}{s.slice(from: 150, to: 290)}{s}"
+      }
+      return Ok(out)
+    })
+    tx.send(g.io, made("xyz", times: n))?
+    tx.send(g.io, made("é日ß", times: n))?
+    return Ok(t.join()?)
+  })?
+  io.console.print(f"{back.len()} {back.slice(from: 0, to: 12)} {back.slice(from: 430, to: 440)}")?
+  return Ok(())
+}

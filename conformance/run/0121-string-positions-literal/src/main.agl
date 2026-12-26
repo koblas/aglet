@@ -1,0 +1,57 @@
+module app
+
+import std.string
+
+// DOC-SPEC 4 and 13: a literal is a `String` like any other. A built
+// program holds the index of a long one as constant data that the compiler
+// wrote (design 1004), so what it says must agree with the runtime: literals
+// of more than 256 bytes, ASCII and not, one that ends on a 256-byte block
+// and one too short for an index.
+fn wrong(s: String) -> Int {
+  let all = s.scalars()
+  var bad = 0
+  for width in [1, 100] {
+    for from in 0..=all.len() {
+      if s.slice(from: from, to: from + width).scalars() !=
+        all.slice(from: from, to: from + width) {
+        bad = bad + 1
+      }
+    }
+  }
+  if s.len() != all.len() {
+    bad = bad + 1
+  }
+  return bad
+}
+
+fn plain() -> String {
+  "The quick brown fox jumps over the lazy dog, and then it does so again. The quick brown fox jumps over the lazy dog, and then it does so again. The quick brown fox jumps over the lazy dog, and then it does so again. The quick brown fox jumps over the lazy dog, and then it does so again. "
+}
+
+fn mixed() -> String {
+  "Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; Größe, 日本語 und 𝄞; "
+}
+
+fn short() -> String {
+  "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé"
+}
+
+fn block() -> String {
+  "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxé"
+}
+
+let kept: String = "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé!"
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for s in [plain(), mixed(), short(), block(), kept] {
+    let view = s.slice(from: 7, to: s.len() - 3)
+    let end = view.slice(from: view.len() - 6, to: view.len())
+    io.console.print(f"{s.len()} {wrong(s)} {view.len()} {wrong(view)} {end}")?
+  }
+  // The bytes of a literal are the same storage.
+  let raw = mixed().to_bytes()
+  let back = raw.slice(from: 0, to: raw.len()).to_string().or("")
+  let (note, mark) = (back.find("𝄞"), kept.find("!"))
+  io.console.print(f"{raw.len()} {back == mixed()} {string.debug(note)} {string.debug(mark)}")?
+  return Ok(())
+}

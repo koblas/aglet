@@ -1,0 +1,57 @@
+module app
+
+import std.list
+import std.string
+import std.time
+
+// DOC-SPEC 10, "Sharing between tasks": tasks read one string with no copy
+// and no order between them. In a built program the first to ask makes the
+// index that the others read (design 1004), and it lives as long as the
+// text: past the task that made it, and as long as a view does.
+fn count(s: String; mark: String, from: Int, step: Int) -> Int {
+  var hits = 0
+  var i = from
+  while i < s.len() {
+    if s.slice(from: i, to: i + 1) == mark {
+      hits = hits + 1
+    }
+    i = i + step
+  }
+  return hits
+}
+
+// One task's share of the positions of `s`, asked twice.
+fn share(io: Io, s: String; k: Int) -> Result<Int, Cancelled> {
+  let first = count(s, mark: "\{", from: k, step: 4)
+  io.clock.sleep(time.ms(1))?
+  return Ok(first * 1000 + count(s, mark: "𝄞", from: k, step: 4))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 100 + args.len()
+  let s = string.concat(list.repeat("é{日𝄞}", count: n))
+
+  // Four tasks share out the positions of one string, and none waits for
+  // another.
+  let hits = io.group(fn(g) -> Result<List<Int>, Cancelled> {
+    let a = g.spawn(fn(t) { share(t, s, k: 0) })
+    let b = g.spawn(fn(t) { share(t, s, k: 1) })
+    let c = g.spawn(fn(t) { share(t, s, k: 2) })
+    let d = g.spawn(fn(t) { share(t, s, k: 3) })
+    return Ok([a.join()?, b.join()?, c.join()?, d.join()?])
+  })?
+  io.console.print(string.debug(hits))?
+
+  // The task that made the text and its index ends; a view of it stays.
+  let (view, whole) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let t = g.spawn(fn(_t) -> Result<(String, String), Cancelled> {
+      let own = string.concat(list.repeat("ab日é", count: n))
+      let found = count(own, mark: "日", from: 0, step: 1)
+      return Ok((own.slice(from: 41, to: 41 + 3 * found), own))
+    })
+    return Ok(t.join()?)
+  })?
+  let found = count(view, mark: "日", from: 0, step: 1)
+  io.console.print(f"{view.len()} {found} {view.slice(from: 290, to: 296)} {whole.len()}")?
+  return Ok(())
+}

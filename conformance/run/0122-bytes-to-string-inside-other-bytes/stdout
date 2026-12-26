@@ -1,0 +1,11 @@
+80: 160 0 aé日𝄞 aé日𝄞 Some(3)
+80: 120 0 日𝄞aé 日𝄞aé Some(1)
+80: not text
+ff: 160 0 aé日𝄞 aé日𝄞 Some(3)
+ff: 120 0 日𝄞aé 日𝄞aé Some(1)
+ff: not text
+e6: 160 0 aé日𝄞 aé日𝄞 Some(3)
+e6: 120 0 日𝄞aé 日𝄞aé Some(1)
+e6: not text
+constant: 160 0 aé日𝄞 aé日𝄞 Some(3)
+constant: 104 0 日𝄞aé 日𝄞aé Some(1)

@@ -1,0 +1,58 @@
+module app
+
+import std.bytes
+import std.list
+import std.string
+
+// DOC-SPEC 13, `Bytes.to_string`: the text is a view of the bytes, whose
+// other bytes need not be UTF-8. Positions count from the text's own start,
+// though a built program indexes the storage as a whole (design 1004) and
+// what stands before the text may be bytes that no character starts with.
+let packed: Bytes = bytes.from_hex(
+    "80808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808080808061c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849e61c3a9e697a5f09d849effffffffffffffffffffffffffffffffffffffff",
+  )
+  .or(Bytes.empty())
+
+fn wrong(s: String) -> Int {
+  let all = s.scalars()
+  var bad = 0
+  for width in [1, 90] {
+    for from in 0..=all.len() {
+      if s.slice(from: from, to: from + width).scalars() !=
+        all.slice(from: from, to: from + width) {
+        bad = bad + 1
+      }
+    }
+  }
+  if s.len() != all.len() {
+    bad = bad + 1
+  }
+  return bad
+}
+
+fn show(io: Io, name: String, all: Bytes; from: Int, size: Int) -> Result<(), Cancelled> {
+  guard let Some(s) = all.slice(from: from, to: from + size).to_string() else {
+    return io.console.print(f"{name}: not text")
+  }
+  let n = s.len()
+  let (first, last) = (s.slice(from: 0, to: 4), s.slice(from: n - 4, to: n))
+  let at = s.find("𝄞")
+  return io.console.print(f"{name}: {n} {wrong(s)} {first} {last} {string.debug(at)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 40 + args.len()
+  let text = string.concat(list.repeat("aé日𝄞", count: n)).to_bytes()
+  // Bytes that start no character, and bytes that each count as one.
+  for around in ["80", "ff", "e6"] {
+    let one = bytes.from_hex(around).or(Bytes.empty())
+    let pad = bytes.concat(list.repeat(one, count: 700))
+    let all = bytes.concat([pad, text, pad])
+    show(io, around, all, from: 700, size: text.len())?
+    show(io, around, all, from: 700 + 3, size: 300)?
+    show(io, around, all, from: 699, size: 300)?
+  }
+  show(io, "constant", packed, from: 300, size: 400)?
+  show(io, "constant", packed, from: 303, size: 260)?
+  return Ok(())
+}

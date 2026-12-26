@@ -11,32 +11,9 @@ use crate::count::{text_buf, text_retain};
 #[cfg(not(test))]
 use crate::list;
 #[cfg(not(test))]
+use crate::positions;
+#[cfg(not(test))]
 use crate::sys::{bytes, put_str};
-
-/// Whether `c` starts a scalar in UTF-8.
-fn starts_scalar(c: u8) -> bool {
-    c & 0xC0 != 0x80
-}
-
-/// The scalars in UTF-8 `b`.
-pub(crate) fn scalar_len(b: &[u8]) -> usize {
-    b.iter().filter(|c| starts_scalar(**c)).count()
-}
-
-/// The byte offset in UTF-8 `b` of scalar `n`, or `b.len()` when it has
-/// no scalar `n` (`agl-interp`'s `scalar_byte`).
-pub(crate) fn scalar_byte(b: &[u8], n: usize) -> usize {
-    let mut seen = 0;
-    for (i, c) in b.iter().enumerate() {
-        if starts_scalar(*c) {
-            if seen == n {
-                return i;
-            }
-            seen += 1;
-        }
-    }
-    b.len()
-}
 
 /// An `Int` slice bound (D-52): a negative one is the start.
 fn bound(n: i64) -> usize {
@@ -50,9 +27,17 @@ pub(crate) fn clamp(len: usize, from: usize, to: usize) -> (usize, usize) {
     (from, to.clamp(from, len))
 }
 
-/// The text of `b`; a `String` is always UTF-8.
+/// The text of `b`, the bytes of a `String`: whatever makes one from bytes
+/// of another source checks that they are UTF-8. A debug build's runtime
+/// checks again.
+#[cfg(not(test))]
 fn text(b: &[u8]) -> &str {
-    core::str::from_utf8(b).unwrap_or_default()
+    #[cfg(agl_audit)]
+    if core::str::from_utf8(b).is_err() {
+        crate::sched::run::internal(b"a String that is not UTF-8");
+    }
+    // SAFETY: as above.
+    unsafe { core::str::from_utf8_unchecked(b) }
 }
 
 /// The bytes of `s` from `from` to `to`, as a view of its buffer: one
@@ -102,7 +87,8 @@ fn built(out: *mut Str, put: Pieces<'_>) {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_str_len(s: *const Str) -> i64 {
-    scalar_len(bytes(s)) as i64
+    // SAFETY: the emitted code passes a live `Str`.
+    positions::len(unsafe { &*s }) as i64
 }
 
 /// `contains` (`how` 0), `starts_with` (1) or `ends_with` (2).
@@ -121,9 +107,9 @@ pub extern "C" fn agl_rt_str_has(s: *const Str, part: *const Str, how: i32) -> b
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_str_find(s: *const Str, part: *const Str) -> i64 {
-    let b = bytes(s);
-    match text(b).find(text(bytes(part))) {
-        Some(at) => scalar_len(b.get(..at).unwrap_or_default()) as i64,
+    match text(bytes(s)).find(text(bytes(part))) {
+        // SAFETY: the emitted code passes a live `Str`.
+        Some(at) => positions::before(unsafe { &*s }, at) as i64,
         None => -1,
     }
 }
@@ -138,13 +124,12 @@ pub extern "C" fn agl_rt_text_slice(
     to: i64,
     is_bytes: i32,
 ) {
-    let b = bytes(s);
     let (from, to) = (bound(from), bound(to));
     let (from, to) = if is_bytes != 0 {
-        clamp(b.len(), from, to)
+        clamp(bytes(s).len(), from, to)
     } else {
-        let start = scalar_byte(b, from);
-        (start, scalar_byte(b, to.max(from)).max(start))
+        // SAFETY: the emitted code passes a live `Str`.
+        positions::slice(unsafe { &*s }, from, to)
     };
     put_view(out, view(s, from, to));
 }
@@ -402,14 +387,6 @@ pub extern "C" fn agl_rt_bytes_debug(out: *mut Str, s: *const Str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn scalar_offsets_count_multibyte_characters_once() {
-        let b = "Héllo".as_bytes();
-        assert_eq!(scalar_len(b), 5);
-        assert_eq!(scalar_byte(b, 2), 3);
-        assert_eq!(scalar_byte(b, 9), b.len());
-    }
 
     #[test]
     fn a_byte_slice_clamps_both_ends() {

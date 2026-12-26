@@ -1,0 +1,73 @@
+module scan
+
+import std.string
+
+// Scans a text by character position, as a hand-written tokenizer does. It
+// makes two texts of 1,000 characters from the suite's generator, one ASCII
+// and one with characters of two to four bytes, and goes over each `n`
+// times in two ways: one character at a time, and the rest of the text at a
+// time. Prints how many braces it found and a rolling hash of where.
+type Found = { count: Int, hash: Int }
+
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+fn add(f: Found, at: Int) -> Found {
+  Found(count: f.count + 1, hash: (f.hash * 31 + at) % 1000000007)
+}
+
+// A text of `size` characters, each one of the 16 in `vocab`.
+fn make(vocab: List<String>; size: Int, seed: Int) -> String {
+  var x = seed
+  var parts: List<String> = []
+  for _ in 0..<size {
+    x = next(x)
+    parts.push(vocab.get(x / 65536 % 16).or(""))
+  }
+  return string.concat(parts)
+}
+
+fn by_character(s: String, f: Found) -> Found {
+  var out = f
+  var i = 0
+  while i < s.len() {
+    if s.slice(from: i, to: i + 1) == "\{" {
+      out = add(out, i)
+    }
+    i = i + 1
+  }
+  return out
+}
+
+fn by_rest(s: String, f: Found) -> Found {
+  var out = f
+  let n = s.len()
+  var i = 0
+  while i < n {
+    if s.slice(from: i, to: n).starts_with("}") {
+      out = add(out, i)
+    }
+    i = i + 1
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(a) => Int.parse(a).or(100),
+    None => 100,
+  }
+  let ascii = ["a", "b", "c", "d", "e", "f", "g", "h", "0", "1", " ", " ", ",", ":", "\{", "}"]
+  let mixed = ["a", "é", "c", "ß", "日", "f", "本", "h", "𝄞", "1", " ", " ", "—", ":", "\{", "}"]
+  let texts = [make(ascii, size: 1000, seed: 42), make(mixed, size: 1000, seed: 43)]
+  var f = Found(count: 0, hash: 0)
+  for _ in 0..<n {
+    for s in texts {
+      f = by_character(s, f)
+      f = by_rest(s, f)
+    }
+  }
+  io.console.print(f"{f.count} {f.hash}")?
+  return Ok(())
+}
