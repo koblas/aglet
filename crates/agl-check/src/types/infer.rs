@@ -56,6 +56,7 @@ mod rewrite;
 mod select;
 mod stand_in;
 mod undecided;
+mod unread;
 mod update;
 mod walks;
 mod wrapped;
@@ -965,6 +966,8 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.settle_refine_sites();
         self.invariant_reach();
         self.settle_api_reach();
+        // Last, so a change with an error of its own has that one report.
+        self.unread_changes();
         #[cfg(test)]
         tests::record_nones(&self.tab);
         judged

@@ -1,0 +1,87 @@
+module app
+
+type D = { n: Int, xs: List<Int> }
+
+// The changed copy is what goes out (DOC-SPEC 7, "A change that nothing
+// reads").
+fn copied(rows: List<List<Int>>) -> List<List<Int>> {
+  var out: List<List<Int>> = []
+  for row in rows {
+    var r = row
+    r.push(0)
+    out.push(r)
+  }
+  return out
+}
+
+// A closure reads what it captures where it is made, so a change before it
+// is read.
+fn captured(xs: List<Int>, more: Int) -> List<Int> {
+  var seen: Set<Int> = Set.from([])
+  seen.insert(more)
+  return xs.filter(fn(x) { !seen.has(x) })
+}
+
+fn next_pass(xs: List<Int>) -> Int {
+  var last = 0
+  var steps = 0
+  for x in xs {
+    if x > last {
+      steps = steps + 1
+    }
+    last = x
+  }
+  return steps
+}
+
+// A `while` header is read on each pass.
+fn header(n: Int) -> Int {
+  var left = n
+  while left > 0 {
+    left = left - 1
+  }
+  return 7
+}
+
+fn both_arms(n: Int) -> Int {
+  var x = 0
+  if n > 1 {
+    x = 1
+  } else {
+    x = 2
+  }
+  return x
+}
+
+// The rule is about the variable: a value overwritten before it is read is
+// not an error.
+fn overwritten(n: Int) -> Int {
+  var x = n
+  x = n + 1
+  x = n + 2
+  return x
+}
+
+fn field(d: D) -> D {
+  var e = d
+  e.n = 4
+  e.xs.push(1)
+  return e
+}
+
+// `b` is never read, but the change to `a` is read by copying it.
+fn copied_on(n: Int) -> Int {
+  var a = n
+  a = a + 1
+  let b = a
+  return b
+}
+
+// The loop walks the first value, and the change is read after it.
+fn walked(xs: List<Int>) -> Natural {
+  var ys = xs
+  for y in ys {
+    ys.push(y)
+  }
+  return ys.len()
+}

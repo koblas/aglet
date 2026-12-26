@@ -7,7 +7,7 @@
 use crate::imports::{FileImports, Target};
 use crate::items::ItemTable;
 use crate::modules::Package;
-use crate::syntax::Ast;
+use crate::syntax::{Ast, is_short_circuit};
 use agl_syntax::diag::{Applicability, Edit};
 use agl_syntax::{Child, Keyword, Punct, Span, SyntaxKind, TokenKind, WalkEvent};
 use std::cell::RefCell;
@@ -663,19 +663,6 @@ fn holds_context_typed(ast: &Ast<'_>, n: u32, generic: &Generic, imports: &FileI
     ast.tree()
         .preorder_from(n)
         .any(|ev| matches!(ev, WalkEvent::Enter(s) if context_typed(ast, s, generic, imports)))
-}
-
-/// Whether `n` is `a && b` or `a || b`, whose right side may not run.
-fn is_short_circuit(ast: &Ast<'_>, n: u32) -> bool {
-    ast.kind(n) == Some(SyntaxKind::BinExpr)
-        && ast.tokens(n).any(|t| {
-            ast.token(t).is_some_and(|k| {
-                matches!(
-                    k.kind,
-                    TokenKind::Punct(Punct::AndAnd) | TokenKind::Punct(Punct::OrOr)
-                )
-            })
-        })
 }
 
 /// The spaces that start the line holding byte `at`.

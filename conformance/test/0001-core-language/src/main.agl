@@ -161,6 +161,7 @@ fn walk_original(xs: List<Int>) -> Int {
     items = []
     total = total + x
   }
+  assert items.is_empty(), "the assignment holds after the loop"
   return total
 }
 

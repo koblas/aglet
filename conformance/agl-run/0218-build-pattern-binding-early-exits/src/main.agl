@@ -26,6 +26,7 @@ fn early(n: Node, k: Int) -> Option<Int> {
   match x.next {
     Some(m) => {
       x.next = None
+      assert x.next.is_none(), "next is cleared"
       let z = none_of(k)?
       return Some(z + m.value)
     },
@@ -82,6 +83,7 @@ fn lst(l: L) -> Int {
   match x.items {
     Some(a) => {
       x.items = None
+      assert x.items.is_none(), "items are cleared"
       t = t + a.len()
     },
     None => {},
@@ -94,6 +96,7 @@ fn tried(n: Node) -> Option<Int> {
   let k = match x.next? {
     Node(value: v, next: _, tag: t) => {
       x.next = None
+      assert x.next.is_none(), "next is cleared"
       v + t.len()
     },
   }

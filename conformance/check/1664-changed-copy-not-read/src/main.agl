@@ -1,0 +1,57 @@
+module app
+
+type Row = { cells: List<Int>, n: Int }
+
+type Grid = { first: Row }
+
+// `r` is a copy, so `rows` never changes (DOC-SPEC 7).
+fn copied(rows: List<List<Int>>) {
+  for row in rows {
+    var r = row
+    r.push(0)
+  }
+}
+
+// The same from a field, and read before the change.
+fn from_field(g: Grid) -> Int {
+  var cells = g.first.cells
+  let n = cells.len()
+  cells.push(n)
+  return n
+}
+
+fn from_self(rows: List<Row>) -> Int {
+  var sum = 0
+  for row in rows {
+    var r = row
+    sum = sum + r.n
+    r.n = 0
+  }
+  return sum
+}
+
+fn Row.cleared(self) -> Int {
+  var r = self
+  r.n = 0
+  return self.n
+}
+
+// The closure holds its own copy of `seen`.
+fn unique(xs: List<Int>) -> List<Int> {
+  var seen: Set<Int> = Set.from([])
+  var out: List<Int> = []
+  for x in xs.seq()
+    .filter(fn(x) { !seen.has(x) }) {
+    seen.insert(x)
+    out.push(x)
+  }
+  return out
+}
+
+// The loop walks the value `ys` had when it began.
+fn header(xs: List<Int>) {
+  var ys = [1]
+  for y in ys {
+    ys.push(y + xs.len())
+  }
+}

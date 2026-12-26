@@ -1,0 +1,578 @@
+[
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `xs` after this change",
+    "related": [
+      {
+        "message": "nothing reads `xs` after this change either",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 6
+          }
+        }
+      },
+      {
+        "message": "nothing reads `xs` after this change either",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "replace with `let _`"
+      }
+    ],
+    "message": "`x` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `totl`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `fill`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 35,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 27,
+                "line": 50
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 35,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 36,
+                "line": 50
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 36,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 58
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 26,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 26,
+                "line": 67
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 67
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 75
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 75
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 75
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 75
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `other` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "name-plain-placeholder-forbidden",
+    "docs": "agl explain name-plain-placeholder-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "f",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "embed the values with an `f` literal"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\\",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "keep the braces as text"
+      }
+    ],
+    "message": "`{total}` in a plain literal is two braces and a word, not the value of `total`; a plain literal is a constant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` discards this `Result<(), String>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "call-mode-marker-mismatch",
+    "docs": "agl explain call-mode-marker-mismatch",
+    "fixes": [],
+    "message": "this argument is marked `mut`, but the parameter takes it by read",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 111
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 111
+      }
+    }
+  }
+]

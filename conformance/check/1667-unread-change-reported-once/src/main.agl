@@ -1,0 +1,112 @@
+module app
+
+fn three(n: Int) {
+  var xs = [n]
+  xs.push(1)
+  xs.push(2)
+  xs.push(3)
+}
+
+// Never mentioned again: that is the one report.
+fn unused() {
+  var x = 0
+}
+
+// A change with an error of its own has that one report, and so has a
+// misspelt read.
+fn wrong_type() {
+  var n = 0
+  n = "one"
+}
+
+fn misspelt(xs: List<Int>) -> Int {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return totl
+}
+
+fn unknown_callee(xs: List<Int>) {
+  var ys = xs
+  ys.push(1)
+  fill(mut ys)
+}
+
+// The missing `f` is the one mistake: the string holds a read.
+fn missing_f(io: Io, xs: List<Int>) -> Result<(), Cancelled> {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return io.console.print("total: {total}")
+}
+
+fn missing_f_dollar(io: Io, xs: List<Int>) -> Result<(), Cancelled> {
+  var total = 0
+  for x in xs {
+    total = total + x
+  }
+  return io.console.print("total: ${total}")
+}
+
+fn missing_f_in_closure(xs: List<Int>) -> List<String> {
+  var total = 0
+  total = 1
+  return xs.map(fn(x) {
+    if x > 1 {
+      "of {total}"
+    } else {
+      ""
+    }
+  })
+}
+
+fn missing_f_deferred(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  var total = 0
+  defer io.console.print("total: {total}")?
+  total = 1
+  return Ok(1)
+}
+
+fn missing_f_dropped(n: Int) {
+  var total = 0
+  total = n
+  let _ = "total: {total}"
+}
+
+// It reads only the names it holds.
+fn missing_f_beside(n: Int) -> String {
+  var total = 0
+  var other = 0
+  total = n
+  other = n
+  return "total: {total}"
+}
+
+type Account = { cents: Int }
+
+fn Account.withdraw(mut self, n: Int) -> Result<(), String> {
+  if n > self.cents {
+    return Err("too much")
+  }
+  self.cents = self.cents - n
+  return Ok(())
+}
+
+// The error is of the whole statement that drops the result.
+fn discarded(a: Account) {
+  var acc = a
+  let _ = acc.withdraw(5)
+}
+
+fn size(xs: List<Int>) -> Natural {
+  xs.len()
+}
+
+// A wrong call may read what it is given.
+fn wrong_mode() {
+  var x = [1]
+  x = [2]
+  let _ = size(mut x)
+}

@@ -1,0 +1,287 @@
+[
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`q` is a copy of `xs`, and nothing reads `q` after this change: `xs` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `buf` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `a` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`c` is a copy of `u`, and nothing reads `c` after this change: `u` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `kept` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `h` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `h` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `xs` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `n` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `xs` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`ys` is a copy of `xs`, and nothing reads `ys` after this change: `xs` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `u` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `xs` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`ys` is a copy of `xs`, and nothing reads `ys` after this change: `xs` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 112
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`ys` is a copy of `xs`, and nothing reads `ys` after this change: `xs` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 119
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 119
+      }
+    }
+  }
+]

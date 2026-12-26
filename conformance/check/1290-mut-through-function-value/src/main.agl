@@ -20,11 +20,12 @@ fn not_a_var() {
 }
 
 // A `mut` parameter takes a `mut` argument (E0200).
-fn missing_mut() {
+fn missing_mut() -> Int {
   var n = 1
   let f: fn(mut Int) -> () = bump
   f(n)
   n = n + 1
+  return n
 }
 
 // A place passed `mut` is not read by another argument (E0410).

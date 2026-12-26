@@ -49,5 +49,6 @@ fn test_a_var_changed_after_capture_is_not_seen(t: Test) {
   var k = 1
   let add = fn(n: Int) { n + k }
   k = 100
+  t.equal(k, want: 100)
   t.equal(add(1), want: 101)
 }

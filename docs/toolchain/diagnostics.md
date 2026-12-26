@@ -143,6 +143,7 @@ imports, items, visibility, deprecation and local names:
 | `name-shadowing-forbidden` | A name is rebound in the block that already binds it, or bound twice in one pattern or parameter list, or a type parameter reuses a name it must not |
 | `import-item-forbidden` | An import names an item, not a module |
 | `name-binding-unused` | An unused binding. The fix writes `_` |
+| `name-change-unused` | A change to a `var` that no path reads afterwards, such as a change to a copy of a loop's item. No fix: the message names the place that was copied, and `agl explain` lists the repairs |
 | `import-name-unused` | An unused import. The safe fix removes it |
 | `name-plain-placeholder-forbidden` | `{name}` in a plain literal where `name` is a binding: a missing `f` |
 | `name-function-deprecated` | A use of a `@deprecated` function or method outside test files. For a function whose body is one expression, the fix puts the body in place of the call, importing what the file lacks: safe when nothing is evaluated twice, dropped or reordered and nothing takes its type from context, review otherwise. A body with `?` or a nested `return` gets no fix |

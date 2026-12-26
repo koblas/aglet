@@ -1,0 +1,135 @@
+module app
+
+fn stop() -> Never {
+  assert false, "stop"
+}
+
+fn left_by_break(xs: List<Int>) -> Int {
+  var found = 0
+  for x in xs {
+    if x > 3 {
+      found = x
+      break
+    }
+  }
+  return found
+}
+
+fn by_continue(xs: List<Int>) -> Int {
+  var skipped = 0
+  var out = 0
+  for x in xs {
+    out = out + skipped
+    if x > 3 {
+      skipped = skipped + 1
+      continue
+    }
+    out = out + x
+  }
+  return out
+}
+
+// A `break` that names the outer loop goes on after that loop.
+fn by_label(rows: List<List<Int>>) -> Int {
+  var found = 0
+  rows_loop: for row in rows {
+    for x in row {
+      if x > 3 {
+        found = x
+        break rows_loop
+      }
+    }
+  }
+  return found
+}
+
+// The code after a loop counts as reachable from it.
+fn after_endless(xs: List<Int>) -> Int {
+  var n = 0
+  for {
+    n = n + xs.len()
+    if xs.is_empty() {
+      return 0
+    }
+  }
+  return n
+}
+
+// A deferred call reads where it runs: at each normal exit of its block.
+fn show(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.console.print(f"{n}")
+}
+
+fn deferred(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  var n = 1
+  defer show(io, n)?
+  if xs.is_empty() {
+    n = 2
+    return Ok(0)
+  }
+  n = 3
+  return Ok(1)
+}
+
+fn deferred_in_loop(io: Io, xs: List<Int>) -> Result<(), Cancelled> {
+  for x in xs {
+    var n = x
+    defer show(io, n)?
+    n = n + 1
+    if x > 3 {
+      n = 0
+      break
+    }
+  }
+  return Ok(())
+}
+
+// A change that is never made is not reported.
+fn operand_stops() {
+  var xs = [1]
+  xs.push(stop())
+}
+
+fn after_return(n: Int) -> Int {
+  var x = n
+  return x
+  x = 2
+  return 3
+}
+
+fn after_both_return(n: Int) -> Int {
+  var x = n
+  if x > 1 {
+    return x
+  } else {
+    return 1
+  }
+  x = 2
+  return 3
+}
+
+// The right side of `&&` may not run: what comes after is still read.
+fn may_stop(n: Int) -> Int {
+  var x = n
+  x = x + 1
+  let ok = n > 0 && stop()
+  return if ok { x } else { x + 1 }
+}
+
+// The end of a range is read once, before the loop.
+fn range_end(n: Int) -> Int {
+  var end = n
+  var sum = 0
+  end = end + 1
+  for i in 0..<end {
+    sum = sum + i
+  }
+  return sum
+}
+
+// What a deferred call names is read, the variable it changes included.
+fn deferred_change(n: Int) -> Int {
+  var xs = [1]
+  defer xs.push(n)
+  return n
+}

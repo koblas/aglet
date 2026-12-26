@@ -9,6 +9,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var s = Span(low: 0, high: 1)
   io.console.print(f"{s.low}")?
   s.low = args.len() + 7
-  io.console.print("not reached")?
+  io.console.print(f"not reached {s.low}")?
   return Ok(())
 }

@@ -134,6 +134,7 @@ fn test_for_walks_the_value_at_the_start(t: Test) {
     seen = seen + 1
   }
   t.equal(seen, want: 2)
+  t.equal(xs, want: [1, 2, 1, 2])
   var m = Map.from([("a", 1), ("b", 2)])
   var keys: List<String> = []
   for (k, v) in m {
@@ -141,6 +142,7 @@ fn test_for_walks_the_value_at_the_start(t: Test) {
     keys.push(k)
   }
   t.equal(keys.sort(), want: ["a", "b"])
+  t.equal(m.len(), want: 4)
   var s = Set.from([2, 1])
   var total = 0
   for x in s {
@@ -148,6 +150,7 @@ fn test_for_walks_the_value_at_the_start(t: Test) {
     total = total + x
   }
   t.equal(total, want: 3)
+  t.equal(s.len(), want: 4)
 }
 
 fn test_list_functions(t: Test) {

@@ -23,6 +23,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       x = math.sin(x + 1.0)
       left = left - 1
     }
+    assert x <= 1.0, "a sine"
     g.io.console.print(f"the sleeper woke during the loop: {flag.read(g.io)?}")?
     return waker.join()
   })

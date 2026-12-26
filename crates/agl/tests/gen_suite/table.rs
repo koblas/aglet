@@ -694,6 +694,7 @@ fn Key.cmp(self, other: Key) -> Ordering {
         "apply",
         "fn apply<T, U>(f: fn(T) -> U; x: T) -> U {\nf(x)\n}\n",
     ),
+    ("reads", "fn reads<T>(x: T) -> Bool {\ntrue\n}\n"),
     (
         "risky",
         "fn risky<T>(x: T; fail: Bool) -> Result<T, Stop> {

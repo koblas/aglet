@@ -4,6 +4,15 @@ module app
 // next thing that can change the `var`.
 fn need(n: Natural) -> Natural { n }
 
+// Reads a changed `var` where nothing narrows it.
+fn seen(n: Int) -> Natural {
+  if n > 0 {
+    1
+  } else {
+    0
+  }
+}
+
 fn guarded(k: Int) -> Natural {
   var start = k
   if start >= 0 {
@@ -39,7 +48,7 @@ fn reassigned(k: Int) -> Natural {
   if s >= 0 {
     s = need(s)
   }
-  return 0
+  return seen(s)
 }
 
 // The guard runs again on each pass, after the change below it.
@@ -116,7 +125,7 @@ fn other_branch(k: Int) -> Natural {
   } else {
     return need(s)
   }
-  return 0
+  return seen(s)
 }
 
 fn other_arm(k: Int) -> Natural {
@@ -125,7 +134,7 @@ fn other_arm(k: Int) -> Natural {
     0..=9 => need(s),
     _ => {
       s = 0
-      0
+      seen(s)
     },
   }
 }
@@ -148,6 +157,7 @@ fn captured(k: Int) -> Natural {
   if s >= 0 {
     let f = fn() -> Natural { need(s) }
     s = -1
+    let _ = seen(s)
     return f()
   }
   return 0
@@ -162,7 +172,7 @@ fn reset_then_return(k: Int) -> Natural {
   var s = k
   if s < 0 {
     s = 0
-    return 0
+    return seen(s)
   }
   return need(s)
 }
@@ -171,7 +181,7 @@ fn bump_then_return(k: Int) -> Natural {
   var s = k
   if s < 0 {
     bump(mut s)
-    return 0
+    return seen(s)
   }
   return need(s)
 }
@@ -202,7 +212,7 @@ fn in_range(k: Int) -> Int {
       t = t + i
     }
   }
-  return t
+  return t + s
 }
 
 fn main() {
