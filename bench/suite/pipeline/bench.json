@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["250000"], "what": "a producer, 8 workers and a collector joined by two bounded channels"}

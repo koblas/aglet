@@ -7,15 +7,25 @@ compiler itself: `agl check` and `agl build` of every program. None of this is a
 | Benchmark | What it exercises |
 | --- | --- |
 | `binary-trees` | Building and walking complete binary trees: allocation and reference counting |
+| `dijkstra` | Shortest paths over a generated graph of 600k nodes and 3M edges: lists and the standard library heap |
+| `exprs` | Building, simplifying and evaluating expression trees: sum types and allocation |
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
 | `file-io` | Writing 3M generated lines to a file, reading them back line by line |
+| `inventory` | A stock ledger applying 4M typed commands: records, maps and error values |
+| `jsonl` | Writing 500k order records as JSON lines and parsing them back: strings and `std.json` |
+| `lru` | 6M operations on a least-recently-used cache of 4,096 entries |
 | `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
 | `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined, 400 and 1,000 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926, #980) |
+| `pipeline` | A producer, 8 workers and a collector joined by two bounded channels |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
 | `strings` | Building, splitting, upper-casing and joining 2M generated words |
 | `tasks` | A ring of 100 tasks passing a token through channels, then a fan-out and fan-in |
 | `word-count` | Counting generated words in a `Map<String, Int>` |
+
+`dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and `pipeline` each have a `SPEC.md`. Their AGL and Go
+programs were written from that spec and the shared rules in `SPEC-RULES.md`, without sight of each
+other, for the suitability review of December 2026.
 
 ## Running it
 

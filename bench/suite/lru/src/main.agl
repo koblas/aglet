@@ -1,0 +1,151 @@
+module lru
+
+import std.list
+
+let capacity: Positive = 4096
+
+// The recency list is circular and lives in parallel lists indexed by slot.
+// Slot `capacity` is the sentinel: its `next` is the most recently used entry
+// and its `prev` the least.
+type Cache = {
+  slots: Map<Int, Int>,
+  keys: List<Int>,
+  values: List<Int>,
+  prev: List<Int>,
+  next: List<Int>,
+}
+
+fn empty_cache() -> Cache {
+  let zeros = list.repeat(0, count: capacity + 1)
+  let loops = list.repeat(capacity.to_int(), count: capacity + 1)
+  return Cache(slots: Map.from([]), keys: zeros, values: zeros, prev: loops, next: loops)
+}
+
+// Slot numbers are always in range, so a miss is a bug.
+fn at(xs: List<Int>; slot: Int) -> Int {
+  match xs.get(slot) {
+    Some(x) => x,
+    None => {
+      assert false, "slot out of range"
+      return 0
+    },
+  }
+}
+
+fn set(xs: mut List<Int>; slot: Int, to: Int) {
+  let _ = xs.replace(slot, to)
+}
+
+fn Cache.unlink(mut self, slot: Int) {
+  let before = at(self.prev, slot: slot)
+  let after = at(self.next, slot: slot)
+  set(mut self.next, slot: before, to: after)
+  set(mut self.prev, slot: after, to: before)
+}
+
+fn Cache.link_front(mut self, slot: Int) {
+  let sentinel = capacity.to_int()
+  let first = at(self.next, slot: sentinel)
+  set(mut self.prev, slot: slot, to: sentinel)
+  set(mut self.next, slot: slot, to: first)
+  set(mut self.prev, slot: first, to: slot)
+  set(mut self.next, slot: sentinel, to: slot)
+}
+
+fn Cache.touch(mut self, slot: Int) {
+  self.unlink(slot)
+  self.link_front(slot)
+}
+
+fn Cache.get(mut self, key: Int) -> Option<Int> {
+  guard let Some(slot) = self.slots.get(key) else {
+    return None
+  }
+  self.touch(slot)
+  return Some(at(self.values, slot: slot))
+}
+
+// Answers whether an entry was evicted.
+fn Cache.put(mut self, key: Int; value: Int) -> Bool {
+  match self.slots.get(key) {
+    Some(slot) => {
+      set(mut self.values, slot: slot, to: value)
+      self.touch(slot)
+      return false
+    },
+    None => {},
+  }
+  let full = self.slots.len() == capacity
+  var slot = self.slots.len().to_int()
+  if full {
+    slot = at(self.prev, slot: capacity)
+    let _ = self.slots.remove(at(self.keys, slot: slot))
+    self.unlink(slot)
+  }
+  self.slots.insert(key, slot)
+  set(mut self.keys, slot: slot, to: key)
+  set(mut self.values, slot: slot, to: value)
+  self.link_front(slot)
+  return full
+}
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+fn fold_hash(h: Int; v: Int) -> Int {
+  (h * 31 + v) % 1000000007
+}
+
+fn simulate(n: Int) -> String {
+  var rng = Rng(42)
+  var cache = empty_cache()
+  var hits = 0
+  var misses = 0
+  var evictions = 0
+  var sum = 0
+  var hash = 0
+  for _ in 0..<n {
+    let op = rng.draw(100)
+    let hot = rng.draw(100)
+    let key = if hot < 80 { rng.draw(3000) } else { rng.draw(50000) }
+    if op < 40 {
+      let value = rng.draw(1000000)
+      if cache.put(key, value: value) {
+        evictions = evictions + 1
+      }
+    } else {
+      match cache.get(key) {
+        Some(value) => {
+          hits = hits + 1
+          sum = sum + value
+          hash = fold_hash(hash, v: value + 1)
+        },
+        None => {
+          misses = misses + 1
+          hash = fold_hash(hash, v: 0)
+        },
+      }
+    }
+  }
+  var order = 0
+  var slot = at(cache.next, slot: capacity)
+  while slot != capacity {
+    order = fold_hash(order, v: at(cache.keys, slot: slot))
+    order = fold_hash(order, v: at(cache.values, slot: slot))
+    slot = at(cache.next, slot: slot)
+  }
+  let size = cache.slots.len()
+  return f"lru hits={hits} misses={misses} evictions={evictions} size={size} sum={sum} hash={hash} order={order}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: lru <N>")
+  }
+  return io.console.print(simulate(n))
+}

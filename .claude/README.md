@@ -188,6 +188,7 @@ converge before gate G1.
 | Anything else is one line under "Seen, not filed" in the design note, with no issue | `agl-slice`, `docs/design/README.md` |
 | Reviewers do not probe nesting depth, argument-order permutations or generic refinement towers beyond the slice's rule | `spec-reviewer`, `rust-reviewer` |
 | An issue filed below the bar anyway gets `post-g1` | `agl-slice`, `docs/open-items.md` |
+| A step of gate G2 (speed), or an issue that counts against its bar, gets `g2`, so a session that did not open the issues can list the gate's work with one search | `agl-slice`, `agl-issue`, `docs/open-items.md` |
 
 The bar is tied to G1 on purpose: the three kinds that pass it are the ones that would make a
 G1 task wrong or impossible. Not measured yet: a slice run under this text should open no

@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["4000000"], "what": "a stock ledger applying 4M typed commands: records, maps and error values"}

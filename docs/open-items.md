@@ -10,7 +10,9 @@ file. Each issue carries one kind label and one or more area labels.
 | `slice` | A planned checker slice (DOC-SPEC 15 build order) | [slice](https://github.com/koblas/aglet/issues?q=is%3Aissue+is%3Aopen+label%3Aslice) |
 
 Gate labels, beside a kind: `g1` for an issue a G1 task hit, `post-g1` for one filed below the
-bar in `agl-slice` (*Tracking work in issues*) and left until after G1.
+bar in `agl-slice` (*Tracking work in issues*) and left until after G1, `g2` for a step of
+gate G2 (speed) or an issue that counts against its bar. `gh issue list --label g2` lists the
+work for that gate.
 
 Area labels: `lexer`, `parser`, `fmt`, `check`, `cli`, `conformance`, `examples`, `perf`.
 

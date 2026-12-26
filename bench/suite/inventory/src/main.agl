@@ -1,0 +1,251 @@
+module inventory
+
+import std.list
+import std.string
+
+let skus: Positive = 1000
+
+type Command =
+  | Restock(sku: Int, qty: Int)
+  | Reserve(sku: Int, qty: Int, ttl: Int)
+  | Release(back: Int)
+  | Ship(back: Int)
+  | Audit(sku: Int)
+
+type Success =
+  | Restocked(on_hand: Int)
+  | Reserved(id: Int)
+  | Released(qty: Int)
+  | Shipped(qty: Int)
+  | Audited(closed: Int)
+
+type Failure =
+  | UnknownSku(sku: Int)
+  | InvalidQuantity(qty: Int)
+  | InsufficientStock(available: Int)
+  | UnknownHold(back: Int)
+  | HoldExpired(id: Int)
+
+type Sku = { on_hand: Int, reserved: Int, holds: Set<Int> }
+
+type Hold = { sku: Int, qty: Int, expires: Int }
+
+type Ledger = { stock: List<Sku>, holds: Map<Int, Hold>, next_id: Int }
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+fn command(rng: mut Rng) -> Command {
+  let c = rng.draw(100)
+  if c < 15 {
+    let sku = rng.draw(1020)
+    let qty = rng.draw(11)
+    return Restock(sku: sku, qty: qty)
+  }
+  if c < 50 {
+    let sku = rng.draw(1020)
+    let qty = rng.draw(11)
+    let d = rng.draw(3000)
+    return Reserve(sku: sku, qty: qty, ttl: d + 1)
+  }
+  if c < 65 {
+    return Release(rng.draw(500))
+  }
+  if c < 90 {
+    return Ship(rng.draw(500))
+  }
+  return Audit(rng.draw(1020))
+}
+
+fn Ledger.sku(self, sku: Int) -> Result<Sku, Failure> {
+  self.stock.get(sku).ok_or(UnknownSku(sku))
+}
+
+// Moves a SKU's record out of the list, leaving an empty one until `put`. This
+// keeps its hold set uniquely owned; changing a copy made with `get` clones it.
+fn Ledger.lift(mut self, sku: Int) -> Sku {
+  let empty = Sku(on_hand: 0, reserved: 0, holds: Set.from([]))
+  return match self.stock.replace(sku, empty) {
+    Some(item) => item,
+    None => {
+      assert false, "the SKU was checked"
+      return empty
+    },
+  }
+}
+
+fn Ledger.available(self, sku: Int) -> Result<Int, Failure> {
+  let item = self.sku(sku)?
+  return Ok(item.on_hand - item.reserved)
+}
+
+fn Ledger.put(mut self, sku: Int; value: Sku) {
+  let _ = self.stock.replace(sku, value)
+}
+
+fn Ledger.restock(mut self, sku: Int; qty: Int) -> Result<Success, Failure> {
+  let _ = self.available(sku)?
+  if qty == 0 {
+    return Err(InvalidQuantity(qty))
+  }
+  var item = self.lift(sku)
+  item.on_hand = item.on_hand + qty
+  self.put(sku, value: item)
+  return Ok(Restocked(item.on_hand))
+}
+
+fn Ledger.reserve(mut self, sku: Int; qty: Int, expires: Int) -> Result<Success, Failure> {
+  let available = self.available(sku)?
+  if qty == 0 {
+    return Err(InvalidQuantity(qty))
+  }
+  if available < qty {
+    return Err(InsufficientStock(available))
+  }
+  let id = self.next_id
+  self.next_id = id + 1
+  self.holds.insert(id, Hold(sku: sku, qty: qty, expires: expires))
+  var item = self.lift(sku)
+  item.reserved = item.reserved + qty
+  item.holds.insert(id)
+  self.put(sku, value: item)
+  return Ok(Reserved(id))
+}
+
+// Removes an open hold and gives its quantity back to the SKU.
+fn Ledger.close(mut self, id: Int) {
+  guard let Some(hold) = self.holds.remove(id) else {
+    return
+  }
+  var item = self.lift(hold.sku)
+  item.reserved = item.reserved - hold.qty
+  let _ = item.holds.remove(id)
+  self.put(hold.sku, value: item)
+}
+
+// The checks Release and Ship share; an expired hold is closed here.
+fn Ledger.take_hold(mut self, back: Int; tick: Int) -> Result<Hold, Failure> {
+  let id = self.next_id - 1 - back
+  guard let Some(hold) = self.holds.get(id) else {
+    return Err(UnknownHold(back))
+  }
+  self.close(id)
+  if tick > hold.expires {
+    return Err(HoldExpired(id))
+  }
+  return Ok(hold)
+}
+
+fn Ledger.ship(mut self, back: Int; tick: Int) -> Result<Success, Failure> {
+  let hold = self.take_hold(back, tick: tick)?
+  var item = self.lift(hold.sku)
+  item.on_hand = item.on_hand - hold.qty
+  self.put(hold.sku, value: item)
+  return Ok(Shipped(hold.qty))
+}
+
+// The expired holds of one SKU. Returning drops the copy of the SKU's record
+// before `close` changes it.
+fn Ledger.expired(self, sku: Int; tick: Int) -> Result<List<Int>, Failure> {
+  let item = self.sku(sku)?
+  var out: List<Int> = []
+  for id in item.holds {
+    guard let Some(hold) = self.holds.get(id) else {
+      continue
+    }
+    if tick > hold.expires {
+      out.push(id)
+    }
+  }
+  return Ok(out)
+}
+
+fn Ledger.audit(mut self, sku: Int; tick: Int) -> Result<Success, Failure> {
+  let ids = self.expired(sku, tick: tick)?
+  for id in ids {
+    self.close(id)
+  }
+  return Ok(Audited(ids.len()))
+}
+
+fn Ledger.apply(mut self, cmd: Command; tick: Int) -> Result<Success, Failure> {
+  match cmd {
+    Restock(sku, qty) => self.restock(sku, qty: qty),
+    Reserve(sku, qty, ttl) => self.reserve(sku, qty: qty, expires: tick + ttl),
+    Release(back) => {
+      let hold = self.take_hold(back, tick: tick)?
+      return Ok(Released(hold.qty))
+    },
+    Ship(back) => self.ship(back, tick: tick),
+    Audit(sku) => self.audit(sku, tick: tick),
+  }
+}
+
+fn code_and_detail(outcome: Result<Success, Failure>) -> (Int, Int) {
+  match outcome {
+    Ok(Restocked(on_hand)) => (1, on_hand),
+    Ok(Reserved(id)) => (2, id),
+    Ok(Released(qty)) => (3, qty),
+    Ok(Shipped(qty)) => (4, qty),
+    Ok(Audited(closed)) => (5, closed),
+    Err(UnknownSku(sku)) => (6, sku),
+    Err(InvalidQuantity(qty)) => (7, qty),
+    Err(InsufficientStock(available)) => (8, available),
+    Err(UnknownHold(back)) => (9, back),
+    Err(HoldExpired(id)) => (10, id),
+  }
+}
+
+fn run(commands: Int) -> String {
+  var rng = Rng(31337)
+  var ledger = Ledger(
+    stock: list.repeat(Sku(on_hand: 20, reserved: 0, holds: Set.from([])), count: skus),
+    holds: Map.from([]),
+    next_id: 0,
+  )
+  // Index 0 is unused; codes run from 1 to 10.
+  var counts = list.repeat(0, count: 11)
+  var hash = 0
+  for tick in 0..<commands {
+    let cmd = command(mut rng)
+    let outcome = ledger.apply(cmd, tick: tick)
+    let (code, detail) = code_and_detail(outcome)
+    let _ = counts.replace(code, counts.get(code).or(0) + 1)
+    hash = (hash * 31 + code) % 1000000007
+    hash = (hash * 31 + detail) % 1000000007
+  }
+  let on_hand = ledger.stock.fold(0, fn(sum, item) { sum + item.on_hand })
+  let held = ledger.stock.fold(0, fn(sum, item) { sum + item.reserved })
+  let names = [
+    "restocked",
+    "reserved",
+    "released",
+    "shipped",
+    "audited",
+    "unknown_sku",
+    "invalid_quantity",
+    "insufficient_stock",
+    "unknown_hold",
+    "hold_expired",
+  ]
+  var fields: List<String> = []
+  for (i, name) in names.enumerate() {
+    let count = counts.get(i + 1).or(0)
+    fields.push(f"{name}={count}")
+  }
+  let outcomes = string.join(fields, separator: " ")
+  let open = ledger.holds.len()
+  return f"inventory on_hand={on_hand} held={held} open={open} {outcomes} hash={hash}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: inventory <N>")
+  }
+  return io.console.print(run(n))
+}

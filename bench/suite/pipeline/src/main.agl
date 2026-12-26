@@ -1,0 +1,115 @@
+module pipeline
+
+import std.task
+
+let workers: Positive = 8
+
+let queue_capacity: Positive = 16
+
+let chunk_size: Positive = 1000
+
+let p: Positive = 1000000007
+
+type Chunk = { index: Int, items: List<Int> }
+
+type Totals = { chunks: Int, items: Int, sum: Int, xor: Int, weighted: Int }
+
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+fn mix(value: Int) -> Int {
+  var v = value
+  for k in 1..=100 {
+    v = v.bit_xor(v.shift_right(15))
+    v = v * 739982445 % 2147483648
+    v = v.bit_xor(v.shift_right(12))
+    v = v * 695872825 % 2147483648
+    v = (v + k) % 2147483648
+  }
+  return v
+}
+
+fn produce(io: Io, work: Sender<Chunk>, n: Int) -> Result<(), task.Closed | Cancelled> {
+  var x = 99
+  var items: List<Int> = []
+  var index = 0
+  for _ in 0..<n {
+    x = next(x)
+    items.push(x)
+    if items.len() == chunk_size {
+      work.send(io, Chunk(index: index, items: items))?
+      index = index + 1
+      items = []
+    }
+  }
+  if !items.is_empty() {
+    work.send(io, Chunk(index: index, items: items))?
+  }
+  work.close(io)
+  return Ok(())
+}
+
+fn work_loop(io: Io, work: Receiver<Chunk>, results: Sender<Chunk>)
+  -> Result<(), task.Closed | Cancelled>
+{
+  while let Some(chunk) = work.recv(io)? {
+    let mixed = chunk.items.par_map(fn(v) { mix(v) })
+    results.send(io, Chunk(index: chunk.index, items: mixed))?
+  }
+  return Ok(())
+}
+
+// Runs the pool and closes the result queue when every worker has ended.
+fn run_workers(io: Io, work: Receiver<Chunk>, results: Sender<Chunk>)
+  -> Result<(), task.Closed | Cancelled>
+{
+  let ids = Seq.range(from: 0, to: workers).to_list()
+  let ends = task.each(io, ids, fn(t, _id) { work_loop(t, work, results) }, limit: workers)
+  results.close(io)
+  for end in ends {
+    end?
+  }
+  return Ok(())
+}
+
+fn collect(io: Io, results: Receiver<Chunk>) -> Result<Totals, Cancelled> {
+  var totals = Totals(chunks: 0, items: 0, sum: 0, xor: 0, weighted: 0)
+  while let Some(chunk) = results.recv(io)? {
+    var s = 0
+    for v in chunk.items {
+      s = (s + v) % p
+      totals.xor = totals.xor.bit_xor(v)
+    }
+    totals.chunks = totals.chunks + 1
+    totals.items = totals.items + chunk.items.len()
+    totals.sum = (totals.sum + s) % p
+    totals.weighted = (totals.weighted + (chunk.index + 1) * s) % p
+  }
+  return Ok(totals)
+}
+
+fn pipeline(io: Io, n: Int) -> Result<Totals, task.Closed | Cancelled> {
+  let (work_tx, work_rx) = task.channel<Chunk>(io, capacity: queue_capacity)
+  let (result_tx, result_rx) = task.channel<Chunk>(io, capacity: queue_capacity)
+  return io.group(fn(g) -> Result<Totals, task.Closed | Cancelled> {
+    let producer = g.spawn(fn(t) { produce(t, work_tx, n) })
+    let pool = g.spawn(fn(t) { run_workers(t, work_rx, result_tx) })
+    let totals = collect(g.io, result_rx)?
+    producer.join()?
+    pool.join()?
+    return Ok(totals)
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: pipeline <N>")
+  }
+  let t = pipeline(io, n)?
+  return io.console
+    .print(
+      f"pipeline chunks={t.chunks} items={t.items} sum={t.sum} xor={t.xor} weighted={t.weighted}",
+    )
+}

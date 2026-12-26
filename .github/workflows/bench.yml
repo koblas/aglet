@@ -79,7 +79,13 @@ jobs:
         run: |
           case "$EVENT" in
             push) base= ;;
-            pull_request) base=$(git merge-base "$PR_BASE" HEAD) ;;
+            # HEAD is the pull request merged into main as main is now, and its
+            # first parent is that main: the two compilers then differ by the
+            # pull request alone. The event's base commit can be an older main,
+            # which blames the pull request for what landed on main since.
+            pull_request)
+              if git rev-parse -q --verify "HEAD^2" >/dev/null; then base=$(git rev-parse "HEAD^1")
+              else base=$(git merge-base "$PR_BASE" HEAD); fi ;;
             *) base=${INPUT_BASE:-$(git rev-list -1 --before="7 days ago" HEAD)} ;;
           esac
           if [ -n "$base" ]; then echo "sha=$(git rev-parse "$base")" >> "$GITHUB_OUTPUT"; fi

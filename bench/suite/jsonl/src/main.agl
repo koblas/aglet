@@ -1,0 +1,202 @@
+module jsonl
+
+import std.json
+import std.string
+
+let statuses: List<String> = ["paid", "pending", "shipped", "cancelled", "refunded"]
+
+let fragments: List<String> = [
+  "plain, text",
+  "say \"hi\"",
+  "C:\\tmp\\new",
+  "line1\nline2",
+  "\{\"id\":7,\"items\":[]}",
+]
+
+type Item = { sku: String, qty: Int, price_cents: Int }
+
+type Record = {
+  id: Int,
+  customer: String,
+  status: String,
+  note: String,
+  items: List<Item>,
+  coupon: Option<String>,
+}
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+fn pad(n: Int; width: Int) -> String {
+  var text = f"{n}"
+  while text.len() < width {
+    text = f"0{text}"
+  }
+  return text
+}
+
+fn escape(text: String) -> String {
+  text.replace(from: "\\", to: "\\\\")
+    .replace(from: "\"", to: "\\\"")
+    .replace(from: "\n", to: "\\n")
+}
+
+fn pick(list: List<String>; index: Int) -> String {
+  list.get(index).or("")
+}
+
+fn random_item(rng: mut Rng) -> String {
+  let number = rng.draw(100000)
+  let qty = rng.draw(40)
+  let price = rng.draw(9900)
+  let sku = pad(number, width: 5)
+  let cents = price + 100
+  return f"\{\"sku\":\"SKU-{sku}\",\"qty\":{qty},\"price_cents\":{cents}\}"
+}
+
+// One record as a JSON line. Built by hand: the coupon can be a string, `null`
+// or absent, and `Option` cannot tell the last two apart.
+fn random_line(rng: mut Rng, id: Int) -> String {
+  let customer = pad(rng.draw(1000), width: 4)
+  let status = pick(statuses, index: rng.draw(5))
+  let count = rng.draw(4)
+  var parts: List<String> = []
+  for _ in 0..<count {
+    parts.push(pick(fragments, index: rng.draw(5)))
+  }
+  let note = escape(string.join(parts, separator: " "))
+  let size = rng.draw(8)
+  var items: List<String> = []
+  for _ in 0..<size {
+    items.push(random_item(mut rng))
+  }
+  let body = string.join(items, separator: ",")
+  let coupon = match rng.draw(6) {
+    0 => ",\"coupon\":\"PCT05\"",
+    1 => ",\"coupon\":\"PCT10\"",
+    2 => ",\"coupon\":\"PCT25\"",
+    3 => ",\"coupon\":null",
+    _ => "",
+  }
+  return f"\{\"id\":{id},\"customer\":\"c{customer}\",\"status\":\"{status}\",\"note\":\"{note}\",\"items\":[{body}]{coupon}\}"
+}
+
+fn parse_all(lines: List<String>) -> Result<List<Record>, json.Error> {
+  var records: List<Record> = []
+  for line in lines {
+    records.push(json.decode<Record>(line)?)
+  }
+  return Ok(records)
+}
+
+fn discount(coupon: Option<String>) -> Int {
+  match coupon {
+    Some("PCT05") => 5,
+    Some("PCT10") => 10,
+    Some("PCT25") => 25,
+    _ => 0,
+  }
+}
+
+fn is_invalid(record: Record) -> Bool {
+  record.items.is_empty() || record.items.any(fn(item) { item.qty == 0 })
+}
+
+type Customer = { name: String, revenue: Int }
+
+// Highest revenue first, then by name.
+fn Customer.cmp(self, other: Customer) -> Ordering {
+  match other.revenue.cmp(self.revenue) {
+    Equal => self.name.cmp(other.name),
+    order => order,
+  }
+}
+
+impl Ord for Customer
+
+fn fold_hash(h: Int; v: Int) -> Int {
+  (h * 31 + v) % 1000000007
+}
+
+fn top_hash(revenue: Map<String, Int>) -> Int {
+  var customers: List<Customer> = []
+  for (name, total) in revenue {
+    customers.push(Customer(name: name, revenue: total))
+  }
+  var hash = 0
+  for customer in customers.sort().slice(from: 0, to: 10) {
+    let number = Int.parse(customer.name.slice(from: 1, to: 5)).or(0)
+    hash = fold_hash(fold_hash(hash, v: number), v: customer.revenue)
+  }
+  return hash
+}
+
+fn is_escaped(c: Int) -> Bool {
+  c == 34 || c == 92 || c == 10
+}
+
+fn summarize(records: List<Record>; bytes: Int) -> String {
+  var invalid = 0
+  var counts: Map<String, Int> = Map.from([])
+  var coupons = 0
+  var note_len = 0
+  var note_esc = 0
+  var ids = 0
+  var revenue: Map<String, Int> = Map.from([])
+  for record in records {
+    if is_invalid(record) {
+      invalid = invalid + 1
+      continue
+    }
+    counts.insert(record.status, counts.get(record.status).or(0) + 1)
+    ids = fold_hash(ids, v: record.id)
+    note_len = note_len + record.note.len()
+    for c in record.note.scalars() {
+      if is_escaped(c) {
+        note_esc = note_esc + 1
+      }
+    }
+    if record.coupon.is_some() {
+      coupons = coupons + 1
+    }
+    if record.status == "paid" {
+      let gross = record.items.fold(0, fn(sum, item) { sum + item.qty * item.price_cents })
+      let net = gross * (100 - discount(record.coupon)) / 100
+      revenue.insert(record.customer, revenue.get(record.customer).or(0) + net)
+    }
+  }
+  var fields: List<String> = []
+  for status in statuses {
+    let count = counts.get(status).or(0)
+    fields.push(f"{status}={count}")
+  }
+  let by_status = string.join(fields, separator: " ")
+  let customers = revenue.len()
+  let top = top_hash(revenue)
+  return f"jsonl bytes={bytes} invalid={invalid} {by_status} coupons={coupons} note_len={note_len} note_esc={note_esc} ids={ids} customers={customers} top={top}"
+}
+
+fn report(n: Int) -> Result<String, json.Error> {
+  var rng = Rng(2024)
+  var lines: List<String> = []
+  var bytes = 0
+  for id in 0..<n {
+    let line = random_line(mut rng, id)
+    bytes = bytes + line.len()
+    lines.push(line)
+  }
+  let records = parse_all(lines)?
+  return Ok(summarize(records, bytes: bytes))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), json.Error | Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: jsonl <N>")
+  }
+  return io.console.print(report(n)?)
+}
