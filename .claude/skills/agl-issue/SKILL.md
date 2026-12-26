@@ -49,7 +49,7 @@ Sections in this order, `## ` headings spelled exactly. Nothing above first head
 - **Point, never copy.** `DOC-SPEC 12, "len on List"`, not rule text. Link design note, don't retell it. Scout fetches.
 - **No history.** Who found it, which review round, which session: one Pointers line (`Found in: #544 design review`) or dropped.
 - **≤300 words above Pointers**, code and tables not counted. Over → issue is two issues, or retells record.
-- **State in labels, not prose.** Kind, area, `g1` / `post-g1`. Finishing PR says `Fixes #n`.
+- **State in labels, not prose.** Kind, area, `g1` / `post-g1` / `g2`. Finishing PR says `Fixes #n`.
 - **One issue, one fix.** Two reproducers needing different fixes = two issues.
 - **Change of plan edits body.** Scope cut, ruling, new reproducer → rewrite section. Comments for discussion only; agent reads body alone.
 

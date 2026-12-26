@@ -50,7 +50,7 @@ Open work lives in GitHub issues on `koblas/aglet`, not file. `docs/open-items.m
 - **Rulings.** Spec defect/gap user must rule on → row in `docs/decisions.md` + issue labelled `ruling`, in `agl-issue`'s ruling shape.
 - **Finish.** PR completing issue says `Fixes #n` in body, one line per issue.
 - Check duplicate before opening issue, one search: `gh issue list --state open --search "<code or id>" --json number,title,labels --jq '.[] | "\(.number) \([.labels[].name] | join(",")) \(.title)"'`.
-- Labels fixed; don't run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Gate: `g1`, `post-g1`. Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
+- Labels fixed; don't run `gh label list`. Kinds: `deferred`, `ruling`, `slice`. Gate: `g1`, `post-g1`, `g2` (step of gate G2 Speed, or issue that counts against its bar; `gh issue list --label g2` = that gate's work queue). Areas: `lexer`, `parser`, `fmt`, `check`, `interp`, `cli`, `conformance`, `examples`, `perf`.
 - Read issue once, as `gh issue view <n> --json title,body,labels --jq '.title, .body'`. Add `comments` to fields only when ruling given in comment.
 
 ## Handing off the reading
