@@ -47,10 +47,22 @@ fi
 step clippy cargo clippy --workspace --all-targets --locked -- -D warnings || failed=1
 # nextest runs each test in its own process, in parallel. It does not run
 # doctests; the workspace has none.
-step test cargo nextest run --workspace --locked --no-fail-fast || failed=1
+# A native case whose emitted module, runtime and clang are unchanged is
+# compared by what it printed before, not built and run again
+# (crates/agl/tests/common/reuse.rs). All checkouts share the runs. CI builds
+# and runs every case; so does AGL_TEST_REUSE= here.
+reuse=${AGL_TEST_REUSE-$(git rev-parse --path-format=absolute --git-common-dir)/aglet-native-runs}
+if [ -n "$reuse" ]; then
+	mkdir -p "$reuse" || exit 2
+	find "$reuse" -maxdepth 1 -type f \( -name '*.run' -o -name '*.tmp' \) -mtime +14 -delete
+fi
+step test env AGL_TEST_REUSE="$reuse" AGL_TEST_REUSE_LOG="$dir/reuse" cargo nextest run --workspace --locked --no-fail-fast || failed=1
 
 if [ -f "$dir/test.log" ]; then
 	grep -E '^ +Summary ' "$dir/test.log" | tail -1 | sed 's/^ *Summary \[[^]]*\] */tests: /'
+fi
+if [ -f "$dir/reuse" ]; then
+	echo "native cases: $(grep -c reused "$dir/reuse") reused, $(grep -c built "$dir/reuse") built"
 fi
 accept=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '0*' | wc -l | tr -d ' ')
 reject=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '1*' | wc -l | tr -d ' ')

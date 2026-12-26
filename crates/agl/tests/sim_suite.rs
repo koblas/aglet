@@ -18,7 +18,9 @@
 //! one that links fails the test. A case named `0NNN` accepts (status 0)
 //! and one named `1NNN` rejects (C-4), except that a listed case may be
 //! rejected by the build alone. clang (`$AGL_CLANG`, else `clang`) must be
-//! present: without it the test fails rather than skips (BK-8).
+//! present: without it the test fails rather than skips (BK-8). With
+//! `AGL_TEST_REUSE` a case whose module is unchanged is compared by what it
+//! gave before ([`reuse`]).
 
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
@@ -28,6 +30,8 @@
 mod alone;
 #[allow(dead_code)]
 mod common;
+#[path = "common/reuse.rs"]
+mod reuse;
 #[path = "common/shard.rs"]
 mod shard;
 
@@ -161,6 +165,7 @@ fn sim_suite(shard: Shard) {
         "`{clang} --version` failed: the compiled mode needs clang (BK-8)"
     );
     let update = std::env::var_os("UPDATE_EXPECT").is_some();
+    let store = reuse::Store::from_env();
     let skip = skip_list();
     let out_dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_suite");
     std::fs::create_dir_all(&out_dir).unwrap();
@@ -186,10 +191,11 @@ fn sim_suite(shard: Shard) {
         // Lowering and the evaluator recurse: the stack `agl` gives them.
         let job = {
             let (case, name, out_dir) = (case.clone(), name.clone(), out_dir.clone());
+            let store = store.clone();
             let skipped = skip.contains_key(&name);
             std::thread::Builder::new()
                 .stack_size(agl_interp::STACK_SIZE)
-                .spawn(move || check(&case, &name, &out_dir, skipped, update))
+                .spawn(move || check(&case, &name, &out_dir, skipped, update, &store))
                 .unwrap()
         };
         failures.extend(
@@ -213,12 +219,35 @@ enum Run {
     Timeout,
 }
 
+/// What [`build_and_run`] gives.
+struct Ran {
+    out: Output,
+    /// The file of the run's counters.
+    stats: PathBuf,
+    kept: reuse::Kept,
+    /// The run's parts, if it is a new one.
+    new: Option<reuse::Run>,
+}
+
+impl Ran {
+    /// Keeps a new run that `passed`, and forgets a kept one that did not.
+    /// Whether the case must run again, for the second.
+    fn again(&self, passed: bool) -> bool {
+        match &self.new {
+            Some(run) if passed => self.kept.keep(run),
+            None if !passed => self.kept.forget(),
+            _ => {}
+        }
+        self.new.is_none() && !passed
+    }
+}
+
 /// Links `prog` as a simulated build with `seed`, its trace going to
 /// `trace`, and runs it with `args`: only `PATH` and `AGL_PROBE` in its
 /// environment, which the simulated `Io` must hide, and [`HOST_LINE`] on
 /// standard input, which it must never read. The counters go to a file
-/// beside `trace`, never stdout or stderr (BK-20). Gives the output and
-/// that file.
+/// beside `trace`, never stdout or stderr (BK-20). A run kept from before is
+/// given instead, its two files written again.
 fn build_and_run(
     prog: &agl_ir::Program,
     limits: agl_interp::Limits,
@@ -226,33 +255,74 @@ fn build_and_run(
     exe: &Path,
     trace: &Path,
     args: &[String],
-) -> Result<(Output, PathBuf), Run> {
+    store: &reuse::Store,
+) -> Result<Ran, Run> {
     let _ = std::fs::remove_file(trace);
+    let dir = trace.parent().expect("the trace is in a directory");
+    let file = trace.file_name().expect("the trace is a file");
     let opts = agl_llvm::Options {
         simulate: Some(agl_llvm::Simulate {
             seed,
-            trace: trace.to_string_lossy().into_owned(),
+            // The module holds this name: a whole path would make it differ
+            // from one checkout to the next.
+            trace: file.to_string_lossy().into_owned(),
         }),
         ..driver::options(limits)
     };
-    driver::link(prog, exe, opts).map_err(Run::Link)?;
+    let ll = driver::emit(prog, opts).map_err(Run::Link)?;
     let stats = trace.with_extension("stats");
     let _ = std::fs::remove_file(&stats);
+    let mut parts = vec![ll.as_bytes(), include_bytes!("sim_suite.rs")];
+    parts.extend(args.iter().map(String::as_bytes));
+    let kept = store.kept(&parts);
+    if let Some(run) = kept.read(5)
+        && let Some(out) = run.get(..3).and_then(reuse::output)
+    {
+        for (at, bytes) in [trace, &stats].into_iter().zip(run.iter().skip(3)) {
+            if let Some(bytes) = bytes {
+                std::fs::write(at, bytes).expect("write a kept file");
+            }
+        }
+        let new = None;
+        return Ok(Ran {
+            out,
+            stats,
+            kept,
+            new,
+        });
+    }
+    driver::link_module(&ll, exe, driver::Level::Plain).map_err(Run::Link)?;
     let mut cmd = Command::new(exe);
     cmd.args(args)
+        .current_dir(dir)
         .env_clear()
         .env("PATH", "/bin")
         .env("AGL_PROBE", "1")
         .env("AGL_RT_STATS", &stats)
         .stdin(Stdio::piped());
     let out = output_within(cmd).ok_or(Run::Timeout)?;
-    Ok((out, stats))
+    let mut run = reuse::Run::from(reuse::parts(&out));
+    run.extend([trace, &stats].map(|at| std::fs::read(at).ok()));
+    let new = Some(run);
+    Ok(Ran {
+        out,
+        stats,
+        kept,
+        new,
+    })
 }
 
 /// Runs `case` in the interpreter (blessing its files with `update`),
 /// then builds and runs it, or checks the link refuses it when
 /// `skipped`; what is wrong.
-fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -> Vec<String> {
+fn check(
+    case: &Path,
+    name: &str,
+    out_dir: &Path,
+    skipped: bool,
+    update: bool,
+    store: &reuse::Store,
+) -> Vec<String> {
     let mut failures = Vec::new();
     let seed_text = std::fs::read_to_string(case.join("seed")).unwrap_or_default();
     let Ok(seed) = seed_text.trim().parse::<u64>() else {
@@ -292,8 +362,8 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
     }
     let exe = out_dir.join(name);
     let trace = out_dir.join(format!("{name}.trace.json"));
-    let ran = build_and_run(&prog, report.limits, seed, &exe, &trace, &args);
-    let out = match (ran, skipped) {
+    let ran = build_and_run(&prog, report.limits, seed, &exe, &trace, &args, store);
+    let ran = match (ran, skipped) {
         (Err(Run::Link(line)), true) if line.contains("is not compiled yet") => return failures,
         (Err(Run::Link(line)), true) => {
             failures.push(format!("{name}: in build-skip, but the link says: {line}"));
@@ -313,14 +383,15 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
             failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
             return failures;
         }
-        (Ok((out, stats)), false) => {
+        (Ok(ran), false) => {
             let want = std::fs::read_to_string(case.join("build-stats")).unwrap_or_default();
-            if let Some(why) = count_failure(&out, &stats, &want) {
+            if let Some(why) = count_failure(&ran.out, &ran.stats, &want) {
                 failures.push(format!("{name} (compiled): {why}"));
             }
-            out
+            ran
         }
     };
+    let out = &ran.out;
     let got = [
         String::from_utf8_lossy(&out.stdout).into_owned(),
         String::from_utf8_lossy(&out.stderr).into_owned(),
@@ -328,7 +399,48 @@ fn check(case: &Path, name: &str, out_dir: &Path, skipped: bool, update: bool) -
         std::fs::read_to_string(&trace).unwrap_or_else(|_| "(no trace file)\n".into()),
     ];
     compare(case, name, "compiled", &got, &mut failures);
+    if ran.again(failures.is_empty()) {
+        return check(case, name, out_dir, skipped, update, store);
+    }
     failures
+}
+
+/// A kept run is compared with the case's files as a new one is, and one
+/// that fails is built again before the case does.
+#[test]
+fn a_kept_run_is_compared_again() {
+    let _turn = alone();
+    let name = "0001-sim-clock-sleep";
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("sim_kept");
+    let _ = std::fs::remove_dir_all(&dir);
+    let case = dir.join("case");
+    std::fs::create_dir_all(case.join("src")).unwrap();
+    for file in ["agl.toml", "seed", "src/main.agl"].iter().chain(&FILES) {
+        std::fs::copy(root().join(name).join(file), case.join(file)).unwrap();
+    }
+    let store = reuse::Store::empty(&dir.join("runs"));
+    let run = || {
+        let (case, dir, store) = (case.clone(), dir.clone(), store.clone());
+        std::thread::Builder::new()
+            .stack_size(agl_interp::STACK_SIZE)
+            .spawn(move || check(&case, name, &dir, false, false, &store))
+            .unwrap()
+            .join()
+            .unwrap()
+    };
+    assert_eq!(run(), Vec::<String>::new());
+    assert_eq!(run(), Vec::<String>::new());
+    assert_eq!(store.log(), ["built", "reused"]);
+    std::fs::write(case.join("stderr"), "other\n").unwrap();
+    for _ in 0..2 {
+        let wrong = run();
+        assert!(
+            wrong.iter().any(|w| w.contains("compiled")),
+            "a changed file: {wrong:?}"
+        );
+    }
+    // The failure drops the kept run, and is not kept itself.
+    assert_eq!(store.log(), ["built", "reused", "reused", "built", "built"]);
 }
 
 /// A simulated `main` whose native stack runs out (`on_fault`) still
@@ -489,7 +601,8 @@ fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<St
         &end.stderr,
     );
     let (exe, trace) = (pkg.join("prog"), pkg.join("trace.json"));
-    let (out, stats) = match build_and_run(&prog, report.limits, 0, &exe, &trace, &[]) {
+    let store = reuse::Store::from_env();
+    let ran = match build_and_run(&prog, report.limits, 0, &exe, &trace, &[], &store) {
         Ok(ran) => ran,
         Err(Run::Link(line)) => {
             failures.push(format!("{name}: the build failed: {line}"));
@@ -500,14 +613,18 @@ fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<St
             return failures;
         }
     };
+    let out = &ran.out;
     expect(
         "compiled",
         &String::from_utf8_lossy(&out.stdout),
         i64::from(out.status.code().unwrap_or(-1)),
         &String::from_utf8_lossy(&out.stderr),
     );
-    if let Some(why) = count_failure(&out, &stats, "") {
+    if let Some(why) = count_failure(out, &ran.stats, "") {
         failures.push(format!("{name} (compiled): {why}"));
+    }
+    if ran.again(failures.is_empty()) {
+        return run_example(name, pkg, want_out, want_exit);
     }
     failures
 }

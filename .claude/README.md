@@ -290,3 +290,23 @@ Not measured. Open issues written before this keep their old shape until someone
 up; rewrite on pick-up, not in bulk. `test_issue_lint.py` is not run by CI or `verify.sh`. To
 check later: tokens spent in a slice's orient step, and how often the user has to ask what an
 issue means.
+
+## 2026-12-26: the gate reuses native runs
+
+On 2026-12-26 the gate took 167 minutes over 40 runs, and 142 of them ran tests. In a profile
+of one full run, 186 end-to-end tests used 86% of the CPU time and `clang` 52%, mostly on
+programs whose LLVM module had not changed.
+
+| Change | Where |
+| --- | --- |
+| A case of `test_build_suite` or `sim_suite` with the same module, runtime, clang and harness is compared by what it printed before | `crates/agl/tests/common/reuse.rs` |
+| Only `verify.sh` turns it on (`AGL_TEST_REUSE`), and says how many cases it reused. CI and `sanitize.sh` build and run every case | `verify.sh`, `rust.yml`, `sanitize.sh` |
+| The runtime library holds no path of its checkout, so that worktrees share the runs | `crates/agl-llvm/build.rs` |
+
+The output is kept, not the verdict: a changed interpreter or expected file still fails. Only
+a case that passed is kept, and one that fails on a kept run is built again first.
+
+Measured on the two suites alone, on a busy machine: 375 CPU seconds with no reuse, 70 with
+every case reused. A change to the runtime rebuilds every case. A program that fails only
+sometimes can pass here and fail in CI. `AGL_TEST_REUSE= .claude/scripts/verify.sh` builds
+everything. To check later: how many cases a usual gate reuses, from its `native cases:` line.

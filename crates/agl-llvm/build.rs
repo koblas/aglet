@@ -11,7 +11,6 @@ fn main() {
     let rt = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../agl-rt");
     println!("cargo:rerun-if-changed={}", rt.join("src").display());
     println!("cargo:rerun-if-changed={}", rt.join("Cargo.toml").display());
-    let src = rt.join("src/lib.rs");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("libagl_rt.a");
     let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
     let target = std::env::var("TARGET").unwrap();
@@ -22,7 +21,10 @@ fn main() {
         _ => &[],
     };
     // Keep these flags in step with `runtime` in .claude/scripts/sanitize.sh.
+    // From the crate's own directory, so that no path of this checkout gets
+    // into the library: the same source gives the same bytes everywhere.
     let status = Command::new(rustc)
+        .current_dir(&rt)
         .args(audit)
         .args([
             "--crate-type",
@@ -42,7 +44,7 @@ fn main() {
         ])
         .arg("-o")
         .arg(&out)
-        .arg(&src)
+        .arg("src/lib.rs")
         .status()
         .expect("run rustc for agl-rt");
     assert!(status.success(), "compiling agl-rt failed");
