@@ -1,0 +1,52 @@
+module app
+
+// Decision RL-6: a clause that a release drops is not worked out, so one that
+// would trap by itself does not, and its calls take nothing from the `calls`
+// limit. `grows` overflows in its clause at the largest `Int`. The clause of
+// `down` calls `positive`, and that of `Pair` is itself a call: each is one
+// call too many at the depth it is checked at here.
+fn grows(n: Int) -> Int
+  requires n * 2 > n
+{ n }
+
+fn positive(n: Int) -> Bool {
+  n > 0
+}
+
+fn down(n: Int) -> Int
+  ensures positive(result + 1)
+{
+  if n == 0 {
+    0
+  } else {
+    down(n - 1)
+  }
+}
+
+type Pair = { a: Int, b: Int }
+  ensures positive(b - a + 1)
+
+fn deep(n: Int) -> Int {
+  if n == 0 {
+    Pair(a: n, b: n + 1).a
+  } else {
+    deep(n - 1)
+  }
+}
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  shown(io, "requires", fn() { grows(9_223_372_036_854_775_807 - zero) })?
+  shown(io, "ensures", fn() { down(zero + 55) })?
+  shown(io, "invariant", fn() { deep(zero + 55) })?
+  let _ = grows(9_223_372_036_854_775_807 - zero)
+  io.console.print("the end")?
+  return Ok(())
+}

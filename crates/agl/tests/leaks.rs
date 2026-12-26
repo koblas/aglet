@@ -16,7 +16,7 @@ use agl::driver;
 /// The fixture, linked as a simulated build into a directory of its own.
 fn build(name: &str) -> PathBuf {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/leaks");
-    let (report, prog) = driver::load(&case).expect("load the fixture");
+    let (report, prog) = driver::load(&case, driver::Checks::All).expect("load the fixture");
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("leaks");
     std::fs::create_dir_all(&dir).expect("create the test's directory");
     let exe = dir.join(name);
@@ -129,7 +129,7 @@ fn a_long_run_holds_no_more_views_than_a_short_one() {
 #[test]
 fn a_long_interpreted_run_holds_no_more_records_than_a_short_one() {
     let case = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/leaks");
-    let (report, prog) = driver::load(&case).expect("load the fixture");
+    let (report, prog) = driver::load(&case, driver::Checks::All).expect("load the fixture");
     let peaks = |load: &str, rounds: u32| {
         let args = [load.to_string(), rounds.to_string()];
         let end = agl_interp::run_main_simulated(&prog, &args, report.limits, 1);

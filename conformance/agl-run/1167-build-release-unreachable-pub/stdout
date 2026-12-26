@@ -1,0 +1,1 @@
+src/main.agl:9:33: `ensures low <= high` of `Span` is false; low = 1, high = 0

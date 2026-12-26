@@ -1,0 +1,9 @@
+constructor: src/main.agl:32:35: `ensures low <= high` of `Span` is false; low = 1, high = 0
+update: src/main.agl:33:30: `ensures low <= high` of `Span` is false; low = 1, high = -4
+field store: src/main.agl:36:5: `ensures low <= high` of `Span` is false; low = 1001, high = 2
+mut return: src/main.agl:41:5: `ensures low <= high` of `Span` is false; low = 1001, high = 2
+generic: src/main.agl:46:5: `ensures items.len() <= cap` of `Bag` is false; items = ["a", "b"], cap = 1
+opaque constructor: src/main.agl:49:42: `ensures n % 2 == 0` of `Even` is false; n = 1
+opaque store: src/main.agl:52:5: `ensures n % 2 == 0` of `Even` is false; n = 3
+maker as a value: src/main.agl:55:40: `ensures n % 2 == 0` of `Even` is false; n = 1
+inside a private record: src/main.agl:58:5: `ensures low <= high` of `Span` is false; low = 1, high = 0

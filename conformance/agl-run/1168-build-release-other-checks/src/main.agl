@@ -1,0 +1,45 @@
+module app
+
+import std.rand
+
+// DOC-SPEC 4 and 12: a release drops clauses of the program and nothing else.
+// Overflow traps as in every build, in a division too, and so does a false
+// `assert`; `.of` still judges the value, and std still checks what its listing
+// requires.
+type Percent = Int in 0..=100
+
+fn quotient(n: Int; by: Int) -> Int {
+  if by == 0 {
+    0
+  } else {
+    n / by
+  }
+}
+
+fn share(n: Int; by: Int) -> Int {
+  assert by != 0, "by is zero"
+  return n / by
+}
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  let least = zero - 9_223_372_036_854_775_807 - 1
+  shown(io, "sum", fn() { least - 1 })?
+  shown(io, "quotient", fn() { quotient(least, by: zero - 1) })?
+  shown(io, "assert", fn() { share(1, by: zero) })?
+  shown(io, "std", fn() {
+    var g = rand.Seeded.from(zero)
+    return g.int(low: zero + 1, high: zero)
+  })?
+  io.console.print(f"{Percent.of(zero + 101).is_some()}")?
+  io.console.print(f"{-least}")?
+  io.console.print("not reached")?
+  return Ok(())
+}

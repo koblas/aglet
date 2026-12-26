@@ -1,6 +1,6 @@
 //! The compiled backend (DOC-SPEC 15, "Compiled backend"; design 707):
 //! a lowered [`Program`] to one textual LLVM module, which `agl build`
-//! links with the [`RUNTIME`] into a native executable that prints, traps
+//! links with a runtime ([`RUNTIME`]) into a native executable that prints, traps
 //! and exits as `agl run` does.
 //!
 //! [`emit`] walks every function reachable from `main` and refuses the
@@ -14,8 +14,13 @@ mod own;
 use agl_ir::{Loc, Program};
 
 /// The `agl-rt` runtime as a static library for this target, built by
-/// `build.rs`; clang links it with each module.
-pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libagl_rt.a"));
+/// `build.rs`; clang links it with each module of a plain build. It checks
+/// each task's counts as the task ends (DOC-SPEC 15, "Memory safety is a
+/// property of the runtime", requirement 4).
+pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/plain/libagl_rt.a"));
+
+/// [`RUNTIME`] without that check, for `agl build --release`.
+pub const RUNTIME_RELEASE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/release/libagl_rt.a"));
 
 /// What the build is told beyond the program.
 #[derive(Clone, Debug)]

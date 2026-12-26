@@ -8,7 +8,7 @@ use agl_check::build::{
     lower_build_cached,
 };
 use agl_check::cache::Cache;
-use agl_check::{PackageSource, Report};
+use agl_check::{Checks, PackageSource, Report};
 use std::path::{Path, PathBuf};
 
 const MANIFEST: &str = "[package]\nname = \"app\"\n";
@@ -144,13 +144,19 @@ fn same(what: &str, make: &dyn Fn() -> Build, saved: &mut Vec<u8>) -> (usize, us
     assert_eq!(said(&warm), said(&check_build(make())), "check: {what}");
     let counts = (cache.typed(), cache.formatted());
     let mut cache = reopened(&cache, saved);
-    let (report, program) = lower_build_cached(make(), &mut cache);
-    let (want_report, want) = lower_build(make());
-    assert_eq!(said(&report), said(&want_report), "lower: {what}");
-    assert!(
-        format!("{program:?}") == format!("{want:?}"),
-        "program: {what}"
-    );
+    for checks in [Checks::All, Checks::Release] {
+        let (report, program) = lower_build_cached(make(), checks, &mut cache);
+        let (want_report, want) = lower_build(make(), checks);
+        assert_eq!(
+            said(&report),
+            said(&want_report),
+            "lower {checks:?}: {what}"
+        );
+        assert!(
+            format!("{program:?}") == format!("{want:?}"),
+            "program {checks:?}: {what}"
+        );
+    }
     reopened(&cache, saved);
     counts
 }
@@ -293,8 +299,8 @@ fn a_lowering_types_only_what_an_edit_affects() {
         let mut saved = Vec::new();
         let mut run = |files: &Files| {
             let mut cache = Cache::read(&saved);
-            let (_, got) = lower_build_cached(build(files), &mut cache);
-            let (_, want) = lower_build(build(files));
+            let (_, got) = lower_build_cached(build(files), Checks::All, &mut cache);
+            let (_, want) = lower_build(build(files), Checks::All);
             assert!(got.is_some());
             assert!(format!("{got:?}") == format!("{want:?}"));
             reopened(&cache, &mut saved);
@@ -498,7 +504,7 @@ fn an_edit_in_a_dependency_checks_as_from_scratch() {
             "x = { path = \"../b\" }\ny = { path = \"../c\" }\n",
             "x = { path = \"../c\" }\ny = { path = \"../b\" }\n",
         );
-        assert!(lower_build(make(bc, "  1\n")).1.is_some());
+        assert!(lower_build(make(bc, "  1\n"), Checks::All).1.is_some());
         let mut saved = Vec::new();
         same("dependencies", &|| make(bc, "  1\n"), &mut saved);
         assert_eq!(same("no edit", &|| make(bc, "  1\n"), &mut saved).0, 0);
@@ -550,7 +556,31 @@ fn an_edit_of_an_invariant_judges_its_sites_again() {
         same("an error in the clause", &|| build(&files), &mut saved);
         edit(&mut files, spans, "low > missing", "low <= high");
         same("fixed", &|| build(&files), &mut saved);
-        assert!(lower_build(build(&files)).1.is_some());
+        assert!(lower_build(build(&files), Checks::All).1.is_some());
+    });
+}
+
+/// A release takes the same kept results as a plain build, and leaves its
+/// checks out all the same (design 956).
+#[test]
+fn a_release_lowered_from_the_cache_leaves_checks_out() {
+    deep(|| {
+        let files = small(&[(
+            "src/main.agl",
+            "module app\n\ntype Span = { low: Int, high: Int }\n  ensures low <= high\n\nfn half(n: Int) -> Int\n  requires n > 10\n{\n  n / 2\n}\n\npub fn width(n: Int) -> Int\n  requires n > 0\n  ensures result > 0\n{\n  let s = Span(low: n, high: half(n))\n  return s.high - s.low\n}\n",
+        )]);
+        let mut saved = Vec::new();
+        same("the start", &|| build(&files), &mut saved);
+        assert_eq!(same("no edit", &|| build(&files), &mut saved).0, 0);
+        let mut cache = Cache::read(&saved);
+        let mut clauses = |checks| {
+            let program = lower_build_cached(build(&files), checks, &mut cache).1;
+            let program = program.expect("the package is clean");
+            let contracts = program.funcs.iter().filter_map(|f| f.contract.as_ref());
+            contracts.map(|c| c.requires.len() + c.ensures.len()).sum()
+        };
+        let counts: [usize; 2] = [clauses(Checks::All), clauses(Checks::Release)];
+        assert_eq!(counts, [4, 1]);
     });
 }
 
@@ -705,7 +735,7 @@ fn a_lowering_keeps_nothing_that_hides_a_format_diagnostic() {
             "limits.twice(Int(n))",
         );
         let mut cache = Cache::default();
-        lower_build_cached(build(&files), &mut cache);
+        lower_build_cached(build(&files), Checks::All, &mut cache);
         let mut saved = Vec::new();
         let mut cache = reopened(&cache, &mut saved);
         assert!(!saved.is_empty());
@@ -714,7 +744,7 @@ fn a_lowering_keeps_nothing_that_hides_a_format_diagnostic() {
         assert_eq!(cache.typed(), 4);
         // What the check keeps does stand for the lowering.
         let mut cache = reopened(&cache, &mut saved);
-        lower_build_cached(build(&start()), &mut cache);
+        lower_build_cached(build(&start()), Checks::All, &mut cache);
         assert!(cache.typed() <= 1, "typed {}", cache.typed());
     });
 }

@@ -1,0 +1,110 @@
+module app
+
+// DOC-SPEC 12, "Contracts": a release drops the `requires` clause of a
+// function that is not `pub`, and every `ensures` clause, `pub` or not. So
+// each call here traps in a plain build and gives its value in a release,
+// and what an `old` holds is not worked out: `slow` is deeper than any call
+// may go.
+fn half(n: Int) -> Int
+  requires n > 10
+{
+  n / 2
+}
+
+fn same(n: Int) -> Int
+  ensures result > n
+{ n }
+
+pub fn shared(n: Int) -> Int
+  ensures result > n
+{
+  n + 0
+}
+
+fn slow(n: Int) -> Int {
+  if n == 0 {
+    0
+  } else {
+    slow(n - 1)
+  }
+}
+
+fn grown(n: Int) -> Int
+  ensures result > old(slow(n + 100_000_000))
+{
+  n + 1
+}
+
+fn add(xs: mut List<Int>; n: Int)
+  ensures xs.len() == old(xs.len()) + 2
+{
+  xs.push(n)
+}
+
+type Counter = { n: Int }
+
+fn Counter.next(self) -> Int
+  requires self.n > 10
+{
+  self.n + 1
+}
+
+pub fn Counter.last(self) -> Int
+  ensures result == self.n
+{
+  self.n - 1
+}
+
+// The word on the method decides, not the one on its type.
+pub fn Counter.half(self) -> Int
+  requires self.n > 10
+{
+  self.n / 2
+}
+
+pub type Total = { n: Int }
+
+fn Total.half(self) -> Int
+  requires self.n > 10
+{
+  self.n / 2
+}
+
+// The one clause that a release keeps is checked beside those it drops.
+pub fn both(n: Int) -> Int
+  requires n < 100
+  ensures result > n
+{ n }
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let two = args.len() + 2
+  shown(io, "requires", fn() { half(two) })?
+  shown(io, "ensures", fn() { same(two) })?
+  shown(io, "ensures of a pub function", fn() { shared(two) })?
+  shown(io, "old", fn() { grown(two) })?
+  shown(io, "mut parameter", fn() {
+    var xs = [two]
+    add(mut xs, n: 1)
+    return xs.len()
+  })?
+  shown(io, "method", fn() { Counter(two).next() })?
+  shown(io, "ensures of a pub method", fn() { Counter(two).last() })?
+  shown(io, "pub method of a private type", fn() { Counter(two).half() })?
+  shown(io, "private method of a pub type", fn() { Total(two).half() })?
+  shown(io, "function value", fn() {
+    let f: fn(Int) -> Int = half
+    return f(two)
+  })?
+  shown(io, "both", fn() { both(two) })?
+  shown(io, "both, the kept one", fn() { both([two].len() * 100) })?
+  io.console.print(f"{half(two)}")?
+  io.console.print("the end")?
+  return Ok(())
+}

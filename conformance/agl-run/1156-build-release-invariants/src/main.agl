@@ -1,0 +1,58 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 5: a release drops the check of a
+// record that is not `pub`, at each kind of site that checks one. A plain
+// build traps at each.
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Bag<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+type Inner = { n: Int }
+  ensures n > 0
+
+type Outer = { span: Span, limit: Int }
+  ensures span.high <= limit
+
+fn add(n: mut Int; by: Int) {
+  n = n + by
+}
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+  let s = Span(low: one, high: one + 1)
+  shown(io, "constructor", fn() { Span(low: one, high: one - 1).high })?
+  shown(io, "update", fn() { Span(high: one - 5, ..s).high })?
+  shown(io, "field store", fn() {
+    var x = s
+    x.low = one + 1000
+    return x.low
+  })?
+  shown(io, "mut return", fn() {
+    var x = s
+    add(mut x.low, by: 1000)
+    return x.low
+  })?
+  shown(io, "library method", fn() {
+    var b = Bag(items: ["a"], cap: one)
+    b.items.push("b")
+    return b.items.len()
+  })?
+  shown(io, "maker as a value", fn() { [2, one - 1].map(Inner).len() })?
+  shown(io, "record in a record", fn() {
+    var o = Outer(span: s, limit: one + 1)
+    o.span.high = 100
+    return o.span.high
+  })?
+  io.console.print(f"{Inner(one - 1).n}")?
+  io.console.print("the end")?
+  return Ok(())
+}

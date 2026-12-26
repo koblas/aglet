@@ -62,7 +62,8 @@ fn stdout(mut cmd: Command) -> String {
 fn under_each_seed(case: &'static str) -> Vec<String> {
     deep(move || {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/run");
-        let (report, prog) = driver::load(&root.join(case)).expect("the case loads");
+        let (report, prog) =
+            driver::load(&root.join(case), driver::Checks::All).expect("the case loads");
         let dir = scratch(case);
         let mut all = Vec::new();
         for seed in SEEDS {
@@ -147,7 +148,8 @@ fn the_order_changes_from_process_to_process() {
     {
         let (dir, exe) = (dir.clone(), exe.clone());
         deep(move || {
-            let (report, prog) = driver::load(&dir).expect("the program loads");
+            let (report, prog) =
+                driver::load(&dir, driver::Checks::All).expect("the program loads");
             driver::link(&prog, &exe, driver::options(report.limits)).expect("it links");
         });
     }

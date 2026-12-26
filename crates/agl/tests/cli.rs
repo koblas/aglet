@@ -1312,7 +1312,7 @@ fn build_seen(root: &Path, out: &Path, flags: &[&str]) {
 
 /// A plain `agl build` optimises with clang's `-O1` (BK-118), and one with
 /// `--release` with `-O2` less jump threading (BK-140). Both give clang the
-/// same module, so no check differs between them.
+/// same module for this program, which has no clause to leave out.
 #[cfg(unix)]
 #[test]
 fn build_compiles_the_program_with_optimisation() {

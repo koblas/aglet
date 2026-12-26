@@ -1,0 +1,43 @@
+module app
+
+import std.json
+import std.string
+
+// DOC-SPEC 12, "Type invariants" rules 2 and 5, and decision RL-2: decoding
+// checks the clause in a release too, though no type here is `pub`. The text comes from
+// outside, and a false clause gives an `Err` for the program to handle.
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Even = { n: Int }
+  ensures n % 2 == 0
+
+type Pair<T> = { a: T, b: T, name: String }
+  ensures name.len() > 0
+
+type Page = { spans: List<Span>, even: Option<Even> }
+  ensures spans.len() < 3
+
+fn show<T: Json>(io: Io, text: String; like: List<T>) -> Result<(), Cancelled> {
+  let r: Result<T, json.Error> = json.decode<T>(text)
+  return io.console.print(string.debug(r))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let spans: List<Span> = []
+  let evens: List<Even> = []
+  let pairs: List<Pair<Span>> = []
+  let pages: List<Page> = []
+  show(io, "{\"low\":1,\"high\":2}", like: spans)?
+  show(io, "{\"low\":3,\"high\":2}", like: spans)?
+  show(io, "3", like: evens)?
+  show(io, "4", like: evens)?
+  let ok = "{\"low\":1,\"high\":2}"
+  let bad = "{\"low\":3,\"high\":2}"
+  show(io, f"\{\"a\":{ok},\"b\":{ok},\"name\":\"\"\}", like: pairs)?
+  show(io, f"\{\"a\":{ok},\"b\":{bad},\"name\":\"n\"\}", like: pairs)?
+  show(io, f"\{\"spans\":[{ok},{bad}],\"even\":null\}", like: pages)?
+  show(io, f"\{\"spans\":[{ok}],\"even\":3\}", like: pages)?
+  show(io, f"\{\"spans\":[{ok},{ok},{ok}],\"even\":null\}", like: pages)?
+  return Ok(())
+}

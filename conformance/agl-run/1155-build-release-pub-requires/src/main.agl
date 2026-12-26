@@ -1,0 +1,54 @@
+module app
+
+// DOC-SPEC 12, "Contracts": a release keeps the `requires` clause of a `pub`
+// function, however the function is called: by name, as a method, as a value
+// and from a closure (decision RL-5).
+pub fn half(n: Int) -> Int
+  requires n > 10
+{
+  n / 2
+}
+
+pub type Counter = { n: Int }
+
+pub fn Counter.next(self) -> Int
+  requires self.n > 10
+{
+  self.n + 1
+}
+
+pub fn first<T>(xs: List<T>, or: T) -> T
+  requires xs.len() > 1
+{
+  match xs.first() {
+    Some(x) => x,
+    None => or,
+  }
+}
+
+fn apply(n: Int, f: fn(Int) -> Int) -> Int {
+  f(n)
+}
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let two = args.len() + 2
+  shown(io, "holds", fn() { half(two + 10) })?
+  shown(io, "direct", fn() { half(two) })?
+  shown(io, "method", fn() { Counter(two).next() })?
+  shown(io, "generic", fn() { first([two], 0) })?
+  shown(io, "value", fn() { apply(two, half) })?
+  shown(io, "closure", fn() {
+    apply(two, fn(n) { half(n) })
+  })?
+  shown(io, "mapped", fn() { [20, two].map(half).len() })?
+  io.console.print(f"{half(two)}")?
+  io.console.print("not reached")?
+  return Ok(())
+}

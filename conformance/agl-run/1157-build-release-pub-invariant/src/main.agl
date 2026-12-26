@@ -1,0 +1,64 @@
+module app
+
+// DOC-SPEC 12, "Type invariants" rule 5: a release keeps the check of a `pub`
+// record. One whose fields are hidden, `opaque`, is `pub` too (decision RL-3).
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+pub opaque type Even = { n: Int }
+  ensures n % 2 == 0
+
+pub type Bag<T> = { items: List<T>, cap: Int }
+  ensures items.len() <= cap
+
+// Not `pub`, so only its field is checked.
+type Outer = { span: Span, limit: Int }
+  ensures span.high <= limit
+
+fn add(n: mut Int; by: Int) {
+  n = n + by
+}
+
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+  let s = Span(low: one, high: one + 1)
+  shown(io, "constructor", fn() { Span(low: one, high: one - 1).high })?
+  shown(io, "update", fn() { Span(high: one - 5, ..s).high })?
+  shown(io, "field store", fn() {
+    var x = s
+    x.low = one + 1000
+    return x.low
+  })?
+  shown(io, "mut return", fn() {
+    var x = s
+    add(mut x.low, by: 1000)
+    return x.low
+  })?
+  shown(io, "generic", fn() {
+    var b = Bag(items: ["a"], cap: one)
+    b.items.push("b")
+    return b.items.len()
+  })?
+  shown(io, "opaque constructor", fn() { Even(one).n })?
+  shown(io, "opaque store", fn() {
+    var e = Even(one + 1)
+    e.n = e.n + 1
+    return e.n
+  })?
+  shown(io, "maker as a value", fn() { [2, one].map(Even).len() })?
+  shown(io, "inside a private record", fn() {
+    var o = Outer(span: s, limit: one + 1)
+    o.span.high = one - 1
+    return o.span.high
+  })?
+  io.console.print(f"{Span(low: one, high: one - 1).high}")?
+  io.console.print("not reached")?
+  return Ok(())
+}

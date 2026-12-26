@@ -1,0 +1,7 @@
+holds: 6
+direct: src/main.agl:43:30: `requires n > 10` is false; n = 2
+method: src/main.agl:44:30: `requires self.n > 10` is false; self = Counter(2)
+generic: src/main.agl:45:31: `requires xs.len() > 1` is false; xs = [2], or = 0
+value: src/main.agl:30:3: `requires n > 10` is false; n = 2
+closure: src/main.agl:48:24: `requires n > 10` is false; n = 2
+mapped: src/main.agl:50:30: `requires n > 10` is false; n = 2

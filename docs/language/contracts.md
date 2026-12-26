@@ -334,7 +334,12 @@ rules, with every argument at its interval.
 | --- | --- |
 | Certainly false | `contract-requires-violated`, from `agl check` |
 | Certainly true, and no operation in it can trap | Accepted, with no check at run time |
-| Anything else | Checked at each call under `agl run` and `agl test`; false is a `Contract` trap |
+| Anything else | Checked at each call as the program runs; false is a `Contract` trap |
+
+`agl run`, `agl test` and `agl build` check every remaining clause.
+`agl build --release` keeps `requires` on a `pub` function and leaves the other
+clauses of functions out ([What a release leaves
+out](../toolchain/build.md#what-a-release-leaves-out)).
 
 An `ensures` clause of a function is never proved. `agl test` checks it: for each pure
 function that has one, the test runner generates 100 argument sets that
@@ -443,6 +448,10 @@ never proved.
 | A call that is given the value, or a field of it, as a `mut` argument or a `mut self` receiver, after it returns | The same |
 | `json.decode` | An `Err` that names the clause and the path of the record |
 | A value generated for a [test](tests.md) | The value is drawn again, and shrinking keeps to values the clause allows |
+
+`agl build --release` keeps these checks for a `pub` record. For any other record
+it keeps the one in `json.decode`, since the text comes from outside the program,
+and leaves the rest out.
 
 Five limits follow from what the checker does not do:
 
@@ -625,13 +634,6 @@ range when a value is assigned and raises an exception; AGL refuses the
 assignment at check time unless the interval is proved, and offers `of` for
 the rest. A Rust habit that does not carry over: integer division by zero is
 not a run-time panic here, it is `contract-divisor-zero`.
-
-## Not built yet
-
-- The specification has `agl build --release` keep `requires` on `pub`
-  functions and the clauses of `pub` types, and drop the others. That is not
-  built yet: a release checks every clause that `agl run`, `agl test` and
-  `agl build` check.
 
 ## Look it up
 
