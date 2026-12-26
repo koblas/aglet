@@ -1,0 +1,65 @@
+module app
+
+// What the call of `update` must be (DOC-SPEC 13): the body takes its item
+// as `mut`, the receiver is one that can change, and its result is used,
+// as is a `Result` the body gives. It changes nothing but the item.
+pub type Percent = Int in 0..=100
+
+pub fn read_only(xs: mut List<Int>) {
+  let _ = xs.update(0, fn(n) { n + 1 })
+}
+
+pub fn fixed(xs: List<List<Int>>) {
+  let _ = xs.update(0, fn(mut r) { r.push(1) })
+}
+
+pub fn unproved(ps: mut List<Percent>) {
+  let _ = ps.update(0, fn(mut p) { p = p + 1 })
+}
+
+pub fn bare(m: mut Map<String, List<Int>>) {
+  m.update("a", fn(mut r) { r.push(1) })
+}
+
+pub fn dropped(m: mut Map<String, List<Int>>) {
+  let _ = m.update("a", fn(mut r) { r.pop().ok_or("empty") })
+}
+
+pub fn by_text(xs: mut List<Int>) {
+  let _ = xs.update("0", fn(mut n) { n = 1 })
+}
+
+// The body works on its own copy of what it captures, a field too.
+pub type Table = { rows: List<List<Int>>, width: Int, seen: List<Int> }
+
+pub fn Table.assign(mut self, i: Int) {
+  let _ = self.rows
+    .update(i, fn(mut r) {
+      r.push(1)
+      self.width = 1
+    })
+}
+
+pub fn Table.change(mut self, i: Int) {
+  let _ = self.rows
+    .update(i, fn(mut r) {
+      r.push(1)
+      self.seen.push(1)
+    })
+}
+
+// A function that may leave any `Int` in the item is no body for it.
+pub fn widen(n: mut Int) {
+  n = n * 1000
+}
+
+pub fn by_name(ps: mut List<Percent>) {
+  let _ = ps.update(0, widen)
+}
+
+pub fn accepted(ps: mut List<Percent>) -> Option<Bool> {
+  ps.update(0, fn(mut p) {
+    p = (p + 1).min(100)
+    return p > 50
+  })
+}

@@ -907,6 +907,7 @@ facts!(
     causes,
     moves,
     lambda_takes,
+    captured_fields,
     lambda_tys,
     value_tys,
 );

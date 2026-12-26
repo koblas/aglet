@@ -1,0 +1,78 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Set<Int>` has no field or method `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Heap<Int>` has no field or method `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Deque<Int>` has no field or method `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 21
+      }
+    }
+  }
+]

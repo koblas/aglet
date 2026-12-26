@@ -1,0 +1,70 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 rule 1 and 13: `update` changes the item for its own
+// collection alone, whoever else holds the collection or the item. A body
+// that names the collection sees it as it was before the call.
+type Table = { rows: List<List<Int>>, by: Map<String, List<Int>>, width: Int }
+
+fn Table.total(self) -> Int {
+  self.rows.map(fn(r) { r.len() })
+    .fold(0, fn(a, n) { a + n })
+}
+
+fn Table.grow(mut self, i: Int) -> Option<Int> {
+  self.rows
+    .update(i, fn(mut r) {
+      r.push(self.rows.len() * 100 + self.total())
+      return r.len()
+    })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  // The list has another owner, and then the item has.
+  var rows = [[zero + 1], [2]]
+  let kept = rows
+  let _ = rows.update(0, fn(mut r) { r.push(5) })
+  let item = rows.get(1).or([])
+  let _ = rows.update(1, fn(mut r) { r.push(6) })
+  io.console.print(f"{string.debug(rows)} {string.debug(kept)} {string.debug(item)}")?
+
+  var m: Map<Int, List<Int>> = Map.from([(1, [zero + 1]), (2, [2])])
+  let held = m
+  let _ = m.update(1, fn(mut g) { g.push(5) })
+  let g2 = m.get(2).or([])
+  let _ = m.update(2, fn(mut g) { g.push(6) })
+  let show = fn(x: Map<Int, List<Int>>) { string.debug([x.get(1), x.get(2)]) }
+  io.console.print(f"{show(m)} {show(held)} {string.debug(g2)}")?
+
+  // The collection as it was, item included.
+  let n = rows.update(0, fn(mut r) {
+    r.push(7)
+    r.append(rows.get(0).or([]))
+    return rows.len()
+  })
+  let h = m.update(1, fn(mut g) {
+    g.push(7)
+    g.append(m.get(1).or([]))
+    return m.len()
+  })
+  io.console.print(f"{string.debug(rows)} {n.or(0)} {show(m)} {h.or(0)}")?
+
+  // An item that leaves the body, or comes in, stays apart from the row.
+  let out = rows.update(1, fn(mut r) {
+    r.push(8)
+    return r
+  })
+  let _ = rows.update(1, fn(mut r) { r.push(9) })
+  let _ = rows.update(0, fn(mut r) { r = item })
+  let _ = rows.update(0, fn(mut r) { r.push(3) })
+  io.console.print(f"{string.debug(rows)} {string.debug(out)} {string.debug(item)}")?
+
+  var t = Table(rows: [[zero], [1, 2]], by: Map.from([("a", [1])]), width: 3)
+  let before = t
+  let len = t.grow(1).or(-1)
+  let miss = t.grow(2).is_none()
+  io.console.print(f"{string.debug(t.rows)} {string.debug(before.rows)} {len} {miss}")?
+  return Ok(())
+}

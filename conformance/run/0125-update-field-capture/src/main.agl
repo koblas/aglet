@@ -1,0 +1,75 @@
+module app
+
+import std.string
+
+// DOC-SPEC 5, "Closures": a literal written as the body of `update`
+// captures each field path it names as the call began, in literals inside
+// it too, and a whole variable where it uses the whole.
+type Inner = { step: Int, marks: List<Int> }
+
+type Grid<T> = { rows: List<List<T>>, fill: T, inner: Inner, by: Map<Int, Inner> }
+
+fn Grid<T>.put(mut self, i: Int) -> Option<Natural> {
+  self.rows
+    .update(i, fn(mut r) {
+      for _ in 0..<self.inner.step {
+        r.push(self.fill)
+      }
+      return r.len()
+    })
+}
+
+fn Grid<T>.size(self) -> Int {
+  self.rows.len()
+}
+
+// A path in a literal of the body, a path in an `update` of the body whose
+// root is the outer literal's own, and a prefix of another path.
+fn Grid<T>.mark(mut self, k: Int) {
+  let _ = self.by
+    .update(k, fn(mut it) {
+      let sums = self.inner.marks.map(fn(m) { m + self.inner.step + it.step })
+      it.marks.append(sums)
+      let whole = self.inner
+      var parts = [it.marks, whole.marks]
+      let _ = parts.update(0, fn(mut p) { p.push(it.step * 1000 + self.inner.step + self.size()) })
+      it.marks = parts.get(0).or([])
+    })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  let inner = Inner(step: zero + 2, marks: [10, 20])
+  var g = Grid(
+    rows: [["a"], []],
+    fill: "z",
+    inner: inner,
+    by: Map.from([(1, Inner(step: 5, marks: [1]))]),
+  )
+  let n = g.put(1).or(0)
+  io.console.print(f"{string.debug(g.rows)} {n}")?
+  g.mark(1)
+  let marks = g.by.get(1)
+    .map(fn(x) { x.marks })
+  io.console.print(f"{string.debug(marks)} {string.debug(g.inner.marks)}")?
+
+  // Of a local, and of a name the body binds again.
+  var cfg = Inner(step: 7, marks: [zero])
+  var xs = [1, 2]
+  let _ = xs.update(0, fn(mut x) {
+    x = x + cfg.step
+    let sum = [Inner(step: 100, marks: [])].map(fn(inner) { inner.step + cfg.step })
+    x = x + sum.get(0).or(0) + inner.step
+  })
+  cfg.step = 8
+  let _ = xs.update(1, fn(mut x) { x = x * cfg.step + cfg.marks.len() })
+  io.console.print(f"{string.debug(xs)} {cfg.step}")?
+
+  // The same path before and after a change.
+  for _ in 0..<2 {
+    cfg.marks.push(1)
+    let _ = xs.update(0, fn(mut x) { x = x + cfg.marks.len() })
+  }
+  io.console.print(f"{string.debug(xs)}")?
+  return Ok(())
+}

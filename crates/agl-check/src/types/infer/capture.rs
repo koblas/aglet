@@ -381,7 +381,49 @@ pub(super) fn what(t: &Ty) -> &'static str {
     }
 }
 
+/// A resource named in the body of a std `update`, or in a literal of the
+/// body, whose field path decides what is captured.
+pub(super) struct PathCapture {
+    /// The name.
+    name: u32,
+    ty: Ty,
+    /// The binding, and the outermost closure that captures it.
+    id: usize,
+    lambda: u32,
+    /// The body of the `update`.
+    body: u32,
+    /// The scoped literals around the body that use the resource.
+    scoped: Vec<(u32, bool)>,
+}
+
+impl PathCapture {
+    pub(super) fn is_at(&self, name: u32) -> bool {
+        self.name == name
+    }
+}
+
 impl Walk<'_, '_> {
+    /// [`super::Facts::captured_fields`], for lowering.
+    pub(super) fn captured_fields(&mut self) {
+        let mut around: Option<Span> = None;
+        // The outer literal of two comes first, and its walk is the inner's.
+        for l in std::mem::take(&mut self.update_bodies).into_iter().rev() {
+            let at = self.ast.span(l);
+            if around.is_some_and(|s| s.start <= at.start && at.end <= s.end) {
+                continue;
+            }
+            around = Some(at);
+            for ev in self.ast.tree().preorder_from(l) {
+                let WalkEvent::Enter(n) = ev else { continue };
+                if self.facts.fields.contains(&n)
+                    && let Some(t) = self.lin.place_tys.get(&n)
+                {
+                    self.facts.captured_fields.insert(n, self.tab.settle(t));
+                }
+            }
+        }
+    }
+
     /// E0440 at each written type that stores a second-class type: a type
     /// argument, a tuple element, a field or what a newtype wraps. A
     /// function type's parameters and result are not storage. Returns the callee spans of the calls
@@ -1277,8 +1319,113 @@ impl Walk<'_, '_> {
         }
     }
 
+    /// The outermost body of a std `update` being typed, from closure
+    /// `outer` in: its frame and its literal.
+    fn update_body_in(&self, outer: u32) -> Option<(usize, u32)> {
+        let from = self.frames.iter().position(|f| f.node == outer)?;
+        (from..self.frames.len()).find_map(|i| {
+            let l = self.frames.get(i)?;
+            if l.kind != Some(SyntaxKind::Lambda) {
+                return None;
+            }
+            let call = self.frames.get(i.checked_sub(3)?)?;
+            let is = call.kind == Some(SyntaxKind::CallExpr)
+                && self.facts.update_body(&self.ast, call.node) == Some(l.node);
+            is.then_some((i, l.node))
+        })
+    }
+
+    /// Judges the captures an `update` body left open: one that names a
+    /// field path captures the path's value, so the path's type decides,
+    /// and any other use captures the whole variable (DOC-SPEC 5,
+    /// "Closures"; decision UP-5). Before the linearity pass, which reads
+    /// the outcome.
+    pub(super) fn judge_captured_paths(&mut self) {
+        if self.path_captures.is_empty() {
+            return;
+        }
+        let mut open = std::mem::take(&mut self.path_captures);
+        // Node numbers are in source order: the first use has the report.
+        open.sort_by_key(|c| c.name);
+        open.dedup_by_key(|c| c.name);
+        let paths = self.longest_paths();
+        for c in open {
+            let path = paths.get(&c.name).copied();
+            match path.and_then(|p| self.lin.place_tys.get(&p)) {
+                // A field that did not resolve has its own error.
+                Some(t) if matches!(self.tab.resolve(t), Ty::Unknown) => {
+                    if path.is_some_and(|p| self.std_unknown.contains(&p)) {
+                        self.refuse_capture(c.name, &c.ty, c.id, c.lambda);
+                    }
+                    self.lin.capture_errs.insert(c.id);
+                }
+                Some(t) if !self.one_owner(&self.tab.resolve(t)) => {
+                    self.lin.scoped.extend(c.scoped);
+                    self.lin.captured_names.insert(c.name);
+                    let at = self.lin.captured_paths.entry(c.body).or_default();
+                    at.extend(path);
+                }
+                _ => self.refuse_capture(c.name, &c.ty, c.id, c.lambda),
+            }
+        }
+    }
+
+    /// Whether a closure may not hold a value of `t`: a capability, a task
+    /// or a resource, or what holds or may hold one.
+    fn one_owner(&self, t: &Ty) -> bool {
+        holds_second_class(t, 0) || self.holds_or_may(t, true)
+    }
+
+    /// The longest field path that starts at each name, by the name's
+    /// node, or the member of it that did not resolve. A field lowering
+    /// reads by name (`Facts::loose_fields`) is no path: the closure
+    /// captures the whole variable there.
+    fn longest_paths(&self) -> crate::HashMap<u32, u32> {
+        let ast = self.ast;
+        let mut out = crate::HashMap::new();
+        // The fields of the path walked last, inner ones, met again.
+        let mut inside = HashSet::new();
+        for ev in ast.tree().preorder() {
+            let WalkEvent::Enter(n) = ev else { continue };
+            if ast.kind(n) != Some(SyntaxKind::FieldExpr) || inside.contains(&n) {
+                continue;
+            }
+            let mut cur = n;
+            while let Some(next) = ast.nodes(cur).next() {
+                if ast.kind(cur) != Some(SyntaxKind::ParenExpr)
+                    && !self.facts.fields.contains(&cur)
+                    && !(cur == n && self.unresolved_of_name(n))
+                {
+                    break;
+                }
+                inside.insert(cur);
+                cur = next;
+            }
+            if cur != n && ast.kind(cur) == Some(SyntaxKind::NameExpr) {
+                out.insert(cur, n);
+            }
+        }
+        out
+    }
+
+    /// Whether member `n` of a name did not resolve and has its error.
+    fn unresolved_of_name(&self, n: u32) -> bool {
+        let ast = self.ast;
+        let mut base = ast.nodes(n).next();
+        while let Some(b) = base
+            && ast.kind(b) == Some(SyntaxKind::ParenExpr)
+        {
+            base = ast.nodes(b).next();
+        }
+        base.is_some_and(|b| ast.kind(b) == Some(SyntaxKind::NameExpr))
+            && !self.facts.loose_fields.contains(&n)
+            && !self.std_unknown.contains(&n)
+            && (self.lin.place_tys.get(&n))
+                .is_some_and(|t| matches!(self.tab.resolve(t), Ty::Unknown))
+    }
+
     /// Whether every closure from `outer` (the outermost one that
-    /// captures a name) to the innermost one being typed is a literal
+    /// captures a name) to frame `until` is a literal
     /// written directly as the argument of `Io.group`, `Io.within`,
     /// `Io.shielded` or `Group.spawn`, which may use a surrounding resource
     /// (spec section 10, rule 7). Each such literal is recorded for the
@@ -1287,11 +1434,32 @@ impl Walk<'_, '_> {
     /// count: the literals that may capture one (decision TK-27). Each
     /// accepted (literal, task) pair is recorded too.
     fn scoped_path(&mut self, outer: u32, task: Option<usize>) -> Tri {
+        let found = match self.scoped_literals(outer, self.frames.len(), task) {
+            Ok(found) => found,
+            Err(why) => return why,
+        };
+        if let Some(id) = task {
+            self.lin
+                .task_caps
+                .extend(found.iter().map(|&(l, _)| (l, id)));
+        }
+        self.lin.scoped.extend(found);
+        Tri::Yes
+    }
+
+    /// The literals [`Self::scoped_path`] records, of the frames before
+    /// `until`; `Err` of its answer when one is not such a literal.
+    fn scoped_literals(
+        &self,
+        outer: u32,
+        until: usize,
+        task: Option<usize>,
+    ) -> Result<Vec<(u32, bool)>, Tri> {
         let Some(from) = self.frames.iter().position(|f| f.node == outer) else {
-            return Tri::No;
+            return Err(Tri::No);
         };
         let mut found = Vec::new();
-        for i in from..self.frames.len() {
+        for i in from..until {
             if self.frames.get(i).and_then(|f| f.kind) != Some(SyntaxKind::Lambda) {
                 continue;
             }
@@ -1304,45 +1472,58 @@ impl Walk<'_, '_> {
                 {
                     c
                 }
-                _ => return Tri::No,
+                _ => return Err(Tri::No),
             };
             let Some((callee, cty)) = call.kids.first() else {
-                return Tri::No;
+                return Err(Tri::No);
             };
             let Some(spawn) = self.lin.scoped_callees.get(callee) else {
                 // A callee that did not resolve has its own error.
-                return if matches!(self.tab.resolve(cty), Ty::Unknown) {
+                return Err(if matches!(self.tab.resolve(cty), Ty::Unknown) {
                     Tri::Unknown
                 } else {
                     Tri::No
-                };
+                });
             };
             if task.is_some() && !self.lin.task_callees.contains(callee) {
-                return Tri::No;
+                return Err(Tri::No);
             }
             if let Some(f) = self.frames.get(i) {
                 found.push((f.node, *spawn));
             }
         }
-        if let Some(id) = task {
-            self.lin
-                .task_caps
-                .extend(found.iter().map(|&(l, _)| (l, id)));
-        }
-        self.lin.scoped.extend(found);
-        Tri::Yes
+        Ok(found)
+    }
+
+    /// Whether a value of `t` is captured as a resource, as one of a type
+    /// parameter that may stand for a resource is (decision SL-38b).
+    fn captured_as_resource(&self, t: &Ty) -> bool {
+        !holds_second_class(t, 0) && self.holds_or_may(t, true)
     }
 
     fn report_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
-        // A value of a type parameter that may stand for a resource is
-        // captured as one (decision SL-38b).
-        let resource = |w: &Self, t: &Ty| !holds_second_class(t, 0) && w.holds_or_may(t, true);
         {
             let t = self.tab.resolve(t);
             // A `Task` is captured as a resource by a `within` or
             // `shielded` literal (#746, decision TK-27).
             let task = is_task(&t);
-            if task || !second_class(&t) && resource(self, &t) {
+            if task || !second_class(&t) && self.captured_as_resource(&t) {
+                // The body of an `update` captures the field path the name
+                // starts, which is typed after it.
+                if !task
+                    && let Some((at, body)) = self.update_body_in(lambda)
+                    && let Ok(scoped) = self.scoped_literals(lambda, at, None)
+                {
+                    self.path_captures.push(PathCapture {
+                        name: n,
+                        ty: t,
+                        id,
+                        lambda,
+                        body,
+                        scoped,
+                    });
+                    return;
+                }
                 match self.scoped_path(lambda, task.then_some(id)) {
                     Tri::Yes => return,
                     Tri::Unknown => {
@@ -1353,6 +1534,12 @@ impl Walk<'_, '_> {
                 }
             }
         }
+        self.refuse_capture(n, t, id, lambda);
+    }
+
+    /// The report of [`Self::report_capture`] for a value of type `t` that
+    /// closure `lambda` may not capture; none for any other.
+    fn refuse_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
         let name = || match id {
             SELF_ID => "self".to_string(),
             RESULT_ID => "result".to_string(),
@@ -1383,7 +1570,7 @@ impl Walk<'_, '_> {
                     what(&t)
                 ),
             )
-        } else if resource(self, &t) {
+        } else if self.captured_as_resource(&t) {
             let name = name();
             let tn = self.name_of(&t);
             let what = match self.as_resource(&t) {

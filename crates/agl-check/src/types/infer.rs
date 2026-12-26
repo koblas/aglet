@@ -220,6 +220,12 @@ pub(crate) struct Walk<'e, 'a> {
     std_bindings: std::collections::HashSet<usize>,
     /// Spans of bare sub-pattern names that are not fields (PAT-1).
     pub(crate) stray_names: Vec<Span>,
+    /// Each literal written as the body of a std `update`
+    /// ([`Facts::update_body`]), one inside another first.
+    update_bodies: Vec<u32>,
+    /// The captures of resources in those bodies, until
+    /// [`Walk::judge_captured_paths`].
+    path_captures: Vec<capture::PathCapture>,
     /// Spans of the patterns of arms reported unreachable (E0108).
     pub(crate) dead_patterns: Vec<Span>,
     /// Lambda parameters written without the `mut` or `take` their
@@ -743,6 +749,7 @@ pub(crate) fn check_file(
     w.facts.lambda_tys = (lambdas.into_iter())
         .map(|(n, t)| (n, w.tab.settle(&t)))
         .collect();
+    w.captured_fields();
     let values = std::mem::take(&mut w.facts.value_tys);
     w.facts.value_tys = (values.into_iter())
         .map(|(n, t)| (n, w.tab.settle(&t)))
@@ -803,6 +810,8 @@ impl<'e, 'a> Walk<'e, 'a> {
             std_unknown: std::collections::HashSet::new(),
             std_bindings: std::collections::HashSet::new(),
             stray_names: Vec::new(),
+            update_bodies: Vec::new(),
+            path_captures: Vec::new(),
             dead_patterns: Vec::new(),
             mode_misses: HashMap::new(),
             of_drops: HashSet::new(),
@@ -931,6 +940,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.closure_results();
         self.late_conversions();
         self.undecided_calls();
+        self.judge_captured_paths();
         self.linearity();
         self.escapes();
         self.taken_functions();
@@ -972,6 +982,21 @@ fn handle_advice(t: &Ty, deferred: bool) -> &'static str {
             "handle it with `?`, in a function that returns `Result`, so that an `Err` from the deferred call becomes its result"
         }
         _ => "handle it with `?` or `match`, or return it",
+    }
+}
+
+impl Facts {
+    /// The function literal written as the body of call `n`, when it calls
+    /// the `update` of a std collection (DOC-SPEC 13).
+    pub(crate) fn update_body(&self, ast: &Ast<'_>, n: u32) -> Option<u32> {
+        let callee = ast.nodes(n).next()?;
+        let to = self.std.get(&callee)?;
+        if to.name != "update" || !to.method {
+            return None;
+        }
+        let args = ast.node_of(n, SyntaxKind::ArgList)?;
+        ast.nodes(args)
+            .find_map(|a| ast.node_of(a, SyntaxKind::Lambda))
     }
 }
 
@@ -1114,6 +1139,10 @@ pub(crate) struct Facts {
     /// Each scoped literal that takes resources from its surroundings: the
     /// bindings it takes (design 048).
     pub(crate) lambda_takes: HashMap<u32, Vec<usize>>,
+    /// The type, settled, of each `FieldExpr` in a literal written as the
+    /// body of a std `update`, which captures the field and not the value
+    /// that holds it (DOC-SPEC 5, "Closures"; design 999).
+    pub(crate) captured_fields: HashMap<u32, Ty>,
     /// Each lambda's function type, settled, for the compiled backend
     /// (design 713).
     pub(crate) lambda_tys: HashMap<u32, Ty>,
@@ -2706,6 +2735,11 @@ impl Walk<'_, '_> {
         };
         if matches!(kind, SyntaxKind::NameExpr | SyntaxKind::FieldExpr) {
             self.lin.place_tys.insert(n, ty.clone());
+        }
+        if kind == SyntaxKind::CallExpr
+            && let Some(l) = self.facts.update_body(&self.ast, n)
+        {
+            self.update_bodies.push(l);
         }
         if !is_expr(kind) {
             return ty;

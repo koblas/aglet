@@ -285,15 +285,29 @@ impl Keys {
     where
         HashTable<T>: Stored,
     {
+        let (t, at) = self.change(slot, key)?;
+        t.take_at(at)
+    }
+
+    /// The table in `slot` to change, copied first when it has another
+    /// owner, and the slot of `key`'s entry in it; `None`, and no copy,
+    /// when there is none.
+    pub(crate) fn change<'t, T: Entry>(
+        self,
+        slot: &'t mut Counted<HashTable<T>>,
+        key: &Value,
+    ) -> Option<(&'t mut HashTable<T>, usize)>
+    where
+        HashTable<T>: Stored,
+    {
         let at = slot.find(key, self.linked).1.ok()?;
         let log2 = slot.log2;
         if self.writable(slot, log2) {
-            slot.write().take_at(at)
-        } else {
-            let t = slot.get_mut()?;
-            let at = t.find(key, self.linked).1.ok()?;
-            t.take_at(at)
+            return Some((slot.write(), at));
         }
+        let t = slot.get_mut()?;
+        let at = t.find(key, self.linked).1.ok()?;
+        Some((t, at))
     }
 
     /// Gets the table in `slot` ready for a change to one of `log2` under

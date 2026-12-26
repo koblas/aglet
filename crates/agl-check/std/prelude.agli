@@ -75,6 +75,7 @@ fn List<T>.last(self) -> Option<T>
 fn List<T>.push(mut self, item: T)
 fn List<T>.pop(mut self) -> Option<T>
 fn List<T>.replace(mut self, index: Int, item: T) -> Option<T>
+fn List<T>.update<R>(mut self, index: Int, body: fn(mut T) -> R) -> Option<R>
 fn List<T>.remove(mut self, index: Int) -> Option<T>
 fn List<T>.append(mut self, more: List<T>)
 fn List<T>.slice(self; from: Int, to: Int) -> List<T>
@@ -105,6 +106,7 @@ fn Map<K, V>.is_empty(self) -> Bool
 fn Map<K, V>.get(self, key: K) -> Option<V>
 fn Map<K, V>.has(self, key: K) -> Bool
 fn Map<K, V>.insert(mut self, key: K, value: V)
+fn Map<K, V>.update<R>(mut self, key: K, body: fn(mut V) -> R) -> Option<R>
 fn Map<K, V>.remove(mut self, key: K) -> Option<V>
 fn Map<K, V>.keys(self) -> List<K>
 fn Map<K, V>.values(self) -> List<V>

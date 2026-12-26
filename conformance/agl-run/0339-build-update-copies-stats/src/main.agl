@@ -1,0 +1,36 @@
+module app
+
+// What `update` copies while the collection and its items have one owner:
+// nothing, also when the body names fields of the record that holds the
+// collection (DOC-SPEC 5 and 10).
+type Table = { rows: List<List<Int>>, sets: Map<Int, Set<Int>>, width: Int, k: List<Int> }
+
+fn Table.add(mut self, i: Int) {
+  let _ = self.rows.update(i % 10, fn(mut r) { r.push(self.width + self.k.len()) })
+  let _ = self.sets.update(i % 10, fn(mut s) { s.insert(i + self.width) })
+  self.k.push(i)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let width = args.len() + 1
+  var t = Table(rows: [], sets: Map.from([]), width: width, k: [])
+  for i in 0..<10 {
+    t.rows.push([])
+    t.sets.insert(i, Set.from([]))
+  }
+  for i in 0..<1000 {
+    t.add(i)
+    let _ = t.rows.update(-1 - i, fn(mut r) { r.push(i) })
+    let _ = t.sets.update(10 + i, fn(mut s) { s.insert(i) })
+  }
+  var deep = [[[width]]]
+  for i in 0..<100 {
+    let _ = deep.update(0, fn(mut a) {
+      a.update(0, fn(mut b) { b.push(i) })
+    })
+  }
+  let last = t.rows.get(9).or([]).len() + t.sets.get(9).or(Set.from([])).len()
+  let nested = deep.get(0).or([]).get(0).or([]).len()
+  io.console.print(f"{last} {nested}")?
+  return Ok(())
+}

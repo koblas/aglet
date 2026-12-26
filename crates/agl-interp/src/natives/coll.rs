@@ -50,6 +50,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(i.option(v))
     }),
     Entry(&["List"], "replace", list_replace),
+    Entry(&["List"], "update", list_update),
     Entry(&["List"], "remove", list_remove),
     Entry(&["List"], "append", |i, _, a, loc| {
         let more = list(a, 1)?.clone();
@@ -201,6 +202,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.keys().insert(map_mut(a)?, e);
         Ok(Value::Unit)
     }),
+    Entry(&["Map"], "update", map_update),
     Entry(&["Map"], "remove", |i, _, a, _| {
         let k = arg(a, 1)?.clone();
         let e = i.keys().remove(map_mut(a)?, &k);
@@ -316,6 +318,44 @@ fn list_replace(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Va
         .get_mut(n)
         .map(|slot| std::mem::replace(slot, item));
     Ok(i.option(old))
+}
+
+/// `List.update` (design 999): the body's result, or `None` and no change
+/// when the index is negative or past the end.
+fn list_update(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let len = list(a, 0)?.len();
+    let Some(n) = index(a, 1)?.filter(|&n| n < len) else {
+        return Ok(i.option(None));
+    };
+    let body = arg(a, 2)?.clone();
+    let item = items_mut(a)?.get_mut(n);
+    update_item(i, item, &body, loc)
+}
+
+/// `Map.update`, as [`list_update`], of the value of a key.
+fn map_update(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let (k, body) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
+    let value = i.keys().change(map_mut(a)?, &k);
+    let value = value.and_then(|(t, at)| t.at_mut(at)).map(|e| &mut e.1);
+    update_item(i, value, &body, loc)
+}
+
+/// Runs `body`, whose one parameter is `mut`, on `item`: `Some` of its
+/// result, or `None` with no item. The item is out of its collection while
+/// the body runs, which cannot see that, and goes back however the body
+/// ends, as the value of a `Locked` cell does.
+fn update_item(
+    i: &mut Interp<'_>,
+    item: Option<&mut Value>,
+    body: &Value,
+    loc: Loc,
+) -> Eval<Value> {
+    let Some(item) = item else {
+        return Ok(i.option(None));
+    };
+    let (out, last) = i.call_mut(body, std::mem::take(item), loc);
+    *item = last;
+    out.map(|v| i.option(Some(v)))
 }
 
 /// The removed item, or `None` and no change when the index is negative

@@ -347,21 +347,26 @@ fn put_shared(slot: *mut *mut u8, d: &Desc, seed: u64, e: *mut u8) -> bool {
     put(slot, d, seed, e)
 }
 
+/// The table in `slot`, made its owner's to write, and the slot in it of
+/// the entry whose key equals the one at `key`; `None`, and no change, when
+/// there is none.
+fn own(slot: *mut *mut u8, d: &Desc, seed: u64, key: *const u8) -> Option<(*mut u8, usize)> {
+    // SAFETY: `slot` is the owner's live slot.
+    let h = unsafe { *slot };
+    let i = find(h, d, key)?;
+    let c = writable(slot, d, seed, head(h).log2 as u32);
+    if c == h {
+        return Some((c, i));
+    }
+    Some((c, find(c, d, key)?))
+}
+
 /// Moves the entry whose key equals the one at `key` out of the table in
 /// `slot` to `out`; false, and no change, when there is none.
 fn take(slot: *mut *mut u8, d: &Desc, seed: u64, key: *const u8, out: *mut u8) -> bool {
-    // SAFETY: `slot` is the owner's live slot.
-    let h = unsafe { *slot };
-    let Some(mut i) = find(h, d, key) else {
+    let Some((c, i)) = own(slot, d, seed, key) else {
         return false;
     };
-    let c = writable(slot, d, seed, head(h).log2 as u32);
-    if c != h {
-        let Some(moved) = find(c, d, key) else {
-            return false;
-        };
-        i = moved;
-    }
     let t = Slots::of(c, d.esize);
     // SAFETY: `out` has room for an entry.
     unsafe { core::ptr::copy_nonoverlapping(t.entry(i), out, t.esize) };
@@ -488,6 +493,18 @@ pub extern "C" fn agl_rt_table_get(h: *mut u8, d: *const Desc, key: *const u8) -
     let d = desc(d);
     match find(h, d, key) {
         Some(i) => Slots::of(h, d.esize).entry(i),
+        None => core::ptr::null_mut(),
+    }
+}
+
+/// `Map.update` on the table in `slot`: the stored entry whose key equals
+/// the one at `key`, to change its value in place, the table made its
+/// owner's alone first; null, and no change, when there is none.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_table_at(slot: *mut *mut u8, d: *const Desc, key: *const u8) -> *mut u8 {
+    let d = desc(d);
+    match own(slot, d, seed(), key) {
+        Some((c, i)) => Slots::of(c, d.esize).entry(i),
         None => core::ptr::null_mut(),
     }
 }
@@ -904,6 +921,7 @@ mod tests {
         let mut out = 0i64;
         let key = (&raw const gone).cast();
         assert!(!take(&raw mut h, &set, 2, key, (&raw mut out).cast()));
+        assert!(own(&raw mut h, &set, 2, key).is_none());
         assert_eq!((h, count::owners(h)), (first, 2));
         // One that does copies once, and takes the seed.
         assert!(put(&raw mut h, &set, 2, [9i64].as_mut_ptr().cast()));
@@ -912,6 +930,29 @@ mod tests {
         assert_eq!((head(h).seed, head(first).seed), (2, 1));
         assert_eq!((head(h).len, head(first).len), (4, 3));
         assert!(!agl_rt_table_eq(h, first, &d, same_int));
+        count::release(h, None);
+        count::release(first, None);
+    }
+
+    #[test]
+    fn an_entry_to_change_is_in_a_table_of_one_owner() {
+        let _g = count::serial();
+        let d = int_map();
+        let mut h = from(list_of(&[[1i64, 10], [2, 20]]), &d, 1, |_| ());
+        let first = h;
+        count::retain(h);
+        // Shared, and then of another seed: each time the entry's place in
+        // the new table comes back.
+        for (seed, v) in [(1, 11i64), (1, 12), (2, 13)] {
+            let two = 2i64;
+            let (t, i) = own(&raw mut h, &d, seed, (&raw const two).cast()).expect("the entry");
+            assert_eq!((t, head(t).seed), (h, seed));
+            // SAFETY: the value of an entry of this test's own table.
+            unsafe { value(&d, Slots::of(t, 16).entry(i)).cast::<i64>().write(v) };
+            check(h, &d, &[(1, 10), (2, v)]);
+        }
+        assert_eq!(pairs(first).len(), 2);
+        check(first, &d, &[(1, 10), (2, 20)]);
         count::release(h, None);
         count::release(first, None);
     }

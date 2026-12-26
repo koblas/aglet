@@ -11,6 +11,7 @@ compiler itself: `agl check` and that build of every program. None of this is a 
 | `exprs` | Building, simplifying and evaluating expression trees: sum types and allocation |
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
 | `file-io` | Writing 3.6M generated lines to a file, reading them back line by line |
+| `groups` | 2M events added to 1,000 lists in a `Map` and 1,000 sets in a `List`: `update` of a collection held in another (#999) |
 | `inventory` | A stock ledger applying 4M typed commands: records, maps and error values |
 | `jsonl` | Writing 500k order records as JSON lines and parsing them back: strings and `std.json` |
 | `lru` | 16M operations on a least-recently-used cache of 4,096 entries |

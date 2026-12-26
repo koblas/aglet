@@ -76,6 +76,42 @@ variable do not reach the copy.
 | A capability, such as `io` or `io.console` | No | `closure-capability-capture-forbidden` |
 | A resource, such as an open file | No | `closure-resource-capture-forbidden` |
 
+A closure written directly as the body of `update` captures less. `xs.update(i,
+body)` and `m.update(key, body)` change one item where it sits, and the body
+captures each field path it names, such as `self.width`, and not the record that
+holds the field:
+
+```rust title="AGL"
+module app
+
+import std.string
+
+type Grid = { rows: List<List<Int>>, width: Int }
+
+fn Grid.widen(mut self, i: Int) -> Option<()> {
+  self.rows
+    .update(i, fn(mut row) { row.push(self.width) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var grid = Grid(rows: [[1], [2]], width: 3)
+  let first = grid.widen(0)
+  let ninth = grid.widen(9)
+  io.console.print(f"{string.debug(grid.rows)} {first.is_some()} {ninth.is_some()}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+[[1, 3], [2]] true false
+```
+
+A copy of `self` would hold `rows` too, and `update` would then have to copy the
+list before each change. The table above applies to the field: a number read out
+of a resource is allowed, and a field that is a resource is not. A body that uses
+the whole variable, as in `self.total()`, captures all of it, and so does a
+closure bound to a name before the call.
+
 A closure that needs authority takes it as a parameter. That is why the
 closure given to `io.isolate` or to a task group's `spawn` has a parameter: the
 caller hands the capability in, and the closure cannot carry it anywhere else.

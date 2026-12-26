@@ -17,6 +17,7 @@ use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind}
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+mod captures;
 mod invariant;
 
 pub(super) use invariant::{fields_read, record_fn};
@@ -84,6 +85,9 @@ struct Body<'c, 'a> {
     slot_tys: HashMap<u32, Ty>,
     /// The types of the lambdas lowered so far (design 713).
     lambda_tys: Vec<ir::LambdaTypes>,
+    /// The fields captured by the `update` bodies open around the node
+    /// being lowered.
+    captured: Vec<captures::Captured>,
 }
 
 use mono::not_built;
@@ -338,6 +342,7 @@ impl<'c, 'a> Body<'c, 'a> {
             err_arm: None,
             slot_tys: HashMap::new(),
             lambda_tys: Vec::new(),
+            captured: Vec::new(),
         }
     }
 
@@ -1261,6 +1266,9 @@ impl<'c, 'a> Body<'c, 'a> {
     fn field(&mut self, n: u32) -> Expr {
         let facts = self.facts();
         if facts.is_some_and(|f| f.fields.contains(&n)) {
+            if let Some(e) = self.captured_field(n) {
+                return e;
+            }
             let base = match self.exprs(n).first() {
                 Some(&b) => self.expr(b),
                 None => return self.unsupported(n, "internal error: a field of nothing".into()),
@@ -1734,9 +1742,12 @@ impl<'c, 'a> Body<'c, 'a> {
                 Err(e) => return e,
             }
         }
-        match self.call_args(args) {
-            Ok(a) => out.extend(a),
-            Err(e) => return e,
+        match self.facts().and_then(|f| f.update_body(self.ast(), n)) {
+            Some(body) => out.extend(self.update_args(args, body)),
+            None => match self.call_args(args) {
+                Ok(a) => out.extend(a),
+                Err(e) => return e,
+            },
         }
         let overflow = if !crate::types::std_may_overflow(owner, name) {
             Overflow::None

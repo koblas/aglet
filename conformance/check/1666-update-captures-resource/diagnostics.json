@@ -1,0 +1,450 @@
+[
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `self`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 29
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 29
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `self`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `self`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 62,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 58,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `self`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 41
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 31,
+            "line": 41
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 59,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `l`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 57
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `l`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `l`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 68
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 68
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 42,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `l`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `l`, a resource (`Lease`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 89
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 89
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `h`, a resource (`Held<S>`), which is never copied: pass it to the closure as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 99
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 99
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 100
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 100
+      }
+    }
+  },
+  {
+    "code": "resource-value-consumed",
+    "docs": "agl explain resource-value-consumed",
+    "fixes": [],
+    "message": "`l` was given away, so it can no longer be used: a resource or task has one owner",
+    "related": [
+      {
+        "message": "`l` is given away here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 106
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 106
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 107
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `io`, a capability (`Io`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 112
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 24,
+            "line": 112
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 113
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "width",
+            "span": {
+              "end": {
+                "col": 47,
+                "line": 118
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 42,
+                "line": 118
+              }
+            }
+          }
+        ],
+        "title": "use `width`"
+      }
+    ],
+    "message": "type `Lease` has no field or method `widht`; the closest member is `width`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 118
+      }
+    }
+  }
+]

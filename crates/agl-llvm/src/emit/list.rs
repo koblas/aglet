@@ -343,6 +343,18 @@ impl Fn<'_, '_> {
     /// other argument first (BK-77) and, after its write, marks the place
     /// when the last box is marked ([`Fn::mark_into`], GT-7).
     pub(super) fn place_at(&mut self, path: &PlacePath) -> (String, Option<String>) {
+        self.walk_place(path, true)
+    }
+
+    /// The address `path` names, to read: no box is made unique, so another
+    /// owner may share it.
+    pub(super) fn place_read(&mut self, path: &PlacePath) -> String {
+        self.walk_place(path, false).0
+    }
+
+    /// The walk of [`Fn::place_at`], which makes each box unique when
+    /// `write` is set.
+    fn walk_place(&mut self, path: &PlacePath, write: bool) -> (String, Option<String>) {
         let mut at = format!("%s{}", path.root);
         let mut last = None;
         for s in &path.steps {
@@ -352,9 +364,11 @@ impl Fn<'_, '_> {
                 s.record, s.index
             ));
             if let Some((size, r)) = &s.boxed {
-                self.line(&format!(
-                    "call void @agl_rt_box_unique(ptr {g}, i64 {size}, ptr {r})"
-                ));
+                if write {
+                    self.line(&format!(
+                        "call void @agl_rt_box_unique(ptr {g}, i64 {size}, ptr {r})"
+                    ));
+                }
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {g}"));
                 g = self.t();
@@ -457,7 +471,7 @@ impl Fn<'_, '_> {
     }
 
     /// `0 <= i < len`.
-    fn in_range(&mut self, i: &str, n: &str) -> String {
+    pub(super) fn in_range(&mut self, i: &str, n: &str) -> String {
         let (a, b, r) = (self.t(), self.t(), self.t());
         self.line(&format!("{a} = icmp sge i64 {i}, 0"));
         self.line(&format!("{b} = icmp slt i64 {i}, {n}"));
@@ -554,7 +568,12 @@ impl Fn<'_, '_> {
             }
         };
         // The mutating members name the receiver's slot.
-        if owner == "List" && matches!(name, "push" | "pop" | "replace" | "remove" | "append") {
+        if owner == "List"
+            && matches!(
+                name,
+                "push" | "pop" | "replace" | "update" | "remove" | "append"
+            )
+        {
             let Some(recv) = args.first() else {
                 return refuse();
             };
@@ -563,6 +582,9 @@ impl Fn<'_, '_> {
                 return refuse();
             };
             let e = (**e).clone();
+            if name == "update" {
+                return self.update_item(&path, args, loc);
+            }
             return self.list_write(name, &path, &e, args, loc);
         }
         // Every argument is read: one the member made is held until the
@@ -1321,9 +1343,9 @@ impl PlacePath {
 /// A `mut` argument's place once walked ([`Fn::walk_places`]): the
 /// place's address, last box and type.
 pub(super) struct Written {
-    at: String,
-    last: Option<String>,
-    ty: ValTy,
+    pub(super) at: String,
+    pub(super) last: Option<String>,
+    pub(super) ty: ValTy,
 }
 
 impl Written {

@@ -1,0 +1,43 @@
+module app
+
+// What `update` copies when the collection and its item have a second
+// owner: the collection's buffer and the item's, once each, so two for a
+// `List` and two for a `Map`. A later call copies nothing more, and one of
+// an index or a key that is missing copies nothing, also through a boxed
+// field that is shared.
+type Tree = { rows: List<List<Int>>, by: Map<Int, List<Int>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+fn miss(t: mut Tree; b: mut Boxed) -> Bool {
+  let a = t.rows.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  let c = t.by.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  let d = b.tree.rows.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  let e = b.tree.by.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  return a && c && d && e
+}
+
+fn made(n: Int) -> Tree {
+  Tree(rows: [[n], [2]], by: Map.from([(1, [n]), (2, [2])]), next: None)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  var t = made(n)
+  var b = Boxed(made(n))
+  let (kept, held) = (t, b)
+  io.console.print(f"{miss(mut t, b: mut b)}")?
+  for i in 0..<3 {
+    let _ = t.rows.update(0, fn(mut r) { r.push(i) })
+    let _ = t.by.update(1, fn(mut r) { r.push(i) })
+  }
+  for x in [t, kept, held.tree] {
+    let (r, v) = (x.rows.get(0).or([]).len(), x.by.get(1).or([]).len())
+    io.console.print(f"{r} {v}")?
+  }
+  return Ok(())
+}

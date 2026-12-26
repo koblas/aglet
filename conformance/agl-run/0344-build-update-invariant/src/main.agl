@@ -1,0 +1,69 @@
+module app
+
+// The invariant of a record that holds the collection is judged when
+// `update` returns, not at each change the body makes; the item's own is
+// judged at the change (DOC-SPEC 12).
+type Pair = { rows: List<List<Int>>, by: Map<Int, Int> }
+  ensures rows.get(0).or([]).len() % 2 == 0 && by.get(1).or(0) < 10
+
+fn grow(p: mut Pair; times: Int) -> Int {
+  let n = p.rows
+    .update(0, fn(mut r) {
+      for i in 0..<times {
+        r.push(i)
+      }
+      return r.len()
+    })
+  return n.or(0)
+}
+
+fn raise(p: mut Pair; to: Int) {
+  let _ = p.by
+    .update(1, fn(mut v) {
+      v = 50
+      v = to
+    })
+}
+
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+fn lift(spans: mut List<Span>; to: Int) {
+  let _ = spans.update(0, fn(mut s) {
+    s.low = to
+    s.high = to
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let two = args.len() + 2
+  let start = Pair(rows: [[]], by: Map.from([(1, 0)]))
+  let good = io.isolate(fn(inner) {
+    var p = start
+    let n = grow(mut p, times: two)
+    raise(mut p, to: two)
+    return n + p.by.get(1).or(0)
+  })
+  io.console.print(f"{good.or(-1)}")?
+  let odd = io.isolate(fn(inner) {
+    var p = start
+    return grow(mut p, times: two + 1)
+  })
+  let high = io.isolate(fn(inner) {
+    var p = start
+    raise(mut p, to: two * 10)
+  })
+  let crossed = io.isolate(fn(inner) {
+    var spans = [Span(low: 0, high: two)]
+    lift(mut spans, to: two)
+    lift(mut spans, to: two + 5)
+    return spans.len()
+  })
+  for r in [odd, high.map(fn(_u) { 0 }), crossed.map(fn(n) { n.to_int() })] {
+    match r {
+      Ok(_) => io.console.print("no trap")?,
+      Err(trap) => io.console.print(trap.message)?,
+    }
+  }
+  return Ok(())
+}
