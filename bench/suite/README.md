@@ -1,8 +1,8 @@
 # The benchmark suite
 
-Standard programs that measure how fast code built with `agl build` runs, each beside a Go
-program that does the same work, so a number reads as a ratio to Go. The suite also times the
-compiler itself: `agl check` and `agl build` of every program. None of this is a conformance case.
+Standard programs that measure how fast code built with `agl build --release` runs, each beside a
+Go program that does the same work, so a number reads as a ratio to Go. The suite also times the
+compiler itself: `agl check` and that build of every program. None of this is a conformance case.
 
 | Benchmark | What it exercises |
 | --- | --- |
@@ -56,10 +56,13 @@ bench/run.py --agl OLD --agl-b NEW --out ab.json
 bench/compare.py ab.json
 ```
 
+Every `agl` makes release builds. The one exception is an `OLD` from before `--release` was built
+(#996): it makes plain builds, and the results say so (`build` in `meta`, and a line under each table).
+
 The programs of both run in turn, round by round, so load on the machine hits them alike. The
 runtime is linked into `agl` itself (`agl-llvm`'s `RUNTIME`), so the binary decides which runtime a
-program gets. `compare.py` prints what moved and exits 1 when a metric passed its bound (the table
-is in its docstring): CPU time 15% higher, peak memory 20% higher, requests per second
+program gets. `compare.py` prints what moved and exits 1 when a program of the change fails, whether
+or not the base's passed, or when a metric passed its bound (the table is in its docstring): CPU time 15% higher, peak memory 20% higher, requests per second
 30% lower, or host calls per request 10% higher. Builds and checks are timed once, so they never
 fail it: the table marks one over 25% higher as `slower`. `compare.py NEW.json --base
 OLD.json` compares two separate runs, for example two CI artifacts, though less sharply.

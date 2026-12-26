@@ -1212,13 +1212,30 @@ fn agl_build(args: &[&str], d: &Path) -> Output {
 
 const BUILD_MAIN: &str = "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(\"built\")?\n  return Ok(())\n}\n";
 
+/// `--json` prints a release's refusal as it prints any diagnostic, and the
+/// refusal is the release's alone: `agl check` and a plain build that reuse
+/// what the release kept do not repeat it, nor does a release that reuses
+/// what they kept lose it. The package is large enough to keep results.
 #[test]
-fn build_release_is_refused_and_writes_nothing() {
-    let d = package("build-release", &[("src/main.agl", BUILD_MAIN)]);
-    let o = agl_build(&["--release"], &d);
-    assert_eq!(code(&o), 2, "{o:?}");
-    assert!(String::from_utf8_lossy(&o.stderr).contains("is not compiled yet"));
+fn build_release_refuses_todo_and_writes_nothing() {
+    let d = large_package("build-release");
+    let todo =
+        format!("{BUILD_MAIN}\nfn later() -> Int {{ todo }}\n\nfn one() -> Int {{\n  f1(0)\n}}\n");
+    std::fs::write(d.join("src/main.agl"), todo).expect("write");
+    let cache = dir("build-release-kept");
+    let agl = |args: &[&str]| agl_keeping(args, &d, &cache);
+    let o = agl(&["build", "--release", "--json"]);
+    assert_eq!(code(&o), 1, "{o:?}");
+    let v: serde_json::Value = serde_json::from_slice(&o.stdout).expect("one JSON object");
+    assert_eq!(v["code"], "call-release-todo-forbidden", "{v}");
     assert!(!d.join("target").exists());
+    assert_eq!(names(&cache).len(), 1, "kept: {:?}", names(&cache));
+    for args in [&["check"][..], &["build"]] {
+        let o = agl(args);
+        assert_eq!(code(&o), 0, "{args:?}: {o:?}");
+    }
+    let o = agl(&["build", "--release"]);
+    assert_eq!(code(&o), 1, "after a clean check and build: {o:?}");
 }
 
 /// `agl build -o out/prog` with `AGL_CLANG=clang` and a fresh `TMPDIR`:
@@ -1254,10 +1271,11 @@ fn build_with_a_failing_clang_writes_nothing() {
     build_with_broken_clang("build-clang-fails", "false");
 }
 
-/// Builds the package at `root` into `out` through a clang that keeps, in
-/// `out`, its arguments (`args`) and the module it was given (`prog.ll`).
+/// Builds the package at `root` with `flags` into `out` through a clang that
+/// keeps, in `out`, its arguments (`args`) and the module it was given
+/// (`prog.ll`).
 #[cfg(unix)]
-fn build_seen(root: &Path, out: &Path) {
+fn build_seen(root: &Path, out: &Path, flags: &[&str]) {
     use std::os::unix::fs::PermissionsExt;
     let cc = out.join("cc");
     std::fs::write(
@@ -1271,6 +1289,7 @@ fn build_seen(root: &Path, out: &Path) {
         .arg("build")
         .arg("-o")
         .arg(out.join("prog"))
+        .args(flags)
         .current_dir(root)
         .env("AGL_CLANG", &cc)
         .env("REAL_CLANG", real)
@@ -1280,15 +1299,22 @@ fn build_seen(root: &Path, out: &Path) {
     assert_eq!(code(&o), 0, "{o:?}");
 }
 
-/// BK-118: a plain `agl build` optimises, with clang's `-O1`.
+/// A plain `agl build` optimises with clang's `-O1` (BK-118), and one with
+/// `--release` with `-O2` (BK-140). Both give clang the same module, so no
+/// check differs between them.
 #[cfg(unix)]
 #[test]
 fn build_compiles_the_program_with_optimisation() {
     let d = package("build-optimised", &[("src/main.agl", BUILD_MAIN)]);
-    build_seen(&d, &d);
-    let args = read(&d.join("args"));
-    let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
-    assert_eq!(levels, ["-O1"], "{args}");
+    let mut modules = Vec::new();
+    for (flags, level) in [(&[][..], "-O1"), (&["--release"], "-O2")] {
+        build_seen(&d, &d, flags);
+        let args = read(&d.join("args"));
+        let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
+        assert_eq!(levels, [level], "{args}");
+        modules.push(read(&d.join("prog.ll")));
+    }
+    assert!(modules[0] == modules[1], "the modules differ");
 }
 
 /// BK-119: every call to the C library's math is one clang must leave alone.
@@ -1299,7 +1325,7 @@ fn build_compiles_the_program_with_optimisation() {
 fn build_keeps_each_math_call() {
     let cases = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/agl-run");
     let out = dir("build-math-calls");
-    build_seen(&cases.join("0277-build-pow-constant-operand"), &out);
+    build_seen(&cases.join("0277-build-pow-constant-operand"), &out, &[]);
     let module = read(&out.join("prog.ll"));
     for f in ["pow", "sin", "exp"] {
         let calls: Vec<&str> = module

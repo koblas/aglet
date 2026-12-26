@@ -87,7 +87,7 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | The streaming `http` calls `fetch`, `upload` and `serve_streams`, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
-| `List`, `Map`, `Set` and `Seq`, with their members; `collections.Slots`, `Deque`, `Heap`, `Lru`, `SortedMap` and `SortedSet`; closures and function values | `--release` |
+| `List`, `Map`, `Set` and `Seq`, with their members; `collections.Slots`, `Deque`, `Heap`, `Lru`, `SortedMap` and `SortedSet`; closures and function values | A `todo` in a function that `main` can reach |
 | `requires` and `ensures`, `?` and the return trace | |
 | `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
 | Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
@@ -138,26 +138,56 @@ agl: src/main.agl:12:16: not built yet in the bootstrap interpreter: `http.fetch
 | Argument or flag | Does |
 | --- | --- |
 | `-o <path>`, `--output <path>` | Writes the executable to `<path>` instead of `target/<package name>` |
-| `--release` | Not built yet: stops with status 2 |
-| `--json` | Prints the diagnostics of a package that does not check as JSON |
-
-<!-- agl: exit 2 -->
-```text title="agl build --release"
-agl: `agl build --release` is not compiled yet (#636)
-```
+| `--release` | Optimises the program further, and rejects a package with a `todo` left in it |
+| `--json` | Prints the diagnostics of a package that does not check, or that `--release` rejects, as JSON |
 
 `agl build` runs `clang` to compile and link. Set `AGL_CLANG` to use another
-one. The program is always optimised, at clang's `-O1`; there is no flag for
-the level. Optimising changes how fast a program runs, not what it prints or
-how it traps.
+one. A plain build is optimised at clang's `-O1`, and `--release` at `-O2`;
+no flag gives another level. The level changes how fast a program runs, not
+what it prints or how it traps: a release keeps every check of a plain build.
+Both write to the same place, so a release replaces the plain build before it.
+
+## A `todo` in a release
+
+`--release` rejects every `todo` in the package's files: also one that `main`
+never reaches, one in a test and one in a doc comment's example. A `todo` in a
+dependency's files is not looked for.
+
+```rust title="AGL"
+module app
+
+fn discount(total: Int) -> Int {
+  if total < 100 {
+    return 0
+  }
+  todo
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("no discounts yet")?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl build --release"
+src/main.agl:7:3-7:7: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden
+```
+
+A plain build of the same package succeeds, as `main` never calls `discount`:
+
+<!-- agl: exit 0 -->
+```text title="agl build"
+```
 
 ## Exit status
 
 | Status | When |
 | --- | --- |
 | 0 | The executable was written |
-| 1 | The package has diagnostics |
-| 2 | No `pub fn main`, something that does not compile yet, `--release`, or `clang` failed |
+| 1 | The package has diagnostics, or `--release` found a `todo` |
+| 2 | No `pub fn main`, something that does not compile yet, or `clang` failed |
 
 The executable itself exits 0 when `main` returns `Ok`, 1 when it returns
 `Err` and 101 on a trap. A trap `StackOverflow` comes at the package's `calls`
@@ -187,8 +217,9 @@ tasks. Its values have no limit: when an allocation fails, it prints
 
 ## Not built yet
 
-- `--release`, and its check that no `todo` is left.
-- Tasks (and `par_map`), capabilities other than the console, and resources.
+- The checks a release leaves out. The specification has `--release` drop the
+  `ensures` clauses of private types, and every contract clause but `requires`
+  on a `pub` function. A release checks them all today.
 - A heap limit on a compiled program's values (tasks are counted).
 - A program is not yet one static file: on Linux it links against the C library.
 

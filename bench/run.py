@@ -4,8 +4,10 @@
     bench/run.py --agl AGL [--agl-b AGL_B] [--runs N] [--only a,b] [--no-go]
                  [--no-server] [--out results.json] [--label key=value]
 
-AGL builds every benchmark with `agl build`; AGL_B, when given, builds a
-second copy, so one run compares two compilers (a base and a change). The Go
+AGL builds every benchmark with `agl build --release`; AGL_B, when given,
+builds a second copy, so one run compares two compilers (a base and a change).
+A base from before `--release` was built makes plain builds instead: `build`
+in the results' meta says which each program got, `release` or `plain`. The Go
 program of each benchmark is built once. Every round runs each benchmark once
 per program, in turn, so load on the machine hits them alike; a result is
 the median over the rounds. Its `rounds` hold what each round measured, in
@@ -23,10 +25,11 @@ Per benchmark and program it records:
   `redis-benchmark`, the highest peak memory over those loads, and the AGL
   server's host calls per request (syscalls*.c, loaded into it). Its Go program runs twice: `go` has one
   goroutine per connection, `go2` two, as the AGL server has two tasks.
-- for AGL: seconds for `agl check` and for `agl build`, the compiler's own
+- for AGL: seconds for `agl check` and for that build, the compiler's own
   speed. For Go: seconds for `go build`.
 
-Exit status 0 when every benchmark built, ran and agreed, 1 otherwise.
+Exit status 0 when every benchmark built, ran and agreed, 1 otherwise. A base
+that alone fails, or alone differs, only leaves the change without a baseline.
 bench/compare.py judges a result file; bench/bar.py sets it against Go.
 """
 
@@ -278,7 +281,22 @@ def version(cmd):
     return (p.stdout or p.stderr).strip()
 
 
-def build_all(suite, programs, use_go, work):
+def build_modes(programs, work):
+    """How each agl builds: `release`, or `plain` for a base (`a` beside a `b`)
+    that has no `--release` yet. Every other agl makes release builds: a
+    program that one does not build is that program's error."""
+    modes = dict.fromkeys(programs, "release")
+    if "b" in programs:
+        # Refused before the package is read, so an empty directory will do.
+        empty = work / "empty"
+        empty.mkdir()
+        _, p = timed([str(programs["a"]), "build", "--release"], empty)
+        if "`agl build --release` is not compiled yet" in p.stderr:
+            modes["a"] = "plain"
+    return modes
+
+
+def build_all(suite, programs, modes, use_go, work):
     """Builds every benchmark with every program: (binaries, results so far)."""
     bins = {}
     results = {p: {} for p in [*programs, *(GO if use_go else [])]}
@@ -286,7 +304,8 @@ def build_all(suite, programs, use_go, work):
         for label, agl in programs.items():
             out = work / f"{name}-{label}"
             ct, cp = timed([str(agl), "check"], d)
-            bt, bp = timed([str(agl), "build", "-o", str(out)], d)
+            flags = ["--release"] if modes[label] == "release" else []
+            bt, bp = timed([str(agl), "build", *flags, "-o", str(out)], d)
             if cp.returncode != 0 or bp.returncode != 0:
                 msg = (cp.stdout + cp.stderr if cp.returncode else bp.stdout + bp.stderr).strip()
                 results[label][name] = {"error": f"agl failed: {msg[:400]}"}
@@ -334,7 +353,8 @@ def main():
     work = Path(tempfile.mkdtemp(prefix="agl-bench-"))
     try:
         launcher = build_launcher(work)
-        bins, results = build_all(suite, programs, use_go, work)
+        modes = build_modes(programs, work)
+        bins, results = build_all(suite, programs, modes, use_go, work)
         counters = {name: call_counter(d, work) for name, d, s in suite if kind(s) == "server"}
         rounds = {k: [] for k in bins}
         for i in range(args.runs):
@@ -370,8 +390,13 @@ def main():
         ok = {l: r for l, r in got.items() if "error" not in r}
         sums = {r.get("checksum") for r in ok.values()}
         if kind(spec) == "cpu" and len(sums) != 1:
-            failed = True
-            for r in ok.values():
+            wrong = ok
+            # Go beside the change says which is wrong: the base alone.
+            if "b" in ok and "go" in ok and ok["b"].get("checksum") == ok["go"].get("checksum"):
+                wrong = {"a": ok["a"]}
+            else:
+                failed = True
+            for r in wrong.values():
                 r["error"] = f"checksums differ: {sorted(map(str, sums))}"
 
     meta = {
@@ -379,6 +404,7 @@ def main():
         "host": {"os": platform.system(), "arch": platform.machine(), "cpus": os.cpu_count()},
         "runs": args.runs,
         "agl": {k: version([str(v), "--version"]) for k, v in programs.items()},
+        "build": modes,
         "go": version(["go", "version"]) if use_go else None,
         **dict(kv.split("=", 1) for kv in args.label),
     }
@@ -386,6 +412,7 @@ def main():
     if args.out:
         Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     print(table(doc))
+    print("\n" + "; ".join(f"agl {l}: {m} builds" for l, m in modes.items()))
     for name, _, spec in suite:
         if kind(spec) == "server":
             print("\n" + server_table(doc, name))

@@ -23,6 +23,7 @@ mod manifest;
 mod modules;
 mod old_impl;
 pub mod query;
+mod release;
 mod relied;
 mod scope;
 mod std_lib;
