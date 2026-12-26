@@ -277,6 +277,29 @@ pub fn lone_place(segments: &[String], name: &str) -> Option<(String, String)> {
     Some((package.clone(), rel))
 }
 
+/// Writes `text` to a temporary file beside `path`, then renames it over
+/// `path`, so an interrupted write never leaves a truncated file. A
+/// symlink is written through: its target is the file replaced (FMT-S).
+pub fn replace_file(path: &Path, text: &str) -> std::io::Result<()> {
+    let path = &std::fs::canonicalize(path)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let tmp = path.with_file_name(format!(".{name}.agl-fmt.tmp"));
+    let result = std::fs::write(&tmp, text)
+        .and_then(|()| match std::fs::metadata(path) {
+            Ok(meta) => std::fs::set_permissions(&tmp, meta.permissions()),
+            Err(_) => Ok(()),
+        })
+        .and_then(|()| std::fs::rename(&tmp, path));
+    if result.is_err() {
+        // Best effort: the error to report is the one already in `result`.
+        let _ = std::fs::remove_file(&tmp);
+    }
+    result
+}
+
 /// The backend options for a program checked under `limits`: its `calls`
 /// limit, stack and the heap limit tasks are charged against (BK-6,
 /// BK-11, TK-13a), a real `Io` build.

@@ -910,6 +910,17 @@ fn fix_needs_a_package() {
     assert!(err.contains("not a package (no agl.toml)"), "{err}");
 }
 
+/// A package that cannot be read stops the command, which says why.
+#[test]
+fn fix_says_why_it_cannot_read_the_package() {
+    let d = dir("fix_no_source");
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    let o = agl_in(&["fix"], &d);
+    assert_eq!(code(&o), 2, "{o:?}");
+    let err = String::from_utf8_lossy(&o.stderr);
+    assert!(err.starts_with("agl: no .agl files under "), "{err}");
+}
+
 #[test]
 fn fix_reports_each_rewritten_file_in_json() {
     let d = dir("fix_json");

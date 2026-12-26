@@ -310,3 +310,10 @@ Measured on the two suites alone, on a busy machine: 375 CPU seconds with no reu
 every case reused. A change to the runtime rebuilds every case. A program that fails only
 sometimes can pass here and fail in CI. `AGL_TEST_REUSE= .claude/scripts/verify.sh` builds
 everything. To check later: how many cases a usual gate reuses, from its `native cases:` line.
+
+Later the same day, two more suites left the gate's bill:
+
+| Change | Where |
+| --- | --- |
+| `gen_suite` (about 200 CPU seconds) runs in CI only: in `test`, and with the full set of seeds in both sanitizer jobs. By hand: `cargo nextest run -p agl --test gen_suite` | `verify.sh` |
+| The safe-fix property calls the fixer in its own process, and only on the 128 of 1,085 check cases whose `diagnostics.json` has a safe fix. It started `agl` for every case before | `crates/agl/src/fix.rs`, `fix_suite.rs` |

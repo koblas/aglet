@@ -2,9 +2,9 @@ name: rust
 
 # The CI side of .claude/scripts/verify.sh: fmt, clippy with -D warnings, and
 # the full test suite, conformance cases included. Keep the commands in step
-# with that script and with enterTest in devenv.nix. Two differences are
-# meant: verify.sh applies cargo fmt, and this workflow only checks it; and
-# verify.sh reuses the output of native cases that have not changed
+# with that script and with enterTest in devenv.nix. Three differences
+# are meant: verify.sh applies cargo fmt, and this workflow only checks it;
+# verify.sh leaves out gen_suite, which runs only here; and verify.sh reuses the output of native cases that have not changed
 # (AGL_TEST_REUSE), while this workflow must build and run them all.
 #
 # The toolchain version is read from devenv.nix, so the pin lives in one place.

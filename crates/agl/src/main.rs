@@ -19,7 +19,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use agl::cache;
-use agl::driver::{self, agl_files, files_where, relative};
+use agl::driver::{self, agl_files, files_where, relative, replace_file};
+use agl::fix::{self, FixEnd};
 use agl::guide;
 
 // `print!` and friends panic when the stream fails, as it does when the
@@ -652,24 +653,6 @@ fn load_with_dependencies(
     })
 }
 
-/// The check `agl fix` repairs: `agl check`'s, without the diagnostics
-/// about dependencies, which no edit of the package's files fixes.
-fn check_for_fix(root: &Path, src: agl_check::PackageSource) -> Result<agl_check::Report, u8> {
-    let mut report = check_with_dependencies(root, src)?;
-    if let Some(manifest) = report.files.first_mut() {
-        manifest
-            .diagnostics
-            .retain(|d| !agl_check::build::is_build_diagnostic(d.code));
-    }
-    Ok(report)
-}
-
-/// A backstop on `agl fix`'s passes. Nested fixes land one level a pass
-/// (an inner fix overlaps the outer one and waits), so a pass count is no
-/// measure of a fault; a file that comes back to a text it had is. This
-/// only stops a fix that keeps growing its file without repeating.
-const MAX_FIX_PASSES: usize = 100;
-
 /// `agl fix [--review]` (spec section 14, design 066): applies, in each
 /// `src/` and `spec/` file of the package, one fix of each diagnostic,
 /// every fix whole or not at all, and repeats until a pass changes nothing.
@@ -683,15 +666,7 @@ fn fix_cmd(root: &Path, review: bool, json: bool) -> u8 {
         errln!("agl: {}: not a package (no agl.toml)", root.display());
         return USAGE;
     }
-    let mut check = || read_package(root, &manifest).and_then(|src| check_for_fix(root, src));
-    let mut write = |name: &str, text: &str| {
-        let path = root.join(name);
-        replace_file(&path, text).map_err(|e| {
-            errln!("agl: {}: {e}", path.display());
-            USAGE
-        })
-    };
-    let outcome = fix_package(&mut check, &mut write, review);
+    let outcome = fix::fix(root, review);
     for name in &outcome.fixed {
         if json {
             outln!("{}", serde_json::json!({ "file": name, "action": "fixed" }));
@@ -703,129 +678,25 @@ fn fix_cmd(root: &Path, review: bool, json: bool) -> u8 {
         FixEnd::Settled(report) => print_report(&report, json),
         FixEnd::Unsettled => {
             errln!(
-                "agl: internal error: fixes keep changing a file (a fix undoes another, or {MAX_FIX_PASSES} passes ran); {} file(s) already rewritten",
+                "agl: internal error: fixes keep changing a file (a fix undoes another, or {} passes ran); {} file(s) already rewritten",
+                fix::MAX_PASSES,
                 outcome.fixed.len()
             );
             USAGE
         }
-        FixEnd::Failed(status) => {
+        FixEnd::Failed(why) => {
+            for e in &why {
+                errln!("agl: {e}");
+            }
             if !outcome.fixed.is_empty() {
                 errln!(
                     "agl: stopped after rewriting {} file(s), listed above",
                     outcome.fixed.len()
                 );
             }
-            status
+            USAGE
         }
     }
-}
-
-/// What [`fix_package`] did: the files it rewrote, by path, and how it
-/// stopped.
-struct FixOutcome {
-    fixed: std::collections::BTreeSet<String>,
-    end: FixEnd,
-}
-
-enum FixEnd {
-    /// A pass changed nothing; the report of the text as it now is.
-    Settled(agl_check::Report),
-    /// A fix would bring a file back to a text it had, or the backstop
-    /// was reached.
-    Unsettled,
-    /// Reading or writing failed, already reported; the exit status.
-    Failed(u8),
-}
-
-/// The passes of `agl fix`: `check` reads and checks the package, and
-/// `write` replaces one file's text. A file is only rewritten from a
-/// report of its current text, so no span meets text it was not computed
-/// for.
-fn fix_package(
-    check: &mut dyn FnMut() -> Result<agl_check::Report, u8>,
-    write: &mut dyn FnMut(&str, &str) -> Result<(), u8>,
-    review: bool,
-) -> FixOutcome {
-    let mut fixed = std::collections::BTreeSet::new();
-    // Every text each file has had, so a cycle is seen when it closes.
-    let mut seen: std::collections::HashMap<String, std::collections::HashSet<String>> =
-        std::collections::HashMap::new();
-    for pass in 0..=MAX_FIX_PASSES {
-        let report = match check() {
-            Ok(r) => r,
-            Err(status) => {
-                return FixOutcome {
-                    fixed,
-                    end: FixEnd::Failed(status),
-                };
-            }
-        };
-        let mut changes = Vec::new();
-        for f in &report.files {
-            let name = f.file.name();
-            if !agl_check::is_source_path(name) {
-                continue;
-            }
-            let fixes = chosen_fixes(&f.diagnostics, review);
-            if fixes.is_empty() {
-                continue;
-            }
-            let text = diag::apply_fixes(f.file.text(), &fixes);
-            if text == f.file.text() {
-                continue;
-            }
-            let had = seen.entry(name.to_string()).or_default();
-            had.insert(f.file.text().to_string());
-            if !had.insert(text.clone()) {
-                return FixOutcome {
-                    fixed,
-                    end: FixEnd::Unsettled,
-                };
-            }
-            changes.push((name.to_string(), text));
-        }
-        if changes.is_empty() {
-            return FixOutcome {
-                fixed,
-                end: FixEnd::Settled(report),
-            };
-        }
-        // The check after the last pass allowed still found work: stop
-        // before writing it.
-        if pass == MAX_FIX_PASSES {
-            break;
-        }
-        for (name, text) in changes {
-            if let Err(status) = write(&name, &text) {
-                return FixOutcome {
-                    fixed,
-                    end: FixEnd::Failed(status),
-                };
-            }
-            fixed.insert(name);
-        }
-    }
-    FixOutcome {
-        fixed,
-        end: FixEnd::Unsettled,
-    }
-}
-
-/// One fix per diagnostic, in report order: its first `safe` fix, else,
-/// with `review`, its first `review` fix. A diagnostic's fixes are
-/// alternatives (E0052 offers `&&` or parentheses), so at most one applies.
-fn chosen_fixes(diags: &[Diagnostic], review: bool) -> Vec<&[diag::Edit]> {
-    fn first(a: diag::Applicability, d: &Diagnostic) -> Option<&diag::Fix> {
-        d.fixes.iter().find(|f| f.applicability == a)
-    }
-    diags
-        .iter()
-        .filter_map(|d| {
-            first(diag::Applicability::Safe, d)
-                .or_else(|| first(diag::Applicability::Review, d).filter(|_| review))
-        })
-        .map(|f| f.edits.as_slice())
-        .collect()
 }
 
 /// Reads a package: `agl.toml` and every source file under `src/` and
@@ -1261,29 +1132,6 @@ fn fmt_file(path: &Path, json: bool) -> u8 {
     }
 }
 
-/// Writes `text` to a temporary file beside `path`, then renames it over
-/// `path`, so an interrupted write never leaves a truncated file. A
-/// symlink is written through: its target is the file replaced (FMT-S).
-fn replace_file(path: &Path, text: &str) -> std::io::Result<()> {
-    let path = &std::fs::canonicalize(path)?;
-    let name = path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.agl-fmt.tmp"));
-    let result = std::fs::write(&tmp, text)
-        .and_then(|()| match std::fs::metadata(path) {
-            Ok(meta) => std::fs::set_permissions(&tmp, meta.permissions()),
-            Err(_) => Ok(()),
-        })
-        .and_then(|()| std::fs::rename(&tmp, path));
-    if result.is_err() {
-        // Best effort: the error to report is the one already in `result`.
-        let _ = std::fs::remove_file(&tmp);
-    }
-    result
-}
-
 fn parse_cmd(path: &Path, json: bool) -> u8 {
     let (file, parsed, diags) = match read_and_parse(path) {
         Ok(r) => r,
@@ -1360,8 +1208,6 @@ fn is_old_number(code: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agl_syntax::Span;
-    use agl_syntax::diag::{Applicability, Edit, Fix};
 
     #[test]
     fn the_reached_root_drops_the_package_relative_path() {
@@ -1377,178 +1223,5 @@ mod tests {
             reached_root(Path::new("pkg/src/x/../main.agl"), "src/main.agl"),
             None
         );
-    }
-
-    fn fix(a: Applicability, at: u32, replace: &str) -> Fix {
-        Fix {
-            title: String::new(),
-            applicability: a,
-            edits: vec![Edit {
-                span: Span { start: at, end: at },
-                replace: replace.into(),
-            }],
-        }
-    }
-
-    fn diag_with(fixes: Vec<Fix>) -> Diagnostic {
-        let mut d = Diagnostic::error("import-name-unused", Span { start: 0, end: 0 }, "m");
-        d.fixes = fixes;
-        d
-    }
-
-    fn report(text: &str, diags: Vec<Diagnostic>) -> agl_check::Report {
-        report_of(vec![("src/main.agl", text, diags)])
-    }
-
-    fn report_of(files: Vec<(&str, &str, Vec<Diagnostic>)>) -> agl_check::Report {
-        agl_check::Report {
-            files: files
-                .into_iter()
-                .map(|(name, text, diagnostics)| agl_check::FileReport {
-                    file: SourceFile::new(name, text),
-                    diagnostics,
-                })
-                .collect(),
-            ..Default::default()
-        }
-    }
-
-    fn safe(at: u32, replace: &str) -> Diagnostic {
-        diag_with(vec![fix(Applicability::Safe, at, replace)])
-    }
-
-    #[test]
-    fn a_failed_write_keeps_the_files_already_written() {
-        let mut check = || {
-            Ok(report_of(vec![
-                ("src/a.agl", "x", vec![safe(0, "y")]),
-                ("src/b.agl", "x", vec![safe(0, "y")]),
-            ]))
-        };
-        let mut write = |name: &str, _: &str| {
-            if name == "src/b.agl" {
-                Err(USAGE)
-            } else {
-                Ok(())
-            }
-        };
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Failed(USAGE)));
-        assert_eq!(out.fixed.into_iter().collect::<Vec<_>>(), ["src/a.agl"]);
-    }
-
-    #[test]
-    fn a_failed_check_on_a_later_pass_keeps_the_files_already_written() {
-        let mut passes = 0;
-        let mut check = || {
-            passes += 1;
-            if passes == 1 {
-                Ok(report("x", vec![safe(0, "y")]))
-            } else {
-                Err(USAGE)
-            }
-        };
-        let mut write = |_: &str, _: &str| Ok(());
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Failed(USAGE)));
-        assert_eq!(out.fixed.len(), 1);
-    }
-
-    #[test]
-    fn a_fix_that_changes_nothing_writes_nothing() {
-        // `x` replaced by `x`, and a fix to `agl.toml`, which is never written.
-        let same = diag_with(vec![Fix {
-            title: String::new(),
-            applicability: Applicability::Safe,
-            edits: vec![Edit {
-                span: Span { start: 0, end: 1 },
-                replace: "x".into(),
-            }],
-        }]);
-        let mut check = || {
-            Ok(report_of(vec![
-                ("agl.toml", "x", vec![safe(0, "y")]),
-                ("src/main.agl", "x", vec![same.clone()]),
-            ]))
-        };
-        let mut writes = 0;
-        let mut write = |_: &str, _: &str| {
-            writes += 1;
-            Ok(())
-        };
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Settled(_)));
-        assert!(out.fixed.is_empty());
-        assert_eq!(writes, 0);
-    }
-
-    #[test]
-    fn a_safe_fix_wins_over_an_earlier_review_one() {
-        let d = diag_with(vec![
-            fix(Applicability::Review, 0, "r"),
-            fix(Applicability::Safe, 0, "s"),
-        ]);
-        let got = chosen_fixes(std::slice::from_ref(&d), true);
-        assert_eq!(got, [&d.fixes[1].edits[..]]);
-        let only_review = diag_with(vec![
-            fix(Applicability::Review, 0, "a"),
-            fix(Applicability::Review, 0, "b"),
-        ]);
-        let got = chosen_fixes(std::slice::from_ref(&only_review), true);
-        assert_eq!(got, [&only_review.fixes[0].edits[..]]);
-        assert!(chosen_fixes(std::slice::from_ref(&only_review), false).is_empty());
-    }
-
-    #[test]
-    fn fixes_that_undo_each_other_are_reported() {
-        // The checker keeps offering the fix whatever was written.
-        let mut check = || {
-            Ok(report(
-                "x",
-                vec![diag_with(vec![fix(Applicability::Safe, 0, "y")])],
-            ))
-        };
-        let mut writes = 0;
-        let mut write = |_: &str, _: &str| {
-            writes += 1;
-            Ok(())
-        };
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Unsettled));
-        assert_eq!(writes, 1);
-        assert_eq!(out.fixed.into_iter().collect::<Vec<_>>(), ["src/main.agl"]);
-    }
-
-    #[test]
-    fn a_fix_that_grows_its_file_for_ever_stops_at_the_backstop() {
-        let text = std::cell::RefCell::new(String::from("x"));
-        let mut check = || Ok(report(&text.borrow(), vec![safe(0, "y")]));
-        let mut writes = 0;
-        let mut write = |_: &str, t: &str| {
-            writes += 1;
-            *text.borrow_mut() = t.to_string();
-            Ok(())
-        };
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Unsettled));
-        assert_eq!(writes, MAX_FIX_PASSES);
-    }
-
-    #[test]
-    fn fixing_stops_when_a_pass_changes_nothing() {
-        let mut passes = 0;
-        let mut check = || {
-            passes += 1;
-            let diags = if passes == 1 {
-                vec![diag_with(vec![fix(Applicability::Safe, 0, "y")])]
-            } else {
-                Vec::new()
-            };
-            Ok(report("x", diags))
-        };
-        let mut write = |_: &str, _: &str| Ok(());
-        let out = fix_package(&mut check, &mut write, false);
-        assert!(matches!(out.end, FixEnd::Settled(_)));
-        assert_eq!(passes, 2);
     }
 }

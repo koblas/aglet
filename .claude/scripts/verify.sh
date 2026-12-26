@@ -1,6 +1,6 @@
 #!/bin/sh
-# The aglet gate: fmt (applied, not only checked), clippy, the full test suite,
-# and the conformance case count.
+# The aglet gate: fmt (applied, not only checked), clippy, the test
+# suite but for gen_suite, and the conformance case count.
 # Prints one "<step> rc=<n>" line per step and exits 1 if any step failed.
 # Output from each step goes to a log under $TMPDIR, named in its rc line;
 # read that log on failure rather than re-running.
@@ -56,7 +56,12 @@ if [ -n "$reuse" ]; then
 	mkdir -p "$reuse" || exit 2
 	find "$reuse" -maxdepth 1 -type f \( -name '*.run' -o -name '*.tmp' \) -mtime +14 -delete
 fi
-step test env AGL_TEST_REUSE="$reuse" AGL_TEST_REUSE_LOG="$dir/reuse" cargo nextest run --workspace --locked --no-fail-fast || failed=1
+# Generated programs (gen_suite) are CI's: about 200 CPU seconds here, and CI
+# runs them in `test` and, with many more seeds, in both sanitizer jobs. After a
+# change to the backend or the runtime, run them by hand first:
+# cargo nextest run -p agl --test gen_suite
+step test env AGL_TEST_REUSE="$reuse" AGL_TEST_REUSE_LOG="$dir/reuse" \
+	cargo nextest run --workspace --locked --no-fail-fast -E 'not binary(gen_suite)' || failed=1
 
 if [ -f "$dir/test.log" ]; then
 	grep -E '^ +Summary ' "$dir/test.log" | tail -1 | sed 's/^ *Summary \[[^]]*\] */tests: /'
@@ -64,6 +69,7 @@ fi
 if [ -f "$dir/reuse" ]; then
 	echo "native cases: $(grep -c reused "$dir/reuse") reused, $(grep -c built "$dir/reuse") built"
 fi
+echo "not run here: gen_suite (CI runs it)"
 accept=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '0*' | wc -l | tr -d ' ')
 reject=$(find conformance -mindepth 2 -maxdepth 2 -type d -name '1*' | wc -l | tr -d ' ')
 echo "conformance: $accept accepting, $reject rejecting"
