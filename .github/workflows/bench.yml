@@ -118,6 +118,16 @@ jobs:
           set -e
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           [ "$rc" -le 1 ] || exit "$rc"
+      # Time per line of `agl check` at 10,000 and 100,000 generated lines. The
+      # ratio is reported and never fails the job; a program that no longer
+      # checks clean does.
+      - name: how check time grows
+        env:
+          HEAD: ${{ steps.base.outputs.head }}
+        run: |
+          python3 -I bench/check_growth.py --agl "$RUNNER_TEMP/bin/agl-head" --label "head=$HEAD" \
+            --label "event=${{ github.event_name }}" --out "$RUNNER_TEMP/check-growth.json" > "$RUNNER_TEMP/check-growth.md"
+          cat "$RUNNER_TEMP/check-growth.md"
       - name: summary
         if: always()
         env:
@@ -129,6 +139,7 @@ jobs:
             echo
             [ -f "$RUNNER_TEMP/table.md" ] && cat "$RUNNER_TEMP/table.md"
             if [ -f "$RUNNER_TEMP/compare.md" ]; then echo; echo "#### Change against base"; echo; cat "$RUNNER_TEMP/compare.md"; fi
+            if [ -s "$RUNNER_TEMP/check-growth.md" ]; then echo; echo "#### How check time grows"; echo; cat "$RUNNER_TEMP/check-growth.md"; fi
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
@@ -138,6 +149,8 @@ jobs:
             ${{ runner.temp }}/results.json
             ${{ runner.temp }}/table.md
             ${{ runner.temp }}/compare.md
+            ${{ runner.temp }}/check-growth.json
+            ${{ runner.temp }}/check-growth.md
           if-no-files-found: ignore
           retention-days: 90
       - name: open or update the regression issue

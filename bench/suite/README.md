@@ -78,11 +78,41 @@ the AGL server's two tasks do. `compare.py` shows p50 and p99 at those two loads
 and any comparison as an artifact named `bench-<commit>-<event>` for 90 days. The job summary shows
 the tables.
 
+Every run also times how `agl check` grows, on the head commit alone, and keeps `check-growth.json`.
+
 - **Push to `main`** that touches `crates/` or `bench/`: records `main`.
 - **Pull requests** that touch `agl-rt`, `agl-llvm`, `agl-ir` or `bench/`: the merge base against the
   head, and `compare.py` fails the check on a regression. Not a required check.
 - **Weekly** (Monday) and **by hand** from the Actions tab: `main` a week ago, or a `base` commit you
   give, against `main` now. A regression opens an issue labelled `perf`, or comments on the open one.
+
+## How check time grows
+
+`bench/check_growth.py` asks a different question: does `agl check` slow down as a program grows? It
+writes an AGL package of 10,000 lines and one of 100,000, times `agl check` on both, and compares the
+time per line. The bar is at most 1.5 times as long per line at 100,000 lines; over 3 times is a
+reason to stop. The script reports where the ratio stands and never fails on it.
+
+```
+python3 bench/check_growth.py --agl target/release/agl
+```
+
+The package is made to look like application code: 17 kinds of part (records, state enums,
+interfaces, generics, parsers, tests and so on), each drawn with its own number of fields, variants
+and statements, in modules of 40 to 431 lines that import about four others. A larger package has
+more modules, never larger ones. So the ratio says nothing about one very long file or one very deep
+type. `--keep DIR` writes the packages and stops, for a profiler.
+
+*Cold* is a check with an empty cache. *Edited* is a check after a new one-line change in a function
+body, with the cache of the check before it. At `33d1e53a` on an Apple M1 Max, medians of five rounds:
+
+| Lines | Files | Cold | Per line | Edited | Per line | Peak memory |
+| --- | --- | --- | --- | --- | --- | --- |
+| 9,915 | 96 | 0.166 s | 16.7 µs | 0.054 s | 5.4 µs | 33 MiB |
+| 99,946 | 888 | 1.630 s | 16.3 µs | 0.416 s | 4.2 µs | 192 MiB |
+
+Time per line at 100,000 lines is 0.98 times that at 10,000 cold, and 0.77 times after an edit.
+Starting `agl` takes about 11 ms, which flatters both; without it they are 1.04 and 0.94.
 
 ## Adding a benchmark
 
