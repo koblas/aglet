@@ -403,13 +403,18 @@ fn filter(a: *mut u8, b: *mut u8, d: &Desc, seed: u64, keep: bool) -> *mut u8 {
 
 // ---- the current seed ----
 
-/// The seed of a table made now: the program's, or [`hash::CONST_SEED`]
-/// while a constant is evaluated. One thread runs all tasks, and no other
-/// runs until the constant's initializer ends ([`crate::sched::hold`]).
+/// The program's seed, which each task starts with.
 static SEED: AtomicU64 = AtomicU64::new(0);
 
-fn seed() -> u64 {
+#[cfg(not(test))]
+pub(crate) fn program_seed() -> u64 {
     SEED.load(Ordering::Relaxed)
+}
+
+/// The seed of a table made now: the program's, or [`hash::CONST_SEED`]
+/// while the running task evaluates a constant.
+fn seed() -> u64 {
+    crate::head::head().seed.get()
 }
 
 /// Draws the program's seed, at the process entry: from its own seed under
@@ -437,12 +442,12 @@ pub extern "C" fn agl_rt_seed() -> u64 {
 /// one, and gives the one that was, for [`seed_back`].
 pub(crate) fn seed_const() -> u64 {
     crate::sched::hold();
-    SEED.swap(hash::CONST_SEED, Ordering::Relaxed)
+    crate::head::head().seed.replace(hash::CONST_SEED)
 }
 
 /// The initializer returned or trapped: makes `s` the current seed again.
 pub(crate) fn seed_back(s: u64) {
-    SEED.store(s, Ordering::Relaxed);
+    crate::head::head().seed.set(s);
     crate::sched::let_go();
 }
 

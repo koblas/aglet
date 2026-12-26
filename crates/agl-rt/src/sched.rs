@@ -18,13 +18,13 @@
 //!
 //! A capability value is a pointer to its [`Scope`]; a group's record and
 //! a task's begin with theirs, so `g.io` and a task's `Io` are the record.
-//! Each spawned task runs on its own `mmap`ed stack of `agl_stack_bytes`
-//! whose lowest 64 KiB are a guard (BK-34). The running task's shadow
-//! stack, pending flag and trap report are `lib.rs`'s statics, swapped
-//! with the task's record ([`crate::Regs`]) at each switch.
+//! Each task, `main` too, runs on a stack of its own ([`crate::stacks`]),
+//! whose lowest 64 KiB are a guard (BK-34) and whose top holds the task's
+//! shadow stack, pending flag, trap report and the like ([`crate::head`]).
 
+use crate::head::head;
+use crate::stacks::Stacks;
 use crate::wake::{Board, Node, Order};
-use core::sync::atomic::{AtomicU32, Ordering};
 
 /// What each live spawned task is charged against the heap limit: a 4 KiB
 /// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
@@ -334,25 +334,24 @@ impl Turn {
     }
 }
 
-/// The `Locked.with` bodies and constants' initializers under way, each of
-/// which must end before another task runs: the first left its cell empty,
-/// the second changed the seed of new tables. A loop inside one does not
-/// yield (BK-122).
-static HELD: AtomicU32 = AtomicU32::new(0);
-
-/// Such a body begins.
+/// The running task begins a `Locked.with` body or a constant's
+/// initializer, which must end before another task runs: the first left its
+/// cell empty, the second is computed once. A loop inside one does not yield
+/// (BK-122).
 pub(crate) fn hold() {
-    HELD.store(HELD.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+    let held = &head().held;
+    held.set(held.get() + 1);
 }
 
 /// The last begun ends, or traps.
 pub(crate) fn let_go() {
-    HELD.store(HELD.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
+    let held = &head().held;
+    held.set(held.get() - 1);
 }
 
 /// Whether one is under way.
 pub(crate) fn held() -> bool {
-    HELD.load(Ordering::Relaxed) > 0
+    head().held.get() > 0
 }
 
 /// Whether a loop that cannot block is to ask for the time (BK-122): while
@@ -387,78 +386,17 @@ pub(crate) fn sleep_check(cancelled: bool, now: i64, wake: i64) -> Option<i32> {
     }
 }
 
-unsafe extern "C" {
-    fn mmap(addr: *mut u8, len: usize, prot: i32, flags: i32, fd: i32, off: i64) -> *mut u8;
-    fn munmap(addr: *mut u8, len: usize) -> i32;
-    fn mprotect(addr: *mut u8, len: usize, prot: i32) -> i32;
-}
-
-const PROT_RW: i32 = 3;
-const PROT_NONE: i32 = 0;
-#[cfg(target_os = "macos")]
-const MAP_FLAGS: i32 = 0x0002 | 0x1000 | 0x0040;
-#[cfg(not(target_os = "macos"))]
-const MAP_FLAGS: i32 = 0x0002 | 0x0020 | 0x4000;
-/// The guard at the bottom of a task's stack: a multiple of every page
-/// size the hosts use.
-const GUARD: usize = 64 << 10;
-
-/// A mapping of `len` bytes with protection `prot`; `MAP_NORESERVE`, so an
-/// untouched page costs nothing. `None` when the host refuses it.
-fn map(len: usize, prot: i32) -> Option<*mut u8> {
-    // SAFETY: an anonymous private mapping.
-    let p = unsafe { mmap(core::ptr::null_mut(), len, prot, MAP_FLAGS, -1, 0) };
-    (!p.is_null() && p as isize != -1).then_some(p)
-}
-
-/// `len` bytes of address space, none to be touched before [`open`]: so no
-/// host counts them as memory promised. `None` when the host refuses them.
-pub(crate) fn reserve(len: usize) -> Option<*mut u8> {
-    map(len, PROT_NONE)
-}
-
-/// Makes `len` bytes at `p`, part of a [`reserve`], memory to read and
-/// write, zeroed; false when the host refuses.
-pub(crate) fn open(p: *mut u8, len: usize) -> bool {
-    // SAFETY: part of a mapping of the runtime's that nothing uses yet.
-    unsafe { mprotect(p, len, PROT_RW) == 0 }
-}
-
-/// A reservation of `len` bytes for a task's stack, a guard at its
-/// bottom. `None` when the host refuses it.
-pub(crate) fn map_stack(len: usize) -> Option<*mut u8> {
-    let p = map(len, PROT_RW)?;
-    // SAFETY: a guard inside the mapping just made.
-    unsafe {
-        if len < GUARD || mprotect(p, GUARD, PROT_NONE) != 0 {
-            munmap(p, len);
-            return None;
-        }
-        Some(p)
-    }
-}
-
-/// Unmaps a stack [`map_stack`] made of `len` bytes, which nothing runs
-/// on; false when the host refuses.
-pub(crate) fn unmap_stack(p: *mut u8, len: usize) -> bool {
-    let Some((p, len)) = crate::fiber::hold_back(p, len) else {
-        return true;
-    };
-    // SAFETY: a mapping `map_stack` made, unmapped once.
-    unsafe { munmap(p, len) == 0 }
-}
-
-/// The stack of `len` bytes a new task runs on, with `live` tasks alive
+/// The stack of `stacks` a new task runs on, with `live` tasks alive
 /// counting `main`, under a heap limit of `heap` bytes; else why it cannot
 /// start, which traps `OutOfMemory` (TK-13a, D-75). Only task charges
 /// count against `heap` (BK-24): with `k` spawned tasks counting the new
 /// one, it starts only if `(k + 1) × TASK_CHARGE` fits. `k` is `live`:
 /// less `main`, plus the new task.
-pub(crate) fn admit(live: usize, len: usize, heap: usize) -> Result<*mut u8, Refused> {
+pub(crate) fn admit(live: usize, stacks: &mut Stacks, heap: usize) -> Result<*mut u8, Refused> {
     if live.saturating_add(1).saturating_mul(TASK_CHARGE) > heap {
         return Err(Refused::Heap);
     }
-    map_stack(len).ok_or(Refused::Map)
+    stacks.take().ok_or(Refused::Map)
 }
 
 /// The text of the `OutOfMemory` a spawn past a heap limit of `heap`
@@ -494,13 +432,13 @@ pub(crate) mod run {
     use crate::count::Drop;
     #[cfg(agl_audit)]
     use crate::count::ledger::{self, Ledger};
+    use crate::head::{self, Report, head};
     use crate::sim::net::NetWait;
+    use crate::stacks::Stacks;
     use crate::sys::{alloc, die, err};
     use crate::view::View;
     use crate::wake::{Board, Heap, Node, Order, Siblings, Waiters};
-    use crate::{
-        Regs, agl_heap_bytes, agl_stack_bytes, arch, cap, fiber, free, races, stack_size, trap_with,
-    };
+    use crate::{agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, races, table, trap_with};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
@@ -593,10 +531,11 @@ pub(crate) mod run {
         group: *mut Group,
         sp: *mut u8,
         stack: *mut u8,
-        stack_len: usize,
         /// Of no size but in a thread sanitizer build.
         fiber: races::Fiber,
-        regs: Regs,
+        /// That of the trap it ended in, until something raises it again:
+        /// the stack its head was on is gone by then.
+        report: Report,
         entry: Option<Entry>,
         func: *mut u8,
         env: *mut u8,
@@ -654,7 +593,6 @@ pub(crate) mod run {
     /// to free it: both go once another task runs.
     struct Zombie {
         stack: *mut u8,
-        len: usize,
         fiber: races::Fiber,
         task: *mut Task,
     }
@@ -662,15 +600,16 @@ pub(crate) mod run {
     impl Zombie {
         const NONE: Zombie = Zombie {
             stack: null_mut(),
-            len: 0,
             fiber: races::Fiber::NONE,
             task: null_mut(),
         };
     }
 
     struct World {
-        /// Task 0, which runs on the thread's own stack.
+        /// Task 0, whose stack the process's entry made.
         main: Task,
+        /// Those of the tasks spawned.
+        stacks: Stacks,
         /// The tasks not yet ended, as a decision looks at them.
         board: Board,
         running: *mut Task,
@@ -713,10 +652,13 @@ pub(crate) mod run {
     #[inline(never)]
     fn new_world() -> *mut World {
         let w: *mut World = alloc(core::mem::size_of::<World>()).cast();
+        // SAFETY: a constant the emitted module defines.
+        let mask = unsafe { agl_stack_mask } as usize;
         // SAFETY: a fresh block the size of a `World`.
         unsafe {
             w.write(World {
                 main: task(null_mut(), null_mut()),
+                stacks: Stacks::new(mask + 1),
                 board: Board::new(Order::of_program()),
                 running: null_mut(),
                 turn: super::Turn::new(cap::agl_rt_clock_now()),
@@ -732,6 +674,7 @@ pub(crate) mod run {
             });
             (*w).running = &raw mut (*w).main;
             (*w).main.state = State::Running;
+            (*w).main.stack = core::ptr::with_exposed_provenance_mut(arch::sp() & !mask);
             (*w).main.fiber = races::Fiber::running();
             (*w).board.add(&raw mut (*w).main.node);
         }
@@ -750,9 +693,8 @@ pub(crate) mod run {
             group,
             sp: null_mut(),
             stack: null_mut(),
-            stack_len: 0,
             fiber: races::Fiber::NONE,
-            regs: Regs::EMPTY,
+            report: Report::NONE,
             entry: None,
             func: null_mut(),
             env: null_mut(),
@@ -975,7 +917,7 @@ pub(crate) mod run {
             if cfg!(agl_audit) && !world().board.forgot(&raw mut (*t).node) {
                 internal(b"a task a list still names was freed");
             }
-            (*t).regs.drop_report();
+            (*t).report.drop();
             free((*t).slot);
             free(t.cast());
         }
@@ -1362,8 +1304,8 @@ pub(crate) mod run {
         unsafe { &raw mut (*world().running).node }
     }
 
-    /// Unmaps the stack of a task that ended, now that it no longer runs,
-    /// and frees its record if nothing can reach it.
+    /// Gives back the stack of a task that ended, now that it no longer
+    /// runs, and frees its record if nothing can reach it.
     fn reap() {
         let z = {
             let _mine = races::mine();
@@ -1371,8 +1313,8 @@ pub(crate) mod run {
         };
         if !z.stack.is_null() {
             z.fiber.gone();
-            if !super::unmap_stack(z.stack, z.len) {
-                internal(b"a task's stack could not be unmapped");
+            if !world().stacks.give(z.stack) {
+                internal(b"a task's stack could not be given back");
             }
         }
         if !z.task.is_null() {
@@ -1392,14 +1334,10 @@ pub(crate) mod run {
         // SAFETY: `me` and `next` are live records; `next.sp` was saved by
         // `switch` or made by `init_stack`.
         unsafe {
-            {
-                let _mine = races::mine();
-                (*me).regs = Regs::save();
-                (*next).regs.load();
-            }
             (*next).state = State::Running;
-            world().running = next;
-            fiber::leave((*next).stack, (*next).stack_len);
+            let w = world();
+            w.running = next;
+            fiber::leave((*next).stack, w.stacks.len());
             (*next).fiber.switch();
             arch::switch(&raw mut (*me).sp, (*next).sp);
         }
@@ -1608,7 +1546,7 @@ pub(crate) mod run {
             let failure = (*g).failure;
             let raise = !trapped && !failure.is_null();
             if raise {
-                (*failure).regs.move_report();
+                raise_again(failure);
             }
             races::take(g.cast());
             for t in (*g).records() {
@@ -1705,10 +1643,8 @@ pub(crate) mod run {
     ) -> *mut Task {
         let w = world();
         // SAFETY: a constant the emitted module defines.
-        let len = stack_size(unsafe { agl_stack_bytes });
-        // SAFETY: a constant the emitted module defines.
         let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
-        let stack = match super::admit(w.board.live_len(), len, heap) {
+        let stack = match super::admit(w.board.live_len(), &mut w.stacks, heap) {
             Ok(p) => p,
             Err(why) => {
                 let mut text = [0u8; 64];
@@ -1721,11 +1657,10 @@ pub(crate) mod run {
             }
         };
         let t: *mut Task = alloc(core::mem::size_of::<Task>()).cast();
-        // SAFETY: a fresh record and a fresh stack of `len` bytes.
+        // SAFETY: a fresh record and a stack nothing runs on.
         unsafe {
             t.write(task(&raw mut (*g).scope, g));
             (*t).stack = stack;
-            (*t).stack_len = len;
             (*t).fiber = races::Fiber::made();
             (*t).entry = Some(entry);
             (*t).func = func;
@@ -1733,7 +1668,8 @@ pub(crate) mod run {
             (*t).slot = alloc(size);
             (*t).size = size;
             (*t).drop = drop;
-            (*t).sp = arch::init_stack(stack.add(len), start, t.cast());
+            let h = head::lay(stack, w.stacks.len(), table::program_seed());
+            (*t).sp = arch::init_stack(h.cast(), start, t.cast());
             (*t).node.id = w.next_task;
             (*t).spawned = site;
             w.next_task += 1;
@@ -1838,7 +1774,7 @@ pub(crate) mod run {
                     core::ptr::copy_nonoverlapping((*t).slot, out.add(k * size), size);
                 }
                 if !oom && t == failure {
-                    (*t).regs.move_report();
+                    raise_again(t);
                 }
                 forget(t);
             }
@@ -1848,6 +1784,15 @@ pub(crate) mod run {
         };
         crate::count::agl_rt_release_env(env);
         i32::from(failed)
+    }
+
+    /// The trap that task `t` ended in is the running task's from here.
+    ///
+    /// # Safety
+    /// `t` is a live record, ended.
+    unsafe fn raise_again(t: *mut Task) {
+        // SAFETY: the caller's.
+        unsafe { core::mem::replace(&mut (*t).report, Report::NONE) }.raise_again();
     }
 
     /// The first code a spawned task runs, on its own stack.
@@ -1889,9 +1834,7 @@ pub(crate) mod run {
         // SAFETY: the running task's record and its group's.
         unsafe {
             races::give((*t).group.cast());
-            let mut regs = Regs::save();
-            regs.drop_stack();
-            (*t).regs = regs;
+            (*t).report = head().end();
             let g = (*t).group;
             if trapped {
                 (*t).outcome = Outcome::Failed;
@@ -1913,7 +1856,6 @@ pub(crate) mod run {
             flag_loops();
             w.zombie = Zombie {
                 stack: (*t).stack,
-                len: (*t).stack_len,
                 fiber: (*t).fiber,
                 task: null_mut(),
             };
@@ -1929,13 +1871,9 @@ pub(crate) mod run {
         let mut gone = null_mut();
         // SAFETY: `next` is a live record whose `sp` was saved or made.
         unsafe {
-            {
-                let _mine = races::mine();
-                (*next).regs.load();
-            }
             (*next).state = State::Running;
-            world().running = next;
-            fiber::leave((*next).stack, (*next).stack_len);
+            w.running = next;
+            fiber::leave((*next).stack, w.stacks.len());
             races::ends();
             (*next).fiber.switch();
             arch::switch(&raw mut gone, (*next).sp);
@@ -1969,7 +1907,7 @@ pub(crate) mod run {
                     0
                 }
                 Outcome::Failed => {
-                    (*t).regs.move_report();
+                    raise_again(t);
                     1
                 }
                 Outcome::Running | Outcome::Taken => internal(b"a task joined twice"),
@@ -2596,16 +2534,13 @@ mod tests {
 
     #[test]
     fn a_task_whose_stack_cannot_be_mapped_cannot_start() {
-        let refused = usize::MAX & !0xFFFF;
+        let mut refused = Stacks::new(1 << 62);
         let heap = 4 << 20;
-        assert_eq!(admit(1, refused, heap), Err(Refused::Map));
-        assert_eq!(map_stack(4096), None, "smaller than its guard");
+        assert_eq!(admit(1, &mut refused, heap), Err(Refused::Map));
         // 4 MiB holds 204 charges: 203 tasks start, each leaving one free.
-        assert_eq!(admit(204, 1 << 20, heap), Err(Refused::Heap));
-        let len = 1 << 20;
-        let p = admit(203, len, heap).expect("a stack");
-        // SAFETY: the top page is writable; the guard is the bottom 64 KiB.
-        unsafe { p.add(len - 8).write(1) };
-        assert!(unmap_stack(p, len));
+        let mut stacks = Stacks::new(1 << 20);
+        assert_eq!(admit(204, &mut stacks, heap), Err(Refused::Heap));
+        let p = admit(203, &mut stacks, heap).expect("a stack");
+        assert!(stacks.give(p));
     }
 }

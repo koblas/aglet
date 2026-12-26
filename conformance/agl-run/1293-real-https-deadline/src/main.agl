@@ -4,7 +4,7 @@ import std.http
 import std.net
 import std.time
 
-// `within` over `get` yields `TimedOut` both in the handshake (50 ms; the
+// `within` over `get` yields `TimedOut` both in the handshake (500 ms; the
 // harness's mute port reads the hello and never answers) and after it:
 // `/stall-body` answers the request with a head promising 10 bytes and 3
 // of them, then sends no more, and its 1 s deadline is far past the
@@ -47,7 +47,7 @@ fn timed(io: Io, url: String, ms: Int) -> Result<String, Cancelled> {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let mute_port = port(io, "AGL_TLS_MUTE_PORT")
   let trusted_port = port(io, "AGL_TLS_PORT")
-  io.console.print(timed(io, f"https://localhost:{mute_port}/", 50)?)?
+  io.console.print(timed(io, f"https://localhost:{mute_port}/", 500)?)?
   io.console.print(timed(io, f"https://localhost:{trusted_port}/stall-body", 1000)?)?
   return Err(Cancelled)
 }

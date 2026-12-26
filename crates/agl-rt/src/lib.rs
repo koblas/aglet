@@ -9,7 +9,7 @@
 //! (BK-2), and for its `Rand`, `arc4random_buf` (macOS) or `getrandom`
 //! (AR-25). The emitted module
 //! supplies `agl_program_main`, the location table `agl_locs`, the call
-//! limit `agl_calls_limit`, `main`'s stack size `agl_stack_bytes`, the
+//! limit `agl_calls_limit`, a stack's length less one `agl_stack_mask`, the
 //! heap limit tasks are charged against `agl_heap_bytes` (TK-13a), and
 //! which `Io` `main` gets: `agl_simulated`, `agl_seed` and
 //! `agl_trace_path` (design 715).
@@ -25,7 +25,8 @@
 #![cfg_attr(test, allow(dead_code, unused_imports))]
 #![cfg_attr(agl_sanitize_thread, feature(sanitize))]
 
-use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering};
+use core::sync::atomic::{AtomicI64, AtomicPtr, Ordering};
+use head::{Frames, Report, head};
 
 // Those marked `sanitize(thread = "off")` keep the worker's own records,
 // which every task touches by design (design 940).
@@ -42,6 +43,7 @@ mod float;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod grow;
 mod hash;
+mod head;
 mod host_fs;
 // reason: some of it only `agl-interp` calls.
 #[allow(dead_code)]
@@ -68,6 +70,8 @@ mod sched;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod sim;
 mod slots;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
+mod stacks;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod stdin;
 mod stream;
@@ -140,15 +144,6 @@ unsafe extern "C" {
     fn __error() -> *mut i32;
     #[cfg(not(target_os = "macos"))]
     fn __errno_location() -> *mut i32;
-    fn pthread_attr_init(attr: *mut u8) -> i32;
-    fn pthread_attr_setstacksize(attr: *mut u8, size: usize) -> i32;
-    fn pthread_create(
-        thread: *mut usize,
-        attr: *const u8,
-        start: extern "C" fn(*mut u8) -> *mut u8,
-        arg: *mut u8,
-    ) -> i32;
-    fn pthread_join(thread: usize, out: *mut *mut u8) -> i32;
     fn free(p: *mut u8);
     #[cfg(target_os = "macos")]
     fn malloc_size(p: *const u8) -> usize;
@@ -161,7 +156,8 @@ unsafe extern "C" {
     fn agl_release_globals();
     static agl_locs: [*const u8; 0];
     static agl_calls_limit: i64;
-    static agl_stack_bytes: i64;
+    /// The length of every stack, a power of two, less one.
+    static agl_stack_mask: i64;
     static agl_heap_bytes: i64;
     static agl_simulated: u8;
     static agl_seed: i64;
@@ -222,41 +218,9 @@ mod os {
 const SIGSEGV: i32 = 11;
 const EINTR: i32 = 4;
 
-/// The running task's shadow stack: one location index per open frame,
-/// `main`'s first. It grows on demand, up to the `calls` limit.
-///
-/// Emitted code reads and writes this layout itself, as an AGL call opens
-/// and closes its frame (`agl-llvm`'s `FRAMES`): keep the two in step.
-#[repr(C)]
-pub struct Frames {
-    stack: AtomicPtr<i32>,
-    /// How many entries `stack` holds.
-    cap: AtomicUsize,
-    /// How many frames are open.
-    depth: AtomicUsize,
-}
-
-#[cfg_attr(not(test), unsafe(export_name = "agl_rt_frames"))]
-static FRAMES: Frames = Frames {
-    stack: AtomicPtr::new(core::ptr::null_mut()),
-    cap: AtomicUsize::new(0),
-    depth: AtomicUsize::new(0),
-};
-/// How many of the running task's frames lie under the constant's
-/// initializer it runs, 0 outside one: the `calls` limit counts from here.
-static BASE: AtomicUsize = AtomicUsize::new(0);
-/// The running task's trap report (BK-33): `REPORT_LEN` bytes of a
-/// `REPORT_CAP`-byte block, written to stderr only when `main` ends.
-static REPORT: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
-static REPORT_LEN: AtomicUsize = AtomicUsize::new(0);
-static REPORT_CAP: AtomicUsize = AtomicUsize::new(0);
-/// The running task's trap as data, beside its report: a [`TrapData`]
-/// block, or null. `isolate` builds its `Trap` from it (design 734).
-static TRAP: AtomicPtr<TrapData> = AtomicPtr::new(core::ptr::null_mut());
 static ARGC: AtomicI64 = AtomicI64::new(0);
 /// The process's `argv`, for [`list::agl_rt_args`].
 static ARGV: AtomicPtr<*const u8> = AtomicPtr::new(core::ptr::null_mut());
-static STATUS: AtomicI64 = AtomicI64::new(0);
 
 /// Decimal text of `v` into `buf`, from its end; the start index.
 fn decimal(mut v: u64, neg: bool, buf: &mut [u8; 24]) -> usize {
@@ -756,17 +720,19 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 /// An AGL call opens its frame inline (`agl-llvm`'s `FRAMES`) and comes
 /// here only when there is no room. The calls the emitter does not inline
 /// come here for each frame. One test finds both rare cases: `cap` is never
-/// past the `calls` limit over [`BASE`] ([`stack_cap`], [`calls_back`]).
+/// past the `calls` limit over the head's `base` ([`stack_cap`],
+/// [`head::Head::calls_back`]).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
-    let depth = FRAMES.depth.load(Ordering::Relaxed);
-    if depth >= FRAMES.cap.load(Ordering::Relaxed) {
+    let f = &head().frames;
+    let depth = f.depth.get();
+    if depth >= f.cap.get() {
         return push_full(depth, site);
     }
     // SAFETY: the stack holds `cap > depth` entries.
-    unsafe { *FRAMES.stack.load(Ordering::Relaxed).add(depth) = site };
-    FRAMES.depth.store(depth + 1, Ordering::Relaxed);
+    unsafe { *f.stack.get().add(depth) = site };
+    f.depth.set(depth + 1);
     false
 }
 
@@ -778,7 +744,8 @@ pub extern "C" fn agl_rt_push(site: i32) -> bool {
 fn push_full(depth: usize, site: i32) -> bool {
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
-    let most = limit.saturating_add(BASE.load(Ordering::Relaxed));
+    let h = head();
+    let most = limit.saturating_add(h.base.get());
     if depth >= most {
         let mut buf = [0u8; 24];
         let at = decimal(limit as u64, false, &mut buf);
@@ -800,29 +767,29 @@ fn push_full(depth: usize, site: i32) -> bool {
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
         return true;
     }
-    grow(depth, most);
+    grow(&h.frames, depth, most);
     // SAFETY: `grow` left room for more than `depth` entries.
-    unsafe { *FRAMES.stack.load(Ordering::Relaxed).add(depth) = site };
-    FRAMES.depth.store(depth + 1, Ordering::Relaxed);
+    unsafe { *h.frames.stack.get().add(depth) = site };
+    h.frames.depth.set(depth + 1);
     false
 }
 
-/// Doubles the shadow stack, to at most `limit` entries; `depth < limit`.
+/// Doubles the shadow stack `f`, to at most `limit` entries; `depth < limit`.
 /// No memory for it ends the process with `agl: out of memory`.
 #[cfg(not(test))]
-fn grow(depth: usize, limit: usize) {
-    let cap = stack_cap(FRAMES.cap.load(Ordering::Relaxed), depth, limit);
+fn grow(f: &Frames, depth: usize, limit: usize) {
+    let cap = stack_cap(f.cap.get(), depth, limit);
     let p = cap
         .checked_mul(core::mem::size_of::<i32>())
         // SAFETY: `stack` is null or a block `malloc`/`realloc` returned.
-        .map(|bytes| unsafe { realloc(FRAMES.stack.load(Ordering::Relaxed).cast(), bytes) })
+        .map(|bytes| unsafe { realloc(f.stack.get().cast(), bytes) })
         .unwrap_or(core::ptr::null_mut());
     if p.is_null() {
         err(b"agl: out of memory\n");
         die(101);
     }
-    FRAMES.stack.store(p.cast(), Ordering::Relaxed);
-    FRAMES.cap.store(cap, Ordering::Relaxed);
+    f.stack.set(p.cast());
+    f.cap.set(cap);
 }
 
 /// The next shadow-stack size from `cap`: double, at least 1024, at most
@@ -853,7 +820,7 @@ pub extern "C" fn agl_rt_const_open() -> *mut Reader {
     unsafe {
         p.write(Reader {
             seed: table::seed_const(),
-            base: calls_fresh(),
+            base: head().calls_fresh(),
         });
     }
     p
@@ -870,37 +837,16 @@ pub extern "C" fn agl_rt_const_close(was: *mut Reader) {
         free(was.cast());
         (r, agl_calls_limit.max(1) as usize)
     };
-    calls_back(was.base, limit);
+    head().calls_back(was.base, limit);
     table::seed_back(was.seed);
-}
-
-/// Calls count from zero, as in an initializer under `agl run`, on top of the
-/// frames open, which a trap's trace still shows. Gives the base that was.
-fn calls_fresh() -> usize {
-    BASE.swap(FRAMES.depth.load(Ordering::Relaxed), Ordering::Relaxed)
-}
-
-/// Closes the frames opened since [`calls_fresh`]; calls count from `base`
-/// again, under `limit`. The stack may have grown past what `base` allows:
-/// `cap` comes down to it, so that a call past the limit still finds no
-/// room. The block keeps its size until it next grows.
-fn calls_back(base: usize, limit: usize) {
-    let depth = BASE.swap(base, Ordering::Relaxed);
-    FRAMES.depth.store(depth, Ordering::Relaxed);
-    let cap = FRAMES.cap.load(Ordering::Relaxed);
-    FRAMES
-        .cap
-        .store(cap.min(base.saturating_add(limit)), Ordering::Relaxed);
 }
 
 /// Closes the innermost frame.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_pop() {
-    let depth = FRAMES.depth.load(Ordering::Relaxed);
-    FRAMES
-        .depth
-        .store(depth.saturating_sub(1), Ordering::Relaxed);
+    let depth = &head().frames.depth;
+    depth.set(depth.get().saturating_sub(1));
 }
 
 /// The running task's shadow-stack depth, which a catch point other than
@@ -908,118 +854,14 @@ pub extern "C" fn agl_rt_pop() {
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_depth() -> i64 {
-    FRAMES.depth.load(Ordering::Relaxed) as i64
+    head().frames.depth.get() as i64
 }
 
 /// Restores a depth [`agl_rt_depth`] gave.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_set_depth(depth: i64) {
-    FRAMES
-        .depth
-        .store(usize::try_from(depth).unwrap_or(0), Ordering::Relaxed);
-}
-
-/// The per-task runtime state the scheduler swaps at a switch: the
-/// shadow stack (BK-6), the call depth (D-80) and where it counts from
-/// (BK-132), the pending-trap flag (BK-27) and the trap report (BK-33).
-#[derive(Clone, Copy)]
-pub(crate) struct Regs {
-    stack: *mut i32,
-    cap: usize,
-    depth: usize,
-    base: usize,
-    pending: bool,
-    report: *mut u8,
-    report_len: usize,
-    report_cap: usize,
-    trap: *mut TrapData,
-}
-
-impl Regs {
-    /// A task that has not run: no frames, no report.
-    pub(crate) const EMPTY: Regs = Regs {
-        stack: core::ptr::null_mut(),
-        cap: 0,
-        depth: 0,
-        base: 0,
-        pending: false,
-        report: core::ptr::null_mut(),
-        report_len: 0,
-        report_cap: 0,
-        trap: core::ptr::null_mut(),
-    };
-
-    /// The running task's state.
-    pub(crate) fn save() -> Regs {
-        Regs {
-            stack: FRAMES.stack.load(Ordering::Relaxed),
-            cap: FRAMES.cap.load(Ordering::Relaxed),
-            depth: FRAMES.depth.load(Ordering::Relaxed),
-            base: BASE.load(Ordering::Relaxed),
-            pending: unwind::pending(),
-            report: REPORT.load(Ordering::Relaxed),
-            report_len: REPORT_LEN.load(Ordering::Relaxed),
-            report_cap: REPORT_CAP.load(Ordering::Relaxed),
-            trap: TRAP.load(Ordering::Relaxed),
-        }
-    }
-
-    /// Makes this the running task's state.
-    pub(crate) fn load(&self) {
-        FRAMES.stack.store(self.stack, Ordering::Relaxed);
-        FRAMES.cap.store(self.cap, Ordering::Relaxed);
-        FRAMES.depth.store(self.depth, Ordering::Relaxed);
-        BASE.store(self.base, Ordering::Relaxed);
-        unwind::put_pending(self.pending);
-        REPORT.store(self.report, Ordering::Relaxed);
-        REPORT_LEN.store(self.report_len, Ordering::Relaxed);
-        REPORT_CAP.store(self.report_cap, Ordering::Relaxed);
-        TRAP.store(self.trap, Ordering::Relaxed);
-    }
-
-    /// Frees the shadow stack of a task that has ended, keeping its
-    /// report.
-    #[cfg(not(test))]
-    pub(crate) fn drop_stack(&mut self) {
-        // SAFETY: null or a block `realloc` returned, freed once.
-        unsafe { free(self.stack.cast()) };
-        self.stack = core::ptr::null_mut();
-        self.cap = 0;
-        self.depth = 0;
-        self.base = 0;
-    }
-
-    /// Frees the report, which nothing will raise.
-    #[cfg(not(test))]
-    pub(crate) fn drop_report(&mut self) {
-        // SAFETY: null or a block `realloc` returned, freed once.
-        unsafe { free(self.report) };
-        self.report = core::ptr::null_mut();
-        self.report_len = 0;
-        self.report_cap = 0;
-        // SAFETY: null or a block `alloc` returned, freed once.
-        unsafe { free(self.trap.cast()) };
-        self.trap = core::ptr::null_mut();
-    }
-
-    /// Moves this report to the running task, whose own report (there is
-    /// none while it runs code that can raise) is dropped: a re-raise of a
-    /// task's trap (TK-6, TK-7) writes nothing of its own.
-    #[cfg(not(test))]
-    pub(crate) fn move_report(&mut self) {
-        let mut mine = Regs::save();
-        mine.drop_report();
-        mine.report = self.report;
-        mine.report_len = self.report_len;
-        mine.report_cap = self.report_cap;
-        mine.trap = self.trap;
-        mine.load();
-        self.report = core::ptr::null_mut();
-        self.report_len = 0;
-        self.report_cap = 0;
-        self.trap = core::ptr::null_mut();
-    }
+    head().frames.depth.set(usize::try_from(depth).unwrap_or(0));
 }
 
 /// A trap held as data (design 734), never parsed back from the printed
@@ -1058,7 +900,7 @@ enum HeldPlace<'a> {
 #[cfg(not(test))]
 impl<'a> Held<'a> {
     fn read() -> Held<'a> {
-        let t = TRAP.load(Ordering::Relaxed);
+        let t = head().report.get().trap;
         if t.is_null() {
             sched::run::internal(b"a caught trap with no report");
         }
@@ -1133,8 +975,8 @@ impl<'a> Held<'a> {
 /// Keeps the running task's trap as data, replacing any held.
 #[cfg(not(test))]
 fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
-    let depth = FRAMES.depth.load(Ordering::Relaxed);
-    let stack = FRAMES.stack.load(Ordering::Relaxed);
+    let frames = &head().frames;
+    let (depth, stack) = (frames.depth.get(), frames.stack.get());
     let head = core::mem::size_of::<TrapData>();
     let sites = depth.saturating_mul(4);
     let p = alloc(
@@ -1159,8 +1001,18 @@ fn hold_trap(kind: &[u8], msg: &[u8], site: i32) {
         let k = p.add(head + sites);
         core::ptr::copy_nonoverlapping(kind.as_ptr(), k, kind.len());
         core::ptr::copy_nonoverlapping(msg.as_ptr(), k.add(kind.len()), msg.len());
-        free(TRAP.swap(p.cast(), Ordering::Relaxed).cast());
     }
+    keep_trap(p.cast());
+}
+
+/// Makes `new` the running task's trap data and frees what it had.
+#[cfg(not(test))]
+fn keep_trap(new: *mut TrapData) {
+    let report = &head().report;
+    let r = report.get();
+    // SAFETY: null or a block `alloc` returned, freed once.
+    unsafe { free(r.trap.cast()) };
+    report.set(Report { trap: new, ..r });
 }
 
 /// `trap.raise()` (DOC-SPEC 9, "Raising a trap again"): reports the trap of
@@ -1207,8 +1059,8 @@ pub extern "C" fn agl_rt_trap_again(
             core::ptr::copy_nonoverlapping(t.as_ptr(), at, t.len());
             at = at.add(t.len());
         }
-        free(TRAP.swap(p.cast(), Ordering::Relaxed).cast());
     }
+    keep_trap(p.cast());
     write_trap();
 }
 
@@ -1249,9 +1101,13 @@ pub extern "C" fn agl_rt_caught(
         list::set_len(l, len);
         trace.write(l);
     }
-    let mut r = Regs::save();
-    r.drop_report();
-    r.load();
+    drop_report();
+}
+
+/// The running task's trap goes no further: frees its report.
+#[cfg(not(test))]
+fn drop_report() {
+    head().report.replace(Report::NONE).drop();
 }
 
 /// A `net.serve` handler trapped (DOC-SPEC 9, NS-5; `agl-interp`
@@ -1281,48 +1137,37 @@ pub extern "C" fn agl_rt_handler_trapped() {
         );
         sys::free_raw(buf);
     }
-    let mut r = Regs::save();
-    r.drop_report();
-    r.load();
+    drop_report();
 }
 
 /// Appends `b` to the running task's trap report; no memory for it ends
 /// the process with `agl: out of memory`.
 #[cfg(not(test))]
 fn report(b: &[u8]) {
-    let (p, len, cap) = (
-        REPORT.load(Ordering::Relaxed),
-        REPORT_LEN.load(Ordering::Relaxed),
-        REPORT_CAP.load(Ordering::Relaxed),
-    );
-    let need = len.saturating_add(b.len());
-    let p = if need > cap {
-        let cap = need.max(cap.saturating_mul(2)).max(256);
-        // SAFETY: `p` is null or a block `realloc` returned.
-        let q = unsafe { realloc(p, cap) };
-        if q.is_null() {
+    let mut r = head().report.get();
+    let need = r.len.saturating_add(b.len());
+    if need > r.cap {
+        r.cap = need.max(r.cap.saturating_mul(2)).max(256);
+        // SAFETY: `text` is null or a block `realloc` returned.
+        r.text = unsafe { realloc(r.text, r.cap) };
+        if r.text.is_null() {
             out_of_memory();
         }
-        REPORT.store(q, Ordering::Relaxed);
-        REPORT_CAP.store(cap, Ordering::Relaxed);
-        q
-    } else {
-        p
-    };
+    }
     // SAFETY: the block holds `cap >= len + b.len()` bytes.
-    unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(len), b.len()) };
-    REPORT_LEN.store(need, Ordering::Relaxed);
+    unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), r.text.add(r.len), b.len()) };
+    r.len = need;
+    head().report.set(r);
 }
 
 /// Writes the running task's trap report to stderr: `main`'s driver has
 /// ended with it (BK-33).
 #[cfg(not(test))]
 fn write_report() {
-    let p = REPORT.load(Ordering::Relaxed);
-    let len = REPORT_LEN.load(Ordering::Relaxed);
-    if !p.is_null() && len > 0 {
+    let r = head().report.get();
+    if !r.text.is_null() && r.len > 0 {
         // SAFETY: the report's first `len` bytes were written.
-        err(unsafe { core::slice::from_raw_parts(p, len) });
+        err(unsafe { core::slice::from_raw_parts(r.text, r.len) });
     }
 }
 
@@ -1633,25 +1478,16 @@ pub extern "C" fn agl_rt_report_err(text: *const Str, trace: *const i32, count: 
 /// Bytes of the stack the fault handler runs on.
 const ALT_STACK: usize = 128 << 10;
 
-/// The thread `main` runs on: an alternate signal stack, so the fault
-/// handler runs when the native stack is exhausted, then `main`.
+/// The first code on `main`'s stack: runs `main`, then ends the process
+/// with its status.
 #[cfg(not(test))]
-extern "C" fn run(_: *mut u8) -> *mut u8 {
-    let ss = StackT {
-        sp: alloc(ALT_STACK),
-        flags: 0,
-        size: ALT_STACK,
-    };
-    fiber::never_freed(ss.sp);
-    // SAFETY: an emitted constant.
-    fiber::main_stack(stack_size(unsafe { agl_stack_bytes }));
+extern "C" fn run(_: *mut u8) -> ! {
+    fiber::arrive();
     races::starts();
     #[cfg(agl_sanitize_bug)]
     fiber::bug::at_start();
-    // SAFETY: `ss` names a live block of `ALT_STACK` bytes, never freed;
-    // then the emitted entry point.
+    // SAFETY: the emitted entry points.
     let status = unsafe {
-        sigaltstack(&ss, core::ptr::null_mut());
         let status = agl_program_main();
         agl_release_globals();
         sched::run::drop_timers();
@@ -1665,12 +1501,14 @@ extern "C" fn run(_: *mut u8) -> *mut u8 {
     write_report();
     #[cfg(agl_audit)]
     sched::run::check_ledgers();
-    STATUS.store(i64::from(status), Ordering::Relaxed);
     races::ends();
-    core::ptr::null_mut()
+    head().end().drop();
+    write_stats();
+    fiber::check_raw_blocks();
+    die(status)
 }
 
-/// A fault on `main`'s thread: the native stack is exhausted (compiled
+/// A fault on a task's stack: the native stack is exhausted (compiled
 /// code makes no other invalid access). Says so, writes the trace under
 /// the simulated `Io` (design 715, SIM-1), and ends the process with
 /// status 101; only async-signal-safe calls: the trace's write is
@@ -1688,16 +1526,9 @@ extern "C" fn on_fault(_: i32) {
     unsafe { _exit(101) }
 }
 
-/// The bytes of stack `main`'s thread gets from `agl_stack_bytes`: at
-/// least 1 MiB, at most 4 GiB, a multiple of 64 KiB (BK-6).
-fn stack_size(bytes: i64) -> usize {
-    let b = usize::try_from(bytes).unwrap_or(0).clamp(1 << 20, 1 << 32);
-    b.div_ceil(1 << 16) << 16
-}
-
 /// The process entry: checks the arguments are UTF-8 (AR-9), ignores
-/// `SIGPIPE`, catches a stack overflow (GT-5), then runs `main` on a
-/// thread with `agl_stack_bytes` of stack (BK-6) and exits with its status.
+/// `SIGPIPE`, catches a stack overflow (GT-5), then runs `main` on a stack
+/// like every task's (BK-6) and exits with its status.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
@@ -1715,10 +1546,18 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
     table::start();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
-    // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
-    // `SIG_IGN` 1 on Linux and macOS.
+    // The fault handler has a stack of its own: the task's is exhausted.
+    let ss = StackT {
+        sp: alloc(ALT_STACK),
+        flags: 0,
+        size: ALT_STACK,
+    };
+    fiber::never_freed(ss.sp);
+    // SAFETY: libc calls with valid arguments, `ss` naming a block never
+    // freed; `SIGPIPE` is 13 and `SIG_IGN` 1 on Linux and macOS.
     unsafe {
         signal(13, 1);
+        sigaltstack(&ss, core::ptr::null_mut());
         let act = SigAction {
             handler: on_fault as extern "C" fn(i32) as usize,
             flags: os::SA_ONSTACK,
@@ -1727,21 +1566,22 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         let act = fiber::watch_faults(act);
         sigaction(SIGSEGV, &act, core::ptr::null_mut());
         sigaction(os::SIGBUS, &act, core::ptr::null_mut());
-        let mut attr = [0u64; 16];
-        let attr = attr.as_mut_ptr().cast::<u8>();
-        pthread_attr_init(attr);
-        let mut thread = 0usize;
-        if pthread_attr_setstacksize(attr, stack_size(agl_stack_bytes)) != 0
-            || pthread_create(&mut thread, attr, run, core::ptr::null_mut()) != 0
-        {
-            err(b"agl: cannot start the main thread\n");
-            die(2);
-        }
-        pthread_join(thread, core::ptr::null_mut());
     }
-    write_stats();
-    fiber::check_raw_blocks();
-    die(STATUS.load(Ordering::Relaxed) as i32)
+    // SAFETY: a constant the emitted module defines.
+    let len = unsafe { agl_stack_mask } as usize + 1;
+    let Some(stack) = stacks::map_stack(len) else {
+        err(b"agl: cannot start `main`: no memory for its stack\n");
+        die(2);
+    };
+    let mut never = core::ptr::null_mut();
+    // SAFETY: a new stack, which this one leaves for good.
+    unsafe {
+        let h = head::lay(stack, len, table::program_seed());
+        let sp = arch::init_stack(h.cast(), run, core::ptr::null_mut());
+        fiber::leave(stack, len);
+        arch::switch(&raw mut never, sp);
+    }
+    die(2)
 }
 
 /// Where `AGL_RT_STATS` says to write the counters, or null.
@@ -1966,49 +1806,6 @@ mod tests {
         };
         assert_eq!(offset_of!(StackT, flags), flags);
         assert_eq!(offset_of!(StackT, size), size);
-    }
-
-    #[test]
-    fn main_stack_is_clamped_and_page_aligned() {
-        assert_eq!(stack_size(0), 1 << 20);
-        assert_eq!(stack_size(i64::MAX), 1 << 32);
-        assert_eq!(stack_size((1 << 20) + 1), (1 << 20) + (1 << 16));
-    }
-
-    #[test]
-    fn an_initializer_counts_calls_from_zero_and_gives_the_count_back() {
-        let _g = count::serial();
-        let was = Regs::save();
-        let at = |cap, depth| {
-            FRAMES.cap.store(cap, Ordering::Relaxed);
-            FRAMES.depth.store(depth, Ordering::Relaxed);
-        };
-        let now = || {
-            let r = Regs::save();
-            (r.cap, r.depth, r.base)
-        };
-        at(100, 60);
-        let main = calls_fresh();
-        assert_eq!((main, now()), (0, (100, 60, 60)));
-        at(160, 150);
-        let outer = calls_fresh();
-        assert_eq!((outer, now()), (60, (160, 150, 150)));
-        // Another task runs, and this one goes on.
-        let task = Regs::save();
-        Regs::EMPTY.load();
-        assert_eq!(now(), (0, 0, 0));
-        task.load();
-        assert_eq!(now(), (160, 150, 150), "each task has its own base");
-        // Trapped with its frames open.
-        at(250, 249);
-        calls_back(60, 100);
-        assert_eq!(now(), (160, 150, 60));
-        calls_back(0, 100);
-        assert_eq!(now(), (100, 60, 0), "no room past the limit");
-        at(80, 70);
-        calls_back(calls_fresh(), 100);
-        assert_eq!(now(), (80, 70, 0), "a stack that did not grow");
-        was.load();
     }
 
     #[test]

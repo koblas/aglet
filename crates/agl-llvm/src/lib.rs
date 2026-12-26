@@ -22,7 +22,8 @@ pub const RUNTIME: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/libagl_rt.a
 pub struct Options {
     /// The `calls` limit: one more traps `StackOverflow` (BK-11).
     pub calls: usize,
-    /// Bytes of stack for the thread `main` runs on (BK-6).
+    /// Bytes of stack for `main` and for each task (BK-6, BK-34), rounded up
+    /// to a power of two from 1 MiB to 4 GiB.
     pub stack_bytes: usize,
     /// The heap limit in bytes, which only spawned tasks are charged
     /// against (TK-13a; values are not counted, BK-24).

@@ -16,6 +16,21 @@ pub(crate) use aarch64::*;
 /// What a fresh task's first switch calls, with the task's argument.
 pub(crate) type Start = extern "C" fn(*mut u8) -> !;
 
+/// The stack pointer: some address in the stack that runs. `pure`, though a
+/// switch changes it: each task then finds its own again.
+#[inline(always)]
+pub(crate) fn sp() -> usize {
+    let sp: usize;
+    // SAFETY: reads a register.
+    unsafe {
+        #[cfg(target_arch = "aarch64")]
+        core::arch::asm!("mov {}, sp", out(reg) sp, options(pure, nomem, nostack, preserves_flags));
+        #[cfg(target_arch = "x86_64")]
+        core::arch::asm!("mov {}, rsp", out(reg) sp, options(pure, nomem, nostack, preserves_flags));
+    }
+    sp
+}
+
 #[cfg(target_arch = "aarch64")]
 mod aarch64 {
     use super::Start;
@@ -168,7 +183,7 @@ mod x86_64 {
 #[cfg(test)]
 mod tests {
     use super::{init_stack, switch};
-    use crate::sched::{map_stack, unmap_stack};
+    use crate::stacks::{map_stack, unmap_stack};
     use core::arch::naked_asm;
 
     /// What `probe` reads back: x19-x28 then d8-d15.

@@ -291,7 +291,7 @@ impl Pool {
         if ask > 0 {
             // A page more than asked, so that whole pages start at a
             // multiple of their size.
-            let at = crate::sched::reserve(ask.checked_add(PAGE)?)?;
+            let at = crate::stacks::reserve(ask.checked_add(PAGE)?)?;
             self.base
                 .store(at.map_addr(|a| a.next_multiple_of(PAGE)), Relaxed);
             self.len.store(ask, Relaxed);
@@ -301,7 +301,7 @@ impl Pool {
             return None;
         }
         let p = self.base.load(Relaxed).wrapping_add(cut);
-        if !crate::sched::open(p, PAGE) {
+        if !crate::stacks::open(p, PAGE) {
             // The host has no more memory to promise: it is not asked again.
             self.cut.store(self.len.load(Relaxed), Relaxed);
             return None;

@@ -36,9 +36,6 @@ mod off {
     #[cfg(not(test))]
     mod entry {
         #[inline(always)]
-        pub(crate) fn main_stack(_len: usize) {}
-
-        #[inline(always)]
         pub(crate) fn leave(_to: *mut u8, _len: usize) {}
 
         #[inline(always)]
@@ -125,7 +122,7 @@ mod on {
     #[cfg(not(test))]
     mod entry {
         use core::ptr::{null, null_mut};
-        use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed};
+        use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 
         unsafe extern "C" {
             fn __sanitizer_start_switch_fiber(save: *mut *mut u8, bottom: *const u8, size: usize);
@@ -147,66 +144,25 @@ mod on {
             concat!(env!("AGL_SANITIZE_OPTIONS"), "\0").as_ptr()
         }
 
-        /// The stack of `main`'s thread, as the sanitizer knows it: what
-        /// the first switch left. No length before that.
-        static MAIN: AtomicPtr<u8> = AtomicPtr::new(null_mut());
-        static MAIN_LEN: AtomicUsize = AtomicUsize::new(0);
-
-        /// Where a fault is a stack overflow on `main`'s thread, and on the
-        /// running stack: from below its guard to its top. What is mapped
-        /// there cannot fault, so that is the guard.
-        static MAIN_LOW: AtomicUsize = AtomicUsize::new(0);
-        static MAIN_TOP: AtomicUsize = AtomicUsize::new(0);
+        /// Where a fault is a stack overflow: the running task's stack, its
+        /// guard included. What is mapped there cannot fault, so that is
+        /// the guard.
         static LOW: AtomicUsize = AtomicUsize::new(0);
         static TOP: AtomicUsize = AtomicUsize::new(0);
 
-        /// More than any system's guard below a thread's stack.
-        const GUARD: usize = 64 << 10;
-
-        /// `main`'s thread starts, on a stack of `len` bytes.
-        #[inline(never)]
-        pub(crate) fn main_stack(len: usize) {
-            let here = 0u8;
-            let top = (&raw const here).addr();
-            MAIN_LOW.store(top.saturating_sub(len + GUARD), Relaxed);
-            MAIN_TOP.store(top, Relaxed);
-            running(null_mut(), 0);
-        }
-
-        /// Notes the running stack, for [`on_fault`].
-        fn running(p: *mut u8, len: usize) {
-            let (low, top) = if p.is_null() {
-                (MAIN_LOW.load(Relaxed), MAIN_TOP.load(Relaxed))
-            } else {
-                (p.addr(), p.addr() + len)
-            };
-            LOW.store(low, Relaxed);
-            TOP.store(top, Relaxed);
-        }
-
-        /// The next switch goes to the stack of `len` bytes at `to`, null
-        /// for `main`'s. No side stack is saved: the options turn it off.
+        /// The next switch goes to the stack of `len` bytes at `to`. No side
+        /// stack is saved: the options turn it off.
         pub(crate) fn leave(to: *mut u8, len: usize) {
-            running(to, len);
-            let (bottom, size) = if to.is_null() {
-                (MAIN.load(Relaxed), MAIN_LEN.load(Relaxed))
-            } else {
-                (to, len)
-            };
+            LOW.store(to.addr(), Relaxed);
+            TOP.store(to.addr() + len, Relaxed);
             // SAFETY: the bounds of a mapped stack.
-            unsafe { __sanitizer_start_switch_fiber(null_mut(), bottom, size) };
+            unsafe { __sanitizer_start_switch_fiber(null_mut(), to, len) };
         }
 
         /// The first thing done on the stack [`leave`] named.
         pub(crate) fn arrive() {
-            let (mut bottom, mut size) = (null(), 0);
-            // SAFETY: follows a `leave`; the two are written.
-            unsafe { __sanitizer_finish_switch_fiber(null_mut(), &mut bottom, &mut size) };
-            // Task 0 runs first, so the first switch leaves its stack.
-            if MAIN_LEN.load(Relaxed) == 0 {
-                MAIN.store(bottom.cast_mut(), Relaxed);
-                MAIN_LEN.store(size, Relaxed);
-            }
+            // SAFETY: follows a `leave`; where it left from is not asked.
+            unsafe { __sanitizer_finish_switch_fiber(null_mut(), null_mut(), null_mut()) };
         }
 
         /// Block `p` is never freed, on purpose.
@@ -288,7 +244,9 @@ pub(crate) mod bug {
         !p.is_null() && cstr(p) == name
     }
 
-    /// The faults that need no program, before `main` runs.
+    /// The faults that need no program, before `main` runs. In a frame of its
+    /// own, gone by the leak check, which would find the pointer there.
+    #[inline(never)]
     pub(crate) fn at_start() {
         if seeded(b"retain-after-free") {
             let p = count::new_obj(16);
@@ -337,7 +295,7 @@ pub(crate) mod bug {
 #[cfg(all(test, agl_sanitize))]
 mod tests {
     use super::on::HELD;
-    use crate::sched::{map_stack, unmap_stack};
+    use crate::stacks::{map_stack, unmap_stack};
 
     #[test]
     fn an_ended_tasks_stack_is_not_mapped_again_at_once() {
