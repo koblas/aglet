@@ -1,0 +1,55 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 13: `slice` clamps its bounds to the text (decision D-52): below
+// the start is the start, past the end is the end, and a `to` before `from`
+// gives the empty text there. A view of a longer text clamps to its own ends,
+// not to its source's, though a built program asks one index about both
+// (design 1004). There is no rejecting case: no bound is refused.
+fn cuts(io: Io; name: String, s: String) -> Result<(), Cancelled> {
+  let n = s.len()
+  let (low, high) = (-9223372036854775807 - 1, 9223372036854775807)
+  let bounds = [
+    (-1, 2),
+    (low, 2),
+    (low, high),
+    (n - 2, high),
+    (high, high),
+    (high, low),
+    (n, n + 1),
+    (n + 1, n + 9),
+    (9, 3),
+    (300, 2),
+    (n - 2, n - 1),
+    (high - 1, high),
+  ]
+  var out: List<String> = []
+  for (from, to) in bounds {
+    let part = s.slice(from: from, to: to)
+    let (m, end) = (part.len(), part.slice(from: 0, to: 2))
+    out.push(f"{m}{end}")
+  }
+  let all = string.join(out, separator: " ")
+  return io.console.print(f"{name} {n}: {all}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 300 + args.len()
+  let ascii = string.concat(list.repeat("abcdefg", count: n))
+  let mixed = string.concat(list.repeat("aé日𝄞", count: n))
+  for (name, s) in [("ascii", ascii), ("mixed", mixed)] {
+    cuts(io, name: name, s: s)?
+    cuts(io, name: "view", s: s.slice(from: 101, to: 901))?
+    cuts(io, name: "end", s: s.slice(from: s.len() - 400, to: s.len()))?
+
+    // A view whose own end falls before the character asked for, and whose
+    // source goes on.
+    let v = s.slice(from: 100, to: 390)
+    let cut = v.slice(from: 288, to: 300)
+    let past = v.slice(from: 290, to: 300)
+    io.console.print(f"{v.len()} {cut} {cut.len()} {past.is_empty()}")?
+  }
+  return Ok(())
+}

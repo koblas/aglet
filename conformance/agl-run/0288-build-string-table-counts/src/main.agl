@@ -1,0 +1,48 @@
+module app
+
+import std.list
+import std.string
+
+// Decision BK-137: the index a built program makes for a long string is
+// counted by `tables`, one for a text of more than 256 bytes that is not all
+// ASCII and is sliced after a first `len` or `slice` has looked through it,
+// and is freed with the text.
+fn made(piece: String; times: Int) -> String {
+  string.concat(list.repeat(piece, count: times.max(0)))
+}
+
+fn scan(s: String) -> Int {
+  let n = s.len()
+  var hits = 0
+  for i in 0..<n {
+    if s.slice(from: i, to: i + 1) == "\{" {
+      hits = hits + 1
+    }
+  }
+  return hits
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 100 + args.len()
+  // One table, however often it is sliced, its views too.
+  let mixed = made("é\{日}", times: n)
+  let view = mixed.slice(from: 10, to: 390)
+  io.console.print(f"{scan(mixed)} {scan(mixed)} {scan(view)}")?
+
+  // One more: `len` finds it mixed, so the first slice makes the table.
+  let asked = made("aé", times: 3 * n)
+  io.console.print(f"{asked.len()} {asked.slice(from: 300, to: 303)}")?
+
+  // None: sliced once, by bounds far apart.
+  let once = made("日本", times: n)
+  io.console.print(f"{once.slice(from: 90, to: 199).len()}")?
+
+  // None: all ASCII, or 256 bytes and fewer.
+  let (plain, short) = (scan(made("ab\{c", times: n)), scan(made("é\{", times: 85)))
+  io.console.print(f"{plain} {short}")?
+
+  // None: only searched.
+  let found = made("日本é", times: n).find("absent")
+  io.console.print(string.debug(found))?
+  return Ok(())
+}

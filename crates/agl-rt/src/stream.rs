@@ -513,6 +513,7 @@ impl Gathered {
 
     /// The bytes gathered, as an owned `Str`.
     fn done(self) -> Str {
+        crate::positions::filled(self.p, self.cap, self.len);
         Str {
             ptr: self.p,
             off: 0,
@@ -1102,6 +1103,27 @@ mod tests {
             ptr: p,
             off: 0,
             len: s.len() as i64,
+        }
+    }
+
+    /// A buffer of more than 256 bytes says how long its text is, not how
+    /// much room it has.
+    #[test]
+    fn gathered_bytes_know_their_own_length() {
+        let _g = crate::count::serial();
+        for n in [255, 256, 257, 300, 511, 513] {
+            let mut a = Gathered::new();
+            for _ in 0..n {
+                a.push(b"x");
+            }
+            let long = a.cap > 256;
+            let s = a.done();
+            assert_eq!(s.len, n);
+            if long {
+                assert_eq!(crate::positions::unread_len(s.ptr), Some(n as usize));
+            }
+            assert_eq!(crate::positions::len(&s), n as usize);
+            agl_rt_str_release(s.ptr);
         }
     }
 

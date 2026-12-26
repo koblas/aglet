@@ -1,0 +1,89 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 10, "Copies", and 13: a slice shares its source's storage, and
+// its positions count from its own start. A built program keeps one index
+// for the storage (design 1004), so a view asks it with its own offset: a
+// view of a view, an ASCII view of mixed text, and views on each side of the
+// 256 bytes under which a view is walked.
+fn made(piece: String; times: Int) -> String {
+  string.concat(list.repeat(piece, count: times.max(0)))
+}
+
+// How many answers about `s` differ from those its scalars give.
+fn wrong(s: String) -> Int {
+  let all = s.scalars()
+  let n = all.len()
+  var bad = 0
+  for width in [1, 70] {
+    for i in 0..=6 {
+      let from = i * n / 6 - i % 2
+      if s.slice(from: from, to: from + width).scalars() !=
+        all.slice(from: from, to: from + width) {
+        bad = bad + 1
+      }
+    }
+  }
+  if s.len() != n {
+    bad = bad + 1
+  }
+  return bad
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 200 + args.len()
+  let (accents, plain) = (made("aé日𝄞", times: n), made("0123456789", times: n / 2))
+  let s = f"{accents}|{plain}|{accents}"
+  io.console.print(f"whole {s.len()} {wrong(s)}")?
+
+  // Views of views, each asked before and after the next is taken.
+  let one = s.slice(from: 3, to: s.len() - 5)
+  let two = one.slice(from: 401, to: 1903)
+  let three = two.slice(from: 7, to: 1400)
+  io.console.print(f"views {wrong(one)} {wrong(two)} {wrong(three)} {wrong(one)}")?
+  io.console
+    .print(
+      f"{one.slice(from: 0, to: 4)} {two.slice(from: 0, to: 4)} {three.slice(from: 0, to: 4)}",
+    )?
+  let bar = three.find("|").or(0)
+  io.console.print(f"{bar} {three.slice(from: bar - 2, to: bar + 3)}")?
+
+  // A copy of a view is indexed for itself.
+  let own = three.compact()
+  io.console
+    .print(
+      f"compact {own.len()} {wrong(own)} {own == three} {own.slice(from: bar - 2, to: bar + 3)}",
+    )?
+
+  // An ASCII view of mixed text, and what `find` gives in it.
+  let at = s.find("|").or(0)
+  let digits = s.slice(from: at + 1, to: at + 1 + plain.len())
+  let nine = digits.find("90")
+  io.console.print(f"ascii {digits.len()} {wrong(digits)} {digits == plain} {string.debug(nine)}")?
+
+  // Views of 255 to 258 bytes that start inside a block, in both: ten bytes
+  // for every four characters, and the rest at either end.
+  for (size, from, to) in [(255, 141, 243), (256, 140, 243), (257, 142, 244), (258, 142, 245)] {
+    let short = s.slice(from: at + 78, to: at + 78 + size)
+    let mixed = s.slice(from: from, to: to)
+    io.console
+      .print(
+        f"{size}: {short.len()} {wrong(short)} {mixed.to_bytes().len()} {mixed.len()} {wrong(mixed)}",
+      )?
+  }
+
+  // Pieces of `split`, `lines` and `trim` are views too.
+  let row = made("é, x", times: 100)
+  let text = f"  {row}\n{plain}\r\n{accents};{row}  "
+  var kept: List<Int> = []
+  for line in text.trim().lines() {
+    for piece in line.split(";") {
+      kept.push(piece.len())
+      kept.push(wrong(piece))
+    }
+  }
+  io.console.print(string.debug(kept))?
+  return Ok(())
+}

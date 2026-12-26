@@ -22,6 +22,7 @@ mod http;
 mod json;
 mod konst;
 mod list;
+mod literal;
 mod lru;
 mod net;
 mod proc;
@@ -209,12 +210,6 @@ fn int_named(name: &str) -> Option<IntTy> {
 /// The count word of a static object: bit 62 set, which retain and
 /// release skip (BK-19).
 const STATIC_COUNT: i64 = 1 << 62;
-
-/// The bytes of string constant `ix`, past its count word, as a `ptr`
-/// operand.
-fn text_at(ix: usize) -> String {
-    format!("getelementptr inbounds (i8, ptr @s{ix}, i64 8)")
-}
 
 /// The bytes of `s` as an LLVM `c"…"` body.
 fn c_bytes(s: &[u8]) -> String {
@@ -577,17 +572,21 @@ impl<'p> Module<'p> {
         }
     }
 
+    /// Constant bytes `s`, as a `ptr` operand.
+    fn text_at(&mut self, s: &[u8]) -> String {
+        literal::text_at(self.bytes(s), s)
+    }
+
     /// A `%str` constant of `s`: a view of a static buffer (BK-19).
     fn string(&mut self, s: &[u8]) -> String {
-        let ix = self.bytes(s);
-        format!("{{ ptr {}, i64 0, i64 {} }}", text_at(ix), s.len())
+        format!("{{ ptr {}, i64 0, i64 {} }}", self.text_at(s), s.len())
     }
 
     /// A NUL-terminated constant, as a `ptr` operand.
     fn cstr(&mut self, s: &str) -> String {
         let mut b = s.as_bytes().to_vec();
         b.push(0);
-        text_at(self.bytes(&b))
+        self.text_at(&b)
     }
 
     /// The location index of `l`, its run-time site. [`Loc::DYNAMIC`] has
@@ -856,15 +855,8 @@ impl<'p> Module<'p> {
     fn finish(mut self) -> String {
         let mut head =
             String::from("%str = type { ptr, i64, i64 }\n%trace = type { [16 x i32], i32 }\n\n");
-        // Each constant is a static string buffer: its count, the static
-        // bit (BK-19), then its bytes, where a `%str` points.
         for (i, s) in self.strings.iter().enumerate() {
-            let _ = writeln!(
-                head,
-                "@s{i} = private unnamed_addr constant {{ i64, [{n} x i8] }} {{ i64 {STATIC_COUNT}, [{n} x i8] c\"{}\" }}, align 8",
-                c_bytes(s),
-                n = s.len(),
-            );
+            head.push_str(&literal::define(i, s));
         }
         // The environment of every std function value: a static object
         // with no drop, which every count operation skips (BK-55), and

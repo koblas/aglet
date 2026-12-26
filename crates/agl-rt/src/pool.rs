@@ -69,12 +69,33 @@ struct Page {
 
 const _: () = assert!(size_of::<Page>() <= FIRST && FIRST.is_multiple_of(STEP));
 
-/// A freed block. Its count stays zero, so that a late retain or release of
-/// the object is a count error until the block is used again.
+/// A freed block. A late retain or release of its object is a count error
+/// until the block is used again: the first word is a count of zero, and
+/// the second, where a long string's buffer has its count, is as no count is.
 #[repr(C)]
 struct Free {
     count: i64,
-    next: *mut Free,
+    next: Next,
+}
+
+/// The freed block after one, or null, with both top bits of the address set:
+/// as a count, that of a freed object (`count`'s `POISON`).
+#[repr(transparent)]
+#[derive(Clone, Copy)]
+struct Next(*mut Free);
+
+impl Next {
+    const TOP: usize = 0b11 << 62;
+
+    #[inline(always)]
+    fn of(p: *mut Free) -> Next {
+        Next(p.map_addr(|a| a | Next::TOP))
+    }
+
+    #[inline(always)]
+    fn get(self) -> *mut Free {
+        self.0.map_addr(|a| a & !Next::TOP)
+    }
 }
 
 impl Page {
@@ -89,7 +110,7 @@ impl Page {
         unsafe {
             let b = (*p).free;
             if !b.is_null() {
-                (*p).free = (*b).next;
+                (*p).free = (*b).next.get();
                 (*p).used += 1;
                 return b.cast();
             }
@@ -308,7 +329,7 @@ impl Pool {
         let turned = unsafe {
             b.cast::<Free>().write(Free {
                 count: 0,
-                next: (*p).free,
+                next: Next::of((*p).free),
             });
             (*p).free = b.cast();
             (*p).used -= 1;
@@ -495,6 +516,24 @@ mod tests {
         assert_eq!(unsafe { a.cast::<i64>().read() }, 0);
         assert_eq!(pool.take(32), a);
         assert_ne!(pool.take(32), b);
+    }
+
+    /// A buffer of over 256 bytes keeps its count in a block's second word.
+    #[test]
+    fn a_late_retain_of_a_freed_long_buffer_is_a_count_error() {
+        let pool = Pool::new(PAGE);
+        let (a, b) = (pool.take(300), pool.take(300));
+        // The last freed, and one that names the block freed before it.
+        for block in [a, b] {
+            assert!(pool.give(block));
+            // SAFETY: a block of 304 bytes, whose memory stays mapped.
+            let count = unsafe { block.add(8) };
+            let late = std::panic::catch_unwind(|| crate::count::retain(count));
+            assert!(late.is_err());
+            let late = std::panic::catch_unwind(|| crate::count::release(count, None));
+            assert!(late.is_err());
+        }
+        assert_eq!([pool.take(300), pool.take(300)], [b, a]);
     }
 
     #[test]
