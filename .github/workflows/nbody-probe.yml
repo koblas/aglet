@@ -1,0 +1,76 @@
+name: nbody-probe
+# Throwaway: finds which part of -O2 slows nbody on x86-64. Never merged.
+on:
+  push:
+    branches: [claude/nbody-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p agl
+      - name: probe
+        shell: bash
+        run: |
+          set -u
+          grep -m1 'model name' /proc/cpuinfo; clang --version | head -1; ls /usr/bin/opt* /usr/bin/llc* /usr/lib/llvm-*/bin/{opt,llc} 2>/dev/null
+          W=$RUNNER_TEMP/w; mkdir -p $W; cp -r bench/suite/nbody $W/pkg
+          cat > $W/cc.sh <<EOF
+          #!/bin/sh
+          for a in "\$@"; do case "\$a" in *.ll|*.a) cp "\$a" $W/;; esac; done
+          exec clang "\$@"
+          EOF
+          sed -i 's/^ *//' $W/cc.sh; chmod +x $W/cc.sh
+          (cd $W/pkg && AGL_CLANG=$W/cc.sh $GITHUB_WORKSPACE/target/release/agl build)
+          cd $W; ls -la; ARGS=$(python3 -c "import json;d=json.load(open('pkg/bench.json'));print(*d.get('args',[]))"); echo "args: $ARGS"
+          B=$(ls -d /usr/lib/llvm-*/bin | sort -V | tail -1); echo "$B"
+          build() { n=$1; shift; clang "$@" -w prog.ll libagl_rt.a -lpthread -lm -o v-$n 2>err-$n || { echo "$n: build failed: $(head -1 err-$n)"; rm -f v-$n; }; }
+          build O1 -O1
+          build O2 -O2
+          build O2-noslp -O2 -fno-slp-vectorize
+          build O2-novec -O2 -fno-slp-vectorize -fno-vectorize
+          build O2-nounroll -O2 -fno-unroll-loops
+          build O2-nopre -O2 -mllvm -enable-pre=0
+          build O2-noloadpre -O2 -mllvm -enable-load-pre=0
+          build O2-nojt -O2 -mllvm -jump-threading-threshold=0
+          build O2-notaildup -O2 -mllvm -disable-tail-duplicate -mllvm -tail-dup-placement=0
+          build O2-inline0 -O2 -mllvm -inline-threshold=0
+          build O2-nolicmprom -O2 -mllvm -disable-licm-promotion
+          build O2-align32 -O2 -falign-loops=32
+          build O2-align64 -O2 -falign-loops=64 -falign-functions=64
+          build O1-align64 -O1 -falign-loops=64 -falign-functions=64
+          build O2-sse41 -O2 -msse4.1
+          for m in 1 2; do for c in 1 2; do
+            $B/opt -O$m prog.ll -S -o m$m.ll 2>/dev/null && $B/llc -O$c -relocation-model=pic -filetype=obj m$m.ll -o m$m$c.o && clang m$m$c.o libagl_rt.a -lpthread -lm -o v-mid$m-back$c
+          done; done
+          cat > t.py <<'EOF'
+          import os,sys,time,glob,resource,subprocess
+          vs=sorted(glob.glob('v-*')); best={v:9e9 for v in vs}
+          for r in range(9):
+              for v in vs:
+                  a=resource.getrusage(resource.RUSAGE_CHILDREN)
+                  subprocess.run(['./'+v]+sys.argv[1:],stdout=subprocess.DEVNULL)
+                  b=resource.getrusage(resource.RUSAGE_CHILDREN)
+                  best[v]=min(best[v],b.ru_utime-a.ru_utime+b.ru_stime-a.ru_stime)
+          for v in sorted(vs,key=best.get): print(f'{best[v]:.3f}  {v}')
+          EOF
+          sed -i 's/^          //' t.py; python3 t.py $ARGS | tee times.txt
+          for v in O1 O2; do echo "== $v"; objdump -d --no-show-raw-insn v-$v > $v.s; wc -l $v.s; done
+          (command -v perf && for v in O1 O2; do sudo perf stat -e instructions,cycles,branch-misses,branches,ld_blocks.store_forward ./v-$v $ARGS 2>&1 >/dev/null | grep -v '^$'; done) || echo "no perf"
+          (command -v valgrind || sudo apt-get install -y -qq valgrind >/dev/null 2>&1); true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: |
+            ${{ runner.temp }}/w/prog.ll
+            ${{ runner.temp }}/w/*.s
+            ${{ runner.temp }}/w/times.txt
