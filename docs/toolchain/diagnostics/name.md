@@ -308,11 +308,11 @@ A method is not a value: it is called on its receiver. Naming it without a call,
 
 assignment to, or `mut self` call on, an immutable binding
 
-A place that is assigned, passed as `mut`, or used as the receiver of a `mut self` method must start at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change.
+A place that is assigned, passed as `mut`, or used as the receiver of a `mut self` method must start at a `var`, a `mut` parameter or `mut self`, and may then name fields. `let` bindings, pattern bindings, read parameters and constants never change. A name that a `for` over a collection binds is a copy taken from the element, so a change to it, or to a `var` made from it, never reaches the collection.
 
-**Example.** `let n = 0` then `n = 1`.
+**Example.** `let n = 0` then `n = 1`, or `for row in rows { row.push(0) }`.
 
-**Fix.** declare it `var n = 0`, or take the parameter as `mut`.
+**Fix.** declare it `var n = 0`, or take the parameter as `mut`. To change the elements of a `List`, walk `xs.enumerate()` and write each one back: `for (i, x) in xs.enumerate() { let _ = xs.replace(i, x + 1) }`. For a `Map`, write each value back with `m.insert(key, changed)`. `xs` or `m` must itself be a `var` or a `mut` parameter. To change a `Set`, build a new one.
 
 **Look it up.** `agl explain name-binding-immutable`
 

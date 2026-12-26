@@ -1,0 +1,496 @@
+[
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Deque<Int>`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Slots<String>`: call `seq()` on it, which gives a `Seq<(collections.Id<String>, String)>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedMap<String, Int>`: call `seq()` on it, which gives a `Seq<(String, Int)>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedSet<String>`: call `seq()` on it, which gives a `Seq<String>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".scalars()",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 36
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.scalars()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".scalars()",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.scalars()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Tag`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".scalars()",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.scalars()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 71
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 13,
+                "line": 71
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Stack<Int>`: call `seq()` on it, which gives a `List<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "(",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 89
+              }
+            }
+          },
+          {
+            "replace": ").seq()",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 89
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 89
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Bag`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 92
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Bag`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 95
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 37,
+                "line": 95
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Bag`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 98
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 98
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `T`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 98
+      }
+    }
+  }
+]

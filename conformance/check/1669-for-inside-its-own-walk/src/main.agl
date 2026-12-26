@@ -1,0 +1,21 @@
+module app
+
+type Bag = { items: List<Int> }
+
+// Calling `seq()` here would never end, so the message does not offer it.
+fn Bag.seq(self) -> List<Int> {
+  var out: List<Int> = []
+  for x in self {
+    out.push(x)
+  }
+  return out
+}
+
+// Any other method of the type may call it.
+fn Bag.total(self) -> Int {
+  var n = 0
+  for x in self {
+    n = n + x
+  }
+  return n
+}

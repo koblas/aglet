@@ -1,0 +1,154 @@
+[
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `bags.Bag`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Steps`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Total`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Queue`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Old`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Pile<Pile<Int>>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Mixed`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `T`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 90
+      }
+    }
+  }
+]

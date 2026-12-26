@@ -1,0 +1,102 @@
+module app
+
+import std.collections
+
+// A type a `for` loop does not take, but whose own method walks it: the
+// message names the method, and the safe fix calls it.
+fn library(
+  q: collections.Deque<Int>,
+  nodes: collections.Slots<String>,
+  ages: collections.SortedMap<String, Int>,
+  names: collections.SortedSet<String>,
+)
+  -> Int
+{
+  var n = 0
+  for x in q {
+    n = n + x
+  }
+  for (_, node) in nodes {
+    n = n + node.len()
+  }
+  for (_, age) in ages {
+    n = n + age
+  }
+  for name in names {
+    n = n + name.len()
+  }
+  return n
+}
+
+// A refinement has the methods of its base.
+type Tag = String len 0..=3
+
+fn text(s: String, tag: Tag) -> Int {
+  var n = 0
+  for c in s {
+    n = n + c
+  }
+  for c in tag {
+    n = n + c
+  }
+  for c in "abc" {
+    n = n + c
+  }
+  return n
+}
+
+// The package's own method counts too.
+type Bag = { items: List<Int> }
+
+fn Bag.seq(self) -> Seq<Int> {
+  self.items.seq()
+}
+
+fn Bag.add(self, other: Bag) -> Bag {
+  var items = self.items
+  items.append(other.items)
+  return Bag(items)
+}
+
+impl Add for Bag
+
+type Stack<T> = { items: List<T> }
+
+fn Stack<T>.seq(self) -> List<T> {
+  self.items.reverse()
+}
+
+fn drain(s: Stack<Int>) -> Int {
+  var n = 0
+  for x in s {
+    n = n + x
+  }
+  return n
+}
+
+// So does one that a bound gives.
+interface Walks {
+  fn seq(self) -> Seq<Int>
+}
+
+fn load(b: Bag) -> Result<Bag, Bag> {
+  Ok(b)
+}
+
+// Parentheses go only where the call needs them.
+fn shapes<T: Walks>(a: Bag; b: Bag, any: T) -> Result<Int, Bag> {
+  var n = 0
+  for x in a + b {
+    n = n + x
+  }
+  for x in load(a)? {
+    n = n + x
+  }
+  for x in if n > 3 { a } else { b } {
+    n = n + x
+  }
+  for x in any {
+    n = n + x
+  }
+  return Ok(n)
+}

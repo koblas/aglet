@@ -205,6 +205,16 @@ impl<'a> Ast<'a> {
         })
     }
 
+    /// Whether `ForStmt` `n` loops over a range between two bounds.
+    pub(crate) fn loops_over_range(&self, n: u32) -> bool {
+        self.tokens(n).any(|t| {
+            matches!(
+                self.token(t).map(|k| k.kind),
+                Some(TokenKind::Punct(op)) if op.is_range_op()
+            )
+        })
+    }
+
     pub(crate) fn has_keyword(&self, n: u32, k: Keyword) -> bool {
         self.tokens(n).any(|t| {
             self.token(t)

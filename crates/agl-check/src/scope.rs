@@ -166,6 +166,15 @@ pub(crate) struct Resolved {
     /// `StringLit`: a literal typed `sql.Statement` loses the add-`f` fix,
     /// which would give E0910 (design 014).
     pub(crate) plain_fixes: Vec<(usize, u32)>,
+    /// E0400 diagnostics on a name that a `for` pattern binds to a copy of
+    /// the element, by index into the file's diagnostics, with the
+    /// `ForStmt` and the name's span there: the type pass adds how to change
+    /// the collection.
+    pub(crate) copied: Vec<(usize, u32, Span)>,
+    /// Each `ForStmt` over a place, or a method call on one, that the loop's
+    /// body can change, or could if its root were declared so: the tail of a
+    /// message that asks for that, empty for a root that can change.
+    pub(crate) loop_roots: HashMap<u32, String>,
     /// The nodes of each dotted qualifier reported E0155 (`a.b` in
     /// `a.b.f()`, and its base `a`): the type pass leaves them `Unknown`.
     pub(crate) dotted: HashSet<u32>,
@@ -271,8 +280,21 @@ fn prelude_kind(name: &str) -> AsValue {
 pub(crate) struct Frozen {
     pub(crate) name: String,
     pub(crate) why: String,
+    /// The `ForStmt` whose pattern binds the name to a copy of the element.
+    pub(crate) copied: Option<u32>,
     /// The binding or item, when it is in this file.
     pub(crate) related: Option<Span>,
+}
+
+impl Frozen {
+    /// Why, and what could change instead. For a copy of an element that is
+    /// the type pass's to add: a `var` would lose the change too.
+    pub(crate) fn reason(&self) -> String {
+        match self.copied {
+            Some(_) => self.why.clone(),
+            None => format!("{}; only a `var` or a `mut` parameter can", self.why),
+        }
+    }
 }
 
 /// Where a pattern's names go once the pattern is read.
@@ -820,6 +842,11 @@ impl Walk<'_, '_> {
                 self.lambda_nodes.pop();
             }
             SyntaxKind::CallExpr => self.method_receiver(n),
+            SyntaxKind::ForStmt => {
+                if let Some(root) = self.loop_root(n) {
+                    self.res.loop_roots.insert(n, root);
+                }
+            }
             SyntaxKind::AssignStmt => {
                 if let Some(place) = self.ast.nodes(n).next() {
                     self.check_place(place, true);
@@ -2704,18 +2731,21 @@ impl Walk<'_, '_> {
             self.out.push(d);
             return;
         }
-        let Some(Frozen { name, why, related }) = self.frozen(root) else {
+        let Some(f) = self.frozen(root) else {
             return;
         };
         let mut d = Diagnostic::error(
             "name-binding-immutable",
             span,
-            format!("`{name}` cannot be {verb}: {why}; only a `var` or a `mut` parameter can"),
+            format!("`{}` cannot be {verb}: {}", f.name, f.reason()),
         );
-        if let Some(r) = related {
+        if let Some(r) = f.related {
+            if let Some(stmt) = f.copied {
+                self.res.copied.push((self.out.len(), stmt, r));
+            }
             d.related.push(Related {
                 span: r,
-                message: format!("`{name}` is bound here"),
+                message: format!("`{}` is bound here", f.name),
             });
         }
         self.out.push(d);
@@ -2771,6 +2801,7 @@ impl Walk<'_, '_> {
             return Some(Frozen {
                 name: "self".to_string(),
                 why: format!("the method takes `{written}`, not `mut self`"),
+                copied: None,
                 related: None,
             });
         }
@@ -2782,12 +2813,14 @@ impl Walk<'_, '_> {
                         "`{name}` builds a new value, a temporary whose change would be lost"
                     ),
                     name,
+                    copied: None,
                     related: None,
                 });
             }
             return Some(Frozen {
                 why: format!("`{name}` is a type, and a path through it names a constant"),
                 name,
+                copied: None,
                 related: None,
             });
         }
@@ -2800,14 +2833,23 @@ impl Walk<'_, '_> {
             if b.mutable {
                 return None;
             }
+            // A range has no elements: its name is a number the loop counts.
+            let copied = (ast.kind(b.form) == Some(SyntaxKind::ForStmt)
+                && !ast.loops_over_range(b.form))
+            .then_some(b.form);
             let why = if b.param {
                 format!("`{name}` is a parameter without `mut`")
+            } else if copied.is_some() {
+                format!(
+                    "`{name}` is a copy taken from the `for` loop's element, so a change to it would be lost"
+                )
             } else {
                 format!("`{name}` is bound with `let` or by a pattern, not `var`")
             };
             return Some(Frozen {
                 name,
                 why,
+                copied,
                 related: Some(b.span),
             });
         }
@@ -2815,6 +2857,7 @@ impl Walk<'_, '_> {
             return Some(Frozen {
                 why: format!("`{name}` is a module, and a path through it names its items"),
                 name,
+                copied: None,
                 related: None,
             });
         }
@@ -2822,9 +2865,42 @@ impl Walk<'_, '_> {
         let what = item.kind.noun();
         Some(Frozen {
             why: format!("`{name}` is a {what} of this module"),
+            copied: None,
             related: (item.unit == self.unit).then_some(item.span),
             name,
         })
+    }
+
+    /// The entry of [`Resolved::loop_roots`] for `ForStmt` `stmt`. A closure
+    /// changes only its own copy of a name it captures, and a name bound to
+    /// a part of another value would only change that copy, so neither has
+    /// one.
+    fn loop_root(&self, stmt: u32) -> Option<String> {
+        let ast = self.ast;
+        let iter = ast.nodes(stmt).nth(1)?;
+        let root = match ast.kind(iter) {
+            Some(SyntaxKind::CallExpr) => self.place_root(ast.nodes(iter).next()?)?,
+            _ => self.place_root(iter)?,
+        };
+        if ast.has_keyword(root, Keyword::SelfValue) {
+            return match self.receiver_is_mut() {
+                _ if !self.lambda_nodes.is_empty() => None,
+                Some(true) => Some(String::new()),
+                _ => Some("; the method must take `mut self`".into()),
+            };
+        }
+        let b = self.bindings.get(*self.res.locals.get(&root)?)?;
+        if self.res.captures.contains_key(&root) {
+            None
+        } else if b.mutable {
+            Some(String::new())
+        } else {
+            matches!(
+                ast.kind(b.form),
+                Some(SyntaxKind::FnDecl | SyntaxKind::LetStmt)
+            )
+            .then(|| format!("; `{}` must be a `var` or a `mut` parameter", b.name))
+        }
     }
 
     /// For a method call `r.m(…)`, records why `r`'s root cannot change.

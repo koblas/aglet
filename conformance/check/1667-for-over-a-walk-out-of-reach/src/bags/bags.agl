@@ -1,0 +1,15 @@
+module app.bags
+
+pub type Bag = { items: List<Int> }
+
+fn Bag.seq(self) -> Seq<Int> {
+  self.items.seq()
+}
+
+pub fn Bag.count(self) -> Int {
+  var n = 0
+  for x in self.seq() {
+    n = n + x
+  }
+  return n
+}

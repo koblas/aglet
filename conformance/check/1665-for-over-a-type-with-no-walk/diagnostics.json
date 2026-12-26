@@ -1,0 +1,135 @@
+[
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Heap<Int>`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Lru<Int, Int>`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Point`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Row`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Option<Int>`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Int`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `T`, which has no method that walks it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 45
+      }
+    }
+  }
+]

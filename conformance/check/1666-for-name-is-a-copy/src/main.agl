@@ -1,0 +1,108 @@
+module app
+
+import std.collections
+
+type Point = { x: Int, tags: List<Int> }
+
+type Board = { rows: List<List<Int>> }
+
+type Few = List<Point> len 0..=3
+
+fn grow(xs: mut List<Int>) {
+  xs.push(0)
+}
+
+// The name a `for` pattern binds is a copy, however it is changed.
+fn lists(rows: List<List<Int>>, points: List<Point>, board: Board) {
+  for row in rows {
+    row.push(0)
+  }
+  for row in rows {
+    grow(mut row)
+  }
+  for row in board.rows {
+    row = []
+  }
+  for point in points {
+    point.x = 1
+    point.tags.push(1)
+  }
+}
+
+// So is a name nested in the pattern.
+fn nested(rows: List<List<Int>>, points: List<Point>) {
+  for (_, row) in rows.enumerate() {
+    row.push(0)
+  }
+  for Point(x, tags) in points {
+    x = 2
+    tags.push(x)
+  }
+}
+
+// Each kind of map puts a changed value back its own way. A set has no way.
+fn others(
+  ages: Map<String, Int>,
+  names: Set<String>,
+  nodes: collections.Slots<Int>,
+  scores: collections.SortedMap<String, Int>,
+  q: collections.Deque<Int>,
+)
+{
+  for (_, age) in ages {
+    age = age + 1
+  }
+  for age in ages.values() {
+    age = age + 1
+  }
+  for name in names {
+    name = "x"
+  }
+  for (_, node) in nodes.seq() {
+    node = node + 1
+  }
+  for (_, score) in scores.seq() {
+    score = score + 1
+  }
+  for x in q.seq() {
+    x = x + 1
+  }
+}
+
+// An element of a value with no name of its own.
+fn unnamed(rows: List<List<Int>>) {
+  for row in rows.reverse() {
+    row.push(0)
+  }
+  for x in Seq.range(from: 0, to: 3) {
+    x = x + 1
+  }
+}
+
+// A range has no elements, and a name bound in the body is no loop name.
+fn not_elements(rows: List<List<Int>>) {
+  for i in 0..<3 {
+    i = i + 1
+  }
+  for row in rows {
+    let copy = row
+    copy.push(0)
+  }
+  for row in rows {
+    if row.is_empty() {
+      let row = [1]
+      row.push(0)
+    }
+  }
+}
+
+// Nothing proves that a changed refinement stays one, so its message says
+// only that the name is a copy.
+fn refined(few: Few) {
+  for point in few {
+    point.x = 1
+  }
+  for (_, point) in few.enumerate() {
+    point.tags.push(1)
+  }
+}

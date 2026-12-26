@@ -57,6 +57,7 @@ mod select;
 mod stand_in;
 mod undecided;
 mod update;
+mod walks;
 mod wrapped;
 
 /// What a node's parent expects of it.
@@ -948,6 +949,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             let t = self.tab.settle(&t);
             self.facts.loop_tys.insert(n, t);
         }
+        self.advise_copies();
         self.settle_dispatch_facts();
         let judged = self.out.len();
         self.settle_refine_sites();
@@ -2114,14 +2116,7 @@ impl Walk<'_, '_> {
                     }
                 }
             }
-            SyntaxKind::ForStmt => {
-                f.range = self.ast.tokens(n).any(|t| {
-                    matches!(
-                        self.ast.token(t).map(|k| k.kind),
-                        Some(TokenKind::Punct(op)) if op.is_range_op()
-                    )
-                });
-            }
+            SyntaxKind::ForStmt => f.range = self.ast.loops_over_range(n),
             SyntaxKind::IfExpr => f.has_else = self.ast.nodes(n).count() >= 3,
             SyntaxKind::BinExpr | SyntaxKind::PrefixExpr => f.op = self.punct(n),
             SyntaxKind::ArgList => {
@@ -7226,12 +7221,7 @@ impl Walk<'_, '_> {
             },
             Ty::Unknown | Ty::Var(_) => Ty::Unknown,
             _ => {
-                let tn = self.name_of(&written);
-                self.error(
-                    "type-value-not-iterable",
-                    self.ast.span(iter),
-                    format!("`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `{tn}`"),
-                );
+                self.not_iterable(iter, &written);
                 Ty::Unknown
             }
         }

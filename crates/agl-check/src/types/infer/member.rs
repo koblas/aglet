@@ -1245,11 +1245,14 @@ impl Walk<'_, '_> {
                 "name-binding-immutable",
                 self.ast.span(root),
                 format!(
-                    "`{}` cannot be changed by `{member}`, which takes `mut self`: {}; only a `var` or a `mut` parameter can",
-                    f.name, f.why
+                    "`{}` cannot be changed by `{member}`, which takes `mut self`: {}",
+                    f.name,
+                    f.reason()
                 ),
             );
             if let Some(r) = f.related {
+                let advice = f.copied.and_then(|stmt| self.open_loop_advice(stmt, r));
+                d.message.push_str(&advice.unwrap_or_default());
                 d.related.push(Related {
                     span: r,
                     message: format!("`{}` is bound here", f.name),
@@ -1739,7 +1742,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether item `it` is visible here: public, or this module's own.
-    fn visible(&self, it: &Item) -> bool {
+    pub(super) fn visible(&self, it: &Item) -> bool {
         it.public || self.env.module_of(it.unit) == Some(self.module)
     }
 
@@ -3153,7 +3156,7 @@ impl Walk<'_, '_> {
     /// What `x.member(…)` calls for `x` of type `r`, and the type it is read
     /// at there: a level of `r`'s refinement chain, or `r` itself. `None`
     /// when it reaches no method, or no one method.
-    fn method_on(&self, r: &Ty, member: &str) -> Option<(Sig, Ty)> {
+    pub(super) fn method_on(&self, r: &Ty, member: &str) -> Option<(Sig, Ty)> {
         match r {
             Ty::Union(ms) => match self.union_method(ms, r, member) {
                 UnionMethod::One(sig) => Some((*sig, r.clone())),
@@ -3258,7 +3261,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether method `it` has a `deprecated use` clause.
-    fn deprecated(&self, it: &Item) -> bool {
+    pub(super) fn deprecated(&self, it: &Item) -> bool {
         self.env.deps.by_decl.contains_key(&(it.unit, it.node))
     }
 
