@@ -8,7 +8,7 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 /// The clang `agl build` runs: `$AGL_CLANG`, else `clang`.
 fn clang() -> String {
@@ -26,17 +26,19 @@ pub enum Level {
 }
 
 impl Level {
-    /// clang's flags for the level (BK-118, BK-140). `-O2` alone also joins
-    /// neighbouring `Float` loads and stores into wide ones, and on x86-64 a
-    /// wide load just after two narrow stores waits for both: `nbody` took
-    /// 25% longer than at `-O1`.
+    /// clang's flags for the level (BK-118, BK-140).
     fn flags(self) -> &'static [&'static str] {
         match self {
             Level::Plain => &["-O1"],
-            Level::Release => &["-O2", "-fno-slp-vectorize"],
+            Level::Release => &["-O2", "-mllvm", NO_JUMP_THREADING],
         }
     }
 }
+
+/// Turns jump threading off, which copies code to skip a branch it has
+/// decided already. On x86-64 it made `nbody` 19% slower and `strings` 10%
+/// (BK-140). An option of LLVM's own, which a clang need not know.
+const NO_JUMP_THREADING: &str = "-jump-threading-threshold=0";
 
 /// Links LLVM module `ll` with the runtime into the executable `out`,
 /// optimised at `level`. Nothing is written at `out`, nor its directory made,
@@ -53,17 +55,28 @@ fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String>
     write_new(&ll_path, ll.as_bytes())?;
     write_new(&rt_path, agl_llvm::RUNTIME)?;
     let cc = clang();
-    let output = Command::new(&cc)
-        .args(level.flags())
-        .arg("-w")
-        .arg(&ll_path)
-        .arg(&rt_path)
-        .arg("-lpthread")
-        .arg("-lm")
-        .arg("-o")
-        .arg(&exe)
-        .output()
-        .map_err(|e| format!("cannot run `{cc}`: {e}"))?;
+    let run = |flags: &[&str]| {
+        Command::new(&cc)
+            .args(flags)
+            .arg("-w")
+            .arg(&ll_path)
+            .arg(&rt_path)
+            .arg("-lpthread")
+            .arg("-lm")
+            .arg("-o")
+            .arg(&exe)
+            .output()
+            .map_err(|e| format!("cannot run `{cc}`: {e}"))
+    };
+    let mut output = run(level.flags())?;
+    // A clang that does not know LLVM's option names it when it refuses. Only
+    // a release passes one.
+    let refused = |o: &Output| {
+        !o.status.success() && String::from_utf8_lossy(&o.stderr).contains("jump-threading")
+    };
+    if refused(&output) {
+        output = run(&["-O2"])?;
+    }
     if !output.status.success() {
         return Err(format!(
             "clang failed:\n{}",

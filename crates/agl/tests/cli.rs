@@ -1300,9 +1300,8 @@ fn build_seen(root: &Path, out: &Path, flags: &[&str]) {
 }
 
 /// A plain `agl build` optimises with clang's `-O1` (BK-118), and one with
-/// `--release` with `-O2` less the step that joins narrow loads and stores
-/// (BK-140). Both give clang the same module, so no check differs between
-/// them.
+/// `--release` with `-O2` less jump threading (BK-140). Both give clang the
+/// same module, so no check differs between them.
 #[cfg(unix)]
 #[test]
 fn build_compiles_the_program_with_optimisation() {
@@ -1313,11 +1312,48 @@ fn build_compiles_the_program_with_optimisation() {
         let args = read(&d.join("args"));
         let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
         assert_eq!(levels, [level], "{args}");
-        let joins = !args.lines().any(|a| a == "-fno-slp-vectorize");
-        assert_eq!(joins, level == "-O1", "{args}");
+        let threads = !args.contains("-mllvm\n-jump-threading-threshold=0\n");
+        assert_eq!(threads, level == "-O1", "{args}");
         modules.push(read(&d.join("prog.ll")));
     }
     assert!(modules[0] == modules[1], "the modules differ");
+}
+
+/// BK-140: a clang without LLVM's jump-threading option builds a release at
+/// plain `-O2`, and one that fails for another reason is not run again.
+#[cfg(unix)]
+#[test]
+fn build_release_does_without_an_option_clang_refuses() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = package("build-refused-option", &[("src/main.agl", BUILD_MAIN)]);
+    let cc = d.join("cc");
+    let real = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let build = |why: &str| {
+        std::fs::write(
+            &cc,
+            format!(
+                "#!/bin/sh\necho \"$1 $2\" >>\"$SEEN\"\ncase \"$*\" in *-mllvm*) echo \"{why}\" >&2; exit 1 ;; esac\nexec \"$REAL_CLANG\" \"$@\"\n"
+            ),
+        )
+        .unwrap();
+        std::fs::set_permissions(&cc, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let seen = d.join("seen");
+        let _ = std::fs::remove_file(&seen);
+        let o = Command::new(env!("CARGO_BIN_EXE_agl"))
+            .args(["build", "--release"])
+            .current_dir(&d)
+            .env("AGL_CLANG", &cc)
+            .env("REAL_CLANG", &real)
+            .env("SEEN", &seen)
+            .output()
+            .expect("run agl");
+        (code(&o), read(&seen))
+    };
+    let unknown = "Unknown command line argument '-jump-threading-threshold=0'.";
+    assert_eq!(build(unknown), (0, "-O2 -mllvm\n-O2 -w\n".into()));
+    let (status, runs) = build("no space left on device");
+    assert_ne!(status, 0);
+    assert_eq!(runs, "-O2 -mllvm\n");
 }
 
 /// BK-119: every call to the C library's math is one clang must leave alone.

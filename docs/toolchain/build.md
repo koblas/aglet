@@ -142,8 +142,9 @@ agl: src/main.agl:12:16: not built yet in the bootstrap interpreter: `http.fetch
 | `--json` | Prints the diagnostics of a package that does not check, or that `--release` rejects, as JSON |
 
 `agl build` runs `clang` to compile and link. Set `AGL_CLANG` to use another
-one. A plain build is optimised at clang's `-O1`, and `--release` at `-O2`;
-no flag gives another level. The level changes how fast a program runs, not
+one. A plain build is optimised at clang's `-O1`, and `--release` at `-O2`
+without jump threading, which slows some programs down; no flag gives another
+level. The level changes how fast a program runs, not
 what it prints or how it traps: a release keeps every check of a plain build.
 Both write to the same place, so a release replaces the plain build before it.
 
