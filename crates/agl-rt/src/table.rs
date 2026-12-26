@@ -434,16 +434,14 @@ pub extern "C" fn agl_rt_seed() -> u64 {
 }
 
 /// A constant's initializer begins: makes the seed of constants the current
-/// one, and gives the one that was, for [`agl_rt_seed_back`].
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_seed_const() -> u64 {
+/// one, and gives the one that was, for [`seed_back`].
+pub(crate) fn seed_const() -> u64 {
     crate::sched::hold();
     SEED.swap(hash::CONST_SEED, Ordering::Relaxed)
 }
 
 /// The initializer returned or trapped: makes `s` the current seed again.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_seed_back(s: u64) {
+pub(crate) fn seed_back(s: u64) {
     SEED.store(s, Ordering::Relaxed);
     crate::sched::let_go();
 }

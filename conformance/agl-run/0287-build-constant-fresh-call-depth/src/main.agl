@@ -1,0 +1,78 @@
+module app
+
+import std.string
+
+// A constant's initializer counts its calls from zero, however deep its first
+// reader is, and the reader's own count goes on after it.
+fn deep(n: Int) -> Int {
+  if n <= 0 {
+    0
+  } else {
+    1 + deep(n - 1)
+  }
+}
+
+let table: Int = deep(800)
+
+let inner: Int = deep(700)
+
+// First read below 600 calls of the initializer of `outer`.
+fn over(n: Int) -> Int {
+  if n <= 0 {
+    inner
+  } else {
+    1 + over(n - 1)
+  }
+}
+
+let outer: Int = over(600)
+
+let late: Int = deep(900)
+
+fn down(n: Int) -> Int {
+  if n < 0 {
+    return 0
+  }
+  return if n == 0 {
+    table
+  } else {
+    down(n - 1)
+  }
+}
+
+fn nested(n: Int) -> Int {
+  if n == 0 {
+    outer
+  } else {
+    nested(n - 1)
+  }
+}
+
+// Reads `late` at 500 calls, then goes on past the limit.
+fn past(n: Int) -> Int {
+  if n == 500 {
+    late + past(n + 1)
+  } else {
+    1 + past(n + 1)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let ys = [-1, 500, 0].par_map(fn(n) { down(n) })
+  io.console.print(string.debug(ys))?
+  io.console.print(f"{nested(500)}")?
+  match io.isolate(fn(inner) { past(0) }) {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(trap) => {
+      io.console.print(f"{trap.message}: {trap.trace.len()} lines")?
+      var seen = ""
+      for line in trap.trace {
+        if line != seen {
+          io.console.print(f"  {line}")?
+          seen = line
+        }
+      }
+    },
+  }
+  return Ok(())
+}
