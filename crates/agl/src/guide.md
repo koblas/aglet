@@ -128,9 +128,22 @@ fn test_summary_counts_and_joins(t: Test) {
 
 - `main` is always `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` has
   `Show`. `Cancelled` is the error of every operation that can block, printing included.
+- Types in a `pub fn` signature, `main`'s `E` too, must be `pub`.
 - `io` is the only way to reach the world. `io.console.print(text)` returns a `Result`, so it is
   followed by `?` or returned.
 - `?` on a `Result` gives the `Ok` value or returns the `Err` from the function.
+
+<!--
+```agl reject=name-private-type-exposed
+module app
+
+type Problem = | Empty
+
+pub fn run() -> Result<Int, Problem> {
+  Ok(1)
+}
+```
+-->
 
 ## Declarations and types
 
@@ -1816,6 +1829,27 @@ fn letters(io: Io, words: List<String>) -> Result<Int, task.Closed | Cancelled> 
     return Ok(counter.join()?)
   })
 }
+
+// Sums both until both close, or nothing arrives for 1 s.
+fn drain(io: Io, a: Receiver<Int>; b: Receiver<Int>) -> Result<Int, Cancelled> {
+  var sum = 0
+  var on_a = true
+  var on_b = true
+  while on_a || on_b {
+    select {
+      m = a.recv(io) if on_a => {
+        sum = sum + m.or(0)
+        on_a = m.is_some()
+      },
+      m = b.recv(io) if on_b => {
+        sum = sum + m.or(0)
+        on_b = m.is_some()
+      },
+      _ = io.clock.after(time.seconds(1)).recv(io) => return Ok(sum),
+    }?
+  }
+  return Ok(sum)
+}
 ```
 
 ```agl file=src/main_test.agl
@@ -1849,6 +1883,25 @@ fn test_effects(t: Test) -> Result<(), fs.Error | stream.Error | task.Closed | C
 }
 ```
 
+<!--
+```agl file=src/drain_test.agl
+module app
+
+import std.task
+
+fn test_drain(t: Test) -> Result<(), task.Closed | Cancelled> {
+  let (atx, a) = task.channel<Int>(t.io, capacity: 1)
+  let (btx, b) = task.channel<Int>(t.io, capacity: 1)
+  atx.send(t.io, 2)?
+  atx.close(t.io)
+  btx.send(t.io, 3)?
+  t.equal(drain(t.io, a, b: b)?, want: 5)
+  t.equal([1, 2].par_map(fn(x) { x * 2 }), want: [2, 4])
+  return Ok(())
+}
+```
+-->
+
 - A task, like a capability, is second-class: it cannot go in a list, a field or a `var`
   (`capability-storage-forbidden`). For a number of tasks known only at run time, use
   `task.each`. A spawned task must be bound: `g.spawn(…)` as a statement is
@@ -1862,6 +1915,11 @@ fn test_effects(t: Test) -> Result<(), fs.Error | stream.Error | task.Closed | C
   anywhere, such as `tx` above, keeps it open, so close it when sending is done. A test in
   which no task can run and no timer is pending fails with a deadlock report naming what each
   task waits for.
+- `select` waits, then makes one ready `recv` or `send` arm. A closed channel is always ready with
+  `None`: guard its arm off with `if`. If all arms are guarded, add `else =>`.
+  `io.clock.after(span)` is a channel, so it makes a timeout arm.
+- `xs.par_map(f)` gives `xs.map(f)` for a pure `f`, which may run in parallel: use it for costly
+  items.
 - `io.within(span, fn(inner) { … })` gives `Finished(value)`, or `TimedOut` after cancelling
   the body at the deadline. `io.elapsed()` is the time since the program or test began.
 - `std.time`: `ns`, `us`, `ms`, `seconds`, `minutes`, `hours` make a `Duration`, which has
