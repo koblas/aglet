@@ -1,0 +1,22 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 10, `@noalloc`: `String.len` never allocates, so a built program
+// makes no index for it (decision BK-136): `tables 0`, and `allocs` is what
+// made the text and printed the line.
+@noalloc
+fn total(s: String; times: Int) -> Int {
+  var sum = 0
+  for _ in 0..<times {
+    sum = sum + s.len()
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = string.concat(list.repeat("aé日𝄞", count: 100 + args.len()))
+  io.console.print(f"{total(s, times: 1000)}")?
+  return Ok(())
+}

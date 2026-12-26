@@ -8,7 +8,7 @@
 
 use super::float::float_const;
 use super::helper::Helper;
-use super::{Fn, MAX_DEPTH, Module, R, Site, V, no, text_at};
+use super::{Fn, MAX_DEPTH, Module, R, Site, V, no};
 use agl_ir::pattern::{NfaInst, Pattern};
 use agl_ir::{Codec, CodecId, FloatTy, Holds, Loc, Refine, Shape, ValTy};
 
@@ -268,20 +268,18 @@ impl Fn<'_, '_> {
 
     /// Writes constant `s` to writer `%w` now.
     fn jw_raw(&mut self, s: &[u8]) {
-        let ix = self.m.bytes(s);
+        let p = self.m.text_at(s);
         self.line(&format!(
-            "call void @agl_rt_jw_raw(ptr %w, ptr {}, i64 {})",
-            text_at(ix),
+            "call void @agl_rt_jw_raw(ptr %w, ptr {p}, i64 {})",
             s.len()
         ));
     }
 
     /// Pushes constant `s` as a text piece.
     fn jw_text(&mut self, s: &[u8]) {
-        let ix = self.m.bytes(s);
+        let p = self.m.text_at(s);
         self.line(&format!(
-            "call void @agl_rt_jw_text(ptr %w, ptr {}, i64 {})",
-            text_at(ix),
+            "call void @agl_rt_jw_text(ptr %w, ptr {p}, i64 {})",
             s.len()
         ));
     }
@@ -690,8 +688,7 @@ impl Fn<'_, '_> {
 
     /// A pointer to constant `s` and its length.
     fn jconst(&mut self, s: &[u8]) -> (String, usize) {
-        let ix = self.m.bytes(s);
-        (text_at(ix), s.len())
+        (self.m.text_at(s), s.len())
     }
 
     /// Calls decoder `h` of type `t` on node `n` into `out`: its `i1`.

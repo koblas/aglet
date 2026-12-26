@@ -1,5 +1,6 @@
 //! Reference counts (DOC-SPEC 10, rules 1 to 3; design 714): every
-//! counted object starts with an `i64` count. Bit 63 marks storage that
+//! counted object starts with an `i64` count, which a long string's buffer
+//! alone keeps in its second word ([`text_buf`]). Bit 63 marks storage that
 //! has crossed tasks, whose count ops are atomic (GT-7, design 711); bit
 //! 62 marks a static object, which retain and release skip (BK-19).
 //!
@@ -8,8 +9,9 @@
 //! drains, drop then free, so a long chain frees in constant stack
 //! (BK-21). The counters behind `AGL_RT_STATS` live here (BK-20): `live`
 //! objects, `copies` made because a buffer or node was shared, every
-//! `alloc`, and the `tasks` whose records are held, with their peak
-//! (design 926). With the stats on, a freed object is quarantined: held
+//! `alloc`, the `tables` of long strings' positions (`positions`), which are
+//! live objects but no `alloc`, and the `tasks` whose records are held, with
+//! their peak (design 926). With the stats on, a freed object is quarantined: held
 //! back, its count poisoned. A retain or release of it is a count error
 //! until the quarantine is full and lets it go; after that it may go unseen.
 //!
@@ -17,7 +19,7 @@
 //! task and one for the program, checked as each ends (design 940, PR 4).
 //! It always quarantines, but few objects when the stats are off.
 
-use crate::{pool, races, sys};
+use crate::{pool, positions, races, sys};
 use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
 /// The count bit of a static object.
@@ -47,6 +49,7 @@ static TASKS: AtomicI64 = AtomicI64::new(0);
 static TASKS_PEAK: AtomicI64 = AtomicI64::new(0);
 static VIEWS: AtomicI64 = AtomicI64::new(0);
 static VIEWS_PEAK: AtomicI64 = AtomicI64::new(0);
+static TABLES: AtomicI64 = AtomicI64::new(0);
 static CHECKED: AtomicBool = AtomicBool::new(false);
 
 /// Whose each counted object is (DOC-SPEC 15, "Memory safety is a property
@@ -132,8 +135,7 @@ pub(crate) mod ledger {
 
     /// The block that holds object `p`.
     pub(crate) fn block(p: *mut u8) -> *mut u8 {
-        // SAFETY: as for `named`.
-        unsafe { p.sub(HEAD) }
+        super::start(p).wrapping_sub(HEAD)
     }
 }
 
@@ -155,16 +157,31 @@ pub(crate) mod ledger {
     #[inline(always)]
     pub(crate) fn to_program(_p: *mut u8) {}
 
-    #[inline(always)]
+    #[cfg(any(agl_sanitize_thread, agl_sanitize_bug))]
     pub(crate) fn block(p: *mut u8) -> *mut u8 {
-        p
+        super::start(p)
     }
 }
 
-/// The bytes of live object `p`, as its allocator gave them.
+/// Whether object `p` is a string buffer with a word before its count
+/// ([`text_buf`]): blocks are aligned to 16, and only that count is not.
+#[inline(always)]
+fn is_long(p: *mut u8) -> bool {
+    p.addr() & 8 != 0
+}
+
+/// Where what [`new_obj`] gave for object `p` starts.
+#[inline(always)]
+fn start(p: *mut u8) -> *mut u8 {
+    p.map_addr(|a| a & !15)
+}
+
+/// The bytes of live object `p` from its count on, as its allocator gave
+/// them.
 #[cfg(agl_sanitize_thread)]
 pub(crate) fn size(p: *mut u8) -> usize {
-    pool::size(ledger::block(p)).saturating_sub(ledger::HEAD)
+    let block = ledger::block(p);
+    pool::size(block).saturating_sub(p.addr() - block.addr())
 }
 
 /// The worklist of objects whose last owner went.
@@ -185,13 +202,22 @@ pub(crate) fn check() {
 
 /// The counters `AGL_RT_STATS` writes, each beside its name's place in
 /// `lib.rs`'s `STAT_NAMES`: `live`, `copies`, `allocs`, `tasks`,
-/// `tasks-peak`, `views-peak` and `fs-live`.
-pub(crate) fn stats() -> [i64; 7] {
-    let [live, copies, allocs, tasks, tasks_peak, views_peak] =
-        [&LIVE, &COPIES, &ALLOCS, &TASKS, &TASKS_PEAK, &VIEWS_PEAK]
-            .map(|n| n.load(Ordering::Relaxed));
+/// `tasks-peak`, `views-peak`, `fs-live` and `tables`.
+pub(crate) fn stats() -> [i64; 8] {
+    let [live, copies, allocs, tasks, tasks_peak, views_peak, tables] = [
+        &LIVE,
+        &COPIES,
+        &ALLOCS,
+        &TASKS,
+        &TASKS_PEAK,
+        &VIEWS_PEAK,
+        &TABLES,
+    ]
+    .map(|n| n.load(Ordering::Relaxed));
     let fs_live = crate::sim::fs::blocks::live();
-    [live, copies, allocs, tasks, tasks_peak, views_peak, fs_live]
+    [
+        live, copies, allocs, tasks, tasks_peak, views_peak, fs_live, tables,
+    ]
 }
 
 /// One more in `now`, whose most yet is `peak`. One worker makes and frees
@@ -236,22 +262,49 @@ pub(crate) fn task_gone() {
 
 /// A new counted object of `n` bytes; the caller writes its count.
 pub(crate) fn new_obj(n: usize) -> *mut u8 {
+    ALLOCS.fetch_add(1, Ordering::Relaxed);
+    uncounted(n)
+}
+
+/// [`new_obj`], but no `alloc` of the program's.
+fn uncounted(n: usize) -> *mut u8 {
     #[cfg(test)]
     held();
     let p = ledger::enter(pool::alloc(n.max(8).saturating_add(ledger::HEAD)));
     LIVE.fetch_add(1, Ordering::Relaxed);
-    ALLOCS.fetch_add(1, Ordering::Relaxed);
     p
 }
 
 /// A new counted object of `n` bytes that tasks share from the start: one
 /// owner, marked, and the program's.
 pub(crate) fn new_marked(n: usize) -> *mut u8 {
-    let p = new_obj(n);
+    share(new_obj(n))
+}
+
+/// Marks new object `p`: see [`new_marked`].
+fn share(p: *mut u8) -> *mut u8 {
     // SAFETY: a fresh object of at least 8 bytes.
     unsafe { p.cast::<i64>().write(1 | SHARED) };
     ledger::to_program(p);
     p
+}
+
+/// A new object of `n` bytes for a table of positions (`positions`), which
+/// may outlive the task that makes it. The program did not ask for it, so
+/// `allocs`, whose budgets are exact (DOC-SPEC 12), leaves it out (BK-137).
+pub(crate) fn new_table(n: usize) -> *mut u8 {
+    share(uncounted(n))
+}
+
+/// A table of positions was given to its string.
+pub(crate) fn table_made() {
+    TABLES.fetch_add(1, Ordering::Relaxed);
+}
+
+/// How many tables of positions were given to their strings.
+#[cfg(test)]
+pub(crate) fn tables() -> i64 {
+    TABLES.load(Ordering::Relaxed)
 }
 
 /// Notes a copy made because a buffer or node was shared.
@@ -259,15 +312,36 @@ pub(crate) fn copied() {
     COPIES.fetch_add(1, Ordering::Relaxed);
 }
 
-/// Frees object `p` without dropping what it holds: its last owner went
-/// and its contents were moved out or released.
+/// Frees object `p`, no string buffer, without dropping what it holds: its
+/// last owner went and its contents were moved out or released.
 pub(crate) fn free_obj(p: *mut u8) {
+    // A string's goes with its table, by [`agl_rt_str_release`] alone, so
+    // that no other object pays for the test.
+    if (ledger::ON || cfg!(test)) && is_long(p) {
+        sys::count_error();
+    }
+    gone(p, p);
+}
+
+/// Frees string buffer `p`, and its table of positions if it has one.
+fn free_text(p: *mut u8) {
+    if is_long(p) {
+        positions::freed(p.wrapping_add(8));
+        gone(p, start(p));
+    } else {
+        gone(p, p);
+    }
+}
+
+/// Object `p`, which starts at `at`, is freed.
+#[inline(always)]
+fn gone(p: *mut u8, at: *mut u8) {
     #[cfg(test)]
     held();
     LIVE.fetch_sub(1, Ordering::Relaxed);
     races::freed(p);
     ledger::leave(p);
-    let block = ledger::block(p);
+    let block = at.wrapping_sub(ledger::HEAD);
     // A debug build holds back a few freed objects with the stats off too.
     let checked = CHECKED.load(Ordering::Relaxed);
     // The sanitizer's own quarantine also sees a read of what is freed.
@@ -411,6 +485,12 @@ pub(crate) fn retain(p: *mut u8) {
 /// acquiring read of it (GT-7). In a crossing walk ([`cross`]) it drops nothing
 /// and reaches `p` instead.
 pub(crate) fn release(p: *mut u8, drop: Drop) {
+    release_as(p, drop, |p| free_later(p, drop));
+}
+
+/// [`release`], where `last` drops and frees `p` once its last owner went.
+#[inline(always)]
+fn release_as(p: *mut u8, drop: Drop, last: impl Fn(*mut u8)) {
     if p.is_null() {
         return;
     }
@@ -427,7 +507,7 @@ pub(crate) fn release(p: *mut u8, drop: Drop) {
         }
         0 if c == 1 => {
             races::read(p);
-            free_later(p, drop);
+            last(p);
         }
         STATIC => {}
         SHARED if c & OWNERS > 0 => {
@@ -440,7 +520,7 @@ pub(crate) fn release(p: *mut u8, drop: Drop) {
             if had & OWNERS == 1 {
                 // A read, not a fence, which the sanitizer does not see.
                 races::atomic(|| w.load(Ordering::Acquire));
-                free_later(p, drop);
+                last(p);
             }
         }
         _ => sys::count_error(),
@@ -618,14 +698,21 @@ impl<T: Copy> Stack<T> {
     }
 }
 
-/// The bytes of a new string buffer `{ count, bytes… }` of `n` bytes,
-/// one owner: where a `Str` points, its count the word before.
+/// The bytes of a new string buffer of `n` bytes, one owner: where a `Str`
+/// points, its count the word before. It is `{ count, bytes… }`, and
+/// `{ text, count, bytes… }` past [`positions::BLOCK`] bytes.
 pub(crate) fn text_buf(n: usize) -> *mut u8 {
-    let p = new_obj(n.saturating_add(8));
-    // SAFETY: `p` is fresh and holds the count word then `n` bytes.
+    let long = n > positions::BLOCK;
+    let head = if long { 16 } else { 8 };
+    let p = new_obj(n.saturating_add(head));
+    // SAFETY: `p` is fresh and holds one or two words then `n` bytes.
     unsafe {
-        p.cast::<i64>().write(1);
-        p.add(8)
+        if long {
+            p.cast::<i64>().write(positions::unread(n));
+        }
+        let b = p.add(head);
+        b.sub(8).cast::<i64>().write(1);
+        b
     }
 }
 
@@ -658,7 +745,7 @@ pub extern "C" fn agl_rt_str_retain(b: *const u8) {
 /// skipped).
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_str_release(b: *const u8) {
-    release(text_obj(b), None);
+    release_as(text_obj(b), None, free_text);
 }
 
 /// Adds an owner to object `p` (null-safe; a static object is skipped).
@@ -712,6 +799,27 @@ pub(crate) struct Serial(#[allow(dead_code)] std::sync::MutexGuard<'static, ()>)
 
 #[cfg(test)]
 impl core::ops::Drop for Serial {
+    fn drop(&mut self) {
+        HELD.with(|h| h.set(false));
+    }
+}
+
+#[cfg(test)]
+impl Serial {
+    /// Lets a thread that the holder waits for make and free objects too,
+    /// until what this gives is dropped.
+    pub(crate) fn lent(&self) -> Lent {
+        HELD.with(|h| h.set(true));
+        Lent
+    }
+}
+
+/// See [`Serial::lent`].
+#[cfg(test)]
+pub(crate) struct Lent;
+
+#[cfg(test)]
+impl core::ops::Drop for Lent {
     fn drop(&mut self) {
         HELD.with(|h| h.set(false));
     }
@@ -975,5 +1083,18 @@ mod tests {
         agl_rt_str_retain(core::ptr::null());
         agl_rt_str_release(core::ptr::null());
         assert_eq!(count(obj), 1);
+    }
+
+    #[test]
+    fn a_long_string_buffer_freed_as_another_object_is_a_count_error() {
+        let _g = serial();
+        let live = stats()[0];
+        let b = text_buf(300);
+        let p = text_obj(b);
+        assert!(std::panic::catch_unwind(|| free_obj(p)).is_err());
+        // It stopped before anything was freed.
+        assert_eq!((count(p), stats()[0]), (1, live + 1));
+        agl_rt_str_release(b);
+        assert_eq!(stats()[0], live);
     }
 }

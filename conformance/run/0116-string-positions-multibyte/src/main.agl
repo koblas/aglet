@@ -1,0 +1,68 @@
+module app
+
+import std.list
+import std.string
+
+// DOC-SPEC 4 and 13, `String`: `len`, `slice` and `find` count characters
+// (scalar values), wherever in the text they fall and however long it is. A
+// built program answers from an index past 256 bytes (design 1004), so the
+// texts here stand on each side of that and of its 256-byte blocks. The
+// scalar values, taken in one pass, say what each answer must be.
+
+// `piece` over and over, made at run time.
+fn made(piece: String; times: Int) -> String {
+  string.concat(list.repeat(piece, count: times.max(0)))
+}
+
+// How many answers about `s` differ from those its scalars give.
+fn wrong(s: String) -> Int {
+  let all = s.scalars()
+  let n = all.len()
+  var bad = 0
+  for width in [1, 64, 65, 300] {
+    for i in 0..=8 {
+      let from = i * n / 8 - i % 3
+      let part = s.slice(from: from, to: from + width)
+      if part.scalars() != all.slice(from: from, to: from + width) {
+        bad = bad + 1
+      }
+      if part.len() != part.scalars().len() {
+        bad = bad + 1
+      }
+    }
+  }
+  if s.len() != n {
+    bad = bad + 1
+  }
+  return bad
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = 200 + args.len()
+  // One to four bytes a character, alone and together.
+  for piece in ["a", "é", "日", "𝄞", "aé日𝄞", "plain words, then é"] {
+    let s = made(piece, times: n)
+    let marked = f"{s}!{s}"
+    let at = marked.find("!")
+    io.console.print(f"{piece}: {s.len()} {wrong(s)} {wrong(marked)} {string.debug(at)}")?
+  }
+  // Around 256 bytes; 256, 512 and 768 end on a block.
+  for size in [255, 256, 257, 258, 512, 513, 768] {
+    let plain = made("x", times: size + args.len())
+    let start = made("x", times: size - 2 + args.len())
+    let mixed = f"{start}é"
+    io.console
+      .print(
+        f"{size}: {plain.len()} {wrong(plain)} {mixed.len()} {wrong(mixed)} {mixed.slice(from: size - 3, to: size)}",
+      )?
+  }
+  // What `find` gives is what `slice` takes, before and after other calls.
+  let (head, tail) = (made("日本é ", times: n), made("𝄞", times: n))
+  let s = f"{head}needle{tail}pin"
+  for word in ["needle", "pin", "本", "absent", ""] {
+    let at = s.find(word)
+    let from = at.or(0)
+    io.console.print(f"{word}: {string.debug(at)} {s.slice(from: from, to: from + word.len())}")?
+  }
+  return Ok(())
+}
