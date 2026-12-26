@@ -1,0 +1,122 @@
+module dijkstra
+
+import std.collections
+import std.list
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+// Every index used here is in range by construction, so a miss is a bug.
+fn at(xs: List<Int>; index: Int) -> Int {
+  match xs.get(index) {
+    Some(x) => x,
+    None => {
+      assert false, "index out of range"
+      return 0
+    },
+  }
+}
+
+fn set(xs: mut List<Int>; index: Int, to: Int) {
+  let _ = xs.replace(index, to)
+}
+
+// Outgoing edges of node `v` are `first[v] ..< first[v + 1]`.
+type Graph = { first: List<Int>, target: List<Int>, weight: List<Int> }
+
+fn random_graph(n: Positive) -> Graph {
+  let edges = 5 * n
+  var rng = Rng(7)
+  var sources: List<Int> = []
+  var targets: List<Int> = []
+  var weights: List<Int> = []
+  var first = list.repeat(0, count: n + 1)
+  for _ in 0..<edges {
+    let source = rng.draw(n)
+    let target = rng.draw(n)
+    let weight = rng.draw(1000)
+    sources.push(source)
+    targets.push(target)
+    weights.push(weight + 1)
+    set(mut first, index: source + 1, to: at(first, index: source + 1) + 1)
+  }
+  for v in 0..<n {
+    set(mut first, index: v + 1, to: at(first, index: v + 1) + at(first, index: v))
+  }
+  var free = first
+  var target = list.repeat(0, count: edges)
+  var weight = list.repeat(0, count: edges)
+  for (e, source) in sources.enumerate() {
+    let slot = at(free, index: source)
+    set(mut free, index: source, to: slot + 1)
+    set(mut target, index: slot, to: at(targets, index: e))
+    set(mut weight, index: slot, to: at(weights, index: e))
+  }
+  return Graph(first: first, target: target, weight: weight)
+}
+
+type Entry = { distance: Int, node: Int }
+
+// `collections.Heap` pops the least item first.
+fn Entry.cmp(self, other: Entry) -> Ordering {
+  self.distance.cmp(other.distance)
+}
+
+impl Ord for Entry
+
+// Distances from node 0; -1 marks a node that cannot be reached.
+fn shortest_paths(graph: Graph; n: Positive) -> List<Int> {
+  var distance = list.repeat(-1, count: n)
+  var heap: collections.Heap<Entry> = collections.Heap.empty()
+  set(mut distance, index: 0, to: 0)
+  heap.push(Entry(distance: 0, node: 0))
+  while let Some(entry) = heap.pop() {
+    if entry.distance > at(distance, index: entry.node) {
+      continue
+    }
+    let from = at(graph.first, index: entry.node)
+    let to = at(graph.first, index: entry.node + 1)
+    for e in from..<to {
+      let node = at(graph.target, index: e)
+      let through = entry.distance + at(graph.weight, index: e)
+      let known = at(distance, index: node)
+      if known < 0 || through < known {
+        set(mut distance, index: node, to: through)
+        heap.push(Entry(distance: through, node: node))
+      }
+    }
+  }
+  return distance
+}
+
+fn report(n: Positive) -> String {
+  let distance = shortest_paths(random_graph(n), n: n)
+  var sum = 0
+  var unreachable = 0
+  var max = 0
+  var hash = 0
+  for d in distance {
+    if d < 0 {
+      unreachable = unreachable + 1
+      hash = hash * 31 % 1000000007
+    } else {
+      sum = (sum + d) % 1000000007
+      max = max.max(d)
+      hash = (hash * 31 + d + 1) % 1000000007
+    }
+  }
+  return f"dijkstra sum={sum} unreachable={unreachable} max={max} hash={hash}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) })
+    .and_then(fn(n) { Positive.of(n) }) else {
+    return io.console.print("usage: dijkstra <N>")
+  }
+  return io.console.print(report(n))
+}

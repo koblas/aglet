@@ -1,0 +1,154 @@
+module exprs
+
+let q: Positive = 1000003
+
+type Expr =
+  | Num(value: Int)
+  | Var(index: Int)
+  | Plus(left: Expr, right: Expr)
+  | Times(left: Expr, right: Expr)
+  | Neg(inner: Expr)
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+fn tree(rng: mut Rng, depth: Int) -> Expr {
+  let k = if depth > 0 { rng.draw(10) } else { rng.draw(3) }
+  return match k {
+    0..=1 => leaf(mut rng),
+    2 => Var(rng.draw(4)),
+    3..=5 => {
+      let left = tree(mut rng, depth - 1)
+      let right = tree(mut rng, depth - 1)
+      return Plus(left: left, right: right)
+    },
+    6..=8 => {
+      let left = tree(mut rng, depth - 1)
+      let right = tree(mut rng, depth - 1)
+      return Times(left: left, right: right)
+    },
+    _ => Neg(tree(mut rng, depth - 1)),
+  }
+}
+
+fn leaf(rng: mut Rng) -> Expr {
+  let c = rng.draw(4)
+  return match c {
+    0 => Num(0),
+    1 => Num(1),
+    _ => Num(rng.draw(q)),
+  }
+}
+
+fn simplify(e: Expr) -> Expr {
+  match e {
+    Num(_) => e,
+    Var(_) => e,
+    Plus(left, right) => simplify_add(simplify(left), b: simplify(right)),
+    Times(left, right) => simplify_mul(simplify(left), b: simplify(right)),
+    Neg(inner) => simplify_neg(simplify(inner)),
+  }
+}
+
+fn number(e: Expr) -> Option<Int> {
+  match e {
+    Num(v) => Some(v),
+    _ => None,
+  }
+}
+
+fn simplify_add(a: Expr; b: Expr) -> Expr {
+  match (number(a), number(b)) {
+    (Some(x), Some(y)) => Num((x + y) % q),
+    (Some(0), _) => b,
+    (_, Some(0)) => a,
+    _ => Plus(left: a, right: b),
+  }
+}
+
+fn simplify_mul(a: Expr; b: Expr) -> Expr {
+  match (number(a), number(b)) {
+    (Some(x), Some(y)) => Num(x * y % q),
+    (Some(0), _) => Num(0),
+    (_, Some(0)) => Num(0),
+    (Some(1), _) => b,
+    (_, Some(1)) => a,
+    _ => Times(left: a, right: b),
+  }
+}
+
+fn simplify_neg(e: Expr) -> Expr {
+  match e {
+    Num(v) => Num((q - v) % q),
+    Neg(inner) => inner,
+    _ => Neg(e),
+  }
+}
+
+fn size(e: Expr) -> Int {
+  match e {
+    Num(_) => 1,
+    Var(_) => 1,
+    Plus(left, right) => 1 + size(left) + size(right),
+    Times(left, right) => 1 + size(left) + size(right),
+    Neg(inner) => 1 + size(inner),
+  }
+}
+
+fn variable(index: Int) -> Int {
+  match index {
+    0 => 3,
+    1 => 1000002,
+    2 => 500009,
+    _ => 77,
+  }
+}
+
+fn eval(e: Expr) -> Int {
+  match e {
+    Num(v) => v,
+    Var(i) => variable(i),
+    Plus(left, right) => (eval(left) + eval(right)) % q,
+    Times(left, right) => eval(left) * eval(right) % q,
+    Neg(inner) => (q - eval(inner)) % q,
+  }
+}
+
+fn fold_hash(h: Int; v: Int) -> Int {
+  (h * 31 + v) % 1000000007
+}
+
+fn report(n: Int) -> String {
+  var rng = Rng(1234)
+  var before = 0
+  var after = 0
+  var mismatches = 0
+  var hash = 0
+  for _ in 0..<n {
+    let original = tree(mut rng, 8)
+    let simple = simplify(original)
+    let n0 = size(original)
+    let n1 = size(simple)
+    let v0 = eval(original)
+    let v1 = eval(simple)
+    before = before + n0
+    after = after + n1
+    if v0 != v1 {
+      mismatches = mismatches + 1
+    }
+    hash = fold_hash(fold_hash(fold_hash(hash, v: n0), v: n1), v: v1)
+  }
+  return f"exprs before={before} after={after} mismatches={mismatches} hash={hash}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: exprs <N>")
+  }
+  return io.console.print(report(n))
+}

@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["500000"], "what": "write 500k order records as JSON lines and parse them back: strings and std.json"}
