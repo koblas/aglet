@@ -5,32 +5,30 @@
 //! flag as it raises the trap again, so a catch other than `main`'s driver
 //! (a task's, say) finds it clear and must leave it clear.
 //!
-//! The exception is one static object `@agl_exc` the emitted `@agl_raise`
-//! throws with the platform's `_Unwind_RaiseException`; the report is
-//! already written. Only a landing pad with a nonzero action catches: the
-//! driver's and the callback thunks'. Every other pad is a cleanup.
+//! The exception is one object a task, in its [`crate::head`], which the
+//! emitted `@agl_raise` throws with the platform's `_Unwind_RaiseException`;
+//! the report is already written. Only a landing pad with a nonzero action
+//! catches: the driver's and the callback thunks'. Every other pad is a
+//! cleanup.
 
-use core::sync::atomic::{AtomicBool, Ordering};
-
-/// Set by a callback thunk that caught a trap; the runtime call that
-/// called it returns at once and its compiled caller raises again.
-static PENDING: AtomicBool = AtomicBool::new(false);
+use crate::head::head;
 
 /// Whether a trap is pending (a callback caught one).
 pub(crate) fn pending() -> bool {
-    PENDING.load(Ordering::Relaxed)
+    head().pending.get()
 }
 
-/// Sets the flag to a task's saved value at a switch.
+/// Sets the flag, as a callback thunk that caught a trap does.
+#[cfg(test)]
 pub(crate) fn put_pending(v: bool) {
-    PENDING.store(v, Ordering::Relaxed);
+    head().pending.set(v);
 }
 
 /// A callback thunk caught a trap.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_set_pending() {
-    PENDING.store(true, Ordering::Relaxed);
+    head().pending.set(true);
 }
 
 /// Whether a callback caught a trap during the last runtime call, which
@@ -44,7 +42,7 @@ pub extern "C" fn agl_rt_pending() -> bool {
 
 /// Whether a trap is pending, leaving none.
 fn take_pending() -> bool {
-    PENDING.swap(false, Ordering::Relaxed)
+    head().pending.replace(false)
 }
 
 /// The unwinder failed (no handler, a bad LSDA): never back into
@@ -239,7 +237,7 @@ mod tests {
 
     #[test]
     fn reading_a_pending_trap_clears_it() {
-        PENDING.store(true, Ordering::Relaxed);
+        put_pending(true);
         assert!(take_pending());
         assert!(!pending());
         assert!(!take_pending());

@@ -46,11 +46,9 @@ pub(super) const SKIP_ADDS: u32 = 256;
 /// `@agl_ask` loads the preemption flag and calls the runtime when it is
 /// set. `@agl_entered(n)` counts a loop of about `n` passes, and asks at
 /// each [`STRIP`] of them: a loop counts its own passes from zero, so only
-/// this one count of the program finds the time that many short loops take.
-/// It is atomic since a task switch orders nothing.
+/// this one count of the task, in its head, finds the time that many short
+/// loops take.
 pub(super) const ENTERED: &str = "\
-@agl_passes = internal global i32 0
-
 define internal void @agl_ask() alwaysinline #0 {
 entry:
   %f = load atomic i8, ptr @agl_rt_preempt_flag monotonic, align 1
@@ -65,13 +63,15 @@ go:
 
 define internal void @agl_entered(i32 %n) alwaysinline #0 {
 entry:
-  %c = load atomic i32, ptr @agl_passes monotonic, align 4
+  %h = call ptr @agl_head()
+  %cp = getelementptr i8, ptr %h, i64 -31
+  %c = load i32, ptr %cp, !nosanitize !{}
   %s = add i32 %c, %n
-  store atomic i32 %s, ptr @agl_passes monotonic, align 4
+  store i32 %s, ptr %cp, !nosanitize !{}
   %full = icmp uge i32 %s, 4096
   br i1 %full, label %strip, label %go
 strip:
-  store atomic i32 0, ptr @agl_passes monotonic, align 4
+  store i32 0, ptr %cp, !nosanitize !{}
   call void @agl_ask()
   br label %go
 go:

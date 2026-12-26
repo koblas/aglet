@@ -1,0 +1,30 @@
+module app
+
+// The call-depth trap (DOC-SPEC 15) is reported from a task's stack and
+// from `main`'s, whose counts are their own: a task that starts after one
+// that ran out has all its calls, and so has `main` once both ended.
+fn down(n: Int) -> Int {
+  if n == 0 {
+    return 0
+  }
+  return down(n - 1) + 1
+}
+
+fn in_task(io: Io, n: Int) -> Int {
+  io.group(fn(g) -> Int {
+    let t = g.spawn(fn(x) { down(n) })
+    return t.join()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for n in [40, 1000, 40] {
+    match io.isolate(fn(inner) { in_task(inner, n) }) {
+      Ok(v) => io.console.print(f"task: {v}")?,
+      Err(t) => io.console.print(f"task: {t.message}")?,
+    }
+  }
+  io.console.print(f"main: {down(40)}")?
+  io.console.print(f"main: {down(1000 + args.len())}")?
+  return Ok(())
+}

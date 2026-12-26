@@ -887,11 +887,11 @@ impl<'p> Module<'p> {
         }
         let _ = writeln!(
             head,
-            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_bytes = constant i64 {}\n@agl_heap_bytes = constant i64 {}\n",
+            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_mask = constant i64 {}\n@agl_heap_bytes = constant i64 {}\n",
             table.len(),
             table.join(", "),
             i64_of(self.opts.calls),
-            i64_of(self.opts.stack_bytes),
+            stack_len(self.opts.stack_bytes) - 1,
             i64_of(self.opts.heap_bytes)
         );
         if self.opts.tests && self.opts.simulate.is_none() {
@@ -908,6 +908,7 @@ impl<'p> Module<'p> {
         }
         head.push_str(&std::mem::take(&mut self.out));
         head.push_str(&std::mem::take(&mut self.globals));
+        head.push_str(&head_of_a_task(stack_len(self.opts.stack_bytes)));
         head.push_str(FRAMES);
         head.push_str(task::ENTERED);
         // Unwind tables on every function: a trap unwinds through them.
@@ -960,30 +961,69 @@ fn late_slot(ir: &str) -> Option<(&str, &str)> {
     None
 }
 
+/// The length of every stack of a program given `bytes` of it, `main`'s and
+/// each task's: at least 1 MiB, at most 4 GiB, and a power of two, as the
+/// stack is aligned to it ([`head_of_a_task`]).
+fn stack_len(bytes: usize) -> u64 {
+    let bytes = u64::try_from(bytes).unwrap_or(u64::MAX);
+    bytes.clamp(1 << 20, 1 << 32).next_power_of_two()
+}
+
+/// `@agl_head`: the last byte of the running task's stack, all of them `len`
+/// bytes long. What the task has of its own ends there, `agl-rt`'s `Head`;
+/// keep the offsets from that byte, here and in the functions that call this,
+/// in step with it. The address comes from the stack pointer, whose name is
+/// the target's: the module is built for the host, as the runtime is.
+///
+/// `memory(none)` lets a function read it once: a task stays on its stack,
+/// so the address is the same after a call, and after a switch. Without it a
+/// call's frame count is read back from memory after each store of it.
+fn head_of_a_task(len: u64) -> String {
+    let sp = if cfg!(target_arch = "x86_64") {
+        "rsp"
+    } else {
+        "sp"
+    };
+    format!(
+        "declare i64 @llvm.read_register.i64(metadata)
+
+define internal ptr @agl_head() alwaysinline #0 {{
+  %sp = call i64 @llvm.read_register.i64(metadata !{{!\"{sp}\\00\"}}) memory(none)
+  %last = or i64 %sp, {}
+  %p = inttoptr i64 %last to ptr
+  ret ptr %p
+}}
+
+",
+        len - 1
+    )
+}
+
 /// The frame of an AGL call, opened and closed inline: `agl-rt`'s `Frames`.
 /// `@agl_push` gives the depth before the frame, or -1 when the call is past
 /// the `calls` limit and the runtime reported the trap. `@agl_pop` stores
 /// that depth back rather than count down from memory: a count read back
 /// there would make each call wait for the store of the one before. It is
-/// an index, since a deeper call may move the stack as it grows. The reads
-/// and writes are atomic, as the runtime's are: a task switch orders nothing.
+/// an index, since a deeper call may move the stack as it grows. The
+/// sanitizers do not check the head, which is always there and one task's:
+/// their checks would add over 100 bytes of stack to each call.
 const FRAMES: &str = "\
-@agl_rt_frames = external global { ptr, i64, i64 }
-
 define internal i64 @agl_push(i32 %site) alwaysinline #0 {
 entry:
-  %dp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 2
-  %cp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 1
-  %depth = load atomic i64, ptr %dp monotonic, align 8
-  %cap = load atomic i64, ptr %cp monotonic, align 8
+  %h = call ptr @agl_head()
+  %sp = getelementptr i8, ptr %h, i64 -23
+  %cp = getelementptr i8, ptr %h, i64 -15
+  %dp = getelementptr i8, ptr %h, i64 -7
+  %depth = load i64, ptr %dp, !nosanitize !{}
+  %cap = load i64, ptr %cp, !nosanitize !{}
   %room = icmp ult i64 %depth, %cap
   br i1 %room, label %open, label %full
 open:
-  %stack = load atomic ptr, ptr @agl_rt_frames monotonic, align 8
+  %stack = load ptr, ptr %sp, !nosanitize !{}
   %at = getelementptr i32, ptr %stack, i64 %depth
   store i32 %site, ptr %at
   %next = add i64 %depth, 1
-  store atomic i64 %next, ptr %dp monotonic, align 8
+  store i64 %next, ptr %dp, !nosanitize !{}
   ret i64 %depth
 full:
   %deep = call i1 @agl_rt_push(i32 %site)
@@ -992,8 +1032,9 @@ full:
 }
 
 define internal void @agl_pop(i64 %depth) alwaysinline #0 {
-  %dp = getelementptr { ptr, i64, i64 }, ptr @agl_rt_frames, i32 0, i32 2
-  store atomic i64 %depth, ptr %dp monotonic, align 8
+  %h = call ptr @agl_head()
+  %dp = getelementptr i8, ptr %h, i64 -7
+  store i64 %depth, ptr %dp, !nosanitize !{}
   ret void
 }
 
@@ -1292,22 +1333,20 @@ count:
   ret void
 }
 
-; The one exception a trap throws (design 712): static, never counted, no
-; payload, as the report is written at the raise. 64 bytes, room for any
-; unwinder's private words.
-@agl_exc = internal global [8 x i64] [i64 5207593958010458689, i64 0, i64 0, i64 0, i64 0, i64 0, i64 0, i64 0], align 16
-
 declare i32 @_Unwind_RaiseException(ptr)
 declare i32 @agl_rt_personality(...)
 declare void @agl_rt_unwind_failed()
 declare void @agl_rt_set_pending()
 declare i1 @agl_rt_pending()
 
-; Throws the trap the runtime just reported; returns only into the
-; unwinder's failure, which ends the process with status 4.
+; Throws the trap the runtime just reported, as the task's one exception;
+; returns only into the unwinder's failure, which ends the process with
+; status 4.
 define void @agl_raise() #0 {
 entry:
-  %r = call i32 @_Unwind_RaiseException(ptr @agl_exc)
+  %h = call ptr @agl_head()
+  %exc = getelementptr i8, ptr %h, i64 -95
+  %r = call i32 @_Unwind_RaiseException(ptr %exc)
   call void @agl_rt_unwind_failed()
   unreachable
 }
@@ -6491,6 +6530,37 @@ mod tests {
         let ir = ir.unwrap();
         assert!(ir.contains("select i1"), "the tag is remapped");
         assert!(ir.contains("load [2 x i64]"), "the payload is copied");
+    }
+
+    #[test]
+    fn a_stack_is_a_power_of_two_long_from_1_mib_to_4_gib() {
+        assert_eq!(stack_len(0), 1 << 20);
+        assert_eq!(stack_len(1 << 20), 1 << 20);
+        assert_eq!(stack_len((1 << 20) + 1), 1 << 21);
+        assert_eq!(stack_len(1 << 32), 1 << 32);
+        assert_eq!(stack_len(usize::MAX), 1 << 32);
+    }
+
+    #[test]
+    fn emitted_code_and_the_runtime_agree_on_a_stack_s_length() {
+        let opts = Options {
+            stack_bytes: 3 << 20,
+            ..OPTS
+        };
+        let (prog, _) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n  return n\n}}\n\n{MAIN}"
+        ));
+        let ir = module(&prog, opts).unwrap();
+        assert!(
+            ir.contains("@agl_stack_mask = constant i64 4194303\n"),
+            "{ir}"
+        );
+        assert!(ir.contains("%last = or i64 %sp, 4194303\n"), "{ir}");
+        let read = (ir.lines()).find(|l| l.contains("call i64 @llvm.read_register.i64("));
+        assert!(
+            read.is_some_and(|l| l.ends_with(" memory(none)")),
+            "a function reads its stack pointer once: {read:?}"
+        );
     }
 
     #[test]

@@ -1379,15 +1379,29 @@ fn build_keeps_each_math_call() {
     }
 }
 
+/// `main` itself, then a task on the stack that an earlier one left: its
+/// guard is still there.
 #[test]
 fn a_built_program_says_when_its_native_stack_runs_out() {
-    let d = package(
+    native_overflow(
         "build-native-overflow",
-        &[(
-            "src/main.agl",
-            "module app\n\nfn deep(n: Int) -> Int {\n  if n == 0 {\n    return 0\n  }\n  return deep(n - 1) + 1\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{deep(49000)}\")?\n  return Ok(())\n}\n",
-        )],
+        "  io.console.print(f\"{deep(49000)}\")?\n",
+        "",
     );
+    native_overflow(
+        "build-native-overflow-task",
+        "  for n in [1, 49000] {\n    let r = io.group(fn(g) -> Int {\n      let t = g.spawn(fn(t) { deep(n) })\n      return t.join()\n    })\n    io.console.print(f\"{r}\")?\n  }\n",
+        "1\n",
+    );
+}
+
+/// Builds a program with 1 MiB of stack whose `main` is `body`, which must
+/// print `out`, then run out of native stack.
+fn native_overflow(name: &str, body: &str, out: &str) {
+    let main = format!(
+        "module app\n\nfn deep(n: Int) -> Int {{\n  if n == 0 {{\n    return 0\n  }}\n  return deep(n - 1) + 1\n}}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n{body}  return Ok(())\n}}\n"
+    );
+    let d = package(name, &[("src/main.agl", &main)]);
     std::fs::write(
         d.join("agl.toml"),
         "[package]\nname = \"app\"\n\n[bootstrap.limits]\nstack_mib = 1\n",
@@ -1398,10 +1412,38 @@ fn a_built_program_says_when_its_native_stack_runs_out() {
     assert_eq!(code(&o), 0, "{o:?}");
     let ran = Command::new(&exe).output().expect("run the build");
     assert_eq!(code(&ran), 101, "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), out);
     assert_eq!(
         String::from_utf8_lossy(&ran.stderr),
         "agl: stack overflow: the program ran out of native stack\n"
     );
+}
+
+/// 1.5 GB holds the 1 GiB stack of `main`, not the 2 GiB that a stack is cut
+/// from where there is room.
+#[test]
+#[cfg_attr(
+    not(target_os = "linux"),
+    ignore = "macOS has no limit on address space"
+)]
+fn a_built_program_starts_under_a_limit_on_address_space() {
+    let d = package(
+        "build-address-space",
+        &[(
+            "src/main.agl",
+            "module app\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(\"ran\")?\n  return Ok(())\n}\n",
+        )],
+    );
+    let exe = d.join("prog");
+    let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let ran = Command::new("sh")
+        .args(["-c", "ulimit -v 1500000 && exec \"$0\""])
+        .arg(&exe)
+        .output()
+        .expect("run the build");
+    assert_eq!(code(&ran), 0, "{ran:?}");
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "ran\n");
 }
 
 /// A spawned task recursing `depth` calls deep, its result printed.

@@ -1,0 +1,241 @@
+# 997: Built programs run on several cores
+
+**Implements:** DOC-SPEC 10 "Sharing between tasks", 11 Scheduling and Data parallelism, 15 rows Value crossing tasks, `Locked`, `select`, and "Lessons from Go's runtime". **Pitfalls:** IMP-19, IMP-20, IMP-27, W-7; INV-10, IMP-16 unchanged. **Status:** reviewed
+
+## Scope
+
+A built program under the real `Io` runs its tasks on up to one worker thread per core, and `par_map` uses idle workers. Seven PRs, 0 to 6 (last section); one worker stays the default until the last (BK-126). What may be shared between tasks does not change. Simulated `Io` keeps one thread, `par_map` included, so INV-10 holds as it does now. No invariant is weakened.
+
+Not here: a lock per channel, direct hand-off to a waiting receiver, `agl run`.
+
+### Numbers behind the choices
+
+M-series, 8 fast and 2 slow cores; best of 3 (programs) or one run (the rest); `agl` built from e04feb36 in release mode.
+
+| Program | AGL now | Go | Go, one core | Bar (2x Go) |
+| --- | --- | --- | --- | --- |
+| `pipeline` 3000000 | 1.87 s | 0.33 s | 2.37 s | 0.65 s: 2.9 times faster than now |
+| `par-map` 200000 | 3.08 s | 0.26 s | 2.17 s | 0.53 s: 5.9 times faster than now |
+| `tasks` 40000 | 0.51 s | 0.57 s | 0.47 s | 1.13 s |
+| `select-fan-in` 200000 | 0.49 s | 1.01 s | 0.54 s | 2.01 s |
+
+`net-pong` was not measured for this note.
+
+| Step | Cost |
+| --- | --- |
+| Waking a parked thread, one way | 1,660 ns |
+| One pass of the `tasks` ring (4M passes in 0.5 s) | about 125 ns |
+| Lock and unlock, nobody else there | 6.6 ns |
+| The same lock, 10 threads, 4.2 µs of work between uses | 5.3 µs a round, against 4.2 alone |
+| The same lock, 0.4 µs of work between uses | best at 4 threads; at 10 threads slower than one thread |
+| Call frame opened and closed: global / address from the stack pointer / thread-local / thread-local through a call | 1.76 / 1.75 / 1.99 / 2.47 ns a call |
+
+## Design
+
+### 1. A task may move to another worker at any switch
+
+Each worker has a line of ready tasks. A task that becomes ready joins the line of the worker that woke it. An idle worker takes a ready task from another line, whether or not that task has run before.
+
+*Rejected: fixing a task to the worker that first runs it.* `pipeline`'s eight pool tasks start, find an empty channel and park within a microsecond each, before a second thread is awake. All eight would be fixed to one worker. Spreading tasks at spawn avoids that but makes each pass of the `tasks` ring a thread wake: 4M × 1.66 µs = 6.6 s against a bar of 1.13 s.
+
+Moving is safe because no address of a thread's is held across a switch (GT-15), which choice 2 makes true of emitted code.
+
+### 2. Task state sits at the top of the task's own stack
+
+Stacks are rounded up to a power of two and aligned to their size, so the stack pointer and a mask give a `Head` in the stack's top bytes. It holds what is now global and swapped at each switch: frames, pending flag, report, trap data. It also takes `@agl_exc`, `@agl_passes`, the table seed and the `HELD` count. PR 2 adds the last two: the debug ledger, and a `worker` pointer that is written each time the task resumes, which the heap per worker needs at each allocation and free.
+
+The address never changes, so LLVM may keep it across a switch; `worker` is an ordinary load, which any call makes stale. The mask is an immediate in emitted code and an emitted constant to the runtime. Switches get cheaper, since `Regs` is no longer copied.
+
+- `main` runs on such a stack too. So does each worker's idle loop, with a head of its own.
+- Default stacks are 1 GiB of address space, so to waste little on alignment they are cut from slabs of 64, or singly when a slab is refused; a refusal of one is `OutOfMemory` as now (GT-14). Ended stacks are reused after their used pages are given back. Linux keeps at most 256 and unmaps the rest, so a slab may lose stacks from its middle, which nothing records or needs to; macOS, where a kept one costs 300 bytes and unmapping is slower, keeps all. Sanitizer builds map each stack alone and reuse none.
+- Poller helper threads and signal handlers run on other stacks and must not ask for the head. Each worker has its own alternate signal stack, which starts with its worker pointer.
+- As PR 1 built it, and what PR 3 must change with it:
+  - Emitted code reads and writes the head plainly. `cap` needs atomic accesses on both sides once another thread stores 0 there (choice 7).
+  - Those accesses are `!nosanitize`, so the thread sanitizer says nothing of a race on the head.
+  - `@agl_head` is `memory(none)`, which holds only while a task keeps its stack. Code that goes on on another stack must not be inlined into code that has asked for the head.
+  - Nothing yet stops a helper thread without a task stack from asking for the head, and what it gets is then a wild address. PR 3 adds a debug check.
+
+*Rejected:* thread-local storage (13 to 40% slower on calls, and LLVM may reuse a stale address after a move); a reserved register (prebuilt `core` does not know it); a hidden parameter (every closure and release helper changes shape).
+
+### 3. One scheduler lock
+
+`SCHED` guards the board, lines, channels, wait lists, groups, joins, cancellation, timers and the poller's records. It is a word of our own: an acquiring swap, a short spin, then a sleep on a gate (a pthread mutex and condition used only by sleepers and never held across a switch). A pthread mutex would be released on another task's stack, a foreign unlock to the thread sanitizer.
+
+No user code and no counted release runs under it, since a release can drop a `Sender`, which takes the lock. Each place that releases today detaches the value under the lock, unlocks, then releases:
+
+- `drop_queued`, and the poller's `drain` for an abandoned job;
+- `agl_rt_cancel` and `agl_rt_task_release`, through `empty`: the value and the group link are detached together;
+- `finish`: when nothing can take the value it detaches and releases it, takes the lock again, looks again (a handle may have gone or a cancel come meanwhile), and only then publishes `Done`.
+
+- **No lost wake.** A task tests its condition, links itself and parks under one hold of the lock. Whatever ends a wait changes state under the same lock.
+- **Parking.** `pause` now decides, and even sleeps, on the parked task's stack; another worker could resume that task before its registers are saved. The lock is instead held across `arch::switch` and released by the side that arrives. A worker with nothing to run switches to its idle stack first. So nobody sees `Done` before the ended task is off its stack.
+- **`select`** tests and links all arms under the one lock (Spec gaps).
+- **Cancellation.** `cancelled` becomes atomic. It is set under the lock and read without it at switch points; a park reads it again under the lock.
+- **`Locked`.** The cell gets a word: free, held, held with waiters. Uncontended `with` and `read` are one compare-and-swap to take the cell and one, held to free, to let it go. Otherwise the task takes `SCHED`, takes the cell if it is free by then, else sets the waiters bit, links itself last and parks. An unlock whose swap fails, the bit being set, takes `SCHED` and hands the cell to the first waiter (BK-115's rule) with the word never free, or stores free if the list is empty by then. So a task that loops on `with` cannot starve one that waits. A waiter that is cancelled gives `Err(Cancelled)` (TK-5) and, if the cell was already its own, hands it on. A trap in a body unlocks the same way. The new holder joins the unlocker's line, so a hand-over needs no thread wake. A body cannot take a second cell, having no capability, and does not yield (BK-122).
+- **`Locked.read` has a use after free waiting in it.** The runtime copies the value out and the emitted code adds the owner afterwards (`emit/chan.rs:314-324`). Another task's `with` can free the value between the two. A retain helper passed to `agl_rt_read` adds the owner before the unlock.
+- **Poller.** One idle worker at a time waits in the kernel, with `SCHED` released, then records the events under it. `poll.rs` assumes one thread in three places:
+  - `record` follows the `Watch` address in an event, which `release_sock` or a closed listener may have freed since the wait. While a wait is in flight, `free_watch` puts the watch on a retired list, freed once that wait's events are recorded.
+  - `drain` reads each word of the wake pipe as a finished job. Word 0 is reserved as an interrupt, with at most one in the pipe. An earlier timer, a changed watch or work for the poller's worker sends it.
+  - `Watch::park` clears the ready bit *after* the call that would block, and so loses an event that arrives in between. It is cleared before the call, and a park that finds it set calls again.
+- **Sockets.** Two halves may be in calls on two threads. An abort shuts the socket down at once; the last call to leave closes the descriptor, so its number is not reused under a running `read`.
+- **Output.** `agl_rt_print` makes two writes, so lines could tear. One lock per stream covers a whole line.
+
+Lock order: cell word, then `SCHED`, then the pool's page lock. Stream locks are taken alone.
+
+*Rejected for now: a lock per channel.* It needs the select order, and a protocol between channel locks and the lines. One lock is enough at a few µs of work between uses, `pipeline`'s shape and, we expect, `net-pong`'s. It is bad at 0.4 µs, traffic that choice 4 keeps on one worker. It is reopened if workers in PR 5 wait for `SCHED` over 10% of their time on any suite program.
+
+### 4. A worker is woken for a task that has waited, not for a task that is ready
+
+Each worker has its own queue of candidates as well as its line, so a task goes to the worker that woke it, whoever judges it.
+
+- **The watcher** is one idle worker. Any enqueue, a spawn or a woken candidate alike, wakes one if none is watching: `g.spawn(work)` before `fib(45)` has no later decision that could. It sleeps 100 µs, then under `SCHED` settles every candidate and marks what is ready. What it finds marked already has waited 100 µs, about 60 thread wakes, and it takes that task, after waking the next watcher if more is ready. So no clock is read at an enqueue. PR 5 tries 20 to 200 µs.
+- **Its cost.** While nothing is old it doubles its sleep to 1 ms, and it stops after 10 ms with nothing ready. An enqueue costs its worker one load and a branch, and a thread wake at most once per 10 ms. The `tasks` ring keeps a watcher looking 1,000 times a second, by estimate under 1% of another core, and its tasks never wait long enough to move. An idle server enqueues nothing, so nothing wakes there (BK-122's objection to a monitor). When only the poller's worker is idle, it watches too, by bounding its wait.
+- **Before it parks**, an idle worker looks again under `SCHED` for work it may take, and joins the idle list in the same hold. If nobody is watching and any line or candidate queue is not empty, it watches instead of parking: the enqueue may have found every worker busy.
+- Threads are made at the first wake, so a program with one task and no `par_map` never has a second.
+- **Deadlock** is judged under `SCHED` by the last worker to go idle: tasks alive, none running or ready, no candidate, no timer, no host wait, no open `par_map` job. That is every source of a wake, so the report stays exact (BK-37).
+
+With one worker the order is BK-111's, unchanged. With several, it holds within a line.
+
+*Rejected: waking at each ready task, as Go does.* Go then takes 1.01 s on `select-fan-in`, against 0.54 s on one core.
+
+### 5. The pool: a heap per worker
+
+A page belongs to the worker that cut it, named in its header. The owner allocates and frees in it as now. Another worker pushes a freed block on the owner's one atomic list, which the owner takes whole when a size runs out and before it parks. Fresh and empty pages move through a shared list under a lock.
+
+`LIVE`, `ALLOCS` and `COPIES`, atomic today, become per-worker and are summed at exit. The release worklist, the crossing walk's state and the quarantine of freed objects (debug and stats builds) move to the worker too; nothing switches inside them. A ledger is found through the head, not `world().running`. The debug check "off the worker" becomes "on no worker". Exit in a debug build waits for every worker to park, then checks the ledgers.
+
+*Rejected:* a lock on the pool, which all cores would share; a list of freed blocks per page.
+
+**Writing in place stays safe.** Every such write asks `count::owners` (lists, boxes, tables, trees, deques, slots; no emitted code tests a count itself). A marked count of one, read acquiring (MS-8), means the asker holds the only owner, and only an owner can add one. Two owners that both see two both copy, and the last release frees the original. Unmarked storage can be reached from one task alone, so its plain counts stay right; choices 3 (`read`) and 7 (the environment) close the two places where that would fail.
+
+### 6. Constants, exceptions, traps
+
+- `@cd<id>` gets a third state, *being made*. A second reader sleeps on it until it is made. No cycle can form, as E0260 refuses cyclic constants. A trap, or a give-up (choice 7), puts it back to *not made*, so the next reader makes it. Computing it twice is ruled out by `agl-run/0283-build-constant-made-once`.
+- An initializer runs on an empty frame stack of its own, so its call depth starts at zero, as under `agl run` (TL-5). Today a build counts from the reader's depth: with `calls = 1000` and a constant 800 calls deep, `[-1, 500, 0].par_map(down)` traps only when built, and with several workers the first reader would decide. PR 0 fixes it.
+- The exception object is in the head, one per task.
+- Of several traps in a group, the first to take `SCHED` in `finish` is the group's failure (TK-7). The others are dropped; DOC-SPEC 11 leaves the order undefined.
+
+### 7. `par_map`
+
+The caller starts as plain `map`. Once 20 µs have passed with items left, it opens a job: the input, `f`, an output buffer and an atomic next index.
+
+- **Who helps.** Only idle workers, which opening a job wakes at once, each on a hidden task record that appears in no count, id or deadlock report. The caller takes chunks too. With none left it parks in a state of its own, which only the last participant to leave ends: no cancellation, deadline or broken poller does. An open job counts as something to wait for, so `main` alone is no deadlock. The last to leave sends the poller's interrupt; with a broken poller the worker sleeps on the gate instead.
+- **The job's state** is guarded by `SCHED`'s word, which PR 3 brings in. The unlocking store is a helper's last access to the job; word, gate and interrupt are the program's, so the caller may free the job at once.
+- **Nested.** A `par_map` inside an item of another runs as plain `map`.
+- **Chunks** aim at 50 µs from the measured time per item, and at most the rest divided by twice the helpers.
+- **Marking.** At opening, the caller adds an owner to the environment and the input, and crosses them. The environment is not marked today. Each result is crossed by the task that made it, before it is published.
+- **Traps (SR-16).** Indexes are handed out in order, so every item below a trapping one has been taken. A chunk's entry catches a trap or a give-up, the caller's own chunks included: it drops the report and trap data, restores the call depth and pending flag, and for a trap lowers the job's *stop* index. So only the caller reports it. When all have left, the caller goes on as plain `map` from that index. `f` is pure, so that item traps again, with the report, trace and frames of `map`. Should it not, the result is still `map`'s; a debug build ends with an internal error. Helpers start at the caller's call depth, so the `calls` limit traps at the same item.
+- **Giving up.** `map` never reaches the items after a trap, and one may take for ever. So any participant, the caller included, gives up an item above *stop*: it raises with no report, and the usual cleanup pads release what it holds. It looks in three places:
+  - before each item;
+  - at a loop's strip check. The preempt flag is up while a job is open, and `agl_rt_preempt` asks this first, before its returns for a held body and an unfinished slice. It then returns true and the emitted code raises, so in programs that use `par_map` strip checks become calls that may unwind (`call_eh`);
+  - at a call's frame. `fib(90)` meets no loop and stays 90 deep. Whoever lowers *stop* also stores 0 as every participant's frame room, so its next call goes to `agl_rt_push`, whose true result the emitted code raises on already.
+- **The race on the frame room.** The true size is kept beside it. The trapping side stores *stop*, then the zero; the owner, when it sets the room (after growth, a constant's initializer or a needless visit), stores it, then reads *stop*. All four are sequentially consistent, so one of the two always sees the other. A zero only means "look", so a participant below *stop* restores its room and goes on; one that finds *stop* lowered where it cannot raise (`agl_rt_seed_back`) stores zero again. Participants join and leave under the lock that the trapping side holds, so it never writes to a head that is gone. The inline test is BK-117's, so a call costs what it does now.
+- **Nothing outlives the call.** The caller waits for every participant, then drops the environment itself, so a `Sender` that `f` captured closes when it would under `map` (INV-6, IMP-20).
+- **Results** go into the job's buffer with a finished length per chunk. After a trap the caller releases them.
+- **Plain `map`** is used under simulation, with one worker, in a `with` body and in a constant's initializer, neither of which may switch.
+
+*Rejected:* one spawned task per chunk (stacks for work no worker is free to do); passing the report between tasks; letting a helper outlive the call (it would hold a captured `Sender`).
+
+### 8. How many workers
+
+The cores the process may use: `sched_getaffinity` and the cgroup quota on Linux, online cores on macOS. `AGL_WORKERS=n` overrides it, from 1 to 256; anything else is ignored. Simulated `Io` always has one.
+
+## Errors and recovery
+
+No new diagnostic. If a thread cannot be made, the program goes on with the workers it has.
+
+## Spec gaps
+
+Rows for `docs/decisions.md`, numbered when built.
+
+| Question | Reading |
+| --- | --- |
+| May a task change threads (DOC-SPEC 11 says "several threads" only) | Yes, at any switch; no program can see it |
+| `select` "locks the channels in address order" (15) | One lock for all, same result; replaces BK-36's reason |
+| Ready order and time slice with several workers | BK-111 and BK-112 per line; BK-122's slice per worker, plus the watcher |
+| When a contended `with` switches, who gets the cell, and what `read` does while a body runs | Both park, and the one that waited longest gets it (BK-115). DOC-SPEC 11 names only `with` as a switch point; a `read` has to wait too, and no program can tell. Amends BK-36 and D-73 |
+| `par_map` in parallel | As above; amends SR-16 and BK-36. Items after a trap are given up; nested runs as `map` |
+| Does a spawn past the heap limit trap when workers end tasks meanwhile (TK-13a, BK-24a) | The limit counts tasks alive at the spawn. With several workers that depends on timing, so a loop of short tasks may pass it or not, and tasks that are all alive always trap. Amends BK-24a |
+| The call depth of a constant's initializer in a build | From zero, as `agl run` (TL-5); PR 0 |
+| The pool's lock | Heap per worker; amends BK-123 |
+| What orders two tasks | MS-7 stands; the scheduler lock is not to be relied on for it |
+
+## Conformance plan
+
+Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or 5 has an `env` file with `AGL_WORKERS=4`. PR 0's case is red on `main`. PR 1's guards it and is green before; the others pass on one worker, so each is first shown red against the build with its rule left out, as the seeded faults of `sanitize.sh` are.
+
+| Case (`agl-run/`) | Accepts / rejects | Pins | PR |
+| --- | --- | --- | --- |
+| `build-constant-own-call-depth` | accepts | The program of choice 6 prints its list | 0 |
+| `build-deep-recursion-in-task-and-main` | rejects | Overflow still reported from both stacks | 1 |
+| `build-par-map-first-trap` | rejects | Lowest index wins when a later item traps sooner, and when the caller's own chunk traps; exact stderr, one report | 3 |
+| `build-par-map-gives-up-loop` | rejects | Trap at once with an endless loop above it: run by a helper, run by the caller, in a nested `par_map` | 3 |
+| `build-par-map-gives-up-recursion` | rejects | `[30, 0, 90].par_map(work)` over `fib` traps at once | 3 |
+| `build-par-map-where-nothing-switches` | accepts | In a `with` body whose cell another task wants, and in an initializer whose constant another task reads, each while the caller would be parked | 3 |
+| `run/`: `par-map-simulated` | accepts | Same result and trace as `map`; `sim_suite.rs` passes `AGL_WORKERS=4` | 3 |
+| `build-par-map-past-a-deadline` | accepts | `within` 5 ms around slow items: the sum is logged, then "timed out" | 3 |
+| `build-par-map-gives-up-in-constant` | accepts | Item 1 traps while item 2 makes `big`; the trap is isolated, then `big` prints | 3 |
+| `build-par-map-main-waits` | accepts | `main` alone waits for a long last item; no deadlock report | 3 |
+| `build-par-map-trap-closes-sender` | rejects | After a caught trap, a `Sender` that `f` captured is closed | 3 |
+| `build-par-map-calls-limit` | rejects | Same trap as `map` near the limit | 3 |
+| `build-par-map-counted-nested` | accepts | Captured, shared and nested values; no leak | 3 |
+| `build-locked-read-beside-with` | accepts | The read's owner; red under the address sanitizer at 4 workers | 5 |
+| `build-locked-contended` | accepts | A count kept by 8 tasks is exact | 5 |
+| `build-locked-waiter-cancelled` | rejects | Three tasks want one cell and one is cancelled; the last still gets it | 5 |
+| `build-locked-trap-with-waiter` | rejects | A body traps while a task waits; the waiter gets the cell | 5 |
+| `build-locked-shared-evenly` | accepts | A task looping on `with` does not starve a waiter | 5 |
+| `build-spawn-then-recursion` | accepts | A spawned task, and a woken receiver, run while the body is in `fib(45)` | 5 |
+| `build-spawn-while-all-busy` | accepts | Every worker is busy at the spawn; one then goes idle while the spawner is in `fib(45)`, and the task runs | 5 |
+| `build-task-limit-tasks-alive` | rejects | 1,000 waiting tasks under 4 MiB trap at any worker count | 5 |
+| `build-deadlock-many-workers` | rejects | BK-37's report, 100 times | 5 |
+| `build-print-lines-whole` | accepts | No torn line from 8 tasks | 5 |
+
+**Cases that rest on one worker** get an `env` file with `AGL_WORKERS=1`, which `build_suite.rs` reads already:
+
+| Cases | Why |
+| --- | --- |
+| `0055`, `0258` | They pin the one-worker order |
+| `0071` | Its lines come from three tasks in turn |
+| `1067`, `0186`, `1084`, `1099` | Short tasks could end, and give back their charge, before the loop reaches the limit |
+| `1081` | As those, and its bodies must not run before the group is cancelled |
+
+`1079` keeps several workers: its bodies sleep a minute in place of 1 ms, so all are alive at the limit and the cancel ends them. `0184` and `0185` fit their limits however tasks run. `0005`, `0056`, `0059`, `0303` and the BK-122 cases (`0279`, `0281`, `0284`, `0286`) run 200 times at 4 workers in PR 5; one that varies gets the file only if it pins an order, else it is rewritten.
+
+**Finding races.** The `thread` job stays on one worker: it checks the hand-offs of MS-7, which a real lock would hide. Added:
+
+- `thread` and `address` runs at 4 workers with real ordering visible;
+- `AGL_RT_STRESS=<seed>` in debug builds: tasks may be taken at once, victims drawn, extra yields at unlocks. Every spawning case (129 today) runs 3 seeds per PR, and as many as asked in a run started by hand;
+- the pool, which both sanitizers leave out, gets a threaded unit test built with it under the thread sanitizer;
+- the suite at 1 and at 4 workers from PR 5 on.
+
+## Pull requests
+
+Each passes `verify.sh`, both sanitizers and the fourteen programs, none over 3% slower at one worker unless its row says so.
+
+| PR | Files | Red first | Done when | Risk |
+| --- | --- | --- | --- | --- |
+| 0. `fix(cli)`: a constant's initializer counts its own calls | `table.rs` (`agl_rt_seed_const`, `agl_rt_seed_back`), `lib.rs` | `build-constant-own-call-depth` | The case passes | Small; the trap exit must restore the frames too |
+| 1. `refactor(rt)`: task state on its stack | `lib.rs`, `sched.rs`, `unwind.rs`, `fiber.rs`, `table.rs`; `emit.rs`, `emit/task.rs` | Unit tests: head of a stack, slab reuse | `fib` even, `tasks` no slower | Address space with 5,000 tasks (`0184`); overflow handler |
+| 2. `refactor(rt)`: heaps and counters per worker | `pool.rs`, `count.rs` (quarantine too), `sched.rs` (ledger), `konst.rs`, `lib.rs`; `sanitize.sh`, which matches the text of a constant's flag | Threaded tests: pool, quarantine, two readers of one constant | `binary-trees` within 3%; stats equal | Remote list; largest unseen cost is the owner test at each free |
+| 3. `perf(cli)`: `par_map` on several cores, behind `AGL_WORKERS` | `emit/list.rs`, `emit/task.rs`, new `rt/par.rs`, `lib.rs` (frame room), `sched.rs` (the lock's word, the caller's wait, flag, `agl_rt_preempt`), `poll.rs` (interrupt word), `sim_suite.rs` | The `par-map` cases; unit test of the frame-room race | `par-map` ≤ 0.53 s at 10 workers | Marking; helpers' call depth; loops that assumed a strip check never unwinds, and what the pads cost the fourteen programs |
+| 4. `refactor(rt)`: all shared state under the lock, still one task worker | `sched.rs`, `chan.rs`, `wake.rs`, `poll.rs`, `net.rs`, `stdin.rs` | Unit tests: event between call and park; a watch freed during a wait; close during a read; cell word; an ended task whose value holds a `Sender` | `tasks`, `select-fan-in`, `net-pong` within 20%: two or three lock uses at 6.6 ns in a 125 ns ring pass | The largest diff; a release under the lock, which a debug build checks for |
+| 5. `feat(cli)`: tasks on several workers, behind `AGL_WORKERS` | `sched.rs`, `chan.rs`, `emit/chan.rs`, `sanitize.sh`, `rust.yml`, cases' `env` | The PR 5 cases | At 10 workers `pipeline` ≤ 0.65 s, `tasks` ≤ 1.13 s, `select-fan-in` ≤ 2.0 s, `net-pong` ≤ 2x Go at 1, 50 and 1,000 clients | Rare races; the watcher's 100 µs |
+| 6. `perf(cli)`: one worker per core by default | `sched.rs`, `decisions.md`, docs site | Suite with no override | The same bars by default; 14 programs at 1 and 10 workers recorded, with mark tests and atomic counts (W-7); at least 400 stress seeds of every spawning case clean, in CI runs started by hand | Programs that leaned on task order |
+
+PR 3 comes first so that marking, heaps and stacks meet real threads early. In PRs 3 and 4 the extra threads run `par_map` helpers only, whose strip checks look for a give-up and never read the board or yield. From PR 5 a helper yields like any task.
+
+## Open risks
+
+- One lock may be too slow for servers with many cores. `net-pong` in PR 5 decides; a lock per channel is the way out.
+- `rescan` after a cancellation looks at every live task under the lock.
+- Storage marked by one `par_map` keeps atomic counts for good (GT-7). Watch it in PR 6's table.
+- The ratios to Go here (5.7 and 11.7) are above those first reported (4.3 and 6.8). Run `bench/compare.py` before PR 3.
+
+## Review
+
+- spec-reviewer (design, dba2a721): fix-then-ship; 5 MAJOR and 3 MINOR, settled in 2b91b2cd
+- concurrency reviewer (design, dba2a721): fix-then-ship; 1 BLOCKER and 5 MAJOR, settled in 2b91b2cd
+- spec-reviewer (design, 2b91b2cd): fix-then-ship; 3 MAJOR, settled in the commit after it
+- concurrency reviewer (design, 2b91b2cd): fix-then-ship; 1 BLOCKER and 3 MAJOR, settled in the commit after it
+- spec-reviewer (review, 11032af1): fix-then-ship
+- rust-reviewer (review, 11032af1): fix-then-ship
