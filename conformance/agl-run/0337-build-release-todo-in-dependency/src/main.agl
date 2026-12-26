@@ -1,0 +1,10 @@
+module app
+
+import geo.area
+
+// A release looks for a `todo` in the package's own files alone: the
+// dependency's `circle` holds one, and `main` does not reach it (BK-140).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{area.square(args.len() + 3)}")?
+  return Ok(())
+}

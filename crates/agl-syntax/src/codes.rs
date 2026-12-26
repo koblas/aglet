@@ -643,6 +643,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "call-discard-forbidden", false,
         "`let _ =` discards a `Result`, resource or task",
         "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result.";
+    "call-release-todo-forbidden", false,
+        "`todo` in a release build",
+        "`todo` stands for code not written yet. It type-checks anywhere, and `agl run` traps when it reaches one, but `agl build --release` rejects every `todo` in the package's files, also one that `main` never reaches, one in a test and one in a doc comment's example.\n\nExample: `None => todo` in a `match`, built with `agl build --release`.\n\nFix: write the code it stands for. Until then `agl run` runs the rest.";
     "call-cause-type-unreachable", false,
         "`find_cause` looks for a type that cannot occur",
         "`e.find_cause<T>()` returns the first value of type `T` inside `e`: `e` itself, then the fields of the variant or record it holds, depth first, through `Option` fields but not into collections. When no value of type `T` can occur inside `e`'s declared type, the search could never succeed.\n\nExample: `failure.find_cause<inventory.Error>()` where no variant of `failure`'s type holds an `inventory.Error`.\n\nFix: search for a type the error can carry, or carry the cause in a field of the error type.";

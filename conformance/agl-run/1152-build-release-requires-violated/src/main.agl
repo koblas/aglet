@@ -1,0 +1,15 @@
+module app
+
+// DOC-SPEC 12: a release keeps the `requires` clause of a `pub` function,
+// so a false one traps in every build.
+pub fn halve(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{halve(args.len() + 4)}")?
+  io.console.print(f"{halve(args.len() + 5)}")?
+  return Ok(())
+}

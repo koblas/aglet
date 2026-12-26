@@ -1,8 +1,8 @@
 name: bench
 
-# The benchmark suite (bench/suite, bench/run.py): built AGL programs beside
-# Go programs doing the same work, plus the compiler's own check and build
-# times. Every run keeps its results as a workflow artifact, `bench-<sha>`,
+# The benchmark suite (bench/suite, bench/run.py): AGL programs built with
+# `agl build --release` beside Go programs doing the same work, plus the
+# compiler's own check and build times. Every run keeps its results as a workflow artifact, `bench-<sha>`,
 # so the record over time is the list of those artifacts.
 #
 # - Push to main that touches the compiler or the suite: records main.
@@ -103,7 +103,11 @@ jobs:
             cp target/base/release/agl "$RUNNER_TEMP/bin/agl-base"
           fi
       # The suite is always the head's: a base agl builds the head's programs.
+      # It fails the job when a program of the head does not build, run or
+      # agree with Go. The steps after it still judge and report what it wrote.
       - name: run the suite
+        id: suite
+        shell: bash # with pipefail, so run.py's status is the step's
         env:
           BASE: ${{ steps.base.outputs.sha }}
           HEAD: ${{ steps.base.outputs.head }}
@@ -117,13 +121,15 @@ jobs:
             --out "$RUNNER_TEMP/results.json" | tee "$RUNNER_TEMP/table.md"
       # Where built AGL stands against Go. It reports, and never fails the job.
       - name: set AGL against Go
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
         continue-on-error: true
         run: |
           python3 -I bench/bar.py "$RUNNER_TEMP/results.json" > "$RUNNER_TEMP/bar.md"
           cat "$RUNNER_TEMP/bar.md"
       - id: judge
-        if: steps.base.outputs.sha != ''
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' && steps.base.outputs.sha != '' }}
         run: |
+          if [ ! -s "$RUNNER_TEMP/results.json" ]; then echo "the suite wrote no results"; exit 0; fi
           set +e
           python3 -I bench/compare.py "$RUNNER_TEMP/results.json" > "$RUNNER_TEMP/compare.md"
           rc=$?
@@ -134,6 +140,7 @@ jobs:
       # ratio is reported and never fails the job; a program that no longer
       # checks clean does.
       - name: how check time grows
+        if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
         env:
           HEAD: ${{ steps.base.outputs.head }}
         run: |
@@ -168,7 +175,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 90
       - name: open or update the regression issue
-        if: steps.judge.outputs.rc == '1' && github.event_name != 'pull_request'
+        if: ${{ !cancelled() && steps.judge.outputs.rc == '1' && github.event_name != 'pull_request' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BASE: ${{ steps.base.outputs.sha }}
@@ -179,14 +186,14 @@ jobs:
           {
             echo "## Summary"
             echo
-            echo "The weekly benchmark run found main slower, larger, or making more host calls than a week ago."
+            echo "The weekly benchmark run found main slower, larger, making more host calls than a week ago, or failing a program."
             echo
             echo "## Example"
             echo
             cat "$RUNNER_TEMP/compare.md"
             echo
             echo "Actual: a regression between ${BASE:0:8} and ${HEAD:0:8}."
-            echo "Expected: every metric within the bounds in \`bench/compare.py\`."
+            echo "Expected: every program passing, and every metric within the bounds in \`bench/compare.py\`."
             echo
             echo "## Why now"
             echo
@@ -207,7 +214,7 @@ jobs:
           else
             gh issue create --title "$title" --label perf --label deferred --body-file "$RUNNER_TEMP/issue.md"
           fi
-      - if: steps.judge.outputs.rc == '1'
+      - if: ${{ !cancelled() && steps.judge.outputs.rc == '1' }}
         run: |
           echo "::error::the benchmark suite regressed; see the job summary"
           exit 1

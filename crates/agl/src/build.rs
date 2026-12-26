@@ -8,38 +8,75 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 /// The clang `agl build` runs: `$AGL_CLANG`, else `clang`.
 fn clang() -> String {
     std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into())
 }
 
-/// Links LLVM module `ll` with the runtime into the executable `out`
-/// (`clang -O1`, BK-118). Nothing is written at `out`, nor its directory made,
-/// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
-pub(crate) fn link(ll: &str, out: &Path) -> Result<(), String> {
-    let dir = TempDir::new()?;
-    link_in(&dir.0, ll, out)
+/// How far clang optimises a program. Nothing else differs between the two:
+/// both get the same module, with every check (BK-140).
+#[derive(Clone, Copy, Debug)]
+pub enum Level {
+    /// `agl build`, and the tests' executable.
+    Plain,
+    /// `agl build --release`.
+    Release,
 }
 
-fn link_in(dir: &Path, ll: &str, out: &Path) -> Result<(), String> {
+impl Level {
+    /// clang's flags for the level (BK-118, BK-140).
+    fn flags(self) -> &'static [&'static str] {
+        match self {
+            Level::Plain => &["-O1"],
+            Level::Release => &["-O2", "-mllvm", NO_JUMP_THREADING],
+        }
+    }
+}
+
+/// Turns jump threading off, which copies code to skip a branch it has
+/// decided already. On x86-64 it made `nbody` 19% slower and `strings` 10%
+/// (BK-140). An option of LLVM's own, which a clang need not know.
+const NO_JUMP_THREADING: &str = "-jump-threading-threshold=0";
+
+/// Links LLVM module `ll` with the runtime into the executable `out`,
+/// optimised at `level`. Nothing is written at `out`, nor its directory made,
+/// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
+pub(crate) fn link(ll: &str, out: &Path, level: Level) -> Result<(), String> {
+    let dir = TempDir::new()?;
+    link_in(&dir.0, ll, out, level)
+}
+
+fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String> {
     let ll_path = dir.join("prog.ll");
     let rt_path = dir.join("libagl_rt.a");
     let exe = dir.join("prog");
     write_new(&ll_path, ll.as_bytes())?;
     write_new(&rt_path, agl_llvm::RUNTIME)?;
     let cc = clang();
-    let output = Command::new(&cc)
-        .args(["-O1", "-w"])
-        .arg(&ll_path)
-        .arg(&rt_path)
-        .arg("-lpthread")
-        .arg("-lm")
-        .arg("-o")
-        .arg(&exe)
-        .output()
-        .map_err(|e| format!("cannot run `{cc}`: {e}"))?;
+    let run = |flags: &[&str]| {
+        Command::new(&cc)
+            .args(flags)
+            .arg("-w")
+            .arg(&ll_path)
+            .arg(&rt_path)
+            .arg("-lpthread")
+            .arg("-lm")
+            .arg("-o")
+            .arg(&exe)
+            .output()
+            .map_err(|e| format!("cannot run `{cc}`: {e}"))
+    };
+    let mut output = run(level.flags())?;
+    // A clang that does not know LLVM's option names it when it refuses. Only
+    // a release passes one.
+    let refused = |o: &Output| {
+        !o.status.success() && String::from_utf8_lossy(&o.stderr).contains("jump-threading")
+    };
+    if refused(&output) {
+        output = run(&["-O2"])?;
+    }
     if !output.status.success() {
         return Err(format!(
             "clang failed:\n{}",

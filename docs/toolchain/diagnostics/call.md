@@ -2,7 +2,7 @@
 
 # `call` diagnostics
 
-The `call` area covers calls, arguments, `?`, unused values and union methods. It has 23 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `call` area covers calls, arguments, `?`, unused values and union methods. It has 24 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `call-method-receiver-missing` { #call-method-receiver-missing }
 
@@ -233,6 +233,18 @@ The final expression of a function or closure body that contains any statement i
 **Fix.** `save(io, doc)?`, or `match` on the result.
 
 **Look it up.** `agl explain call-discard-forbidden`
+
+## `call-release-todo-forbidden` { #call-release-todo-forbidden }
+
+`todo` in a release build
+
+`todo` stands for code not written yet. It type-checks anywhere, and `agl run` traps when it reaches one, but `agl build --release` rejects every `todo` in the package's files, also one that `main` never reaches, one in a test and one in a doc comment's example.
+
+**Example.** `None => todo` in a `match`, built with `agl build --release`.
+
+**Fix.** write the code it stands for. Until then `agl run` runs the rest.
+
+**Look it up.** `agl explain call-release-todo-forbidden`
 
 ## `call-cause-type-unreachable` { #call-cause-type-unreachable }
 

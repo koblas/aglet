@@ -1254,12 +1254,13 @@ It is a word, not a call or a macro: Rust's `todo!()` is
 knows where each one is. `agl fix` writes `todo` in the arms it adds for
 [`match-arms-not-exhaustive`](../toolchain/diagnostics/match.md#match-arms-not-exhaustive).
 
-The specification has `agl build --release` reject a `todo` that is left.
-That is not built yet:
+`agl build --release` rejects every `todo` left in the package, reached or not,
+one in a test or a doc-comment example included:
 
-<!-- agl: exit 2 -->
+<!-- agl: exit 1 -->
 ```text title="agl build --release"
-agl: `agl build --release` is not compiled yet (#636)
+src/main.agl:10:18-10:22: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden
 ```
 
 In full: [Errors and traps](errors.md#todo).

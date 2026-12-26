@@ -1,0 +1,8 @@
+src/main.agl:6:43-6:47: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden
+src/main.agl:24:7-24:11: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden
+src/main.agl:34:29-34:33: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden
+src/main.agl:36:37-36:41: error[call-release-todo-forbidden] `agl build --release` rejects a `todo`; write the code it stands for
+  docs: agl explain call-release-todo-forbidden

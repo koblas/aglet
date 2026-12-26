@@ -9,3 +9,4 @@
 0204-build-union-refined-args-not-built a value put in a union of one generic type at a refinement and at its base (LNK-10, design 939); its refusal is pinned in `build-stderr`
 1289-http-fetch-real-io-not-built `http.fetch` under the real `Io` keeps its stop and refusal (AR-62, #217); its refusal is pinned in `build-stderr`
 0169-std-refinement-of a refinement's `.of` taken as a value, package or std (#903)
+1153-build-release-todo-in-dependency-not-built a `todo` that `main` reaches (BK-140); its refusal is pinned in `build-stderr`

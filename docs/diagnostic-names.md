@@ -42,12 +42,12 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 
 | | |
 | --- | --- |
-| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 148 (E0923 and E0924 are not in the spec yet, ruling #554) |
-| Codes in the spec but not implemented | 3 (E0340, E0920, E0922) |
+| Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 149 (E0923 and E0924 are not in the spec yet, ruling #554) |
+| Codes in the spec but not implemented | 2 (E0920, E0922) |
 | Codes mapped | 150 (E0232 is gone with its one name, #967) |
 | Rows (causes) | 267 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code; four added and five retired by #967, below) |
 | Distinct names | 266 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 262 (the 4 for the three unimplemented codes are not registered) |
+| Names in the registry | 263 (the 3 for the two unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 | Codes kept whole | 107 |
 
@@ -144,8 +144,8 @@ These are the ones where keeping to the shape cost clarity.
 - **In the registry, not assigned by the spec** (all marked `provisional`): E0009, E0014, E0015,
   E0016, E0017, E0018, E0019, E0049, E0050, E0051, E0052, E0053, E0054, E0056, E0057, E0058, E0059,
   E0060.
-- **In the spec, not implemented**: E0340 (`todo` in a release build), E0920 (lock file missing
-  or out of date), E0922 (package does not match its hash). They have rows with no emission site.
+- **In the spec, not implemented**: E0920 (lock file missing or out of date), E0922 (package does
+  not match its hash). They have rows with no emission site.
 - **E0830 is not a checker diagnostic.** `agl-interp/src/forall.rs:contract` writes its name into
   the text of a failing test's report.
 - **CLI errors have no code.** `agl` prints errors such as `agl: … not a package (no agl.toml)`,
@@ -393,7 +393,7 @@ matches the `format-` prefix.
 | E0330 | value never used | `call-value-unused` | `agl-check/src/types/infer.rs:discard` | yes |
 | E0330 | final expression of a statement body never used (no `return`) | `call-return-missing` | `agl-check/src/types/infer.rs:missing_return` | yes |
 | E0331 | `let _ =` discards a `Result`, resource or task | `call-discard-forbidden` | `agl-check/src/types/infer.rs:binding` | yes |
-| E0340 | `todo` in a release build | `call-release-todo-forbidden` | (not implemented) | yes |
+| E0340 | `todo` in a release build | `call-release-todo-forbidden` | `agl-check/src/release.rs:refuse_todo` | yes |
 | E0350 | `find_cause` looks for a type that cannot occur | `call-cause-type-unreachable` | `agl-check/src/types/infer/member.rs:find_cause` | yes |
 | E0351 | union member lacks the interface of a called method | `call-union-method-missing` | `agl-check/src/types/infer/member.rs:union_call`, `agl-check/src/types/infer/member.rs:resolve_iface_route` | yes |
 | E0351 | interface method's signature differs by union member | `call-union-signature-mismatch` | `agl-check/src/types/infer/member.rs:union_call`, `agl-check/src/types/infer/member.rs:resolve_iface_route` | yes |

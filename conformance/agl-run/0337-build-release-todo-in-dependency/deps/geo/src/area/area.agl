@@ -1,0 +1,9 @@
+module geo.area
+
+pub fn square(side: Int) -> Int {
+  side * side
+}
+
+pub fn circle(radius: Int) -> Int {
+  todo
+}

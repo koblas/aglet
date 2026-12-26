@@ -380,8 +380,11 @@ src/main.agl:7:10: trap Todo: reached `todo`
 out, so the program checks again and the unwritten case is marked in the
 source. `todo` is a word, not a call: Rust's `todo!()` is
 [`syntax-token-unexpected`](../toolchain/diagnostics/syntax.md#syntax-token-unexpected).
-The specification has `agl build --release` reject a `todo` that is left.
-`agl build` is not built yet, so nothing rejects one today.
+`agl build --release` rejects every `todo` left in the package, its tests and
+doc-comment examples included:
+[`call-release-todo-forbidden`](../toolchain/diagnostics/call.md#call-release-todo-forbidden).
+A plain `agl build` does not compile one that `main` can reach yet, and stops
+with status 2.
 
 ## What the compiler rejects
 

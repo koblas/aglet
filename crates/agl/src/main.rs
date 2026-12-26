@@ -96,7 +96,8 @@ enum Command {
     /// Compile `main` to a native executable through LLVM (clang, or
     /// `$AGL_CLANG`).
     Build {
-        /// Not built yet (#636).
+        /// Optimise further than a plain build, and reject every `todo` left
+        /// in the package.
         #[arg(long)]
         release: bool,
         /// Where to write the executable; `target/<package name>` by default.
@@ -255,14 +256,21 @@ fn run(cli: Cli) -> u8 {
 /// lowered as `agl run` does, then `main` compiled through LLVM to
 /// `output`, `target/<package name>` by default (BK-3). What the backend
 /// does not compile yet stops it with status 2 before anything is written.
+/// A `release` is optimised further, and a `todo` left in the package stops
+/// it with its diagnostic (BK-140).
 fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u8 {
-    if release {
-        errln!("agl: `agl build --release` is not compiled yet (#636)");
-        return USAGE;
-    }
-    let (report, program) = match lower_root(root, json) {
+    let (mut report, program) = match lower_root(root, json) {
         Ok(lowered) => lowered,
         Err(status) => return status,
+    };
+    let level = if release {
+        report.refuse_todo();
+        if !report.is_clean() {
+            return print_report(&report, json);
+        }
+        driver::Level::Release
+    } else {
+        driver::Level::Plain
     };
     let out = match output {
         Some(p) => p.to_path_buf(),
@@ -275,7 +283,7 @@ fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u
         naive_counts: std::env::var_os("AGL_BUILD_NAIVE_COUNTS").is_some_and(|v| v == "1"),
         ..driver::options(report.limits)
     };
-    match driver::link(&program, &out, opts) {
+    match driver::link_at(&program, &out, opts, level) {
         Ok(()) => OK,
         Err(line) => {
             errln!("{line}");

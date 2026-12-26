@@ -24,6 +24,11 @@
 //! that; an unlisted case must have none. clang (`$AGL_CLANG`, else `clang`) must be present: without it
 //! the test fails rather than skips (BK-8).
 //!
+//! The cases of [`RELEASE`] are also built with `agl build --release` and
+//! held to the same files, for a release prints and traps as a plain build
+//! does (BK-140). One with a `release-stdout` file is refused by a release
+//! instead: status 1, that text, and nothing written.
+//!
 //! The cases are split over `build_suite_1` and on, but for those that use
 //! the host's network: `build_suite_net` runs them one at a time, since some
 //! listen again on a port they have just let go, which another case
@@ -241,13 +246,16 @@ fn build_suite(shard: Shard) {
     let mine = shard.take(others);
     assert!(!mine.is_empty(), "no cases in shard {}", shard.n);
     failures.extend(check_all(&mine));
-    for name in shard.take(NAIVE.to_vec()) {
+    let naive = NAIVE.iter().map(|name| (*name, Mode::Naive));
+    let release = RELEASE.iter().map(|name| (*name, Mode::Release));
+    let skip = skip_list();
+    for (name, mode) in shard.take(naive.chain(release).collect()) {
         check(
             &root().join(name),
-            &format!("{name} (naive)"),
+            &format!("{name} ({mode:?})"),
             &out_dir(),
-            None,
-            true,
+            skip.get(name),
+            mode,
             &mut failures,
         );
     }
@@ -277,7 +285,14 @@ fn check_all(cases: &[PathBuf]) -> Vec<String> {
     let mut failures = Vec::new();
     for case in cases {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
-        check(case, &name, &out_dir, skip.get(&name), false, &mut failures);
+        check(
+            case,
+            &name,
+            &out_dir,
+            skip.get(&name),
+            Mode::Plain,
+            &mut failures,
+        );
     }
     failures
 }
@@ -300,15 +315,49 @@ const NAIVE: [&str; 4] = [
     "0038-build-made-parts-held-past-try",
 ];
 
+/// The cases also built with `agl build --release` (BK-140): collections,
+/// closures, float arithmetic, tasks, channels, what an optimiser once
+/// changed (BK-119, BK-120), a trap of an operation, in a deep call, at the
+/// call limit and in a task, a false `requires` of a `pub` function, and
+/// what a release refuses.
+const RELEASE: [&str; 16] = [
+    "0023-build-map-set-trees",
+    "0024-build-closures",
+    "0025-build-floats",
+    "0056-build-tasks-join-values",
+    "0072-build-channel-closes-at-scope-end",
+    "0277-build-pow-constant-operand",
+    "0278-build-json-bool-computed",
+    "0288-build-release-todo",
+    "0336-build-release-todo-in-example",
+    "0337-build-release-todo-in-dependency",
+    "1020-build-int8-overflow",
+    "1035-build-call-depth",
+    "1053-build-depth-trap-releases",
+    "1064-build-trap-in-task",
+    "1152-build-release-requires-violated",
+    "1153-build-release-todo-in-dependency-not-built",
+];
+
+/// How a case is built.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Mode {
+    Plain,
+    /// With the ownership pass off; see [`NAIVE`].
+    Naive,
+    /// With `--release`; see [`RELEASE`].
+    Release,
+}
+
 /// Builds and runs `case`, pushing what is wrong onto `failures`: a
 /// refusal when `skip` names why it is expected, else the case's files and
-/// counts. A `naive` build checks no `build-stats`, as it copies more.
+/// counts. A naive build checks no `build-stats`, as it copies more.
 fn check(
     case: &Path,
     name: &str,
     out_dir: &Path,
     skip: Option<&String>,
-    naive: bool,
+    mode: Mode,
     failures: &mut Vec<String>,
 ) {
     let exe = out_dir.join(name.replace(' ', "-"));
@@ -317,10 +366,16 @@ fn check(
     // directory; the program sees what `agl run` saw.
     let agl = Command::new(env!("CARGO_BIN_EXE_agl"));
     let mut cmd = with_env(agl, case, name, &["AGL_CLANG", "TMPDIR", "HOME"]);
-    if naive {
-        cmd.env("AGL_BUILD_NAIVE_COUNTS", "1");
-    }
     cmd.arg("build").arg("-o").arg(&exe);
+    match mode {
+        Mode::Plain => {}
+        Mode::Naive => {
+            cmd.env("AGL_BUILD_NAIVE_COUNTS", "1");
+        }
+        Mode::Release => {
+            cmd.arg("--release");
+        }
+    }
     let Some(built) = output_within(cmd, None) else {
         failures.push(format!("{name}: the build ran past {DEADLINE:?}"));
         return;
@@ -354,6 +409,23 @@ fn check(
             "{name}: has `build-stderr` but is not listed in build-skip"
         ));
     }
+    if let Ok(want) = std::fs::read_to_string(case.join("release-stdout")) {
+        if mode == Mode::Release {
+            let out = String::from_utf8_lossy(&built.stdout);
+            if bstatus != 1 || out != want || !berr.is_empty() || exe.exists() {
+                failures.push(format!(
+                    "{name}: a release is refused with status 1 and `release-stdout`\n--- expected\n{want}--- actual, status {bstatus}\n{out}{berr}"
+                ));
+            }
+            return;
+        }
+        let case_name = case.file_name().unwrap_or_default();
+        if !RELEASE.iter().any(|n| case_name == *n) {
+            failures.push(format!(
+                "{name}: has `release-stdout` but is not in `RELEASE`"
+            ));
+        }
+    }
     let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
     let got = if bstatus == 0 {
         let args = want("args");
@@ -372,7 +444,7 @@ fn check(
             failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
             return;
         };
-        let counts = if naive {
+        let counts = if mode == Mode::Naive {
             String::new()
         } else {
             want("build-stats")
