@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["600000"], "what": "shortest paths over 600k nodes and 3M edges: lists and the standard library heap"}
+{"kind": "cpu", "args": ["800000"], "what": "shortest paths over 800k nodes and 4M edges: lists and the standard library heap"}

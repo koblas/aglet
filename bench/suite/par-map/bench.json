@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["200000"], "what": "a pure CPU-bound function over 200k numbers with par_map"}

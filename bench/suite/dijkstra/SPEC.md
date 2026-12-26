@@ -39,4 +39,4 @@ Small N = 5000:
 
     dijkstra sum=11003310 unreachable=32 max=3786 hash=85514120
 
-Full N = 600000.
+Full N = 800000.

@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["6000000"], "what": "6M operations on a 4,096-entry least-recently-used cache"}
+{"kind": "cpu", "args": ["16000000"], "what": "16M operations on a 4,096-entry least-recently-used cache"}

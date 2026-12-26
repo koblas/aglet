@@ -1,0 +1,113 @@
+module par_map
+
+// The generator's first state.
+let seed: Int = 7
+
+// Inputs are drawn from 1 to this value.
+let max_input: Int = 1000000
+
+// How many consecutive starts one input covers.
+let walks_per_input: Int = 64
+
+// The modulus of the output hash.
+let hash_modulus: Positive = 1000000007
+
+pub type UsageError = { reason: String }
+
+pub fn UsageError.show(self) -> String { f"{self.reason}\nusage: par_map <items>, at least 1" }
+
+impl Show for UsageError
+
+// A linear congruential generator, always below 2^31.
+type Rng = { state: Int }
+
+fn Rng.next(mut self) -> Int {
+  self.state = (self.state * 1103515245 + 12345) % 2147483648
+  return self.state
+}
+
+// A number from 0 up to, not including, `bound`, taken from the high bits.
+fn Rng.below(mut self, bound: Int) -> Int {
+  let draw = self.next()
+  return draw * bound / 2147483648
+}
+
+// One Collatz walk, or several added together.
+type Walk = { steps: Int, peak: Int }
+
+type Summary = { steps: Int, peak: Int, hash: Int }
+
+fn make_input(count: Positive) -> List<Int> {
+  var rng = Rng(seed)
+  var items: List<Int> = []
+  for _ in 0..<count {
+    items.push(rng.below(max_input) + 1)
+  }
+  return items
+}
+
+// Walks from `start` down to 1, counting steps and keeping the largest value.
+fn collatz(start: Int) -> Walk {
+  assert start >= 1, "a walk from below 1 never reaches 1"
+  var n = start
+  var steps = 0
+  var peak = start
+  while n != 1 {
+    if n % 2 == 0 {
+      n = n / 2
+    } else {
+      n = 3 * n + 1
+      peak = peak.max(n)
+    }
+    steps = steps + 1
+  }
+  return Walk(steps: steps, peak: peak)
+}
+
+// Combines the walks from `first` and the starts that follow it.
+fn walk_block(first: Int) -> Walk {
+  var steps = 0
+  var peak = 0
+  for start in first..<first + walks_per_input {
+    let walk = collatz(start)
+    steps = steps + walk.steps
+    peak = peak.max(walk.peak)
+  }
+  return Walk(steps: steps, peak: peak)
+}
+
+fn fold_hash(hash: Int; value: Int) -> Int {
+  (hash * 31 + value) % hash_modulus
+}
+
+// Adds up the results in input order; the hash depends on that order.
+fn summarize(results: List<Walk>) -> Summary {
+  var steps = 0
+  var peak = 0
+  var hash = 0
+  for result in results {
+    steps = steps + result.steps
+    peak = peak.max(result.peak)
+    hash = fold_hash(hash, value: result.steps)
+    hash = fold_hash(hash, value: result.peak % hash_modulus)
+  }
+  return Summary(steps: steps, peak: peak, hash: hash)
+}
+
+fn parse_count(args: List<String>) -> Result<Positive, UsageError> {
+  guard let Some(text) = args.first() else {
+    return Err(UsageError("missing item count"))
+  }
+  return Int.parse(text)
+    .and_then(fn(n) { Positive.of(n) })
+    .ok_or(UsageError(f"not a valid item count: {text}"))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | Cancelled> {
+  let count = parse_count(args)?
+  let items = make_input(count)
+  let results = items.par_map(walk_block)
+  let summary = summarize(results)
+  return io.console
+    .print(f"par-map items={count} steps={summary.steps} peak={summary.peak} hash={summary.hash}")
+}

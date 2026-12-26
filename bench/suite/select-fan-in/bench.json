@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["200000"], "what": "8 producers on their own channels, and one loop that takes from them with select and a timeout"}

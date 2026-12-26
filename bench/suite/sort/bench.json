@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["3000000"], "what": "sort a list of generated integers with the standard library sort"}
+{"kind": "cpu", "args": ["5000000"], "what": "sort a list of generated integers with the standard library sort"}

@@ -70,4 +70,4 @@ Small N = 1000:
 
     exprs before=31829 after=12265 mismatches=0 hash=398216222
 
-Full N = 250000.
+Full N = 300000.

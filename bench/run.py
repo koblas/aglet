@@ -20,14 +20,14 @@ Per benchmark and program it records:
 - the server benchmark (net-pong): requests per second and the p50 and p99
   latency at 1 client, 50 clients, 50 clients pipelining 16, 400 clients,
   1,000 clients, and 50 clients beside 400 idle connections, from
-  `redis-benchmark`, and the AGL server's host calls per request
-  (syscalls*.c, loaded into it). Its Go program runs twice: `go` has one
+  `redis-benchmark`, the highest peak memory over those loads, and the AGL
+  server's host calls per request (syscalls*.c, loaded into it). Its Go program runs twice: `go` has one
   goroutine per connection, `go2` two, as the AGL server has two tasks.
 - for AGL: seconds for `agl check` and for `agl build`, the compiler's own
   speed. For Go: seconds for `go build`.
 
 Exit status 0 when every benchmark built, ran and agreed, 1 otherwise.
-bench/compare.py judges a result file.
+bench/compare.py judges a result file; bench/bar.py sets it against Go.
 """
 
 import argparse
@@ -92,25 +92,32 @@ def timed(cmd, cwd):
     return time.perf_counter() - t, p
 
 
-def run_cpu(binary, args, work):
+def build_launcher(work):
+    """Builds launch.c, which runs a cpu benchmark and measures it: its path."""
+    cc = shutil.which("clang") or shutil.which("cc")
+    if not cc:
+        die("no C compiler found (clang or cc) to build bench/launch.c")
+    out = work / "launch"
+    p = subprocess.run([cc, "-O2", "-o", str(out), str(HERE / "launch.c")], capture_output=True, text=True)
+    if p.returncode != 0:
+        die(f"bench/launch.c did not build: {p.stderr.strip()[:400]}")
+    return out
+
+
+def run_cpu(launcher, binary, args, work):
     """One run of a cpu benchmark: its metrics, or an error."""
-    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
-        t = time.perf_counter()
-        p = subprocess.Popen([str(binary), *args], cwd=work, stdout=out, stderr=err)
-        # wait4 gives this child's own usage, not the sum over all children.
-        _, status, use = os.wait4(p.pid, 0)
-        wall = time.perf_counter() - t
-        p.returncode = os.waitstatus_to_exitcode(status)
-        out.seek(0)
-        err.seek(0)
-        stdout = out.read().decode(errors="replace")
-        stderr = err.read().decode(errors="replace")
-    lines = stdout.strip().splitlines()
-    if p.returncode != 0 or len(lines) != 1:
-        return {"error": f"status {p.returncode}, {len(lines)} lines; stderr: {stderr.strip()[:300]}"}
-    # ru_maxrss is in bytes on macOS and KiB on Linux.
-    rss = use.ru_maxrss * (1 if sys.platform == "darwin" else 1024) / (1 << 20)
-    return {"wall_s": wall, "cpu_s": use.ru_utime + use.ru_stime, "rss_mib": rss, "checksum": lines[0]}
+    used = work / "used"
+    used.unlink(missing_ok=True)
+    p = subprocess.run([str(launcher), str(used), str(binary), *args], cwd=work, capture_output=True)
+    if p.returncode != 0:
+        return {"error": f"the launcher ended with status {p.returncode}"}
+    wall, cpu, peak, status = used.read_text().split()
+    code = os.waitstatus_to_exitcode(int(status))
+    lines = p.stdout.decode(errors="replace").strip().splitlines()
+    if code != 0 or len(lines) != 1:
+        stderr = p.stderr.decode(errors="replace").strip()
+        return {"error": f"status {code}, {len(lines)} lines; stderr: {stderr[:300]}"}
+    return {"wall_s": float(wall), "cpu_s": float(cpu), "rss_mib": int(peak) / (1 << 20), "checksum": lines[0]}
 
 
 def free_port():
@@ -222,9 +229,31 @@ def run_server(binary, args, work, counter):
         finally:
             for s in held:
                 s.close()
-            proc.kill()
-            proc.wait()
+            peak = peak_and_reap(proc)
+            if peak:
+                res["rss_mib"] = max(res.get("rss_mib", 0.0), peak)
     return res
+
+
+def peak_and_reap(proc):
+    """Kills a server and waits for it: its peak resident memory in MiB, or
+    None when it ended before."""
+    peak = None
+    if sys.platform != "darwin":
+        # Read before the kill: the usage wait4 gives on Linux starts from
+        # this process's own peak (see launch.c), and this figure does not.
+        try:
+            status = Path(f"/proc/{proc.pid}/status").read_text()
+            peak = next((int(l.split()[1]) / 1024 for l in status.splitlines() if l.startswith("VmHWM:")), None)
+        except OSError:
+            pass
+    proc.kill()
+    if proc.returncode is None:
+        _, status, use = os.wait4(proc.pid, 0)
+        proc.returncode = os.waitstatus_to_exitcode(status)
+        if sys.platform == "darwin":
+            peak = use.ru_maxrss / (1 << 20)
+    return peak
 
 
 def median_of(rounds):
@@ -304,6 +333,7 @@ def main():
         programs["b"] = Path(args.agl_b).resolve()
     work = Path(tempfile.mkdtemp(prefix="agl-bench-"))
     try:
+        launcher = build_launcher(work)
         bins, results = build_all(suite, programs, use_go, work)
         counters = {name: call_counter(d, work) for name, d, s in suite if kind(s) == "server"}
         rounds = {k: [] for k in bins}
@@ -321,7 +351,7 @@ def main():
                         rounds[(label, name)].append(run_server(b, extra, run_dir, counter))
                     else:
                         argv = [str(a) for a in spec.get("args", [])]
-                        rounds[(label, name)].append(run_cpu(b, argv, run_dir))
+                        rounds[(label, name)].append(run_cpu(launcher, b, argv, run_dir))
             print(f"round {i + 1}/{args.runs} done", file=sys.stderr)
     finally:
         shutil.rmtree(work, ignore_errors=True)
