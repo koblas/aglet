@@ -7,6 +7,7 @@
 //! elements retains each.
 
 use super::helper::Helper;
+use super::task::{CALL_STRIP, Passes};
 use super::{Fn, Loop, Module, R, V, no, record_names};
 use agl_ir::walk::read_root;
 use agl_ir::{Arg, Expr, IntTy, ItemRelease, Loc, OrdBy, Place, TypeId, ValTy};
@@ -267,7 +268,7 @@ impl Fn<'_, '_> {
             count: (count != Traversal::None).then(|| items.clone()),
             alone,
         };
-        let pass = self.loop_open(None, body, false);
+        let pass = self.loop_open(None, body, Passes::Any);
         self.each(&l, &e, Some(walked), |me, x, _, _| {
             me.pass(&pass);
             let p = me.spill(&x)?;
@@ -727,7 +728,9 @@ impl Fn<'_, '_> {
                 // releases what is built (design 712).
                 let (op, lt) = self.building(&out, &rt)?;
                 self.guarded(&op, &lt, |me| {
+                    let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, i, _| {
+                        me.strip_pass(&strip);
                         let y = me.apply(&f, &[x], loc)?;
                         me.put(&out, &rt, i, &y)?;
                         let k = me.t();
@@ -765,7 +768,9 @@ impl Fn<'_, '_> {
                     (String::new(), ValTy::Unit)
                 };
                 self.guarded(&op, &lt, |me| {
+                    let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, i, end| {
+                        me.strip_pass(&strip);
                         let b = me.apply(&f, std::slice::from_ref(&x), loc)?;
                         let (yes, no_) = (me.label("yes"), me.label("no"));
                         let (on, off) = if name == "all" {
@@ -837,7 +842,9 @@ impl Fn<'_, '_> {
                 self.line(&format!("store {al} {}, ptr {acc}", init.op));
                 let acc_ty = at.clone();
                 self.guarded(&acc, &acc_ty, |me| {
+                    let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, _, _| {
+                        me.strip_pass(&strip);
                         let a = me.load(at.clone(), &acc)?;
                         let y = me.apply(&f, &[a.clone(), x], loc)?;
                         if matches!(y.ty, ValTy::Never) {
@@ -956,7 +963,9 @@ impl Fn<'_, '_> {
                 // releases what is built (design 712).
                 let (kp, klt) = self.building(&keyed, &pt)?;
                 self.guarded(&kp, &klt, |me| {
+                    let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, i, _| {
+                        me.strip_pass(&strip);
                         let k = me.apply(&f, std::slice::from_ref(&x), loc)?;
                         me.retain(&x)?;
                         let (t1, t2) = (me.t(), me.t());

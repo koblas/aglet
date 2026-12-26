@@ -1,0 +1,29 @@
+module app
+
+import std.math
+import std.task
+import std.time
+
+// DOC-SPEC 11 Scheduling: a loop with no switch point gives up its turn once
+// it has held it for a time slice while another task waits. The loop goes on
+// until the sleeping task has set the flag, or for a count of passes that
+// takes many time slices.
+fn wake(io: Io, flag: task.Locked<Bool>) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  return flag.with(io, fn(mut f) { f = true })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let flag = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let waker = g.spawn(fn(t) { wake(t, flag) })
+    var x = 0.5
+    var left = 2000000
+    while !flag.read(g.io)? && left > 0 {
+      x = math.sin(x + 1.0)
+      left = left - 1
+    }
+    g.io.console.print(f"the sleeper woke during the loop: {flag.read(g.io)?}")?
+    return waker.join()
+  })
+}

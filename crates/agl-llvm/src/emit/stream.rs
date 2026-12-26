@@ -10,6 +10,7 @@
 //! `Err` starts its return trace at the call (AR-2).
 
 use super::helper::Helper;
+use super::task::CALL_STRIP;
 use super::{Fn, R, Site, V, no};
 use agl_ir::{Arg, FuncId, IntTy, Loc, Shape, StreamImpl, ValTy};
 
@@ -495,7 +496,10 @@ impl Fn<'_, '_> {
     /// is a step loop: on [`NEED`] the stepped reader's value and `max`
     /// are asked for, the fill thunk is called directly with the call's
     /// `err` slot `errp` and location `site`, its result is supplied, and
-    /// the call is made again (design 759).
+    /// the call is made again (design 759). The loop has the preemption
+    /// check of one that calls a function (BK-122). A task switch there, as
+    /// in the `fill` itself, finds the member half done: a reader is a
+    /// resource, with one owner, so no other task can call a member on it.
     fn driven(&mut self, call: &str, drive: Drive<'_>, errp: &str, site: &str) -> R<String> {
         let Some((r, fill)) = drive else {
             let st = self.t();
@@ -509,6 +513,7 @@ impl Fn<'_, '_> {
             self.label("need"),
             self.label("stepped"),
         );
+        let strip = self.strip_open(CALL_STRIP);
         self.br(&again);
         self.start(&again);
         let st = self.t();
@@ -517,6 +522,7 @@ impl Fn<'_, '_> {
         self.line(&format!("{asks} = icmp eq i32 {st}, {NEED}"));
         self.line(&format!("br i1 {asks}, label %{need}, label %{go}"));
         self.start(&need);
+        self.strip_pass(&strip);
         let (v, max, n) = (self.t(), self.t(), self.t());
         self.line(&format!(
             "{v} = call ptr @agl_rt_reader_needy(ptr {r}, ptr {maxp})"

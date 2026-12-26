@@ -1,0 +1,27 @@
+module app
+
+// A constant is made once. Its initializer here loops for longer than a time
+// slice, while other tasks read the same constant: were one let in, it would
+// make a second list, and the first would never be freed.
+fn table(n: Int) -> List<Int> {
+  var xs: List<Int> = []
+  var x = 1
+  for i in 0..<n {
+    x = (x * 31 + i) % 1000003
+    if i % 250000 == 0 {
+      xs.push(x)
+    }
+  }
+  return xs
+}
+
+let made: List<Int> = table(1000000)
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { made.len() })
+    let b = g.spawn(fn(t) { made.len() })
+    let n = made.len()
+    return g.io.console.print(f"{n} {a.join()} {b.join()}")
+  })
+}

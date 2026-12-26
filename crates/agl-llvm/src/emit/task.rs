@@ -18,9 +18,80 @@ use super::{Fn, R, V, closure::FN_LTY, no};
 use agl_ir::{Expr, Loc, ValTy};
 use std::fmt::Write as _;
 
-/// The most passes a loop makes between two loads of the preemption
-/// flag (GT-3).
+/// The most passes a loop makes between two loads of the preemption flag
+/// (GT-3, BK-122).
 pub(super) const STRIP: i128 = 4096;
+
+/// As [`STRIP`], of a loop whose passes call a function, which may take
+/// longer than the plain code of a pass.
+pub(super) const CALL_STRIP: i128 = 256;
+
+/// As [`STRIP`], of a loop whose passes may each take long: it asks at
+/// every one.
+pub(super) const COSTLY_STRIP: i128 = 1;
+
+/// What a loop adds to the program's count as it begins, unless its range
+/// shows how many passes it has at most.
+pub(super) const ENTRY: u32 = 64;
+
+/// The items a `Seq` adapter leaves out in one `next` before it adds
+/// [`SKIP_ADDS`] to the program's count. Fewer go uncounted, as the loop
+/// that drives the `Seq` counts the `next` itself.
+pub(super) const SKIP_STRIP: i128 = 16;
+
+/// What [`SKIP_STRIP`] items add, so that [`CALL_STRIP`] of them make the
+/// program ask.
+pub(super) const SKIP_ADDS: u32 = 256;
+
+/// `@agl_ask` loads the preemption flag and calls the runtime when it is
+/// set. `@agl_entered(n)` counts a loop of about `n` passes, and asks at
+/// each [`STRIP`] of them: a loop counts its own passes from zero, so only
+/// this one count of the program finds the time that many short loops take.
+/// It is atomic since a task switch orders nothing.
+pub(super) const ENTERED: &str = "\
+@agl_passes = internal global i32 0
+
+define internal void @agl_ask() alwaysinline #0 {
+entry:
+  %f = load atomic i8, ptr @agl_rt_preempt_flag monotonic, align 1
+  %set = icmp ne i8 %f, 0
+  br i1 %set, label %preempt, label %go
+preempt:
+  call void @agl_rt_preempt()
+  br label %go
+go:
+  ret void
+}
+
+define internal void @agl_entered(i32 %n) alwaysinline #0 {
+entry:
+  %c = load atomic i32, ptr @agl_passes monotonic, align 4
+  %s = add i32 %c, %n
+  store atomic i32 %s, ptr @agl_passes monotonic, align 4
+  %full = icmp uge i32 %s, 4096
+  br i1 %full, label %strip, label %go
+strip:
+  store atomic i32 0, ptr @agl_passes monotonic, align 4
+  call void @agl_ask()
+  br label %go
+go:
+  ret void
+}
+
+";
+
+/// What is known of a loop's passes before it runs ([`Fn::loop_open`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Passes {
+    /// Nothing.
+    Any,
+    /// The range has this many at most, [`STRIP`] or fewer.
+    AtMost(u32),
+    /// Each begins with a call, the step of a `Seq`.
+    Stepped,
+    /// Each begins with a switch point.
+    Switched,
+}
 
 /// A runtime scope record (`agl-rt` `sched.rs` `Scope`), as the frame of
 /// a `within`, `shielded` or `isolate` call holds it: 24 bytes, 8-aligned.
@@ -28,98 +99,224 @@ const SCOPE_LTY: &str = "{ ptr, i64, i64 }";
 
 /// What a loop does as each pass starts ([`Fn::loop_open`]).
 pub(super) struct Pass {
-    /// The preemption check's pass counter, where it needs one.
-    strip: Option<String>,
+    /// The preemption check, where the passes have one.
+    strip: Option<Strip>,
     /// The views the loop found, where a pass can make one.
     views: Option<String>,
+}
+
+/// The preemption check in the passes of a loop ([`Fn::strip_open`]).
+pub(super) struct Strip {
+    /// The slot that counts the passes since the last check.
+    passed: String,
+    /// The passes between two checks.
+    len: i128,
+}
+
+/// How long one pass of a loop may take, as far as its code shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Cost {
+    /// A few operations.
+    Plain,
+    /// It calls a function, whose cost is not looked at.
+    Calls,
+    /// It calls a std member whose cost grows with the size of a value.
+    Costly,
+}
+
+/// The cost of a call of std member `owner.name`, the functions it takes
+/// left out. A member not listed is [`Cost::Costly`], so that a new one
+/// errs on the side of a check too many. `String.len` is not listed: it
+/// counts scalar values (DOC-SPEC 13).
+fn member_cost(owner: &str, name: &str) -> Cost {
+    if switches(owner, name) {
+        return Cost::Plain;
+    }
+    match (owner.trim_end_matches(|c: char| c.is_ascii_digit()), name) {
+        // Of every width: `Int8`, `UInt64`, `Float32`.
+        ("Int" | "UInt" | "Float", _) if name != "parse" => Cost::Plain,
+        ("Instant", "plus" | "minus" | "since")
+        | ("Duration" | "math", _)
+        | ("time", "ns" | "us" | "ms" | "seconds" | "minutes" | "hours")
+        | ("Clock" | "Io", "now")
+        | ("Io", "elapsed")
+        | ("Ordering", "reverse")
+        | ("Option", "is_some" | "is_none" | "or" | "ok_or")
+        | ("Result", "is_ok" | "is_err" | "or" | "ok")
+        | ("List", "len" | "is_empty" | "get" | "first" | "last" | "push" | "pop" | "replace")
+        | ("String", "is_empty" | "to_bytes")
+        | ("Bytes", "len" | "get" | "slice" | "empty")
+        | ("Map" | "Set" | "SortedMap" | "SortedSet" | "Heap" | "Lru", "len" | "is_empty")
+        | ("SortedMap" | "SortedSet", "first" | "last")
+        | ("Heap", "peek")
+        | (
+            "Slots",
+            "len" | "is_empty" | "get" | "has" | "insert" | "replace" | "remove" | "empty",
+        )
+        | (
+            "Deque",
+            "len" | "is_empty" | "first" | "last" | "push_front" | "push_back" | "pop_front"
+            | "pop_back" | "empty",
+        )
+        | ("Seeded", "int" | "float" | "bool")
+        | ("Group", "spawn" | "lines" | "chunks")
+        | ("Task", "cancel")
+        | ("Sender", "close")
+        | ("task", "channel" | "locked")
+        | ("stream", "memory")
+        | ("Reader" | "Writer", "over" | "sized")
+        | ("Locked", "read") => Cost::Plain,
+        // These call the function they are given, or hash or compare keys.
+        ("Option" | "Result", "map" | "and_then" | "map_err")
+        | ("Locked", "with")
+        | (
+            "Map" | "Set" | "SortedMap" | "SortedSet" | "Lru",
+            "get" | "has" | "insert" | "remove",
+        )
+        | ("Lru", "peek")
+        | ("Heap", "push" | "pop") => Cost::Calls,
+        _ => Cost::Costly,
+    }
+}
+
+/// Whether a call of std member `owner.name` is a switch point (TK-3): a
+/// `Console` call, a compiled `Fs` call, `checkpoint`, `sleep`, `join`, a
+/// group, `send`, `recv`, `Proc.run`, `listen`, `connect`, `accept`,
+/// `net.serve` or `http`'s `serve`, `get` and `send`.
+fn switches(owner: &str, name: &str) -> bool {
+    (owner == "Fs" && super::fs::is_member(name))
+        || matches!(
+            (owner, name),
+            ("Console", _)
+                | ("Io", "checkpoint" | "group")
+                | ("Clock", "sleep")
+                | ("Task", "join")
+                | ("Sender", "send")
+                | ("Receiver", "recv")
+                | ("Proc", "run")
+                | ("Net", "listen" | "connect")
+                | ("Listener", "accept")
+                | ("net", "serve")
+                | ("http", "serve" | "get" | "send")
+        )
 }
 
 impl Fn<'_, '_> {
     /// Opens a loop whose body is `body`, and whose every pass evaluates
     /// `head` first, just before it.
     ///
-    /// The preemption check (GT-3, DOC-SPEC 15 row Loop) counts passes
-    /// from zero; there is none where the body has a switch point or
-    /// `small` says the range proves at most [`STRIP`] passes.
-    pub(super) fn loop_open(&mut self, head: Option<&Expr>, body: &Expr, small: bool) -> Pass {
+    /// The preemption check (GT-3, DOC-SPEC 15 row Loop) is as often as
+    /// what a pass costs asks for. A switch point in the body leaves it, as
+    /// a pass may go past it. A short range of plain code has no check in
+    /// its passes, which stay free to vectorize, and counts them here.
+    pub(super) fn loop_open(&mut self, head: Option<&Expr>, body: &Expr, passes: Passes) -> Pass {
         let views = self
             .makes_views(head.into_iter().chain([body]))
             .then(|| self.mark_views());
-        let strip = (!small && !self.switches(body)).then(|| {
-            let k = self.alloca("i32");
-            self.line(&format!("store i32 0, ptr {k}"));
-            k
-        });
+        let cost = self.pass_cost(head.into_iter().chain([body]));
+        let strip = match (passes, cost) {
+            (Passes::Switched, _) => None,
+            (_, Cost::Costly) => Some(self.strip_open(COSTLY_STRIP)),
+            (Passes::Stepped, _) | (_, Cost::Calls) => Some(self.strip_open(CALL_STRIP)),
+            (Passes::AtMost(n), Cost::Plain) => {
+                self.entered(n);
+                None
+            }
+            (Passes::Any, Cost::Plain) => Some(self.strip_open(STRIP)),
+        };
         Pass { strip, views }
     }
 
-    /// The start of one pass: the views of the one before go, and every
-    /// [`STRIP`]th pass loads the running task's flag and yields when it
-    /// is set.
+    /// The start of one pass: the views of the one before go, and the
+    /// preemption check counts it.
     pub(super) fn pass(&mut self, p: &Pass) {
         self.free_views(p.views.as_deref());
-        let Some(k) = &p.strip else {
-            return;
-        };
-        let (c, n, full, r) = (self.t(), self.t(), self.t(), self.t());
-        self.line(&format!("{c} = load i32, ptr {k}"));
+        if let Some(s) = &p.strip {
+            self.strip_pass(s);
+        }
+    }
+
+    /// Before a loop: its preemption check, one each `len` passes.
+    pub(super) fn strip_open(&mut self, len: i128) -> Strip {
+        self.entered(ENTRY);
+        self.strip_local(len)
+    }
+
+    /// As [`Fn::strip_open`], adding nothing to the program's count.
+    pub(super) fn strip_local(&mut self, len: i128) -> Strip {
+        let passed = self.alloca("i32");
+        self.line(&format!("store i32 0, ptr {passed}"));
+        Strip { passed, len }
+    }
+
+    /// In each pass of the loop: counts it, and asks at the end of a strip.
+    pub(super) fn strip_pass(&mut self, s: &Strip) {
+        self.strip_end(s, "call void @agl_ask()");
+    }
+
+    /// As [`Fn::strip_pass`], but adds `n` to the program's count at the end
+    /// of a strip.
+    pub(super) fn strip_add(&mut self, s: &Strip, n: u32) {
+        self.strip_end(s, &format!("call void @agl_entered(i32 {n})"));
+    }
+
+    /// Counts a pass, and at the end of a strip starts the next with `then`.
+    fn strip_end(&mut self, s: &Strip, then: &str) {
+        let Strip { passed, len } = s;
+        let (c, n, full) = (self.t(), self.t(), self.t());
+        self.line(&format!("{c} = load i32, ptr {passed}"));
         self.line(&format!("{n} = add i32 {c}, 1"));
-        self.line(&format!("{full} = icmp uge i32 {n}, {STRIP}"));
-        self.line(&format!("{r} = select i1 {full}, i32 0, i32 {n}"));
-        self.line(&format!("store i32 {r}, ptr {k}"));
-        let (chk, yld, go) = (
-            self.label("strip"),
-            self.label("preempt"),
-            self.label("stripped"),
-        );
-        self.line(&format!("br i1 {full}, label %{chk}, label %{go}"));
-        self.start(&chk);
-        let (f, set) = (self.t(), self.t());
-        self.line(&format!(
-            "{f} = load atomic i8, ptr @agl_rt_preempt_flag monotonic, align 1"
-        ));
-        self.line(&format!("{set} = icmp ne i8 {f}, 0"));
-        self.line(&format!("br i1 {set}, label %{yld}, label %{go}"));
-        self.start(&yld);
-        self.line("call void @agl_rt_preempt()");
+        self.line(&format!("{full} = icmp uge i32 {n}, {len}"));
+        self.line(&format!("store i32 {n}, ptr {passed}"));
+        let (ask, go) = (self.label("strip"), self.label("stripped"));
+        self.line(&format!("br i1 {full}, label %{ask}, label %{go}"));
+        self.start(&ask);
+        self.line(&format!("store i32 0, ptr {passed}"));
+        self.line(then);
         self.br(&go);
         self.start(&go);
     }
 
-    /// Whether `body` holds a switch point (TK-3) outside a closure: a
-    /// `Console` call, a compiled `Fs` call, `checkpoint`, `sleep`,
-    /// `join`, a group, `send`, `recv`, `select`, `Proc.run`, `listen`,
-    /// `connect`, `accept`, `net.serve` or `http`'s `serve`, `get` and
-    /// `send`.
-    pub(super) fn switches(&self, body: &Expr) -> bool {
-        let mut todo = vec![body];
+    /// Counts a loop that begins, of about `n` passes ([`ENTERED`]).
+    fn entered(&mut self, n: u32) {
+        if n > 0 {
+            self.line(&format!("call void @agl_entered(i32 {n})"));
+        }
+    }
+
+    /// The cost of a pass that evaluates `parts`: the most of what is
+    /// called in them. Making a function counts as a call: it is as a rule
+    /// for what it is given to to call.
+    fn pass_cost<'e>(&self, parts: impl Iterator<Item = &'e Expr>) -> Cost {
+        let mut todo: Vec<&Expr> = parts.collect();
+        let mut most = Cost::Plain;
         while let Some(e) = todo.pop() {
-            if matches!(e, Expr::Select { .. }) {
-                return true;
-            }
-            if let Expr::Std { op, .. } = e
-                && let Some(r) = self.m.prog.std.get(*op as usize)
-                && ((r.owner == "Fs" && super::fs::is_member(&r.name))
-                    || matches!(
-                        (r.owner.as_str(), r.name.as_str()),
-                        ("Console", _)
-                            | ("Io", "checkpoint" | "group")
-                            | ("Clock", "sleep")
-                            | ("Task", "join")
-                            | ("Sender", "send")
-                            | ("Receiver", "recv")
-                            | ("Proc", "run")
-                            | ("Net", "listen" | "connect")
-                            | ("Listener", "accept")
-                            | ("net", "serve")
-                            | ("http", "serve" | "get" | "send")
-                    ))
-            {
-                return true;
-            }
+            most = most.max(match e {
+                Expr::Std { op, .. } => (self.m.prog.std.get(*op as usize))
+                    .map_or(Cost::Costly, |r| member_cost(&r.owner, &r.name)),
+                Expr::Call { .. } | Expr::CallValue { .. } | Expr::Func(_) | Expr::Closure(_) => {
+                    Cost::Calls
+                }
+                _ => Cost::Plain,
+            });
             agl_ir::walk::children(e, &mut todo);
         }
-        false
+        most
+    }
+
+    /// Whether `e` is a switch point, or `?` on one, so that evaluating it
+    /// always reaches one: not whether it only holds one, on a branch say.
+    pub(super) fn is_switch(&self, mut e: &Expr) -> bool {
+        while let Expr::Try { value, .. } = e {
+            e = value;
+        }
+        match e {
+            Expr::Select { .. } => true,
+            Expr::Std { op, .. } => {
+                (self.m.prog.std.get(*op as usize)).is_some_and(|r| switches(&r.owner, &r.name))
+            }
+            _ => false,
+        }
     }
 
     /// `owner.name` of `Io`, `Group` or `Task` on the evaluated arguments

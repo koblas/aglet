@@ -39,6 +39,7 @@ mod tree;
 mod view;
 
 use self::list::Written;
+use self::task::Passes;
 use crate::{BuildError, Options};
 use agl_ir::walk::{binds, mutated};
 use agl_ir::{
@@ -916,6 +917,7 @@ impl<'p> Module<'p> {
         head.push_str(&std::mem::take(&mut self.out));
         head.push_str(&std::mem::take(&mut self.globals));
         head.push_str(FRAMES);
+        head.push_str(task::ENTERED);
         // Unwind tables on every function: a trap unwinds through them.
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         debug_assert_eq!(late_slot(&head), None, "a stack slot past the entry block");
@@ -4065,7 +4067,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             Stmt::While { cond, body } => {
                 let (head, inner, end) =
                     (self.label("while"), self.label("body"), self.label("wend"));
-                let pass = self.loop_open(Some(cond), body, false);
+                let pass = self.loop_open(Some(cond), body, Passes::Any);
                 self.br(&head);
                 self.start(&head);
                 let c = self.eval(cond, Some(&ValTy::Bool))?;
@@ -4093,7 +4095,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.label("wlbody"),
                     self.label("wlend"),
                 );
-                let pass = self.loop_open(Some(value), body, self.switches(value));
+                let passes = if self.is_switch(value) {
+                    Passes::Switched
+                } else {
+                    Passes::Any
+                };
+                let pass = self.loop_open(Some(value), body, passes);
                 self.br(&head);
                 self.start(&head);
                 self.pass(&pass);
@@ -4171,13 +4178,17 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let k = self.alloca(&lt);
                 self.line(&format!("store {lt} {}, ptr {k}", lo.op));
                 // A range of literals proves its trip count (GT-3).
-                let small = match (low, high) {
+                let passes = match (low, high) {
                     (Expr::Int(a, _), Expr::Int(b, _)) => {
-                        b.saturating_sub(*a).saturating_add(i128::from(*inclusive)) <= task::STRIP
+                        let n = b.saturating_sub(*a).saturating_add(i128::from(*inclusive));
+                        match u32::try_from(n.max(0)) {
+                            Ok(n) if i128::from(n) <= task::STRIP => Passes::AtMost(n),
+                            _ => Passes::Any,
+                        }
                     }
-                    _ => false,
+                    _ => Passes::Any,
                 };
-                let pass = self.loop_open(None, body, small);
+                let pass = self.loop_open(None, body, passes);
                 let (head, inner, step, end) = (
                     self.label("for"),
                     self.label("fbody"),
@@ -5987,10 +5998,44 @@ mod tests {
 
     const MAIN: &str = "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{run(args.len())}\")?\n  return Ok(())\n}\n";
 
-    /// How many strip checks (GT-3) the module for `run`'s `body` has.
-    fn strip_checks(body: &str) -> usize {
-        let (_, ir) = emit(&format!("fn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"));
-        ir.unwrap().matches("call void @agl_rt_preempt()").count()
+    /// A part of a loop's preemption check (GT-3).
+    #[derive(Debug, PartialEq, Eq)]
+    enum Check {
+        /// What the loop adds to the program's count at its entry.
+        Entry(u32),
+        /// The passes in a strip of its own.
+        Strip(i128),
+    }
+
+    /// The preemption checks of the loops in module `ir`, in order.
+    fn counted(ir: &str) -> Vec<Check> {
+        (ir.replace(task::ENTERED, "").lines())
+            .filter_map(|l| {
+                if let Some(n) = l.trim().strip_prefix("call void @agl_entered(i32 ") {
+                    return Some(Check::Entry(n.strip_suffix(')')?.parse().unwrap()));
+                }
+                let (_, n) = l.split_once(" = icmp uge i32 ")?.1.split_once(", ")?;
+                Some(Check::Strip(n.parse().unwrap()))
+            })
+            .collect()
+    }
+
+    /// The checks of `loops` loops with strips of `len` passes, one after
+    /// the other.
+    fn stripped(len: i128, loops: usize) -> Vec<Check> {
+        (0..loops)
+            .flat_map(|_| [Check::Entry(task::ENTRY), Check::Strip(len)])
+            .collect()
+    }
+
+    /// [`counted`] of the module for `run`'s `body`, beside a function
+    /// `slow` of the program.
+    fn checks(body: &str) -> Vec<Check> {
+        let slow = "fn slow(x: Int) -> Int {\n  return x + 1\n}";
+        let (_, ir) = emit(&format!(
+            "{slow}\n\nfn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"
+        ));
+        counted(&ir.unwrap())
     }
 
     /// A refusal writes a function type as the program does, its
@@ -6019,17 +6064,105 @@ mod tests {
     }
 
     #[test]
-    fn a_loop_with_no_switch_point_checks_the_preemption_flag() {
+    fn a_loop_with_no_switch_point_asks_once_a_strip() {
         let pure = "  var s = 0\n  var i = 0\n  while i < n {\n    s = s + i\n    i = i + 1\n  }\n  for j in 0..<n {\n    s = s + j\n  }\n  for x in [n, n] {\n    s = s + x\n  }\n  return s\n";
-        assert_eq!(strip_checks(pure), 3);
+        assert_eq!(checks(pure), stripped(task::STRIP, 3));
+        assert!(task::ENTERED.contains(&format!("uge i32 %s, {}\n", task::STRIP)));
     }
 
     #[test]
-    fn a_range_of_at_most_one_strip_has_no_check() {
-        let small = "  var s = n\n  for j in 0..<4096 {\n    s = s + j\n  }\n  for j in 1..=4096 {\n    s = s + j\n  }\n  return s\n";
-        assert_eq!(strip_checks(small), 0);
-        let large = "  var s = n\n  for j in 0..=4096 {\n    s = s + j\n  }\n  return s\n";
-        assert_eq!(strip_checks(large), 1);
+    fn a_loop_whose_passes_call_a_function_has_short_strips() {
+        let body = "  var s = 0\n  for j in 0..<n {\n    s = s + slow(j)\n  }\n  while slow(s) < n {\n    s = s + 1\n  }\n  let f = fn(x: Int) { x + n }\n  for j in 0..<n {\n    s = s + f(j)\n  }\n  return s\n";
+        assert_eq!(checks(body), stripped(task::CALL_STRIP, 3));
+    }
+
+    /// What a member of the library costs decides how often a loop asks: a
+    /// member it does not know is taken for a costly one.
+    #[test]
+    fn a_loop_whose_passes_call_the_library_asks_as_often_as_the_member_costs() {
+        let run = |item: &str| {
+            checks(&format!(
+                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1)\n"
+            ))
+        };
+        for (item, len) in [
+            ("xs.len()", task::STRIP),
+            ("xs.get(j).or(1).max(3)", task::STRIP),
+            ("j.to_float().sqrt().floor().or(0)", task::STRIP),
+            // A function in a local is called where no literal shows it.
+            ("o.map(f).or(1)", task::CALL_STRIP),
+            ("m.get(j).or(1)", task::CALL_STRIP),
+            ("xs.sort().len()", task::COSTLY_STRIP),
+            ("xs.map(f).len()", task::COSTLY_STRIP),
+            ("Int.parse(\"12\").or(0)", task::COSTLY_STRIP),
+            ("\"abc\".len()", task::COSTLY_STRIP),
+            ("slow(xs.reverse().len())", task::COSTLY_STRIP),
+        ] {
+            let got: Vec<Check> = (run(item).into_iter())
+                .filter(|c| matches!(c, Check::Strip(_)))
+                .collect();
+            assert_eq!(got.first(), Some(&Check::Strip(len)), "{item}");
+        }
+        let head = "  var i = 0\n  while i < [n].sort().len() {\n    i = i + 1\n  }\n  return i\n";
+        assert_eq!(checks(head), stripped(task::COSTLY_STRIP, 1));
+        let stepped =
+            "  var s = 0\n  for x in [n].seq() {\n    s = s + [x].sort().len()\n  }\n  return s\n";
+        assert_eq!(checks(stepped), stripped(task::COSTLY_STRIP, 1));
+    }
+
+    #[test]
+    fn a_range_of_at_most_one_strip_counts_its_passes_once_at_entry() {
+        let small = |range: &str, item: &str| {
+            format!("  var s = n\n  for j in {range} {{\n    s = s + {item}\n  }}\n  return s\n")
+        };
+        assert_eq!(checks(&small("0..<4096", "j")), [Check::Entry(4096)]);
+        assert_eq!(checks(&small("1..=9", "j")), [Check::Entry(9)]);
+        assert_eq!(checks(&small("5..<5", "j")), []);
+        assert_eq!(checks(&small("0..=4096", "j")), stripped(task::STRIP, 1));
+        let calls = stripped(task::CALL_STRIP, 1);
+        assert_eq!(checks(&small("0..<9", "slow(j)")), calls);
+        let costly = stripped(task::COSTLY_STRIP, 1);
+        assert_eq!(checks(&small("0..<9", "[j].sort().len()")), costly);
+        let (_, ir) = emit(&format!(
+            "fn run(n: Int) -> Int {{\n{}}}\n\n{MAIN}",
+            small("0..<9", "j")
+        ));
+        let ir = ir.unwrap();
+        let at = ir.find("call void @agl_entered(i32 9)").unwrap();
+        assert!(at < ir.find("\nfbody").unwrap(), "before the first pass");
+    }
+
+    #[test]
+    fn a_library_loop_that_calls_a_function_or_steps_a_seq_counts_its_passes() {
+        let run = |e: &str| checks(&format!("  let xs = [n, 2]\n  return {e}\n"));
+        for (e, loops) in [
+            ("xs.map(slow).len()", 1),
+            ("xs.par_map(slow).len()", 1),
+            ("xs.filter(fn(x) { slow(x) > 1 }).len()", 1),
+            ("xs.fold(0, fn(a, x) { a + slow(x) })", 1),
+            ("xs.sort_by(slow).len()", 1),
+            ("xs.reverse().len()", 0),
+            ("xs.seq().fold(0, fn(a, x) { a + x })", 1),
+            ("xs.seq().map(slow).to_list().len()", 1),
+        ] {
+            assert_eq!(run(e), stripped(task::CALL_STRIP, loops), "{e}");
+        }
+        // The adapter steps the list again for each item it leaves out.
+        for e in [
+            "xs.seq().filter(fn(x) { x > 1 }).to_list().len()",
+            "xs.seq().skip(1).to_list().len()",
+        ] {
+            let mut got = run(e);
+            let skips = [
+                Check::Strip(task::SKIP_STRIP),
+                Check::Entry(task::SKIP_ADDS),
+            ];
+            let at = (got.windows(2).position(|w| *w == skips)).expect("the adapter's count");
+            got.drain(at..at + 2);
+            assert_eq!(got, stripped(task::CALL_STRIP, 1), "{e}");
+        }
+        let asks = task::STRIP / i128::from(task::SKIP_ADDS) * task::SKIP_STRIP;
+        assert_eq!(asks, task::CALL_STRIP);
     }
 
     #[test]
@@ -6284,15 +6417,32 @@ mod tests {
         );
     }
 
+    /// A pass may go past a switch point that its body holds, so only one
+    /// that begins each pass stands for the check.
     #[test]
-    fn a_loop_whose_body_has_a_switch_point_has_no_check() {
+    fn a_loop_has_no_check_only_where_each_pass_begins_with_a_switch_point() {
+        let checks = |body: &str| {
+            let (_, ir) = emit(&format!(
+                "import std.task\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {{\n  let (tx, rx) = task.channel<Int>(io, capacity: 1)\n  var i: Int = args.len()\n{body}  tx.close(io)\n  let _ = rx.recv(io)?\n  return Ok(())\n}}\n"
+            ));
+            counted(&ir.unwrap())
+        };
+        let begins = "  while let Some(x) = rx.recv(io)? {\n    i = i + x\n  }\n";
+        assert_eq!(checks(begins), []);
+        for passed in [
+            "  while i < 9 {\n    if i < 0 {\n      io.console.print(\"x\")?\n    }\n    i = i + 1\n  }\n",
+            "  while let Some(x) = if i < 9 { Some(i) } else { rx.recv(io)? } {\n    i = x + 1\n  }\n",
+        ] {
+            assert_eq!(checks(passed), stripped(task::STRIP, 1), "{passed}");
+        }
+    }
+
+    #[test]
+    fn a_read_that_asks_a_package_source_again_counts_the_fills() {
         let (_, ir) = emit(
-            "pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  var i = 0\n  while i < args.len() {\n    io.console.print(\"x\")?\n    i = i + 1\n  }\n  return Ok(())\n}\n",
+            "import std.stream\n\npub resource type Src = { left: Int }\n\npub fn Src.fill(mut self, buffer: mut Bytes; max: Positive)\n  -> Result<Option<Positive>, stream.Error | Cancelled>\n{\n  if self.left == 0 {\n    return Ok(None)\n  }\n  self.left = self.left - 1\n  buffer = \"x\".to_bytes()\n  return Ok(Some(1))\n}\n\nimpl stream.Source for Src\n\npub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {\n  let r = stream.Reader.over(take Src(args.len()))\n  let all = r.read_all(max: 9)?\n  io.console.print(f\"{all.len()}\")?\n  return Ok(())\n}\n",
         );
-        assert_eq!(
-            ir.unwrap().matches("call void @agl_rt_preempt()").count(),
-            0
-        );
+        assert_eq!(counted(&ir.unwrap()), stripped(task::CALL_STRIP, 1));
     }
 
     #[test]
