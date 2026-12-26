@@ -26,11 +26,14 @@ pub enum Level {
 }
 
 impl Level {
-    /// clang's flag for the level (BK-118, BK-140).
-    fn flag(self) -> &'static str {
+    /// clang's flags for the level (BK-118, BK-140). `-O2` alone also joins
+    /// neighbouring `Float` loads and stores into wide ones, and on x86-64 a
+    /// wide load just after two narrow stores waits for both: `nbody` took
+    /// 25% longer than at `-O1`.
+    fn flags(self) -> &'static [&'static str] {
         match self {
-            Level::Plain => "-O1",
-            Level::Release => "-O2",
+            Level::Plain => &["-O1"],
+            Level::Release => &["-O2", "-fno-slp-vectorize"],
         }
     }
 }
@@ -51,7 +54,8 @@ fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String>
     write_new(&rt_path, agl_llvm::RUNTIME)?;
     let cc = clang();
     let output = Command::new(&cc)
-        .args([level.flag(), "-w"])
+        .args(level.flags())
+        .arg("-w")
         .arg(&ll_path)
         .arg(&rt_path)
         .arg("-lpthread")

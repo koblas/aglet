@@ -1300,8 +1300,9 @@ fn build_seen(root: &Path, out: &Path, flags: &[&str]) {
 }
 
 /// A plain `agl build` optimises with clang's `-O1` (BK-118), and one with
-/// `--release` with `-O2` (BK-140). Both give clang the same module, so no
-/// check differs between them.
+/// `--release` with `-O2` less the step that joins narrow loads and stores
+/// (BK-140). Both give clang the same module, so no check differs between
+/// them.
 #[cfg(unix)]
 #[test]
 fn build_compiles_the_program_with_optimisation() {
@@ -1312,6 +1313,8 @@ fn build_compiles_the_program_with_optimisation() {
         let args = read(&d.join("args"));
         let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
         assert_eq!(levels, [level], "{args}");
+        let joins = !args.lines().any(|a| a == "-fno-slp-vectorize");
+        assert_eq!(joins, level == "-O1", "{args}");
         modules.push(read(&d.join("prog.ll")));
     }
     assert!(modules[0] == modules[1], "the modules differ");
