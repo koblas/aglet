@@ -47,4 +47,4 @@ Small N = 50000:
 
     lru hits=19648 misses=10446 evictions=2756 size=4096 sum=9788912751 hash=686704027 order=604419944
 
-Full N = 6000000.
+Full N = 16000000.

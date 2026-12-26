@@ -1,0 +1,171 @@
+// Eight producers, each with a channel of its own, and one collector that waits
+// on all eight channels and a timeout at once.
+module select_fan_in
+
+import std.list
+import std.task
+import std.time
+
+let producer_count: Positive = 8
+
+let channel_capacity: Positive = 16
+
+let first_seed: Int = 1000
+
+let random_modulus: Positive = 2147483648
+
+let hash_modulus: Positive = 1000000007
+
+// How long the collector waits for any channel before it counts a timeout.
+let patience: time.Duration = time.seconds(10)
+
+// A linear congruential generator.
+type Random = { state: Int }
+
+// What one producer sends, and where.
+type Job = { seed: Int, count: Int, outbox: Sender<Int> }
+
+// The receiving end of every producer's channel. A `select` names each channel
+// it waits on, so each has a field.
+type Inboxes = {
+  p0: Receiver<Int>,
+  p1: Receiver<Int>,
+  p2: Receiver<Int>,
+  p3: Receiver<Int>,
+  p4: Receiver<Int>,
+  p5: Receiver<Int>,
+  p6: Receiver<Int>,
+  p7: Receiver<Int>,
+}
+
+// What ended one wait of the collector.
+type Event =
+  | Message(producer: Int, value: Int)
+  | Ended(producer: Int)
+  | Quiet
+
+type Totals = { messages: Int, xor: Int, hash: Int, timeouts: Int }
+
+pub type UsageError = { problem: String }
+
+pub fn UsageError.show(self) -> String {
+  f"{self.problem}; usage: select_fan_in N, with N at least 1"
+}
+
+impl Show for UsageError
+
+fn Random.next(mut self) -> Int {
+  self.state = (self.state * 1103515245 + 12345) % random_modulus
+  return self.state
+}
+
+fn fold_hash(hash: Int; value: Int) -> Int {
+  (hash * 31 + value) % hash_modulus
+}
+
+// Sends the job's messages in order, then closes its channel.
+fn produce(io: Io, job: Job) -> Result<(), task.Closed | Cancelled> {
+  var random = Random(job.seed)
+  for _ in 0..<job.count {
+    job.outbox.send(io, random.next())?
+  }
+  job.outbox.close(io)
+  return Ok(())
+}
+
+// A `recv` gives `None` once the channel is closed and drained.
+fn event_from(producer: Int; received: Option<Int>) -> Event {
+  match received {
+    Some(value) => Message(producer: producer, value: value),
+    None => Ended(producer),
+  }
+}
+
+// Waits for one event on the channels still open, or for the timeout.
+fn next_event(io: Io, inboxes: Inboxes, open: List<Bool>) -> Result<Event, Cancelled> {
+  select {
+    m = inboxes.p0.recv(io) if open.get(0).or(false) => event_from(0, received: m),
+    m = inboxes.p1.recv(io) if open.get(1).or(false) => event_from(1, received: m),
+    m = inboxes.p2.recv(io) if open.get(2).or(false) => event_from(2, received: m),
+    m = inboxes.p3.recv(io) if open.get(3).or(false) => event_from(3, received: m),
+    m = inboxes.p4.recv(io) if open.get(4).or(false) => event_from(4, received: m),
+    m = inboxes.p5.recv(io) if open.get(5).or(false) => event_from(5, received: m),
+    m = inboxes.p6.recv(io) if open.get(6).or(false) => event_from(6, received: m),
+    m = inboxes.p7.recv(io) if open.get(7).or(false) => event_from(7, received: m),
+    _ = io.clock.after(patience).recv(io) => Quiet,
+  }
+}
+
+// Takes one event at a time until every channel has ended. Each producer has a
+// hash of its own, so the totals do not depend on how the channels interleave.
+fn collect(io: Io, inboxes: Inboxes) -> Result<Totals, Cancelled> {
+  var open = list.repeat(true, count: producer_count)
+  var hashes = list.repeat(0, count: producer_count)
+  var open_count = producer_count.to_int()
+  var messages = 0
+  var xor = 0
+  var timeouts = 0
+  while open_count > 0 {
+    match next_event(io, inboxes, open)? {
+      Message(producer, value) => {
+        messages = messages + 1
+        xor = xor.bit_xor(value)
+        let hash = hashes.get(producer).or(0)
+        let _ = hashes.replace(producer, fold_hash(hash, value: value))
+      },
+      Ended(producer) => {
+        let _ = open.replace(producer, false)
+        open_count = open_count - 1
+      },
+      Quiet => {
+        timeouts = timeouts + 1
+      },
+    }
+  }
+  let hash = hashes.fold(0, fn(all, one) { fold_hash(all, value: one) })
+  return Ok(Totals(messages: messages, xor: xor, hash: hash, timeouts: timeouts))
+}
+
+// Runs the producers and the collector together; returns when all are done.
+fn fan_in(io: Io, n: Positive) -> Result<Totals, task.Closed | Cancelled> {
+  let (tx0, rx0) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx1, rx1) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx2, rx2) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx3, rx3) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx4, rx4) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx5, rx5) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx6, rx6) = task.channel<Int>(io, capacity: channel_capacity)
+  let (tx7, rx7) = task.channel<Int>(io, capacity: channel_capacity)
+  let inboxes = Inboxes(p0: rx0, p1: rx1, p2: rx2, p3: rx3, p4: rx4, p5: rx5, p6: rx6, p7: rx7)
+  // Later producers send more, so the channels end at different times.
+  let jobs = [tx0, tx1, tx2, tx3, tx4, tx5, tx6, tx7].enumerate()
+    .map(fn((i, outbox)) { Job(seed: first_seed + i, count: n * (8 + i) / 8, outbox: outbox) })
+  return io.group(fn(g) -> Result<Totals, task.Closed | Cancelled> {
+    // One task for each producer, all at once.
+    let producers = g.spawn(fn(t) { task.each(t, jobs, produce, limit: producer_count) })
+    let totals = collect(g.io, inboxes)?
+    for finished in producers.join() {
+      finished?
+    }
+    return Ok(totals)
+  })
+}
+
+fn parse_count(args: List<String>) -> Result<Positive, UsageError> {
+  guard let Some(text) = args.first() else {
+    return Err(UsageError("N is missing"))
+  }
+  guard let Some(n) = Int.parse(text)
+    .and_then(fn(n) { Positive.of(n) }) else {
+    return Err(UsageError(f"`{text}` is not a count"))
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | task.Closed | Cancelled> {
+  let n = parse_count(args)?
+  let t = fan_in(io, n)?
+  let counts = f"messages={t.messages} xor={t.xor} hash={t.hash} timeouts={t.timeouts}"
+  io.console.print(f"select-fan-in {counts}")?
+  return Ok(())
+}

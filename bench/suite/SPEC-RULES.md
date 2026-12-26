@@ -1,7 +1,7 @@
 # Rules shared by the specified benchmarks
 
-Six benchmarks have a `SPEC.md` beside them: `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and
-`pipeline`. The AGL and the Go program of each were written from that spec and these rules alone,
+Eight benchmarks have a `SPEC.md` beside them: `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru`,
+`par-map`, `pipeline` and `select-fan-in`. The AGL and the Go program of each were written from that spec and these rules alone,
 so both do the same work. A new language version of one is written the same way.
 
 ## Program contract

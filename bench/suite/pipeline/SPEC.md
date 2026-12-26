@@ -64,4 +64,4 @@ Small N = 12345 (its last chunk is partial):
 
     pipeline chunks=13 items=12345 sum=290956093 xor=2023083692 weighted=613571301
 
-Full N = 250000.
+Full N = 3000000.

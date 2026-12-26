@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["3000000"], "what": "write 3M generated lines to a file, read them back line by line, remove it"}
+{"kind": "cpu", "args": ["3600000"], "what": "write 3.6M generated lines to a file, read them back line by line, remove it"}

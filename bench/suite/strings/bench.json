@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["2000000"], "what": "build, split, upper-case and join text of 2M generated words"}
+{"kind": "cpu", "args": ["2800000"], "what": "build, split, upper-case and join text of 2.8M generated words"}

@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["250000"], "what": "build, simplify and evaluate expression trees: sum types and allocation"}
+{"kind": "cpu", "args": ["300000"], "what": "build, simplify and evaluate expression trees: sum types and allocation"}

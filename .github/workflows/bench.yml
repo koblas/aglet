@@ -115,6 +115,12 @@ jobs:
           fi
           python3 -I bench/run.py "$@" --runs 5 --label "head=$HEAD" --label "event=${{ github.event_name }}" \
             --out "$RUNNER_TEMP/results.json" | tee "$RUNNER_TEMP/table.md"
+      # Where built AGL stands against Go. It reports, and never fails the job.
+      - name: set AGL against Go
+        continue-on-error: true
+        run: |
+          python3 -I bench/bar.py "$RUNNER_TEMP/results.json" > "$RUNNER_TEMP/bar.md"
+          cat "$RUNNER_TEMP/bar.md"
       - id: judge
         if: steps.base.outputs.sha != ''
         run: |
@@ -143,6 +149,7 @@ jobs:
           {
             if [ -n "$BASE" ]; then echo "### Benchmarks: a = ${BASE:0:8} (base), b = ${HEAD:0:8}"; else echo "### Benchmarks at ${HEAD:0:8}"; fi
             echo
+            if [ -s "$RUNNER_TEMP/bar.md" ]; then echo "#### AGL against Go"; echo; cat "$RUNNER_TEMP/bar.md"; echo; echo "#### Every program"; echo; fi
             [ -f "$RUNNER_TEMP/table.md" ] && cat "$RUNNER_TEMP/table.md"
             if [ -f "$RUNNER_TEMP/compare.md" ]; then echo; echo "#### Change against base"; echo; cat "$RUNNER_TEMP/compare.md"; fi
             if [ -s "$RUNNER_TEMP/check-growth.md" ]; then echo; echo "#### How check time grows"; echo; cat "$RUNNER_TEMP/check-growth.md"; fi
@@ -154,6 +161,7 @@ jobs:
           path: |
             ${{ runner.temp }}/results.json
             ${{ runner.temp }}/table.md
+            ${{ runner.temp }}/bar.md
             ${{ runner.temp }}/compare.md
             ${{ runner.temp }}/check-growth.json
             ${{ runner.temp }}/check-growth.md

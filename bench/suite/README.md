@@ -7,25 +7,28 @@ compiler itself: `agl check` and `agl build` of every program. None of this is a
 | Benchmark | What it exercises |
 | --- | --- |
 | `binary-trees` | Building and walking complete binary trees: allocation and reference counting |
-| `dijkstra` | Shortest paths over a generated graph of 600k nodes and 3M edges: lists and the standard library heap |
+| `dijkstra` | Shortest paths over a generated graph of 800k nodes and 4M edges: lists and the standard library heap |
 | `exprs` | Building, simplifying and evaluating expression trees: sum types and allocation |
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
-| `file-io` | Writing 3M generated lines to a file, reading them back line by line |
+| `file-io` | Writing 3.6M generated lines to a file, reading them back line by line |
 | `inventory` | A stock ledger applying 4M typed commands: records, maps and error values |
 | `jsonl` | Writing 500k order records as JSON lines and parsing them back: strings and `std.json` |
-| `lru` | 6M operations on a least-recently-used cache of 4,096 entries |
+| `lru` | 16M operations on a least-recently-used cache of 4,096 entries |
 | `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
 | `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined, 400 and 1,000 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926, #980) |
+| `par-map` | A pure CPU-bound function over 200k numbers with `par_map` |
 | `pipeline` | A producer, 8 workers and a collector joined by two bounded channels |
+| `select-fan-in` | 8 producers on their own channels, and one loop that takes from them with `select` and a timeout |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
-| `strings` | Building, splitting, upper-casing and joining 2M generated words |
+| `strings` | Building, splitting, upper-casing and joining 2.8M generated words |
 | `tasks` | A ring of 100 tasks passing a token through channels, then a fan-out and fan-in |
 | `word-count` | Counting generated words in a `Map<String, Int>` |
 
 `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and `pipeline` each have a `SPEC.md`. Their AGL and Go
 programs were written from that spec and the shared rules in `SPEC-RULES.md`, without sight of each
-other, for the suitability review of December 2026.
+other, for the suitability review of December 2026. `select-fan-in` and `par-map` were written the same
+way, by models that saw their spec, the shared rules and `agl guide` and no other program.
 
 ## Running it
 
@@ -82,6 +85,23 @@ program runs twice. `go` has one goroutine per connection, the usual Go server. 
 that reads and passes each chunk over an unbuffered channel to one that answers, which is the work
 the AGL server's two tasks do. `compare.py` shows p50 and p99 at those two loads and judges neither.
 
+## Against Go
+
+```
+bench/bar.py results.json
+```
+
+`bar.py` sets the results against the bar of the speed gate (BK-124, BK-125 and BK-128 in
+`docs/decisions.md`). For each of the fourteen programs that count it prints AGL's wall time and peak
+memory over Go's, then the geometric mean of each and the worst program. `net-pong` is given as time per
+request at 50 and at 1,000 clients. The kernels `fib`, `binary-trees`, `sieve` and `nbody` are listed
+below and count toward nothing. It reports and never fails; a note says when a run could not be the
+gate's, for example because a Go program ran for less than half a second.
+
+A `cpu` benchmark runs under `bench/launch.c`, which measures it. On Linux a child of Python never
+shows less peak memory than Python's own 19 MiB, which hid what small programs use. Peak memory from
+runs before December 26, 2026 has that floor.
+
 ## In CI
 
 `.github/workflows/bench.yml` runs the suite on a Linux runner and keeps `results.json`, the table
@@ -137,7 +157,7 @@ One directory per benchmark, `bench/suite/<name>/`:
 The rules every benchmark keeps:
 
 - **One size argument.** Both programs read the size from their first argument. `bench.json` gives
-  the size the suite runs, chosen so the built AGL program takes 0.3 to 2 seconds on a laptop.
+  the size the suite runs, chosen so the Go program takes at least half a second on the CI runner.
 - **One checksum line.** Both programs print exactly one line, the same for AGL and Go: a value that
   depends on all the work, so no compiler can skip it.
 - **No clock, no randomness from the host.** Inputs come from a fixed generator in the program (a

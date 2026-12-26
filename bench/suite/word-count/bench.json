@@ -1,1 +1,1 @@
-{"kind": "cpu", "args": ["500000"], "what": "count generated words in a Map<String, Int>: strings and the map"}
+{"kind": "cpu", "args": ["4500000"], "what": "count generated words in a Map<String, Int>: strings and the map"}
