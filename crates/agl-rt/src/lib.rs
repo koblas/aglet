@@ -241,6 +241,9 @@ static FRAMES: Frames = Frames {
     cap: AtomicUsize::new(0),
     depth: AtomicUsize::new(0),
 };
+/// How many of the running task's frames lie under the constant's
+/// initializer it runs, 0 outside one: the `calls` limit counts from here.
+static BASE: AtomicUsize = AtomicUsize::new(0);
 /// The running task's trap report (BK-33): `REPORT_LEN` bytes of a
 /// `REPORT_CAP`-byte block, written to stderr only when `main` ends.
 static REPORT: AtomicPtr<u8> = AtomicPtr::new(core::ptr::null_mut());
@@ -752,7 +755,7 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 /// An AGL call opens its frame inline (`agl-llvm`'s `FRAMES`) and comes
 /// here only when there is no room. The calls the emitter does not inline
 /// come here for each frame. One test finds both rare cases: `cap` is never
-/// past the `calls` limit ([`stack_cap`]).
+/// past the `calls` limit over [`BASE`] ([`stack_cap`], [`calls_back`]).
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
@@ -774,7 +777,8 @@ pub extern "C" fn agl_rt_push(site: i32) -> bool {
 fn push_full(depth: usize, site: i32) -> bool {
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
-    if depth >= limit {
+    let most = limit.saturating_add(BASE.load(Ordering::Relaxed));
+    if depth >= most {
         let mut buf = [0u8; 24];
         let at = decimal(limit as u64, false, &mut buf);
         let mut msg = [0u8; 64];
@@ -795,7 +799,7 @@ fn push_full(depth: usize, site: i32) -> bool {
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
         return true;
     }
-    grow(depth, limit);
+    grow(depth, most);
     // SAFETY: `grow` left room for more than `depth` entries.
     unsafe { *FRAMES.stack.load(Ordering::Relaxed).add(depth) = site };
     FRAMES.depth.store(depth + 1, Ordering::Relaxed);
@@ -829,6 +833,65 @@ fn stack_cap(cap: usize, depth: usize, limit: usize) -> usize {
         .max(depth.saturating_add(1))
 }
 
+/// What the first reader of a constant had, kept while the initializer runs.
+#[cfg(not(test))]
+pub struct Reader {
+    seed: u64,
+    base: usize,
+}
+
+/// A constant's initializer begins, with the seed of constants and a fresh
+/// count of calls (BK-132). Gives what the reader had, for
+/// [`agl_rt_const_close`]: one value, since each that the emitted reader
+/// keeps over the initializer can cost it a register save on every read.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_const_open() -> *mut Reader {
+    let p = alloc(core::mem::size_of::<Reader>()).cast::<Reader>();
+    // SAFETY: a fresh block of a `Reader`'s size.
+    unsafe {
+        p.write(Reader {
+            seed: table::seed_const(),
+            base: calls_fresh(),
+        });
+    }
+    p
+}
+
+/// The initializer returned or trapped: the reader has back what `was` holds.
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_const_close(was: *mut Reader) {
+    // SAFETY: the block `agl_rt_const_open` gave, freed once; and a constant
+    // the emitted module defines.
+    let (was, limit) = unsafe {
+        let r = was.read();
+        free(was.cast());
+        (r, agl_calls_limit.max(1) as usize)
+    };
+    calls_back(was.base, limit);
+    table::seed_back(was.seed);
+}
+
+/// Calls count from zero, as in an initializer under `agl run`, on top of the
+/// frames open, which a trap's trace still shows. Gives the base that was.
+fn calls_fresh() -> usize {
+    BASE.swap(FRAMES.depth.load(Ordering::Relaxed), Ordering::Relaxed)
+}
+
+/// Closes the frames opened since [`calls_fresh`]; calls count from `base`
+/// again, under `limit`. The stack may have grown past what `base` allows:
+/// `cap` comes down to it, so that a call past the limit still finds no
+/// room. The block keeps its size until it next grows.
+fn calls_back(base: usize, limit: usize) {
+    let depth = BASE.swap(base, Ordering::Relaxed);
+    FRAMES.depth.store(depth, Ordering::Relaxed);
+    let cap = FRAMES.cap.load(Ordering::Relaxed);
+    FRAMES
+        .cap
+        .store(cap.min(base.saturating_add(limit)), Ordering::Relaxed);
+}
+
 /// Closes the innermost frame.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
@@ -857,13 +920,14 @@ pub extern "C" fn agl_rt_set_depth(depth: i64) {
 }
 
 /// The per-task runtime state the scheduler swaps at a switch: the
-/// shadow stack (BK-6), the call depth (D-80), the pending-trap flag
-/// (BK-27) and the trap report (BK-33).
+/// shadow stack (BK-6), the call depth (D-80) and where it counts from
+/// (BK-132), the pending-trap flag (BK-27) and the trap report (BK-33).
 #[derive(Clone, Copy)]
 pub(crate) struct Regs {
     stack: *mut i32,
     cap: usize,
     depth: usize,
+    base: usize,
     pending: bool,
     report: *mut u8,
     report_len: usize,
@@ -877,6 +941,7 @@ impl Regs {
         stack: core::ptr::null_mut(),
         cap: 0,
         depth: 0,
+        base: 0,
         pending: false,
         report: core::ptr::null_mut(),
         report_len: 0,
@@ -890,6 +955,7 @@ impl Regs {
             stack: FRAMES.stack.load(Ordering::Relaxed),
             cap: FRAMES.cap.load(Ordering::Relaxed),
             depth: FRAMES.depth.load(Ordering::Relaxed),
+            base: BASE.load(Ordering::Relaxed),
             pending: unwind::pending(),
             report: REPORT.load(Ordering::Relaxed),
             report_len: REPORT_LEN.load(Ordering::Relaxed),
@@ -903,6 +969,7 @@ impl Regs {
         FRAMES.stack.store(self.stack, Ordering::Relaxed);
         FRAMES.cap.store(self.cap, Ordering::Relaxed);
         FRAMES.depth.store(self.depth, Ordering::Relaxed);
+        BASE.store(self.base, Ordering::Relaxed);
         unwind::put_pending(self.pending);
         REPORT.store(self.report, Ordering::Relaxed);
         REPORT_LEN.store(self.report_len, Ordering::Relaxed);
@@ -919,6 +986,7 @@ impl Regs {
         self.stack = core::ptr::null_mut();
         self.cap = 0;
         self.depth = 0;
+        self.base = 0;
     }
 
     /// Frees the report, which nothing will raise.
@@ -1903,6 +1971,42 @@ mod tests {
         assert_eq!(stack_size(0), 1 << 20);
         assert_eq!(stack_size(i64::MAX), 1 << 32);
         assert_eq!(stack_size((1 << 20) + 1), (1 << 20) + (1 << 16));
+    }
+
+    #[test]
+    fn an_initializer_counts_calls_from_zero_and_gives_the_count_back() {
+        let _g = count::serial();
+        let was = Regs::save();
+        let at = |cap, depth| {
+            FRAMES.cap.store(cap, Ordering::Relaxed);
+            FRAMES.depth.store(depth, Ordering::Relaxed);
+        };
+        let now = || {
+            let r = Regs::save();
+            (r.cap, r.depth, r.base)
+        };
+        at(100, 60);
+        let main = calls_fresh();
+        assert_eq!((main, now()), (0, (100, 60, 60)));
+        at(160, 150);
+        let outer = calls_fresh();
+        assert_eq!((outer, now()), (60, (160, 150, 150)));
+        // Another task runs, and this one goes on.
+        let task = Regs::save();
+        Regs::EMPTY.load();
+        assert_eq!(now(), (0, 0, 0));
+        task.load();
+        assert_eq!(now(), (160, 150, 150), "each task has its own base");
+        // Trapped with its frames open.
+        at(250, 249);
+        calls_back(60, 100);
+        assert_eq!(now(), (160, 150, 60));
+        calls_back(0, 100);
+        assert_eq!(now(), (100, 60, 0), "no room past the limit");
+        at(80, 70);
+        calls_back(calls_fresh(), 100);
+        assert_eq!(now(), (80, 70, 0), "a stack that did not grow");
+        was.load();
     }
 
     #[test]

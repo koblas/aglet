@@ -1,0 +1,9 @@
+[0, 800, 800]
+1300
+more than 1000 calls deep: 1001 lines
+  src/main.agl:56:9
+  src/main.agl:54:12
+  src/main.agl:56:9
+  src/main.agl:64:32
+  src/main.agl:64:9
+  src/main.agl:60:1

@@ -5,9 +5,10 @@
 //! output: `@c<id>` evaluates `@ci<id>` once, keeps the value in a
 //! global, and returns it. Meanwhile the `Map`s and `Set`s it makes take
 //! the seed of constants, so that a constant is the same in every run; the
-//! seed that was comes back on unwinding too (design 962). A read is a
-//! place read: its owning position retains it (BK-15). Glue, so it pushes
-//! no call site.
+//! seed that was comes back on unwinding too (design 962). Its calls count
+//! from zero, not from the depth of its first reader, whose count comes
+//! back the same way (BK-132). A read is a place read: its owning position
+//! retains it (BK-15). Glue, so it pushes no call site.
 //!
 //! Any task may be the first to read one, and others read it with no order
 //! between them. So the value is marked as one that crosses tasks (GT-7)
@@ -73,11 +74,11 @@ impl Module<'_> {
             "{init}@cv{id} = internal global {rl} zeroinitializer\n@cd{id} = internal global i8 0\n\
 define private {rl} @c{id}() #0 personality ptr @agl_rt_personality {{\nentry:\n  %f = load atomic i8, ptr @cd{id} acquire, align 1\n  \
 %d = icmp ne i8 %f, 0\n  br i1 %d, label %done, label %init\n\
-init:\n  %s = call i64 @agl_rt_seed_const()\n  \
+init:\n  %s = call ptr @agl_rt_const_open()\n  \
 %v = invoke {rl} @ci{id}() to label %made unwind label %thrown\n\
 thrown:\n  %e = landingpad {{ ptr, i32 }} cleanup\n  \
-call void @agl_rt_seed_back(i64 %s)\n  resume {{ ptr, i32 }} %e\n\
-made:\n  call void @agl_rt_seed_back(i64 %s)\n  store {rl} %v, ptr @cv{id}\n{mark}  \
+call void @agl_rt_const_close(ptr %s)\n  resume {{ ptr, i32 }} %e\n\
+made:\n  call void @agl_rt_const_close(ptr %s)\n  store {rl} %v, ptr @cv{id}\n{mark}  \
 store atomic i8 1, ptr @cd{id} release, align 1\n  br label %done\n\
 done:\n  %r = load {rl}, ptr @cv{id}\n  ret {rl} %r\n}}\n\n"
         ))

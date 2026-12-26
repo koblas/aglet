@@ -2496,9 +2496,9 @@ mod tests {
         crate::chan::take(c, true, out);
         assert!(!held(), "a cancelled `with` opens nothing");
         crate::chan::take(c, false, out);
-        let seed = crate::table::agl_rt_seed_const();
+        let seed = crate::table::seed_const();
         assert!(held());
-        crate::table::agl_rt_seed_back(seed);
+        crate::table::seed_back(seed);
         assert!(held(), "the `with` goes on");
         crate::chan::agl_rt_with_put(c, out);
         assert!(!held());
