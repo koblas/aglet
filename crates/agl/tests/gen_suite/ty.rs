@@ -39,6 +39,7 @@ impl Need {
 pub const SHAPES: &[(&str, usize)] = &[
     ("Int", 3),
     ("Bool", 1),
+    ("Char", 2),
     ("String", 5),
     ("Bytes", 2),
     ("List<T>", 6),
@@ -106,7 +107,7 @@ impl Ty {
     }
 
     pub fn is_ord(&self) -> bool {
-        matches!(self.head, "Int" | "String" | "Key")
+        matches!(self.head, "Int" | "Char" | "String" | "Key")
     }
 
     pub fn depth(&self) -> usize {

@@ -1,0 +1,50 @@
+'a' small 1 false
+'z' small 1 false
+'A' capital 1 false
+'Z' capital 1 false
+'`' other 1 false
+'{' other 1 false
+'@' other 1 false
+'[' other 1 false
+'0' digit 1 false
+'9' digit 1 false
+'/' other 1 false
+':' other 1 false
+' ' space 1 false
+'\n' line 1 false
+'\t' other 1 false
+'\'' quote 1 false
+'"' double 1 false
+'\\' backslash 1 false
+'é' e acute 2 false
+'è' other 2 false
+'ê' other 2 false
+'一' han 3 false
+'鿿' han 3 false
+'龥' han 3 false
+'𝄀' music 4 true
+'𝇿' music 4 true
+'𝄞' music 4 true
+'\u{0}' other 1 false
+'\u{7F}' other 1 false
+'\u{80}' other 2 false
+'߿' other 2 false
+'ࠀ' other 3 false
+'퟿' other 3 false
+'' other 3 true
+'￿' other 3 true
+'𐀀' other 4 true
+'􏿿' other 4 true
+x at the start
+x at 1
+a digit
+plus
+plus é
+compare
+< and hex
+g<
+nothing
+[11, 22, 33, 24]
+in range, 2 left
+not in range, 1 left
+in range, 0 left

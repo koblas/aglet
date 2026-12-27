@@ -194,6 +194,13 @@ pub extern "C" fn agl_rt_jw_str(w: *mut Writer, s: *const Str) {
     write_str(crate::sys::bytes(s), &mut writer(w).out);
 }
 
+/// Writes the `Char` of code point `c` as a string of one character.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_jw_char(w: *mut Writer, c: u32) {
+    let c = char::from_u32(c).unwrap_or_default();
+    write_str(c.encode_utf8(&mut [0; 4]).as_bytes(), &mut writer(w).out);
+}
+
 /// Writes bytes `s` as quoted base64.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_jw_bytes(w: *mut Writer, s: *const Str) {
@@ -1440,6 +1447,25 @@ pub extern "C" fn agl_rt_jd_bool(d: *mut Doc, n: i64, e: *mut JErr) -> i32 {
         TRUE => 1,
         _ => {
             wrong_kind(jerr(e), b"a boolean", d, n);
+            -1
+        }
+    }
+}
+
+/// String `n` of one character as its code point, or -1 with the failure in
+/// `e`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_jd_char(d: *mut Doc, n: i64, e: *mut JErr) -> i32 {
+    let (d, e) = (doc(d), jerr(e));
+    if d.node(n).kind != STR {
+        wrong_kind(e, b"a string of one character", d, n);
+        return -1;
+    }
+    let mut cs = core::str::from_utf8(d.bytes(n)).unwrap_or_default().chars();
+    match (cs.next(), cs.next()) {
+        (Some(c), None) => u32::from(c).cast_signed(),
+        _ => {
+            e.msg.extend(b"expected a string of one character");
             -1
         }
     }

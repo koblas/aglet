@@ -12,6 +12,7 @@
 
 mod cap;
 mod chan;
+mod chars;
 mod closure;
 mod deque;
 mod float;
@@ -496,6 +497,7 @@ impl<'p> Module<'p> {
             ValTy::Unit => "()".into(),
             ValTy::Never => "Never".into(),
             ValTy::Bool => "Bool".into(),
+            ValTy::Char => "Char".into(),
             ValTy::Int(i) => i.name().into(),
             ValTy::Float(_) => "Float".into(),
             ValTy::Str => "String".into(),
@@ -728,6 +730,7 @@ impl<'p> Module<'p> {
             | ValTy::Listener
             | ValTy::Conn => ("ptr".into(), 8),
             ValTy::Bool => ("i1".into(), 8),
+            ValTy::Char => (chars::LTY.into(), 8),
             ValTy::Int(i) => (format!("i{}", bits(*i)), 8),
             ValTy::Instant | ValTy::Duration | ValTy::Seeded => ("i64".into(), 8),
             ValTy::Float(f) => (float::flty(*f).into(), 8),
@@ -1193,6 +1196,7 @@ declare void @agl_rt_jw_raw(ptr, ptr, i64)
 declare void @agl_rt_jw_text(ptr, ptr, i64)
 declare void @agl_rt_jw_push(ptr, ptr, ptr)
 declare void @agl_rt_jw_bool(ptr, i1 zeroext)
+declare void @agl_rt_jw_char(ptr, i32)
 declare void @agl_rt_jw_int(ptr, i64, i32)
 declare void @agl_rt_jw_float(ptr, double, i32)
 declare void @agl_rt_jw_str(ptr, ptr)
@@ -1223,6 +1227,7 @@ declare i1 @agl_rt_jd_str_is(ptr, i64, ptr, i64)
 declare i64 @agl_rt_jd_expect(ptr, i64, ptr, i32, i64)
 declare i64 @agl_rt_jd_tag(ptr, i64, ptr)
 declare i32 @agl_rt_jd_bool(ptr, i64, ptr)
+declare i32 @agl_rt_jd_char(ptr, i64, ptr)
 declare i1 @agl_rt_jd_int(ptr, i64, ptr, i64, i64, i32, ptr, i64, ptr)
 declare i1 @agl_rt_jd_float(ptr, i64, ptr, i32, ptr)
 declare i1 @agl_rt_jd_text(ptr, i64, ptr, i32, ptr)
@@ -1269,6 +1274,13 @@ declare void @agl_rt_str_replace(ptr, ptr, ptr, ptr)
 declare ptr @agl_rt_str_split(ptr, ptr)
 declare ptr @agl_rt_str_lines(ptr)
 declare ptr @agl_rt_str_scalars(ptr)
+declare ptr @agl_rt_str_chars(ptr)
+declare void @agl_rt_from_chars(ptr, ptr)
+declare void @agl_rt_show_char(ptr, i32)
+declare void @agl_rt_quote_char(ptr, i32)
+declare i1 @agl_rt_char_is(i32, i32)
+declare void @agl_rt_char_upper(ptr, i32)
+declare void @agl_rt_char_lower(ptr, i32)
 declare i64 @agl_rt_bytes_get(ptr, i64)
 declare void @agl_rt_bytes_zeroed(ptr, i64)
 declare i1 @agl_rt_bytes_utf8(ptr)
@@ -2227,6 +2239,33 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(out)
     }
 
+    /// The built-in `Show` text of `x`, owned. Also whether `x` holds no text
+    /// itself, so that this one is made for it or static: an `f` literal of
+    /// `x` alone is then that text, with nothing joined (CH-9). Of a `String`
+    /// it is a copy, a buffer of its own (DOC-SPEC 10, Copies), so that a
+    /// short view does not keep its long source.
+    fn shown(&mut self, x: &Expr) -> R<(V, bool)> {
+        let v = self.expr(x, None)?;
+        let made = self.made(x, &v);
+        if v.ty == ValTy::Str && made {
+            return Ok((v, false));
+        }
+        let own = matches!(
+            v.ty,
+            ValTy::Char
+                | ValTy::Int(_)
+                | ValTy::Float(_)
+                | ValTy::Bool
+                | ValTy::Unit
+                | ValTy::Duration
+        );
+        let s = self.show(&v, None)?;
+        if made {
+            self.release(&v)?;
+        }
+        Ok((s, own))
+    }
+
     /// `Show` text of an `Int`, `Bool` or `String`, owned; `v` is read.
     fn show(&mut self, v: &V, loc: Option<Loc>) -> R<V> {
         match &v.ty {
@@ -2239,6 +2278,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 let u = i32::from(*i == IntTy::UInt64);
                 self.text_call("agl_rt_show_int", &format!("i64 {w}, i32 {u}"), ValTy::Str)
             }
+            ValTy::Char => self.text_call("agl_rt_show_char", &format!("i32 {}", v.op), ValTy::Str),
             ValTy::Duration => {
                 let a = format!("i64 {}, i32 0", v.op);
                 self.text_call("agl_rt_show_duration", &a, ValTy::Str)
@@ -2377,6 +2417,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 Ok(out)
             }
             ValTy::Int(_) | ValTy::Bool | ValTy::Unit => self.show(v, None),
+            ValTy::Char => {
+                self.text_call("agl_rt_quote_char", &format!("i32 {}", v.op), ValTy::Str)
+            }
             // A test's own contract shows its `Test` parameter (design 866).
             ValTy::Test => Ok(self.lit(b"Test")),
             ValTy::Duration => {
@@ -3114,7 +3157,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 op: if *b { "true" } else { "false" }.into(),
                 ty: ValTy::Bool,
             }),
-            Expr::Char(_) => no("a character literal", None),
+            Expr::Char(c) => Ok(V {
+                op: u32::from(*c).to_string(),
+                ty: ValTy::Char,
+            }),
             Expr::Int(n, i) => Ok(V {
                 op: n.to_string(),
                 ty: ValTy::Int(*i),
@@ -3278,6 +3324,10 @@ impl<'m, 'p> Fn<'m, 'p> {
             }
             Expr::Format(parts) => {
                 let mut acc = self.lit(b"");
+                if let [Expr::Show(x)] = parts.as_slice() {
+                    let (s, own) = self.shown(x)?;
+                    return if own { Ok(s) } else { self.concat(&acc, &s) };
+                }
                 for p in parts {
                     // The text so far is pending while the part runs.
                     let h = self.hold(&acc)?;
@@ -3297,17 +3347,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 Ok(acc)
             }
-            Expr::Show(x) => {
-                let v = self.expr(x, None)?;
-                if v.ty == ValTy::Str && self.made(x, &v) {
-                    return Ok(v);
-                }
-                let s = self.show(&v, None)?;
-                if self.made(x, &v) {
-                    self.release(&v)?;
-                }
-                Ok(s)
-            }
+            Expr::Show(x) => Ok(self.shown(x)?.0),
             Expr::Call {
                 func,
                 args,
@@ -3359,6 +3399,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 if matches!(v.ty, ValTy::Never) {
                     return Ok(v);
                 }
+                let v = chars::code(v);
                 let (ValTy::Int(from), Num::Int(to)) = (&v.ty, to) else {
                     return self.widen_float(v, *to, *loc);
                 };
@@ -4072,6 +4113,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 loc,
                 release,
             } => {
+                if let Some((text, counted)) = self.m.char_walk(items) {
+                    return self.for_chars(pat, text, counted, body);
+                }
                 let v = self.expr(items, None)?;
                 if matches!(v.ty, ValTy::Never) {
                     return Ok(());
@@ -4357,7 +4401,14 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.test(&format!("icmp eq i1 {}, {b}", v.op), fail);
                 Ok(())
             }
-            Pat::Chars { .. } => no("a character pattern", None),
+            Pat::Chars {
+                low,
+                high,
+                inclusive,
+            } => {
+                let c = self.load(ty.clone(), p)?;
+                self.char_pat(&c, (*low, *high), *inclusive, fail)
+            }
             Pat::Int(n) => {
                 let ValTy::Int(i) = ty else {
                     return no("this integer pattern", None);
@@ -4976,10 +5027,11 @@ impl<'m, 'p> Fn<'m, 'p> {
         let b = self.eval(rhs, Some(&a.ty))?;
         let a = self.coerce(a, &b.ty, Some(loc))?;
         let (lt, eq) = match &a.ty {
-            ValTy::Int(_) | ValTy::Instant | ValTy::Duration => {
+            ValTy::Int(_) | ValTy::Char | ValTy::Instant | ValTy::Duration => {
                 // `Instant` and `Duration` are nanoseconds in an `Int`.
                 let i = match &a.ty {
                     ValTy::Int(i) => *i,
+                    ValTy::Char => chars::CODE,
                     _ => IntTy::Int,
                 };
                 let s = if signed(i) { "slt" } else { "ult" };
@@ -5092,6 +5144,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let i = match &a.ty {
             ValTy::Int(i) => *i,
+            ValTy::Char if cmp(false, op).is_some() => chars::CODE,
             ValTy::Bool if matches!(op, BinOp::Eq | BinOp::Ne) => {
                 let t = self.t();
                 let c = cmp(true, op).unwrap_or("eq");
@@ -5491,6 +5544,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             | ("bytes", "from_hex" | "to_hex" | "from_base64" | "to_base64" | "concat" | "join") => {
                 self.text_member(owner, name, vals, loc)
             }
+            ("Char", _) => self.char_member(name, vals, loc),
             ("Float" | "Float32" | "math", _) => self.float_member(owner, name, vals, loc),
             ("Int", "parse") => {
                 let s = arg(0)?;
@@ -6131,6 +6185,36 @@ mod tests {
     fn a_loop_whose_passes_call_a_function_has_short_strips() {
         let body = "  var s = 0\n  for j in 0..<n {\n    s = s + slow(j)\n  }\n  while slow(s) < n {\n    s = s + 1\n  }\n  let f = fn(x: Int) { x + n }\n  for j in 0..<n {\n    s = s + f(j)\n  }\n  return s\n";
         assert_eq!(checks(body), stripped(task::CALL_STRIP, 3));
+    }
+
+    /// A walk of characters asks at the end of a stretch of the text, no
+    /// longer than a strip, or in each pass where that may be a long one.
+    #[test]
+    fn a_walk_of_characters_asks_once_a_stretch() {
+        for (item, stretch, strips) in [
+            ("i", Some(task::STRIP), vec![]),
+            ("slow(i)", Some(task::CALL_STRIP), vec![]),
+            (
+                "[i, n].sort().len()",
+                None,
+                vec![Check::Strip(task::COSTLY_STRIP)],
+            ),
+        ] {
+            let (_, ir) = emit(&format!(
+                "fn slow(x: Int) -> Int {{\n  return x + 1\n}}\n\nfn run(n: Int) -> Int {{\n  var s = slow(n)\n  for (i, c) in f\"{{n}}\".chars().enumerate() {{\n    if c == 'a' {{\n      s = s + {item}\n    }}\n  }}\n  return s\n}}\n\n{MAIN}"
+            ));
+            let ir = ir.unwrap();
+            assert!(!ir.contains("call ptr @agl_rt_str_chars"), "{item}");
+            let mut want = vec![Check::Entry(task::ENTRY)];
+            want.extend(strips);
+            assert_eq!(counted(&ir), want, "{item}");
+            for len in [task::STRIP, task::CALL_STRIP] {
+                // Before the loop, and after each check.
+                let of_len = ir.matches(&format!(", i64 {len}\n")).count();
+                let times = if stretch == Some(len) { 2 } else { 0 };
+                assert_eq!(of_len, times, "{item}: {len}");
+            }
+        }
     }
 
     /// What a member of the library costs decides how often a loop asks: a

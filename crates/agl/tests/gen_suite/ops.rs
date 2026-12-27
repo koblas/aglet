@@ -327,7 +327,7 @@ fn branch<'p>(r: &mut Render<'p>, op: &'p Op) {
 
 /// A loop over a value that its body changes.
 fn walk<'p>(r: &mut Render<'p>, op: &'p Op) {
-    let &(over, pattern, types, writes) = r.rng.pick(table::LOOPS).expect("some");
+    let &(over, by, pattern, types, writes) = r.rng.pick(table::LOOPS).expect("some");
     let mut binds = Binds::default();
     let mutable = r.rng.chance(2, 3);
     let place = r.place_or_new(&Ty::of(over), &mut binds, mutable);
@@ -338,7 +338,7 @@ fn walk<'p>(r: &mut Render<'p>, op: &'p Op) {
             .replace("$p", &place.path)
     };
     r.line(&format!("var {count} = 0"));
-    let header = format!("for {} in {}", named(pattern), place.path);
+    let header = format!("for {} in {}{by}", named(pattern), place.path);
     r.looped(&header, 4, true, |r| {
         r.stops_after(&count);
         for (name, ty) in [&a, &b].into_iter().zip(types) {
@@ -418,6 +418,7 @@ fn grow<'p>(r: &mut Render<'p>, _: &'p Op) {
 fn key(ty: &Ty, i: &str) -> String {
     match ty.args.first().map(|t| t.head) {
         Some("Int") => i.to_string(),
+        Some("Char") => format!("Char.of(97 + {i}).or('k')"),
         Some("Key") => format!("Key(n: ({i}) % 5, s: f\"k{{{i}}}\")"),
         _ => format!("f\"k{{{i}}}\""),
     }

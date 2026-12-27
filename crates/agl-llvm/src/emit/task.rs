@@ -133,6 +133,7 @@ fn member_cost(owner: &str, name: &str) -> Cost {
         return Cost::Plain;
     }
     match (owner.trim_end_matches(|c: char| c.is_ascii_digit()), name) {
+        ("Char", _) if !matches!(name, "upper" | "lower") => Cost::Plain,
         // Of every width: `Int8`, `UInt64`, `Float32`.
         ("Int" | "UInt" | "Float", _) if name != "parse" => Cost::Plain,
         ("Instant", "plus" | "minus" | "since")
@@ -200,6 +201,14 @@ fn switches(owner: &str, name: &str) -> bool {
                 | ("net", "serve")
                 | ("http", "serve" | "get" | "send")
         )
+}
+
+impl Pass {
+    /// Takes over the loop's check, to be asked each time so many passes are
+    /// done; `None` where each pass has to ask, or none does.
+    pub(super) fn take_strip(&mut self) -> Option<i128> {
+        self.strip.take_if(|s| s.len > COSTLY_STRIP).map(|s| s.len)
+    }
 }
 
 impl Fn<'_, '_> {
