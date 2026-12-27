@@ -3,10 +3,11 @@
 # property of the runtime", requirements 1 and 3; design 940). Builds the runtime
 # with the address or the thread sanitizer and runs, against it, the compiled
 # programs of conformance/run (sim_suite) and conformance/agl-run (build_suite),
-# generated ones (gen_suite), and with the address one the unit tests of agl-rt,
-# which start no task. First come the controls: seeded faults that must be
-# reported. `generated` runs the generated programs alone: a seed, a range
-# `FROM..TO`, or the fixed set.
+# generated ones (gen_suite), and the unit tests of agl-rt, which start no task:
+# all of them with the address one; with the thread one those of the pool, the
+# counts and the constants, whose workers are threads of the test. First come
+# the controls: seeded faults that must be reported. `generated` runs the
+# generated programs alone: a seed, a range `FROM..TO`, or the fixed set.
 #
 # Prints one "<step> rc=<n>" line per step and exits 1 if any failed. A report
 # the sanitizer wrote fails it, whatever a suite's exit status. Everything goes
@@ -137,12 +138,22 @@ runtime() {
 }
 
 # unit <directory for reports> <extra rustc flags> [cargo test argument...]
+# With the thread sanitizer the tests start threads of their own, with no task,
+# so the cfg by which a runtime speaks for its tasks is left out. `std` is not
+# built with the sanitizer, which then takes what the test harness does with
+# its locks and channels for races: only those are left out of its reports.
 unit() {
 	reports=$1
 	flags=$2
 	shift 2
-	RUSTC_BOOTSTRAP=1 RUSTFLAGS="-Zsanitizer=address --cfg agl_sanitize $flags" \
-		CARGO_TARGET_DIR=$target/sanitize/unit ASAN_OPTIONS=$(options "$reports") \
+	case $kind in
+	address) flags="$cfg $flags" ;;
+	thread) flags="-Cunsafe-allow-abi-mismatch=sanitizer $flags" ;;
+	esac
+	printf 'race:%s\n' 'std*sync*mutex' 'std*sync*mpmc' >"$run/unit.supp"
+	RUSTC_BOOTSTRAP=1 RUSTFLAGS="-Zsanitizer=$kind $flags" \
+		CARGO_TARGET_DIR=$target/sanitize/unit-$kind \
+		ASAN_OPTIONS=$(options "$reports") TSAN_OPTIONS=$(options "$reports"):suppressions=$run/unit.supp \
 		cargo test --locked -p agl-rt --lib --target "$host" "$@"
 }
 
@@ -191,13 +202,12 @@ for a; do
 			# name of the function before it.
 			sed 's/^define private /define internal /' "$a.san.ll" >"$a.named.ll" && mv "$a.named.ll" "$a.san.ll" || exit 1
 			# A task ignores ordering, that of the flag of a module constant
-			# too. So a releasing store and an acquiring load of one say so
-			# to the runtime; one with a weaker order says nothing.
+			# too. So an acquiring load of one says so to the runtime, which
+			# stores it; one with a weaker order says nothing.
 			awk '
-				/^  store atomic i8 1, ptr @cd[0-9]+ release,/ { print "  call void @agl_rt_race_give(ptr " $6 ")" }
 				{ print }
 				/^  %f[0-9]* = load atomic i8, ptr @cd[0-9]+ acquire,/ { print "  call void @agl_rt_race_take(ptr " $7 ")" }
-				END { print "declare void @agl_rt_race_give(ptr)\ndeclare void @agl_rt_race_take(ptr)" }
+				END { print "declare void @agl_rt_race_take(ptr)" }
 			' "$a.san.ll" >"$a.flags.ll" && mv "$a.flags.ll" "$a.san.ll" || exit 1
 			printf '@agl_sanitize_tasks = constant [%d x i8] c"%s\\00"\n' $((${#tasks} + 1)) "$tasks" >>"$a.san.ll"
 		fi
@@ -283,8 +293,6 @@ units=
 if [ -z "$generated" ]; then
 	step runtime-with-bugs runtime "$run/bug.a" "$run/control" --cfg agl_sanitize_bug &
 	bugs=$!
-fi
-if [ -z "$generated" ] && [ "$kind" = address ]; then
 	step unit-build-with-bugs unit "$run/control" '--cfg agl_sanitize_bug' --no-run &
 	units=$!
 fi
@@ -412,6 +420,9 @@ attributes #0 = { uwtable }
 END
 	module_control 'data race & stores.*stores'
 
+	# 12. A worker that frees into a page of another's as into its own.
+	control unit-page 'data race & #0 [^ ]*agl_rt::pool::[^ ]*take & seeded_free_into_anothers_page' seeded_unit seeded_free_into_anothers_page
+
 	compiled $ways routes
 	compiled agl-run/1068-build-locked-trap-in-task trap
 	control no-bug none seeded none routes
@@ -451,7 +462,7 @@ END
 	# module is one end of the race.
 	route written-shared spawned "#0 f[0-9]+ & $(frame spawned_here) & $(frame spawned_there)"
 	# 5. Storage freed while another task may read its items.
-	route free-shared freed "#0 $(frame freed_there | cut -d' ' -f2) & free_obj"
+	route free-shared freed "#0 $(frame freed_there | cut -d' ' -f2) & races::on::freed"
 	# 11. A shared node copied with its count, which its other owner changes. A
 	# memcpy reads it, which macOS checks only with the options above.
 	route copied-count heaped "#[0-9]+ [^ ]*writable & $(frame heaped_there)"
@@ -496,11 +507,11 @@ if [ "$failed" -ne 0 ]; then
 fi
 
 if [ -z "$generated" ]; then
-	units=
-	if [ "$kind" = address ]; then
-		step unit-tests unit "$run/log" '' &
-		units=$!
-	fi
+	threaded=
+	[ "$kind" = address ] || threaded='-- pool:: konst:: count::'
+	# shellcheck disable=SC2086 # the filters are words
+	step unit-tests unit "$run/log" '' $threaded &
+	units=$!
 	AGL_CLANG=$run/cc-sim step sim_suite cargo test --locked -p agl --test sim_suite &
 	sim=$!
 	AGL_CLANG=$run/cc-build step build_suite cargo test --locked -p agl --test build_suite &

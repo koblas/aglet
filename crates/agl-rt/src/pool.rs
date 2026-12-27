@@ -1,18 +1,29 @@
-//! Where counted objects live (`count`; BK-123): a pool of small blocks,
-//! and the C library's allocator for what is too large for it.
+//! Where counted objects live (`count`; BK-123, BK-141): a pool of small
+//! blocks, and the C library's allocator for what is too large for it.
 //!
 //! The pool is one reservation of address space cut into pages of
 //! [`PAGE`] bytes, each holding blocks of one size behind a header. An
 //! address says whether a block is the pool's and which page holds it, so a
-//! block carries no header of its own. A page whose blocks are all free
-//! serves any size next, and past [`KEEP`] such pages the rest give their
-//! memory back to the host.
+//! block carries no header of its own.
 //!
-//! One worker makes and frees every counted object, so nothing here locks;
-//! what a helper thread allocates comes from `sys`. A build with a
-//! sanitizer leaves the pool out: it must see each block made and freed.
+//! A page in use belongs to the worker whose [`Heap`] took it, which alone
+//! allocates from it and lists its free blocks. Another worker that frees a
+//! block of it pushes the block on the one list its owner has of those. The
+//! owner takes that list whole when a size runs out and before it waits. A
+//! page whose blocks are all free goes back to the [`Space`] that all
+//! workers share, under a lock, and serves any worker and any size next;
+//! past [`KEEP`] such pages the rest give their memory back to the host.
+//!
+//! Only workers make and free counted objects: what a helper thread
+//! allocates comes from `sys`. A build with a sanitizer leaves the pool
+//! out: it must see each block made and freed.
 
-use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering::Relaxed};
+use crate::gate::Gate;
+use core::ptr::null_mut;
+use core::sync::atomic::{
+    AtomicBool, AtomicPtr, AtomicUsize,
+    Ordering::{Acquire, Relaxed, Release},
+};
 
 /// A page's bytes; it starts at a multiple of them.
 const PAGE: usize = 256 << 10;
@@ -22,7 +33,7 @@ const STEP: usize = 16;
 const LARGEST: usize = 512;
 const CLASSES: usize = LARGEST / STEP;
 /// Where a page's first block starts, past its header.
-const FIRST: usize = 64;
+const FIRST: usize = 256;
 /// How many pages with no block in use keep their memory.
 const KEEP: usize = 64;
 
@@ -65,7 +76,14 @@ struct Page {
     full: bool,
     next: *mut Page,
     prev: *mut Page,
+    owner: Owner,
 }
+
+/// Whose a page is, which does not change while a block is in use. Every
+/// worker that frees a block reads it, so it has a cache line apart from what
+/// the owner writes.
+#[repr(align(128))]
+struct Owner(*const Heap);
 
 const _: () = assert!(size_of::<Page>() <= FIRST && FIRST.is_multiple_of(STEP));
 
@@ -99,6 +117,12 @@ impl Next {
 }
 
 impl Page {
+    /// The page that holds the pool's block `b`.
+    #[inline(always)]
+    fn of(b: *mut u8) -> *mut Page {
+        b.map_addr(|a| a & !(PAGE - 1)).cast()
+    }
+
     /// A block of page `p`, or null when all are in use.
     ///
     /// # Safety
@@ -180,78 +204,218 @@ impl Pages {
     }
 }
 
-struct Pool {
-    /// The bytes to reserve; 0 once that was tried.
-    ask: AtomicUsize,
-    /// The first page, and the bytes of all pages: 0 until, and unless, the
-    /// host gave them.
+/// The reservation, and its pages that no worker uses.
+struct Space {
+    /// The first page; [`Space::NOWHERE`] until, and unless, the host gave
+    /// the bytes.
     base: AtomicPtr<u8>,
-    len: AtomicUsize,
-    /// How many of those bytes have been cut into pages.
+    /// The bytes of all pages, less than `NOWHERE`.
+    len: usize,
+    /// Held to change what follows, and `base`.
+    lock: Gate,
+    /// Whether the host was asked for the bytes.
+    asked: AtomicBool,
+    /// How many of them have been cut into pages.
     cut: AtomicUsize,
-    /// The page each size takes its blocks from, or null.
-    current: [AtomicPtr<Page>; CLASSES],
-    /// The other pages of each size that have a block free and one in use.
-    partial: [Pages; CLASSES],
     /// Pages with no block in use, `kept` of them.
     empty: Pages,
     kept: AtomicUsize,
     /// Pages with no block in use whose memory the host has back.
     returned: Pages,
+    #[cfg(test)]
+    host: tests::Host,
 }
 
-impl Pool {
-    /// A pool that will reserve `bytes` for its pages.
-    const fn new(bytes: usize) -> Pool {
-        Pool {
-            ask: AtomicUsize::new(bytes),
-            base: AtomicPtr::new(core::ptr::null_mut()),
-            len: AtomicUsize::new(0),
+impl Space {
+    /// Past every address, by more than the bytes of any pool: so a thread
+    /// that has not yet seen `base` set takes no other allocator's block
+    /// for the pool's.
+    const NOWHERE: usize = 1 << 63;
+
+    /// One that will reserve `bytes` for its pages.
+    const fn new(bytes: usize) -> Space {
+        Space {
+            base: AtomicPtr::new(core::ptr::without_provenance_mut(Space::NOWHERE)),
+            len: bytes,
+            lock: Gate::new(),
+            asked: AtomicBool::new(false),
             cut: AtomicUsize::new(0),
-            current: [const { AtomicPtr::new(core::ptr::null_mut()) }; CLASSES],
-            partial: [const { Pages::new() }; CLASSES],
             empty: Pages::new(),
             kept: AtomicUsize::new(0),
             returned: Pages::new(),
+            #[cfg(test)]
+            host: tests::Host::new(),
         }
+    }
+
+    /// The page of the pool that holds `b`; `None` for another
+    /// allocator's block.
+    #[inline(always)]
+    fn holds(&self, b: *mut u8) -> Option<*mut Page> {
+        let at = b.addr().wrapping_sub(self.base.load(Relaxed).addr());
+        (at < self.len).then(|| Page::of(b))
+    }
+
+    /// Whether [`Space::page`] would find none, as when the host refused
+    /// the bytes and each block is asked for here first.
+    fn spent(&self) -> bool {
+        self.uncut() < PAGE
+            && self.empty.0.load(Relaxed).is_null()
+            && self.returned.0.load(Relaxed).is_null()
+    }
+
+    /// The bytes not yet cut into pages.
+    fn uncut(&self) -> usize {
+        self.len.saturating_sub(self.cut.load(Relaxed))
+    }
+
+    /// A page with no block in use, for its caller alone.
+    fn page(&self) -> Option<*mut Page> {
+        if self.spent() {
+            return None;
+        }
+        let cut = {
+            let _held = self.lock.lock();
+            if let Some(p) = self.empty.pop() {
+                self.kept.store(self.kept.load(Relaxed) - 1, Relaxed);
+                return Some(p);
+            }
+            if let Some(p) = self.returned.pop() {
+                return Some(p);
+            }
+            self.cut()?
+        };
+        if !self.open(cut) {
+            // The host has no more memory to promise: it is not asked again.
+            // Under the lock, or a worker that saw room would cut past the end.
+            let _held = self.lock.lock();
+            self.cut.store(self.len, Relaxed);
+            return None;
+        }
+        Some(cut.cast())
+    }
+
+    /// Makes page `p`, just cut, memory; false when the host refuses.
+    fn open(&self, p: *mut u8) -> bool {
+        #[cfg(test)]
+        if self
+            .host
+            .refuses(p.addr() - self.base.load(Relaxed).addr() >= self.len)
+        {
+            return false;
+        }
+        crate::stacks::open(p, PAGE)
+    }
+
+    /// The next page never used, not yet open, or `None` past the last. The
+    /// lock is held.
+    fn cut(&self) -> Option<*mut u8> {
+        if !self.asked.swap(true, Relaxed) {
+            // A page more than asked, so that whole pages start at a
+            // multiple of their size.
+            let Some(at) = self.len.checked_add(PAGE).and_then(crate::stacks::reserve) else {
+                self.cut.store(self.len, Relaxed);
+                return None;
+            };
+            self.base
+                .store(at.map_addr(|a| a.next_multiple_of(PAGE)), Relaxed);
+        }
+        if self.uncut() < PAGE {
+            return None;
+        }
+        // Where a test's other workers may come in between.
+        #[cfg(test)]
+        std::thread::yield_now();
+        let cut = self.cut.fetch_add(PAGE, Relaxed);
+        Some(self.base.load(Relaxed).wrapping_add(cut))
+    }
+
+    /// Takes back page `p`, whose blocks are all free and which is on no
+    /// list.
+    fn put(&self, p: *mut Page) {
+        {
+            let _held = self.lock.lock();
+            let kept = self.kept.load(Relaxed);
+            if kept < KEEP {
+                self.kept.store(kept + 1, Relaxed);
+                // SAFETY: the caller's page, on no list.
+                unsafe { self.empty.push(p) };
+                return;
+            }
+        }
+        give_back(p);
+        let _held = self.lock.lock();
+        // SAFETY: as above.
+        unsafe { self.returned.push(p) };
+    }
+}
+
+/// A worker's part of the pool: the pages it owns that have a block free.
+pub(crate) struct Heap {
+    /// The page each size takes its blocks from, or null.
+    current: [AtomicPtr<Page>; CLASSES],
+    /// The other pages of each size that have a block free and one in use.
+    partial: [Pages; CLASSES],
+    /// Blocks of its pages that other workers freed.
+    freed: Freed,
+}
+
+/// On a cache line of its own, which other workers write.
+#[repr(align(128))]
+struct Freed(AtomicPtr<Free>);
+
+impl Heap {
+    pub(crate) const fn new() -> Heap {
+        Heap {
+            current: [const { AtomicPtr::new(null_mut()) }; CLASSES],
+            partial: [const { Pages::new() }; CLASSES],
+            freed: Freed(AtomicPtr::new(null_mut())),
+        }
+    }
+
+    /// A block of at least `n` bytes from the page in turn; null when that
+    /// has none.
+    #[inline(always)]
+    fn at_hand(&self, n: usize) -> *mut u8 {
+        let Some(p) = self.current.get(n.saturating_sub(1) / STEP) else {
+            return null_mut();
+        };
+        let p = p.load(Relaxed);
+        if p.is_null() {
+            return p.cast();
+        }
+        // SAFETY: a class's current page is in use for its size.
+        unsafe { Page::take(p) }
     }
 
     /// A block of at least `n` bytes; null when `n` is past [`LARGEST`] or
     /// the pool has no room.
-    #[inline(always)]
-    fn take(&self, n: usize) -> *mut u8 {
-        let class = n.saturating_sub(1) / STEP;
-        let Some(current) = self.current.get(class) else {
-            return core::ptr::null_mut();
-        };
-        let p = current.load(Relaxed);
-        if !p.is_null() {
-            // SAFETY: a class's current page is in use for its size.
-            let b = unsafe { Page::take(p) };
-            if !b.is_null() {
-                return b;
-            }
+    fn take(&self, space: &Space, n: usize) -> *mut u8 {
+        let b = self.at_hand(n);
+        if !b.is_null() {
+            return b;
         }
-        self.refill(class)
-    }
-
-    /// [`Pool::take`] once the current page of `class` has no block left.
-    #[cold]
-    #[inline(never)]
-    fn refill(&self, class: usize) -> *mut u8 {
+        let class = n.saturating_sub(1) / STEP;
         let (Some(current), Some(partial)) = (self.current.get(class), self.partial.get(class))
         else {
-            return core::ptr::null_mut();
+            return null_mut();
         };
         let old = current.load(Relaxed);
+        let others = self.collect(space);
         if !old.is_null() {
             // SAFETY: the current page's header is live.
-            unsafe { (*old).full = true };
+            unsafe {
+                let b = if others { Page::take(old) } else { null_mut() };
+                if !b.is_null() {
+                    return b;
+                }
+                (*old).full = true;
+            }
         }
         let p = partial
             .pop()
-            .or_else(|| self.page((class + 1) * STEP))
-            .unwrap_or(core::ptr::null_mut());
+            .or_else(|| self.page(space, (class + 1) * STEP))
+            .unwrap_or(null_mut());
         current.store(p, Relaxed);
         if p.is_null() {
             return p.cast();
@@ -260,72 +424,90 @@ impl Pool {
         unsafe { Page::take(p) }
     }
 
-    /// A page with no block in use, set up for blocks of `size` bytes.
-    fn page(&self, size: usize) -> Option<*mut Page> {
-        let p = if let Some(p) = self.empty.pop() {
-            self.kept.store(self.kept.load(Relaxed) - 1, Relaxed);
-            p
-        } else if let Some(p) = self.returned.pop() {
-            p
-        } else {
-            self.cut()?
-        };
+    /// A page of its own with no block in use, set up for blocks of `size`
+    /// bytes.
+    fn page(&self, space: &Space, size: usize) -> Option<*mut Page> {
+        let p = space.page()?;
         // SAFETY: a page of the pool that nothing uses.
         unsafe {
             p.write(Page {
-                free: core::ptr::null_mut(),
+                free: null_mut(),
                 used: 0,
                 fresh: FIRST as u32,
                 size: size as u32,
                 full: false,
-                next: core::ptr::null_mut(),
-                prev: core::ptr::null_mut(),
+                next: null_mut(),
+                prev: null_mut(),
+                owner: Owner(self),
             });
         }
         Some(p)
     }
 
-    /// The next page never used, or `None` past the last.
-    fn cut(&self) -> Option<*mut Page> {
-        let ask = self.ask.swap(0, Relaxed);
-        if ask > 0 {
-            // A page more than asked, so that whole pages start at a
-            // multiple of their size.
-            let at = crate::stacks::reserve(ask.checked_add(PAGE)?)?;
-            self.base
-                .store(at.map_addr(|a| a.next_multiple_of(PAGE)), Relaxed);
-            self.len.store(ask, Relaxed);
-        }
-        let cut = self.cut.load(Relaxed);
-        if cut + PAGE > self.len.load(Relaxed) {
-            return None;
-        }
-        let p = self.base.load(Relaxed).wrapping_add(cut);
-        if !crate::stacks::open(p, PAGE) {
-            // The host has no more memory to promise: it is not asked again.
-            self.cut.store(self.len.load(Relaxed), Relaxed);
-            return None;
-        }
-        self.cut.store(cut + PAGE, Relaxed);
-        Some(p.cast())
-    }
-
-    /// The page of the pool that holds `b`; `None` for another
-    /// allocator's block.
-    #[inline(always)]
-    fn holds(&self, b: *mut u8) -> Option<*mut Page> {
-        let at = b.addr().wrapping_sub(self.base.load(Relaxed).addr());
-        (at < self.len.load(Relaxed)).then(|| b.map_addr(|a| a & !(PAGE - 1)).cast())
-    }
-
     /// Takes back `b`; false when it is not the pool's.
     #[inline(always)]
-    fn give(&self, b: *mut u8) -> bool {
-        let Some(p) = self.holds(b) else {
+    fn give(&self, space: &Space, b: *mut u8) -> bool {
+        let Some(p) = space.holds(b) else {
             return false;
         };
-        // SAFETY: a block in use, which its owner gives up, and the header
-        // of its page.
+        // SAFETY: the header of the page of a block in use.
+        let owner = unsafe { (*p).owner.0 };
+        if core::ptr::eq(owner, self) {
+            self.put(space, p, b);
+        } else {
+            // SAFETY: a page's owner is a heap, and a heap lasts.
+            unsafe { (*owner).give_from_afar(b) };
+        }
+        true
+    }
+
+    /// Another worker frees `b`, a block of a page of this heap's. Its page
+    /// may be the next worker's as soon as `b` is on the list.
+    #[cold]
+    #[inline(never)]
+    fn give_from_afar(&self, b: *mut u8) {
+        let b: *mut Free = b.cast();
+        let mut first = self.freed.0.load(Relaxed);
+        loop {
+            // SAFETY: a block in use, which its owner gives up.
+            unsafe {
+                b.write(Free {
+                    count: 0,
+                    next: Next::of(first),
+                });
+            }
+            match self
+                .freed
+                .0
+                .compare_exchange_weak(first, b, Release, Relaxed)
+            {
+                Ok(_) => return,
+                Err(now) => first = now,
+            }
+        }
+    }
+
+    /// Puts the blocks that other workers freed back in their pages; false
+    /// when there are none.
+    fn collect(&self, space: &Space) -> bool {
+        if self.freed.0.load(Relaxed).is_null() {
+            return false;
+        }
+        let mut b = self.freed.0.swap(null_mut(), Acquire);
+        while !b.is_null() {
+            // SAFETY: a freed block of a page of this heap's, which `put`
+            // may write.
+            let next = unsafe { (*b).next.get() };
+            self.put(space, Page::of(b.cast()), b.cast());
+            b = next;
+        }
+        true
+    }
+
+    /// Lists `b`, a block of its page `p`, as free.
+    #[inline(always)]
+    fn put(&self, space: &Space, p: *mut Page, b: *mut u8) {
+        // SAFETY: a block no longer in use, and the header of its page.
         let turned = unsafe {
             b.cast::<Free>().write(Free {
                 count: 0,
@@ -336,15 +518,14 @@ impl Pool {
             (*p).used == 0 || (*p).full
         };
         if turned {
-            self.turned(p);
+            self.turned(space, p);
         }
-        true
     }
 
     /// Lists page `p` anew: a block of it was freed that is its first free
     /// one or its last in use.
     #[inline(never)]
-    fn turned(&self, p: *mut Page) {
+    fn turned(&self, space: &Space, p: *mut Page) {
         // SAFETY: the header is live.
         let (size, full) = unsafe { ((*p).size as usize, (*p).full) };
         let class = size / STEP - 1;
@@ -366,16 +547,7 @@ impl Pool {
         }
         // SAFETY: a page neither full nor current is on its size's list.
         unsafe { partial.remove(p) };
-        let kept = self.kept.load(Relaxed);
-        let list = if kept < KEEP {
-            self.kept.store(kept + 1, Relaxed);
-            &self.empty
-        } else {
-            give_back(p);
-            &self.returned
-        };
-        // SAFETY: the page is on no list now.
-        unsafe { list.push(p) };
+        space.put(p);
     }
 }
 
@@ -387,58 +559,49 @@ pub(crate) use pooled::*;
 /// The blocks of a program's counted objects.
 #[cfg(not(any(test, agl_sanitize, agl_sanitize_thread)))]
 mod pooled {
-    use super::Pool;
+    use super::{Heap, Space};
     use crate::sys;
 
     /// Address space, not memory: what no object used costs nothing.
-    static POOL: Pool = Pool::new(64 << 30);
+    static SPACE: Space = Space::new(64 << 30);
 
-    /// A block of `n` bytes, aligned to 16. Ends the program when there is
-    /// no memory.
+    /// A block of `n` bytes, aligned to 16, from the calling worker's heap
+    /// `h`. Ends the program when there is no memory.
     #[inline(always)]
-    pub(crate) fn alloc(n: usize) -> *mut u8 {
-        one_thread();
-        let b = POOL.take(n);
+    pub(crate) fn alloc(h: &Heap, n: usize) -> *mut u8 {
+        let b = h.at_hand(n);
+        if b.is_null() { more(h, n) } else { b }
+    }
+
+    /// [`alloc`] when no block is at hand. Out of line, so that it alone
+    /// needs a stack frame.
+    #[cold]
+    #[inline(never)]
+    fn more(h: &Heap, n: usize) -> *mut u8 {
+        let b = h.take(&SPACE, n);
         if b.is_null() { sys::alloc(n) } else { b }
     }
 
-    /// Frees block `b`, from [`alloc`].
+    /// Frees block `b`, from any worker's [`alloc`]; `h` is the caller's.
     #[inline(always)]
-    pub(crate) fn free(b: *mut u8) {
-        one_thread();
-        if !POOL.give(b) {
+    pub(crate) fn free(h: &Heap, b: *mut u8) {
+        if !h.give(&SPACE, b) {
             sys::free_raw(b);
         }
     }
 
+    /// The calling worker, whose heap is `h`, is about to wait: takes back
+    /// what others freed, which may leave pages for them to use.
+    pub(crate) fn waits(h: &Heap) {
+        h.collect(&SPACE);
+    }
+
     /// The bytes block `b`, from [`alloc`], has room for.
     pub(crate) fn size(b: *mut u8) -> usize {
-        match POOL.holds(b) {
+        match SPACE.holds(b) {
             // SAFETY: the header of a page in use.
             Some(p) => unsafe { (*p).size as usize },
             None => sys::block_size(b),
-        }
-    }
-
-    /// A debug build ends the program when a second thread gets here.
-    #[inline(always)]
-    fn one_thread() {
-        #[cfg(agl_audit)]
-        {
-            unsafe extern "C" {
-                fn pthread_self() -> usize;
-            }
-            use core::sync::atomic::{AtomicUsize, Ordering::Relaxed};
-            static WORKER: AtomicUsize = AtomicUsize::new(0);
-            // SAFETY: libc `pthread_self`.
-            let me = unsafe { pthread_self() };
-            if WORKER
-                .compare_exchange(0, me, Relaxed, Relaxed)
-                .is_err_and(|w| w != me)
-            {
-                sys::err(b"agl: count error: an object was made or freed off the worker\n");
-                crate::sys::die(3);
-            }
         }
     }
 }
@@ -446,15 +609,18 @@ mod pooled {
 /// Every block from `sys`, for the unit tests and the sanitizers to see.
 #[cfg(any(test, agl_sanitize, agl_sanitize_thread))]
 mod plain {
+    use super::Heap;
     use crate::sys;
 
-    pub(crate) fn alloc(n: usize) -> *mut u8 {
+    pub(crate) fn alloc(_: &Heap, n: usize) -> *mut u8 {
         sys::alloc(n)
     }
 
-    pub(crate) fn free(b: *mut u8) {
+    pub(crate) fn free(_: &Heap, b: *mut u8) {
         sys::free_raw(b);
     }
+
+    pub(crate) fn waits(_: &Heap) {}
 
     pub(crate) fn size(b: *mut u8) -> usize {
         sys::block_size(b)
@@ -464,6 +630,54 @@ mod plain {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::threads::{Meeting, at_once};
+    use core::sync::atomic::Ordering::AcqRel;
+
+    /// The host of a test's [`Space`], which may refuse memory.
+    pub(super) struct Host {
+        /// Whether it refuses the next page.
+        refuse: AtomicBool,
+        /// Whether it was asked for a page past the space's last.
+        strayed: AtomicBool,
+    }
+
+    impl Host {
+        pub(super) const fn new() -> Host {
+            Host {
+                refuse: AtomicBool::new(false),
+                strayed: AtomicBool::new(false),
+            }
+        }
+
+        /// Whether it refuses a page, one `past` the last always.
+        pub(super) fn refuses(&self, past: bool) -> bool {
+            self.strayed.fetch_or(past, Relaxed);
+            self.refuse.swap(false, Relaxed) || past
+        }
+    }
+
+    /// A space with one worker's heap, for the tests that need no second.
+    struct Pool {
+        space: Space,
+        heap: Heap,
+    }
+
+    impl Pool {
+        fn new(bytes: usize) -> Pool {
+            Pool {
+                space: Space::new(bytes),
+                heap: Heap::new(),
+            }
+        }
+
+        fn take(&self, n: usize) -> *mut u8 {
+            self.heap.take(&self.space, n)
+        }
+
+        fn give(&self, b: *mut u8) -> bool {
+            self.heap.give(&self.space, b)
+        }
+    }
 
     /// How many blocks of `size` bytes a page holds.
     fn room(size: usize) -> usize {
@@ -484,7 +698,7 @@ mod tests {
     }
 
     fn pages_cut(pool: &Pool) -> usize {
-        pool.cut.load(Relaxed) / PAGE
+        pool.space.cut.load(Relaxed) / PAGE
     }
 
     #[test]
@@ -580,8 +794,8 @@ mod tests {
             unsafe { b.write_bytes(1, 512) };
         }
         give_all(&pool, all);
-        assert_eq!(pool.kept.load(Relaxed), KEEP);
-        let back = pool.returned.0.load(Relaxed);
+        assert_eq!(pool.space.kept.load(Relaxed), KEEP);
+        let back = pool.space.returned.0.load(Relaxed);
         assert!(!back.is_null());
         // Linux takes the bytes at once, macOS when it needs them.
         // SAFETY: the last host page of a page no block is in.
@@ -598,7 +812,7 @@ mod tests {
             assert_eq!(unsafe { b.cast::<usize>().read() }, i);
         }
         assert_eq!(pages_cut(&pool), pages);
-        assert_eq!(pool.kept.load(Relaxed), 0);
+        assert_eq!(pool.space.kept.load(Relaxed), 0);
     }
 
     #[test]
@@ -615,6 +829,201 @@ mod tests {
             assert!(refused.take(16).is_null());
             assert!(refused.take(16).is_null(), "it does not ask again");
         }
+    }
+
+    /// Every block of a new page of `h`'s, for blocks of 512 bytes.
+    fn page_of(space: &Space, h: &Heap) -> Vec<*mut u8> {
+        let got: Vec<_> = (0..room(512)).map(|_| h.take(space, 512)).collect();
+        assert!(got.iter().all(|b| !b.is_null()));
+        assert!(got.iter().all(|&b| Page::of(b) == Page::of(got[0])));
+        got
+    }
+
+    #[test]
+    fn a_block_another_worker_frees_serves_its_pages_owner() {
+        let space = Space::new(2 * PAGE);
+        let (a, b) = (Heap::new(), Heap::new());
+        let of_a = page_of(&space, &a);
+        assert!(b.give(&space, of_a[3]) && b.give(&space, of_a[7]));
+        let of_b = page_of(&space, &b);
+        assert!(!of_b.contains(&of_a[3]));
+        assert!(b.take(&space, 512).is_null(), "no page is left for it");
+        // The owner's own page serves again, the last freed first.
+        assert_eq!(a.take(&space, 512), of_a[3]);
+        assert_eq!(a.take(&space, 512), of_a[7]);
+        assert!(a.take(&space, 512).is_null());
+        // One of a page that is full and no longer the one in turn.
+        assert!(b.give(&space, of_a[5]));
+        assert_eq!(a.take(&space, 512), of_a[5]);
+    }
+
+    #[test]
+    fn a_page_left_empty_serves_another_worker() {
+        let space = Space::new(2 * PAGE);
+        let (a, b) = (Heap::new(), Heap::new());
+        let (first, second) = (page_of(&space, &a), page_of(&space, &a));
+        for &x in first.iter().chain(&second) {
+            assert!(b.give(&space, x));
+        }
+        assert!(b.take(&space, 32).is_null(), "the owner has not looked");
+        assert!(a.collect(&space));
+        assert!(!a.collect(&space));
+        let x = b.take(&space, 32);
+        assert_eq!(Page::of(x), Page::of(first[0]));
+        // It is the other worker's now.
+        assert!(a.give(&space, x));
+        assert!(b.collect(&space));
+    }
+
+    /// Workers trade blocks through `slots`: each puts one it filled in a
+    /// slot, then checks and frees the one that was there, which may be any
+    /// worker's. In every other wave it puts none, so that pages empty.
+    fn trades(space: &Space, h: &Heap, slots: &[AtomicPtr<u8>], seed: u64, turns: usize) {
+        let mut x = seed;
+        for turn in 0..turns {
+            // xorshift64
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            let mut b = null_mut();
+            if (turn / slots.len()).is_multiple_of(2) {
+                // Of few sizes, so that each has many pages.
+                let n = LARGEST - (x >> 8) as usize % (4 * STEP);
+                b = h.take(space, n);
+                assert!(!b.is_null());
+                // SAFETY: a block of at least `n` bytes.
+                unsafe {
+                    b.write_bytes(n as u8, n);
+                    b.cast::<u16>().write(n as u16);
+                }
+            }
+            let was = slots[(x >> 32) as usize % slots.len()].swap(b, AcqRel);
+            if !was.is_null() {
+                frees(space, h, was);
+            }
+        }
+    }
+
+    /// Checks that `b` holds what [`trades`] wrote, and frees it.
+    fn frees(space: &Space, h: &Heap, b: *mut u8) {
+        // SAFETY: a block in use, of the bytes its first two say.
+        unsafe {
+            let n = usize::from(b.cast::<u16>().read());
+            let bytes = core::slice::from_raw_parts(b, n);
+            assert!(bytes[2..].iter().all(|&y| y == n as u8));
+        }
+        assert!(h.give(space, b));
+    }
+
+    /// Run under the thread sanitizer too, by `sanitize.sh`.
+    #[test]
+    fn workers_free_each_others_blocks() {
+        const WORKERS: usize = 4;
+        let space = Space::new(1024 * PAGE);
+        let heaps = [const { Heap::new() }; WORKERS];
+        let slots: Vec<AtomicPtr<u8>> = (0..1 << 14).map(|_| AtomicPtr::default()).collect();
+        at_once(WORKERS, |i| {
+            trades(&space, &heaps[i], &slots, i as u64 + 1, 200_000);
+        });
+        for slot in slots {
+            let b = slot.into_inner();
+            if !b.is_null() {
+                frees(&space, &heaps[0], b);
+            }
+        }
+        // Every page is free or the one its worker takes some size from.
+        let mut pages = 0;
+        for h in &heaps {
+            h.collect(&space);
+            assert!(h.partial.iter().all(|l| l.0.load(Relaxed).is_null()));
+            for p in h.current.iter().map(|p| p.load(Relaxed)) {
+                // SAFETY: null or a page in use.
+                if let Some(p) = unsafe { p.as_ref() } {
+                    assert_eq!(p.used, 0);
+                    pages += 1;
+                }
+            }
+        }
+        pages += unused(&space);
+        assert_eq!(pages * PAGE, space.cut.load(Relaxed));
+        assert!(pages > WORKERS * 4, "some page emptied");
+    }
+
+    /// How many pages `space` lists.
+    fn unused(space: &Space) -> usize {
+        let mut n = 0;
+        for list in [&space.empty, &space.returned] {
+            let mut p = list.0.load(Relaxed);
+            while !p.is_null() {
+                // SAFETY: a page on a list.
+                p = unsafe { (*p).next };
+                n += 1;
+            }
+        }
+        n
+    }
+
+    /// Under the thread sanitizer this finds a list of pages used without
+    /// the lock, which [`workers_free_each_others_blocks`] seldom does.
+    #[test]
+    fn workers_pass_pages_on() {
+        const WORKERS: usize = 4;
+        const EACH: usize = 3;
+        let space = Space::new(WORKERS * EACH * PAGE);
+        let heaps = [const { Heap::new() }; WORKERS];
+        at_once(WORKERS, |i| {
+            for _ in 0..5_000 {
+                let got = [(); EACH].map(|()| heaps[i].page(&space, LARGEST).unwrap());
+                for p in got {
+                    // SAFETY: a page that is this worker's alone.
+                    assert!(core::ptr::eq(unsafe { (*p).owner.0 }, &heaps[i]));
+                    space.put(p);
+                }
+            }
+        });
+        assert_eq!(unused(&space) * PAGE, space.cut.load(Relaxed));
+        assert_eq!(unused(&space), space.kept.load(Relaxed));
+    }
+
+    #[test]
+    fn a_page_refused_to_one_worker_sends_no_other_past_the_last() {
+        const WORKERS: usize = 4;
+        let spaces: Vec<Space> = (0..3_000).map(|_| Space::new(8 * PAGE)).collect();
+        for space in &spaces {
+            space.host.refuse.store(true, Relaxed);
+        }
+        let all = Meeting::new(WORKERS);
+        at_once(WORKERS, |_| {
+            for (i, space) in spaces.iter().enumerate() {
+                all.wait(i + 1);
+                while space.page().is_some() {}
+            }
+        });
+        let strayed = |s: &&Space| s.host.strayed.load(Relaxed);
+        assert_eq!(spaces.iter().filter(strayed).count(), 0);
+        assert!(spaces.iter().all(|s| s.spent()));
+    }
+
+    /// The fault the script needs the thread sanitizer to report: a worker
+    /// that does not ask whose page it frees into.
+    #[cfg(agl_sanitize_bug)]
+    #[test]
+    fn seeded_free_into_anothers_page() {
+        let space = Space::new(PAGE);
+        let (a, b) = (Heap::new(), Heap::new());
+        let theirs: Vec<_> = (0..100)
+            .map(|_| AtomicPtr::new(a.take(&space, 16)))
+            .collect();
+        at_once(2, |i| {
+            for x in &theirs {
+                if i == 0 {
+                    a.take(&space, 16);
+                } else {
+                    let x = x.load(Relaxed);
+                    b.put(&space, Page::of(x), x);
+                }
+            }
+        });
     }
 
     #[test]

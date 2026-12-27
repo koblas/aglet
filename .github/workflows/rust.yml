@@ -98,8 +98,9 @@ jobs:
           -E 'not (binary(run_suite) | binary(docs_output))'
 
   # The compiled conformance programs under the address and the thread sanitizer,
-  # and the runtime's unit tests under the first (design 940). A front-end change
-  # can alter the retains and releases a program has, so it runs on every change.
+  # and the runtime's unit tests: all under the first, those of several workers
+  # under the second (designs 940 and 997). A front-end change can alter the
+  # retains and releases a program has, so it runs on every change.
   # Not in verify.sh, which it would make minutes longer.
   sanitize:
     runs-on: ubuntu-latest

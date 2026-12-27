@@ -19,6 +19,7 @@
 //! for each task and one for the program, checked as each ends (design 940, PR 4).
 //! It always quarantines, but few objects when the stats are off.
 
+use crate::worker::{self, Worker, worker};
 use crate::{pool, positions, races, sys};
 use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering};
 
@@ -42,9 +43,67 @@ const POISON: i64 = -0x0DEA_D000;
 /// Releases what an object holds, before it is freed.
 pub(crate) type Drop = Option<extern "C" fn(*mut u8)>;
 
-static LIVE: AtomicI64 = AtomicI64::new(0);
-static COPIES: AtomicI64 = AtomicI64::new(0);
-static ALLOCS: AtomicI64 = AtomicI64::new(0);
+/// What each worker has of its own here (design 997, choice 5). Nothing
+/// switches tasks while a release or a crossing walk is under way.
+pub(crate) struct Own {
+    allocs: Tally,
+    /// Objects made that are no `alloc`: tables of positions.
+    apart: Tally,
+    /// Objects freed, whichever worker made them.
+    frees: Tally,
+    copies: Tally,
+    /// The worklist of objects whose last owner went, and whether a release
+    /// is going through it.
+    work: Stack<Item>,
+    draining: AtomicBool,
+    /// Whether a crossing walk is running: [`release`] reaches instead.
+    visiting: AtomicBool,
+    /// Whether the object being walked marks all it reaches.
+    whole: AtomicBool,
+    /// The objects a crossing walk reached and has yet to walk.
+    marks: Stack<Mark>,
+    freed: Quarantine,
+}
+
+impl Own {
+    pub(crate) const fn new() -> Own {
+        Own {
+            allocs: Tally::new(),
+            apart: Tally::new(),
+            frees: Tally::new(),
+            copies: Tally::new(),
+            work: Stack::new(),
+            draining: AtomicBool::new(false),
+            visiting: AtomicBool::new(false),
+            whole: AtomicBool::new(false),
+            marks: Stack::new(),
+            freed: Quarantine::new(),
+        }
+    }
+}
+
+/// A count that one worker keeps and that is summed over all of them.
+struct Tally(AtomicI64);
+
+impl Tally {
+    const fn new() -> Tally {
+        Tally(AtomicI64::new(0))
+    }
+
+    /// One more. No other worker stores it, so nothing comes between.
+    #[inline(always)]
+    fn up(&self) {
+        self.0
+            .store(self.0.load(Ordering::Relaxed) + 1, Ordering::Relaxed);
+    }
+
+    fn sum(of: impl Fn(&Own) -> &Tally) -> i64 {
+        worker::all()
+            .map(|w| of(&w.counts).0.load(Ordering::Relaxed))
+            .sum()
+    }
+}
+
 static TASKS: AtomicI64 = AtomicI64::new(0);
 static TASKS_PEAK: AtomicI64 = AtomicI64::new(0);
 static VIEWS: AtomicI64 = AtomicI64::new(0);
@@ -105,8 +164,8 @@ pub(crate) mod ledger {
 
     /// Adds `n` to the ledger at `l`.
     fn add(l: *const Ledger, n: i64) {
-        // SAFETY: the program's, or a task's whose record lives: it ends
-        // with no object that names it.
+        // SAFETY: the program's, or that in the head of a live task: it
+        // ends with no object that names it.
         unsafe { (*l).0.fetch_add(n, Ordering::Relaxed) };
     }
 
@@ -114,7 +173,7 @@ pub(crate) mod ledger {
     pub(super) fn enter(block: *mut u8) -> *mut u8 {
         // SAFETY: a fresh block of the head and the object.
         let p = unsafe { block.add(HEAD) };
-        let l = crate::sched::run::ledger();
+        let l = &raw const crate::head::head().ledger;
         named(p).store(l.cast_mut(), Ordering::Relaxed);
         add(l, 1);
         p
@@ -184,15 +243,11 @@ pub(crate) fn size(p: *mut u8) -> usize {
     pool::size(block).saturating_sub(p.addr() - block.addr())
 }
 
-/// The worklist of objects whose last owner went.
-static WORK: Stack<Item> = Stack::new();
-static DRAINING: AtomicBool = AtomicBool::new(false);
-
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Item {
     obj: *mut u8,
-    drop: Drop,
+    drop: extern "C" fn(*mut u8),
 }
 
 /// Turns on the checked mode: freed objects are quarantined.
@@ -202,18 +257,14 @@ pub(crate) fn check() {
 
 /// The counters `AGL_RT_STATS` writes, each beside its name's place in
 /// `lib.rs`'s `STAT_NAMES`: `live`, `copies`, `allocs`, `tasks`,
-/// `tasks-peak`, `views-peak`, `fs-live` and `tables`.
+/// `tasks-peak`, `views-peak`, `fs-live` and `tables`. They are exact once
+/// no other worker makes or frees an object.
 pub(crate) fn stats() -> [i64; 8] {
-    let [live, copies, allocs, tasks, tasks_peak, views_peak, tables] = [
-        &LIVE,
-        &COPIES,
-        &ALLOCS,
-        &TASKS,
-        &TASKS_PEAK,
-        &VIEWS_PEAK,
-        &TABLES,
-    ]
-    .map(|n| n.load(Ordering::Relaxed));
+    let allocs = Tally::sum(|o| &o.allocs);
+    let copies = Tally::sum(|o| &o.copies);
+    let live = allocs + Tally::sum(|o| &o.apart) - Tally::sum(|o| &o.frees);
+    let [tasks, tasks_peak, views_peak, tables] =
+        [&TASKS, &TASKS_PEAK, &VIEWS_PEAK, &TABLES].map(|n| n.load(Ordering::Relaxed));
     let fs_live = crate::sim::fs::blocks::live();
     [
         live, copies, allocs, tasks, tasks_peak, views_peak, fs_live, tables,
@@ -262,17 +313,17 @@ pub(crate) fn task_gone() {
 
 /// A new counted object of `n` bytes; the caller writes its count.
 pub(crate) fn new_obj(n: usize) -> *mut u8 {
-    ALLOCS.fetch_add(1, Ordering::Relaxed);
-    uncounted(n)
+    let w = worker();
+    w.counts.allocs.up();
+    made(w, n)
 }
 
-/// [`new_obj`], but no `alloc` of the program's.
-fn uncounted(n: usize) -> *mut u8 {
+/// A new object of `n` bytes, made by worker `w`, which has counted it.
+#[inline(always)]
+fn made(w: &Worker, n: usize) -> *mut u8 {
     #[cfg(test)]
     held();
-    let p = ledger::enter(pool::alloc(n.max(8).saturating_add(ledger::HEAD)));
-    LIVE.fetch_add(1, Ordering::Relaxed);
-    p
+    ledger::enter(pool::alloc(&w.heap, n.max(8).saturating_add(ledger::HEAD)))
 }
 
 /// A new counted object of `n` bytes that tasks share from the start: one
@@ -293,7 +344,9 @@ fn share(p: *mut u8) -> *mut u8 {
 /// may outlive the task that makes it. The program did not ask for it, so
 /// `allocs`, whose budgets are exact (DOC-SPEC 12), leaves it out (BK-137).
 pub(crate) fn new_table(n: usize) -> *mut u8 {
-    share(uncounted(n))
+    let w = worker();
+    w.counts.apart.up();
+    share(made(w, n))
 }
 
 /// A table of positions was given to its string.
@@ -309,36 +362,50 @@ pub(crate) fn tables() -> i64 {
 
 /// Notes a copy made because a buffer or node was shared.
 pub(crate) fn copied() {
-    COPIES.fetch_add(1, Ordering::Relaxed);
+    worker().counts.copies.up();
 }
 
 /// Frees object `p`, no string buffer, without dropping what it holds: its
 /// last owner went and its contents were moved out or released.
 pub(crate) fn free_obj(p: *mut u8) {
+    free_by(worker(), p);
+}
+
+/// [`free_obj`] by worker `w`.
+#[inline(always)]
+fn free_by(w: &Worker, p: *mut u8) {
     // A string's goes with its table, by [`agl_rt_str_release`] alone, so
     // that no other object pays for the test.
     if (ledger::ON || cfg!(test)) && is_long(p) {
         sys::count_error();
     }
-    gone(p, p);
+    gone(w, p, p);
 }
 
 /// Frees string buffer `p`, and its table of positions if it has one.
-fn free_text(p: *mut u8) {
+#[inline(always)]
+fn free_text(w: &Worker, p: *mut u8) {
     if is_long(p) {
-        positions::freed(p.wrapping_add(8));
-        gone(p, start(p));
+        free_long(w, p);
     } else {
-        gone(p, p);
+        gone(w, p, p);
     }
 }
 
-/// Object `p`, which starts at `at`, is freed.
+/// [`free_text`] of a long one. Out of line, so that a short one's needs no
+/// stack frame.
+#[inline(never)]
+fn free_long(w: &Worker, p: *mut u8) {
+    positions::freed(p.wrapping_add(8));
+    gone(w, p, start(p));
+}
+
+/// Object `p`, which starts at `at`, is freed by worker `w`.
 #[inline(always)]
-fn gone(p: *mut u8, at: *mut u8) {
+fn gone(w: &Worker, p: *mut u8, at: *mut u8) {
     #[cfg(test)]
     held();
-    LIVE.fetch_sub(1, Ordering::Relaxed);
+    w.counts.frees.up();
     races::freed(p);
     ledger::leave(p);
     let block = at.wrapping_sub(ledger::HEAD);
@@ -348,15 +415,25 @@ fn gone(p: *mut u8, at: *mut u8) {
     if (checked || ledger::ON) && !cfg!(agl_sanitize) {
         // SAFETY: `p` is a live object; its count word is dead now.
         unsafe { p.cast::<i64>().write(POISON) };
-        let (objects, bytes) = if checked {
-            (QUARANTINE_OBJECTS, QUARANTINE_BYTES)
-        } else {
-            (1 << 10, 1 << 20)
-        };
-        hold_back(block, pool::size(block), objects, bytes);
+        hold_back(w, block, checked);
     } else {
-        pool::free(block);
+        pool::free(&w.heap, block);
     }
+}
+
+/// Worker `w`'s quarantine takes `block`. Out of line, so that a free needs
+/// no stack frame.
+#[cold]
+#[inline(never)]
+fn hold_back(w: &Worker, block: *mut u8, checked: bool) {
+    let (objects, bytes) = if checked {
+        (QUARANTINE_OBJECTS, QUARANTINE_BYTES)
+    } else {
+        (1 << 10, 1 << 20)
+    };
+    w.counts
+        .freed
+        .hold_back(&w.heap, block, pool::size(block), objects, bytes);
 }
 
 /// How many freed objects the quarantine holds at most, with the stats on.
@@ -364,47 +441,59 @@ const QUARANTINE_OBJECTS: usize = 1 << 16;
 /// How many bytes it holds at most, with the stats on.
 const QUARANTINE_BYTES: usize = 256 << 20;
 
-/// The quarantine: a ring of the blocks of the most recently freed objects, oldest at
-/// `Q_HEAD`, `Q_LEN` of them, `Q_BYTES` in all.
-static RING: [AtomicPtr<u8>; QUARANTINE_OBJECTS] =
-    [const { AtomicPtr::new(core::ptr::null_mut()) }; QUARANTINE_OBJECTS];
-static Q_HEAD: AtomicUsize = AtomicUsize::new(0);
-static Q_LEN: AtomicUsize = AtomicUsize::new(0);
-static Q_BYTES: AtomicUsize = AtomicUsize::new(0);
+/// The blocks of the objects that one worker freed last, whoever made them,
+/// in a ring: the oldest at `head`, `len` of them, `bytes` in all.
+struct Quarantine {
+    /// Null until the first is held: most programs run with none.
+    ring: AtomicPtr<[AtomicPtr<u8>; QUARANTINE_OBJECTS]>,
+    head: AtomicUsize,
+    len: AtomicUsize,
+    bytes: AtomicUsize,
+}
 
-/// Holds back from its allocator block `p` of a freed object, `size` bytes, so that
-/// a retain or release of the object finds the poisoned count. Past
-/// `objects` (no more than the ring's length) or `max_bytes` the oldest
-/// block held is really freed, so a long run's memory stays bounded.
-fn hold_back(p: *mut u8, size: usize, objects: usize, max_bytes: usize) {
-    let objects = objects.min(QUARANTINE_OBJECTS);
-    loop {
-        let (head, len) = (
-            Q_HEAD.load(Ordering::Relaxed),
-            Q_LEN.load(Ordering::Relaxed),
-        );
-        let bytes = Q_BYTES.load(Ordering::Relaxed);
-        if len == 0 || (len < objects && bytes + size <= max_bytes) {
-            break;
+impl Quarantine {
+    const fn new() -> Quarantine {
+        Quarantine {
+            ring: AtomicPtr::new(core::ptr::null_mut()),
+            head: AtomicUsize::new(0),
+            len: AtomicUsize::new(0),
+            bytes: AtomicUsize::new(0),
         }
-        let old = RING.get(head).map_or(core::ptr::null_mut(), |s| {
-            s.swap(core::ptr::null_mut(), Ordering::Relaxed)
-        });
-        if !old.is_null() {
-            Q_BYTES.store(bytes.saturating_sub(pool::size(old)), Ordering::Relaxed);
-            pool::free(old);
-        }
-        Q_HEAD.store((head + 1) % QUARANTINE_OBJECTS, Ordering::Relaxed);
-        Q_LEN.store(len - 1, Ordering::Relaxed);
     }
-    let (head, len) = (
-        Q_HEAD.load(Ordering::Relaxed),
-        Q_LEN.load(Ordering::Relaxed),
-    );
-    if let Some(slot) = RING.get((head + len) % QUARANTINE_OBJECTS) {
-        slot.store(p, Ordering::Relaxed);
-        Q_LEN.store(len + 1, Ordering::Relaxed);
-        Q_BYTES.fetch_add(size, Ordering::Relaxed);
+
+    /// The ring's slot `at`, counted from any slot's index on.
+    fn slot(&self, at: usize) -> &AtomicPtr<u8> {
+        let mut ring = self.ring.load(Ordering::Relaxed);
+        if ring.is_null() {
+            // Not cleared: `len` says which slots hold something.
+            ring = sys::alloc(size_of::<[AtomicPtr<u8>; QUARANTINE_OBJECTS]>()).cast();
+            self.ring.store(ring, Ordering::Relaxed);
+        }
+        // SAFETY: a slot of a block that is never freed.
+        unsafe { &*ring.cast::<AtomicPtr<u8>>().add(at % QUARANTINE_OBJECTS) }
+    }
+
+    /// Holds back from its allocator block `p` of a freed object, `size`
+    /// bytes, so that a retain or release of the object finds the poisoned
+    /// count. Past `objects` (no more than the ring's length) or `max_bytes`
+    /// the oldest block held is really freed, by the worker whose heap is
+    /// `h`, so a long run's memory stays bounded.
+    fn hold_back(&self, h: &pool::Heap, p: *mut u8, size: usize, objects: usize, max_bytes: usize) {
+        let objects = objects.min(QUARANTINE_OBJECTS);
+        let mut head = self.head.load(Ordering::Relaxed);
+        let mut len = self.len.load(Ordering::Relaxed);
+        let mut bytes = self.bytes.load(Ordering::Relaxed);
+        while len > 0 && (len >= objects || bytes + size > max_bytes) {
+            let old = self.slot(head).load(Ordering::Relaxed);
+            bytes = bytes.saturating_sub(pool::size(old));
+            pool::free(h, old);
+            head = (head + 1) % QUARANTINE_OBJECTS;
+            len -= 1;
+        }
+        self.slot(head + len).store(p, Ordering::Relaxed);
+        self.head.store(head, Ordering::Relaxed);
+        self.len.store(len + 1, Ordering::Relaxed);
+        self.bytes.store(bytes + size, Ordering::Relaxed);
     }
 }
 
@@ -485,18 +574,22 @@ pub(crate) fn retain(p: *mut u8) {
 /// acquiring read of it (GT-7). In a crossing walk ([`cross`]) it drops nothing
 /// and reaches `p` instead.
 pub(crate) fn release(p: *mut u8, drop: Drop) {
-    release_as(p, drop, |p| free_later(p, drop));
+    if let Some(w) = give_up(p, drop) {
+        free_later(w, p, drop);
+    }
 }
 
-/// [`release`], where `last` drops and frees `p` once its last owner went.
+/// Drops an owner of object `p`. The calling worker, when it was the last:
+/// `p` is now to be dropped with `drop` and freed.
 #[inline(always)]
-fn release_as(p: *mut u8, drop: Drop, last: impl Fn(*mut u8)) {
+fn give_up<'a>(p: *mut u8, drop: Drop) -> Option<&'a Worker> {
     if p.is_null() {
-        return;
+        return None;
     }
-    if VISITING.load(Ordering::Relaxed) {
-        reach(p, drop);
-        return;
+    let me = worker();
+    if me.counts.visiting.load(Ordering::Relaxed) {
+        reach(&me.counts, p, drop);
+        return None;
     }
     let w = word(p);
     let c = w.load(Ordering::Relaxed);
@@ -507,32 +600,26 @@ fn release_as(p: *mut u8, drop: Drop, last: impl Fn(*mut u8)) {
         }
         0 if c == 1 => {
             races::read(p);
-            last(p);
+            return Some(me);
         }
         STATIC => {}
         SHARED if c & OWNERS > 0 => {
-            let give_up = || w.fetch_sub(1, Ordering::Release);
+            let less = || w.fetch_sub(1, Ordering::Release);
             let had = if races::seeded(b"free-shared") {
-                give_up()
+                less()
             } else {
-                races::atomic(give_up)
+                races::atomic(less)
             };
             if had & OWNERS == 1 {
                 // A read, not a fence, which the sanitizer does not see.
                 races::atomic(|| w.load(Ordering::Acquire));
-                last(p);
+                return Some(me);
             }
         }
         _ => sys::count_error(),
     }
+    None
 }
-
-/// Whether a crossing walk is running: [`release`] reaches instead.
-static VISITING: AtomicBool = AtomicBool::new(false);
-/// Whether the object being walked marks all it reaches.
-static WHOLE: AtomicBool = AtomicBool::new(false);
-/// The objects a crossing walk reached and has yet to walk.
-static MARKS: Stack<Mark> = Stack::new();
 
 #[derive(Clone, Copy)]
 struct Mark {
@@ -551,22 +638,26 @@ struct Mark {
 /// marked object reaches is marked already. Each object walked is the
 /// program's from now on ([`ledger`]). In constant stack.
 ///
-/// One worker: the walk is the worker's, and nothing switches inside it.
+/// The walk is its worker's: nothing switches inside it.
 pub(crate) fn cross(whole: bool, visit: impl FnOnce()) {
-    VISITING.store(true, Ordering::Relaxed);
-    WHOLE.store(whole, Ordering::Relaxed);
+    let own = &worker().counts;
+    own.visiting.store(true, Ordering::Relaxed);
+    own.whole.store(whole, Ordering::Relaxed);
     visit();
-    while let Some(m) = MARKS.pop() {
-        WHOLE.store(m.whole, Ordering::Relaxed);
+    while let Some(m) = own.marks.pop() {
+        own.whole.store(m.whole, Ordering::Relaxed);
         if let Some(walk) = m.walk {
             walk(m.obj);
         }
     }
-    VISITING.store(false, Ordering::Relaxed);
+    own.visiting.store(false, Ordering::Relaxed);
 }
 
-/// Object `p`, walked by `walk`, reached by a crossing walk.
-fn reach(p: *mut u8, walk: Drop) {
+/// Object `p`, walked by `walk`, reached by a crossing walk of the worker
+/// that `own` is of. Out of line, so that a release needs no stack frame.
+#[cold]
+#[inline(never)]
+fn reach(own: &Own, p: *mut u8, walk: Drop) {
     let w = word(p);
     let c = w.load(Ordering::Relaxed);
     match c & TOP {
@@ -574,7 +665,7 @@ fn reach(p: *mut u8, walk: Drop) {
         0 if c > 0 => {}
         _ => sys::count_error(),
     }
-    let whole = (WHOLE.load(Ordering::Relaxed) || c > 1) && !races::seeded(b"unmarked");
+    let whole = (own.whole.load(Ordering::Relaxed) || c > 1) && !races::seeded(b"unmarked");
     ledger::to_program(p);
     races::read(p);
     if whole {
@@ -582,7 +673,7 @@ fn reach(p: *mut u8, walk: Drop) {
         w.store(c | SHARED, Ordering::Relaxed);
     }
     if walk.is_some() {
-        MARKS.push(Mark {
+        own.marks.push(Mark {
             obj: p,
             walk,
             whole,
@@ -628,30 +719,35 @@ pub(crate) fn release_shared(p: *mut u8) {
 
 /// Object `p`, whose last owner went, dropped and freed once the
 /// outermost release finishes.
-pub(crate) fn free_later(p: *mut u8, drop: Drop) {
-    let Some(drop) = drop else {
-        free_obj(p);
-        return;
-    };
-    WORK.push(Item {
-        obj: p,
-        drop: Some(drop),
-    });
-    if DRAINING.swap(true, Ordering::Relaxed) {
-        return;
+/// By worker `w`.
+#[inline(always)]
+fn free_later(w: &Worker, p: *mut u8, drop: Drop) {
+    match drop {
+        None => free_by(w, p),
+        Some(drop) => drain(w, Item { obj: p, drop }),
     }
-    while let Some(it) = WORK.pop() {
-        if let Some(d) = it.drop {
-            d(it.obj);
-        }
-        free_obj(it.obj);
-    }
-    DRAINING.store(false, Ordering::Relaxed);
 }
 
-/// A growable stack of `T` in a static, `len` of `cap` items at `ptr`: the
-/// worker's, for what a release or a crossing walk has yet to do, so every
-/// task writes it and the thread sanitizer checks none of that.
+/// Lists `it`, and goes through worker `w`'s worklist unless a release
+/// further out does.
+#[inline(never)]
+fn drain(w: &Worker, it: Item) {
+    let own = &w.counts;
+    own.work.push(it);
+    if own.draining.load(Ordering::Relaxed) {
+        return;
+    }
+    own.draining.store(true, Ordering::Relaxed);
+    while let Some(it) = own.work.pop() {
+        (it.drop)(it.obj);
+        free_by(w, it.obj);
+    }
+    own.draining.store(false, Ordering::Relaxed);
+}
+
+/// A growable stack of `T`, `len` of `cap` items at `ptr`: the worker's, for
+/// what a release or a crossing walk has yet to do, so every task writes it
+/// and the thread sanitizer checks none of that.
 struct Stack<T> {
     ptr: AtomicPtr<T>,
     len: AtomicUsize,
@@ -745,7 +841,10 @@ pub extern "C" fn agl_rt_str_retain(b: *const u8) {
 /// skipped).
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_str_release(b: *const u8) {
-    release_as(text_obj(b), None, free_text);
+    let p = text_obj(b);
+    if let Some(w) = give_up(p, None) {
+        free_text(w, p);
+    }
 }
 
 /// Adds an owner to object `p` (null-safe; a static object is skipped).
@@ -773,8 +872,8 @@ pub extern "C" fn agl_rt_release_env(env: *mut u8) {
     release(env, drop);
 }
 
-/// Serializes the unit tests that touch the worklist, the quarantine, the
-/// freed-block note or the `live` count: they are process-wide statics.
+/// Serializes the unit tests that touch the freed-block note or the `live`
+/// count, which is summed over the threads of all tests.
 /// Every test that makes or frees a counted object holds it, so a test
 /// comparing `live` before and after sees only its own objects (#888).
 /// [`new_obj`] and [`free_obj`] check that the calling thread holds it.
@@ -838,6 +937,7 @@ fn held() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::threads::at_once;
 
     static DROPPED: AtomicUsize = AtomicUsize::new(0);
 
@@ -899,7 +999,7 @@ mod tests {
         assert!(is_marked(root) && is_marked(child) && is_marked(grand));
         assert_eq!(owners(root), 2);
         assert_eq!((owners(child), owners(grand)), (1, 1));
-        assert!(!VISITING.load(Ordering::Relaxed));
+        assert!(!worker().counts.visiting.load(Ordering::Relaxed));
     }
 
     #[test]
@@ -967,16 +1067,6 @@ mod tests {
         assert!(std::panic::catch_unwind(|| release(q, None)).is_err());
     }
 
-    /// Empties the quarantine without freeing what it held.
-    fn empty_quarantine() {
-        for s in &RING {
-            s.store(core::ptr::null_mut(), Ordering::Relaxed);
-        }
-        Q_HEAD.store(0, Ordering::Relaxed);
-        Q_LEN.store(0, Ordering::Relaxed);
-        Q_BYTES.store(0, Ordering::Relaxed);
-    }
-
     fn last_freed() -> *mut u8 {
         sys::LAST_FREED.load(Ordering::Relaxed)
     }
@@ -984,39 +1074,81 @@ mod tests {
     #[test]
     fn the_quarantine_frees_its_oldest_past_the_object_bound() {
         let _g = serial();
-        empty_quarantine();
+        let (q, h) = (Quarantine::new(), pool::Heap::new());
         let ps: Vec<*mut u8> = (0..5).map(|_| obj(0)).collect();
         sys::LAST_FREED.store(core::ptr::null_mut(), Ordering::Relaxed);
         for p in ps.iter().take(4) {
-            hold_back(*p, 16, 4, usize::MAX);
+            q.hold_back(&h, *p, 16, 4, usize::MAX);
         }
         assert!(last_freed().is_null());
-        assert_eq!(Q_LEN.load(Ordering::Relaxed), 4);
-        hold_back(ps[4], 16, 4, usize::MAX);
+        assert_eq!(q.len.load(Ordering::Relaxed), 4);
+        q.hold_back(&h, ps[4], 16, 4, usize::MAX);
         assert_eq!(last_freed(), ps[0]);
-        assert_eq!(Q_LEN.load(Ordering::Relaxed), 4);
-        assert_eq!(Q_BYTES.load(Ordering::Relaxed), 64);
-        empty_quarantine();
+        assert_eq!(q.len.load(Ordering::Relaxed), 4);
+        assert_eq!(q.bytes.load(Ordering::Relaxed), 64);
     }
 
     #[test]
     fn the_quarantine_frees_its_oldest_past_the_byte_bound() {
         let _g = serial();
-        empty_quarantine();
+        let (q, h) = (Quarantine::new(), pool::Heap::new());
         let ps: Vec<*mut u8> = (0..4).map(|_| obj(0)).collect();
         sys::LAST_FREED.store(core::ptr::null_mut(), Ordering::Relaxed);
         for p in ps.iter().take(3) {
-            hold_back(*p, 16, QUARANTINE_OBJECTS, 48);
+            q.hold_back(&h, *p, 16, QUARANTINE_OBJECTS, 48);
         }
         assert!(last_freed().is_null());
-        hold_back(ps[3], 16, QUARANTINE_OBJECTS, 48);
+        q.hold_back(&h, ps[3], 16, QUARANTINE_OBJECTS, 48);
         assert_eq!(last_freed(), ps[0]);
-        assert_eq!(Q_LEN.load(Ordering::Relaxed), 3);
-        assert_eq!(Q_BYTES.load(Ordering::Relaxed), 48);
+        assert_eq!(q.len.load(Ordering::Relaxed), 3);
+        assert_eq!(q.bytes.load(Ordering::Relaxed), 48);
         // One object past the byte bound is still held, alone.
-        hold_back(ps[0], 16, QUARANTINE_OBJECTS, 8);
-        assert_eq!(Q_LEN.load(Ordering::Relaxed), 1);
-        empty_quarantine();
+        q.hold_back(&h, ps[0], 16, QUARANTINE_OBJECTS, 8);
+        assert_eq!(q.len.load(Ordering::Relaxed), 1);
+    }
+
+    /// Two workers free at once, past what the checked mode holds back. Each
+    /// lets go of the oldest it freed, and of nothing the other did.
+    #[test]
+    fn each_worker_holds_back_what_it_freed() {
+        const MORE: usize = 5_000;
+        let _g = serial();
+        at_once(2, |_| {
+            let before = sys::counts().1;
+            let mut made = Vec::new();
+            for _ in 0..QUARANTINE_OBJECTS + MORE {
+                let p = sys::alloc(16);
+                made.push(p.addr());
+                hold_back(worker(), p, true);
+            }
+            let q = &worker().counts.freed;
+            let head = q.head.load(Ordering::Relaxed);
+            let held: Vec<usize> = (0..q.len.load(Ordering::Relaxed))
+                .map(|i| q.slot(head + i).load(Ordering::Relaxed).addr())
+                .collect();
+            // The ring is one more block of this thread's.
+            assert_eq!(sys::counts().1 - before, QUARANTINE_OBJECTS as isize + 1);
+            assert!(held == made[MORE..], "not the last it freed, in order");
+        });
+    }
+
+    #[test]
+    fn the_counters_of_all_workers_are_summed() {
+        let g = serial();
+        let before = stats();
+        let (kept, moved) = (obj(1), AtomicPtr::new(obj(1)));
+        at_once(1, |_| {
+            let _lent = g.lent();
+            free_obj(moved.load(Ordering::Relaxed));
+            copied();
+            moved.store(obj(1), Ordering::Relaxed);
+        });
+        let now = stats();
+        let more = |i: usize| now[i] - before[i];
+        assert_eq!((more(0), more(1), more(2)), (2, 1, 3));
+        free_obj(kept);
+        free_obj(moved.into_inner());
+        assert_eq!(stats()[0], before[0]);
     }
 
     #[test]
@@ -1054,7 +1186,7 @@ mod tests {
         let before = DROPPED.load(Ordering::Relaxed);
         release(next, Some(drop_link));
         assert_eq!(DROPPED.load(Ordering::Relaxed) - before, 1_000_000);
-        assert_eq!(WORK.len.load(Ordering::Relaxed), 0);
+        assert_eq!(worker().counts.work.len.load(Ordering::Relaxed), 0);
     }
 
     #[test]
