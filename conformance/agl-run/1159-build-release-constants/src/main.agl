@@ -1,0 +1,21 @@
+module app
+
+// DOC-SPEC 5, "Constants", and 12: a constant is worked out when the package
+// is checked, with every clause. So what `agl check` rejects a release rejects
+// too, though it would drop both of these clauses.
+fn half(n: Int) -> Int
+  requires n > 10
+{
+  n / 2
+}
+
+let small: Int = half("abc".len())
+
+type Inner = { n: Int, m: Int }
+  ensures n > m
+
+let inner: Inner = Inner(n: "".len(), m: 0)
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{small} {inner.n} {args.len()}")
+}

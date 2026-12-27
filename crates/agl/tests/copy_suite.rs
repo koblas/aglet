@@ -172,7 +172,7 @@ fn check(case: &Path) -> Vec<String> {
         .lines()
         .map(str::to_string)
         .collect();
-    let (report, prog) = match driver::load(case) {
+    let (report, prog) = match driver::load(case, driver::Checks::All) {
         Ok(lowered) => lowered,
         Err(e) => return vec![format!("does not load: {e:?}")],
     };

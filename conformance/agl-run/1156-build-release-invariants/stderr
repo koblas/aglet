@@ -1,0 +1,4 @@
+src/main.agl:55:23: trap Contract: `ensures n > 0` of `Inner` is false; n = 0
+  src/main.agl:55:23
+  src/main.agl:55:23
+  src/main.agl:29:1

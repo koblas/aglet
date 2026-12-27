@@ -97,8 +97,9 @@ enum Command {
     /// Compile `main` to a native executable through LLVM (clang, or
     /// `$AGL_CLANG`).
     Build {
-        /// Optimise further than a plain build, and reject every `todo` left
-        /// in the package.
+        /// Optimise further than a plain build, leave out the checks of
+        /// private clauses and of every function's `ensures`, and reject each
+        /// `todo` left in the package.
         #[arg(long)]
         release: bool,
         /// Where to write the executable; `target/<package name>` by default.
@@ -257,22 +258,25 @@ fn run(cli: Cli) -> u8 {
 /// lowered as `agl run` does, then `main` compiled through LLVM to
 /// `output`, `target/<package name>` by default (BK-3). What the backend
 /// does not compile yet stops it with status 2 before anything is written.
-/// A `release` is optimised further, and a `todo` left in the package stops
-/// it with its diagnostic (BK-140).
+/// A `release` is optimised further and leaves out the checks that DOC-SPEC 12
+/// and 15 give a plain build alone (design 956), and a `todo` left in the
+/// package stops it with its diagnostic (BK-140).
 fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u8 {
-    let (mut report, program) = match lower_root(root, json) {
+    let (level, checks) = if release {
+        (driver::Level::Release, driver::Checks::Release)
+    } else {
+        (driver::Level::Plain, driver::Checks::All)
+    };
+    let (mut report, program) = match lower_root(root, checks, json) {
         Ok(lowered) => lowered,
         Err(status) => return status,
     };
-    let level = if release {
+    if release {
         report.refuse_todo();
         if !report.is_clean() {
             return print_report(&report, json);
         }
-        driver::Level::Release
-    } else {
-        driver::Level::Plain
-    };
+    }
     let out = match output {
         Some(p) => p.to_path_buf(),
         None => {
@@ -738,7 +742,7 @@ struct TestFlags {
 /// nothing. With
 /// `json`, each test is one object per line, then a summary object.
 fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
-    let (report, program) = match lower_root(root, json) {
+    let (report, program) = match lower_root(root, driver::Checks::All, json) {
         Ok(lowered) => lowered,
         Err(status) => return status,
     };
@@ -789,7 +793,7 @@ fn test_cmd(root: &Path, flags: &TestFlags, json: bool) -> u8 {
 /// and runs nothing;
 /// only those follow `json` (decision AR-12).
 fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
-    let (report, program) = match lower_root(root, json) {
+    let (report, program) = match lower_root(root, driver::Checks::All, json) {
         Ok(lowered) => lowered,
         Err(status) => return status,
     };
@@ -801,11 +805,15 @@ fn run_cmd(root: &Path, args: &[String], json: bool) -> u8 {
 }
 
 /// The package at `root` checked and lowered with its dependencies, for
-/// `agl test`, `agl run` and `agl build` ([`driver::load`]). A package
+/// `agl test`, `agl run` and `agl build`, with `checks` ([`driver::load`]). A package
 /// with a diagnostic prints them (as JSON with `json`); then, or when the
 /// package cannot be read, the exit status to stop with.
-fn lower_root(root: &Path, json: bool) -> Result<(agl_check::Report, agl_ir::Program), u8> {
-    match driver::load(root) {
+fn lower_root(
+    root: &Path,
+    checks: driver::Checks,
+    json: bool,
+) -> Result<(agl_check::Report, agl_ir::Program), u8> {
+    match driver::load(root, checks) {
         Ok(lowered) => Ok(lowered),
         Err(driver::LoadError::Read(lines)) => {
             for e in &lines {

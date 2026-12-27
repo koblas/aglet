@@ -15,8 +15,8 @@
 //! back, its count poisoned. A retain or release of it is a count error
 //! until the quarantine is full and lets it go; after that it may go unseen.
 //!
-//! A debug build's runtime (`agl_audit`) also keeps a [`ledger`] for each
-//! task and one for the program, checked as each ends (design 940, PR 4).
+//! The runtime of a plain `agl build` (`agl_counts`) also keeps a [`ledger`]
+//! for each task and one for the program, checked as each ends (design 940, PR 4).
 //! It always quarantines, but few objects when the stats are off.
 
 use crate::{pool, positions, races, sys};
@@ -57,7 +57,7 @@ static CHECKED: AtomicBool = AtomicBool::new(false);
 /// it, until another task may reach it, and from then on the program's. A
 /// ledger is how many objects are its owner's, and must be zero when the
 /// owner ends. An object names its ledger in a head before its count word.
-#[cfg(all(agl_audit, not(test)))]
+#[cfg(all(agl_counts, not(test)))]
 pub(crate) mod ledger {
     use crate::sys::err;
     use core::sync::atomic::{AtomicI64, AtomicPtr, Ordering};
@@ -140,7 +140,7 @@ pub(crate) mod ledger {
 }
 
 /// No ledger: an object is its block, and nothing is counted.
-#[cfg(not(all(agl_audit, not(test))))]
+#[cfg(not(all(agl_counts, not(test))))]
 pub(crate) mod ledger {
     pub(super) const ON: bool = false;
 
@@ -342,7 +342,7 @@ fn gone(p: *mut u8, at: *mut u8) {
     races::freed(p);
     ledger::leave(p);
     let block = at.wrapping_sub(ledger::HEAD);
-    // A debug build holds back a few freed objects with the stats off too.
+    // A plain build holds back a few freed objects with the stats off too.
     let checked = CHECKED.load(Ordering::Relaxed);
     // The sanitizer's own quarantine also sees a read of what is freed.
     if (checked || ledger::ON) && !cfg!(agl_sanitize) {

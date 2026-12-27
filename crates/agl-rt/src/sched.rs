@@ -430,7 +430,7 @@ pub(crate) mod run {
     use super::{Next, SplitMix64, Tasks, earlier};
     use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
-    #[cfg(agl_audit)]
+    #[cfg(agl_counts)]
     use crate::count::ledger::{self, Ledger};
     use crate::head::{self, Report, head};
     use crate::sim::net::NetWait;
@@ -562,7 +562,7 @@ pub(crate) mod run {
         /// What it waits for in [`super::State::Chan`].
         wait: Wait,
         /// The counted objects that are its own.
-        #[cfg(agl_audit)]
+        #[cfg(agl_counts)]
         ledger: Ledger,
     }
 
@@ -709,7 +709,7 @@ pub(crate) mod run {
             spawned: -1,
             at: -1,
             wait: Wait::None,
-            #[cfg(agl_audit)]
+            #[cfg(agl_counts)]
             ledger: Ledger::new(),
         }
     }
@@ -1828,7 +1828,7 @@ pub(crate) mod run {
         if trapped {
             crate::view::agl_rt_views_free(0);
         }
-        #[cfg(agl_audit)]
+        #[cfg(agl_counts)]
         check_ledger(t, trapped);
         races::give(t.cast());
         // SAFETY: the running task's record and its group's.
@@ -1925,7 +1925,7 @@ pub(crate) mod run {
     }
 
     /// The running task's ledger.
-    #[cfg(agl_audit)]
+    #[cfg(agl_counts)]
     pub(crate) fn ledger() -> *const Ledger {
         // SAFETY: the running task's record.
         unsafe { &raw const (*world().running).ledger }
@@ -1934,7 +1934,7 @@ pub(crate) mod run {
     /// Ended task `t` released every value of its own, or the program ends
     /// here (DOC-SPEC 15, requirement 4), once the report of the trap that
     /// `t`, still running, ended in is written, if it did.
-    #[cfg(agl_audit)]
+    #[cfg(agl_counts)]
     fn check_ledger(t: *mut Task, trapped: bool) {
         let report = || {
             if trapped {
@@ -1951,7 +1951,7 @@ pub(crate) mod run {
     /// `main` ended, with the globals and whatever else held values gone,
     /// and its trap's report written: nothing may be left of its own, nor
     /// of the program's.
-    #[cfg(agl_audit)]
+    #[cfg(agl_counts)]
     pub(crate) fn check_ledgers() {
         check_ledger(&raw mut world().main, false);
         ledger::PROGRAM.check(|| {}, || err(b"the program"));

@@ -15,8 +15,9 @@ fn clang() -> String {
     std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into())
 }
 
-/// How far clang optimises a program. Nothing else differs between the two:
-/// both get the same module, with every check (BK-140).
+/// How a program is linked: how far clang optimises it, and whether its runtime
+/// checks its counts (BK-140, MS-10). The emitted module does not name the
+/// level.
 #[derive(Clone, Copy, Debug)]
 pub enum Level {
     /// `agl build`, and the tests' executable.
@@ -33,6 +34,14 @@ impl Level {
             Level::Release => &["-O2", "-mllvm", NO_JUMP_THREADING],
         }
     }
+
+    /// The runtime a program of the level gets.
+    fn runtime(self) -> &'static [u8] {
+        match self {
+            Level::Plain => agl_llvm::RUNTIME,
+            Level::Release => agl_llvm::RUNTIME_RELEASE,
+        }
+    }
 }
 
 /// Turns jump threading off, which copies code to skip a branch it has
@@ -40,8 +49,8 @@ impl Level {
 /// (BK-140). An option of LLVM's own, which a clang need not know.
 const NO_JUMP_THREADING: &str = "-jump-threading-threshold=0";
 
-/// Links LLVM module `ll` with the runtime into the executable `out`,
-/// optimised at `level`. Nothing is written at `out`, nor its directory made,
+/// Links LLVM module `ll` with the runtime of `level` into the executable
+/// `out`, optimised as it says. Nothing is written at `out`, nor its directory made,
 /// unless clang succeeds. `Err` says why, for `agl: internal error: …`.
 pub(crate) fn link(ll: &str, out: &Path, level: Level) -> Result<(), String> {
     let dir = TempDir::new()?;
@@ -53,7 +62,7 @@ fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String>
     let rt_path = dir.join("libagl_rt.a");
     let exe = dir.join("prog");
     write_new(&ll_path, ll.as_bytes())?;
-    write_new(&rt_path, agl_llvm::RUNTIME)?;
+    write_new(&rt_path, level.runtime())?;
     let cc = clang();
     let run = |flags: &[&str]| {
         Command::new(&cc)

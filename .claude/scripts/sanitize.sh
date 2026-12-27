@@ -121,7 +121,8 @@ options() {
 }
 
 # Stable rustc takes -Z only with RUSTC_BOOTSTRAP. The flags are those of
-# crates/agl-llvm/build.rs, in a debug build, and the sanitizer's.
+# crates/agl-llvm/runtime.rs, the cfgs of a debug `agl`'s plain builds, and the
+# sanitizer's.
 # runtime <archive> <directory for reports> [flag...]
 runtime() {
 	out=$1
@@ -129,7 +130,7 @@ runtime() {
 	shift 2
 	# shellcheck disable=SC2086 # the flags are words
 	RUSTC_BOOTSTRAP=1 AGL_SANITIZE_OPTIONS=$(options "$reports") \
-		rustc -Zsanitizer="$kind" $cfg --cfg agl_audit "$@" \
+		rustc -Zsanitizer="$kind" $cfg --cfg agl_audit --cfg agl_counts "$@" \
 		--crate-type staticlib --crate-name agl_rt --edition 2024 \
 		-C panic=abort -C opt-level=2 -C debuginfo=line-tables-only \
 		--target "$host" -o "$out" crates/agl-rt/src/lib.rs

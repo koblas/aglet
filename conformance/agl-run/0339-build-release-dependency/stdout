@@ -1,0 +1,5 @@
+pub requires: src/main.agl:16:36: `requires n > 10` is false; n = 4
+pub invariant: src/main.agl:17:37: `ensures low <= high` of `Span` is false; low = 1, high = 0
+private requires: deps/geo/src/shapes/shapes.agl:23:3: `requires n > 10` is false; n = 6
+private invariant: deps/geo/src/shapes/shapes.agl:31:3: `ensures by > 0` of `Step` is false; by = 0
+ensures: deps/geo/src/shapes/shapes.agl:27:3: `ensures result > n` is false; n = 0, result = 0

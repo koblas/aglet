@@ -26,8 +26,11 @@
 //!
 //! The cases of [`RELEASE`] are also built with `agl build --release` and
 //! held to the same files, for a release prints and traps as a plain build
-//! does (BK-140). One with a `release-stdout` file is refused by a release
-//! instead: status 1, that text, and nothing written.
+//! does but for the checks it leaves out (BK-140, design 956). Where those or
+//! a refusal make it differ, a case has a `release-status` file, and
+//! `release-stdout` and `release-stderr` files unless that stream is empty:
+//! what the program of the release prints and exits with, or, when the release
+//! is refused, what the build does.
 //!
 //! The cases are split over `build_suite_1` and on, but for those that use
 //! the host's network: `build_suite_net` runs them one at a time, since some
@@ -318,9 +321,9 @@ const NAIVE: [&str; 4] = [
 /// The cases also built with `agl build --release` (BK-140): collections,
 /// closures, float arithmetic, tasks, channels, what an optimiser once
 /// changed (BK-119, BK-120), a trap of an operation, in a deep call, at the
-/// call limit and in a task, a false `requires` of a `pub` function, and
-/// what a release refuses.
-const RELEASE: [&str; 16] = [
+/// call limit and in a task, what a release refuses, and the checks it keeps
+/// and leaves out (design 956).
+const RELEASE: [&str; 26] = [
     "0023-build-map-set-trees",
     "0024-build-closures",
     "0025-build-floats",
@@ -331,13 +334,75 @@ const RELEASE: [&str; 16] = [
     "0288-build-release-todo",
     "0336-build-release-todo-in-example",
     "0337-build-release-todo-in-dependency",
+    "0338-build-release-private-decode",
+    "0339-build-release-dependency",
     "1020-build-int8-overflow",
     "1035-build-call-depth",
     "1053-build-depth-trap-releases",
     "1064-build-trap-in-task",
     "1152-build-release-requires-violated",
     "1153-build-release-todo-in-dependency-not-built",
+    "1154-build-release-private-clauses",
+    "1155-build-release-pub-requires",
+    "1156-build-release-invariants",
+    "1157-build-release-pub-invariant",
+    "1158-build-release-clause-traps",
+    "1159-build-release-constants",
+    "1167-build-release-unreachable-pub",
+    "1168-build-release-other-checks",
 ];
+
+/// What is wrong with the `release-*` files of `case`, whose name is `name`:
+/// they need a `release-status`, a case of [`RELEASE`], and something that
+/// differs from the plain files.
+fn release_files(case: &Path, name: &str) -> Vec<String> {
+    let read = |f: &str| std::fs::read_to_string(case.join(f)).ok();
+    let files = ["stdout", "stderr", "status"].map(|f| (read(&format!("release-{f}")), read(f)));
+    if files.iter().all(|(release, _)| release.is_none()) {
+        return Vec::new();
+    }
+    let mut wrong = Vec::new();
+    if files.last().is_some_and(|(status, _)| status.is_none()) {
+        wrong.push("has a `release-*` file but no `release-status`".into());
+    }
+    if !RELEASE.contains(&name) {
+        wrong.push("has a `release-*` file but is not in `RELEASE`".into());
+    }
+    if (files.iter()).all(|(r, p)| r.as_deref().unwrap_or("") == p.as_deref().unwrap_or("")) {
+        wrong.push("its `release-*` files equal the plain ones".into());
+    }
+    wrong
+}
+
+#[test]
+fn a_release_file_needs_its_status_and_a_difference() {
+    let case = Path::new(env!("CARGO_TARGET_TMPDIR")).join("release-files");
+    let judge = |name: &str, files: &[(&str, &str)]| {
+        let _ = std::fs::remove_dir_all(&case);
+        std::fs::create_dir_all(&case).unwrap();
+        for (f, text) in [("stdout", "a\n"), ("status", "0\n")].iter().chain(files) {
+            std::fs::write(case.join(f), text).unwrap();
+        }
+        release_files(&case, name).join("; ")
+    };
+    let listed = RELEASE[0];
+    let (out, status) = (("release-stdout", "b\n"), ("release-status", "0\n"));
+    assert_eq!(judge(listed, &[]), "");
+    assert_eq!(judge(listed, &[out, status]), "");
+    assert_eq!(judge(listed, &[("release-status", "1\n")]), "");
+    for (name, files, says) in [
+        (listed, &[out][..], "no `release-status`"),
+        ("unlisted", &[out, status], "not in `RELEASE`"),
+        (
+            listed,
+            &[("release-stdout", "a\n"), status],
+            "equal the plain",
+        ),
+    ] {
+        let wrong = judge(name, files);
+        assert!(wrong.contains(says), "{files:?}: {wrong:?}");
+    }
+}
 
 /// How a case is built.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -409,23 +474,12 @@ fn check(
             "{name}: has `build-stderr` but is not listed in build-skip"
         ));
     }
-    if let Ok(want) = std::fs::read_to_string(case.join("release-stdout")) {
-        if mode == Mode::Release {
-            let out = String::from_utf8_lossy(&built.stdout);
-            if bstatus != 1 || out != want || !berr.is_empty() || exe.exists() {
-                failures.push(format!(
-                    "{name}: a release is refused with status 1 and `release-stdout`\n--- expected\n{want}--- actual, status {bstatus}\n{out}{berr}"
-                ));
-            }
-            return;
-        }
-        let case_name = case.file_name().unwrap_or_default();
-        if !RELEASE.iter().any(|n| case_name == *n) {
-            failures.push(format!(
-                "{name}: has `release-stdout` but is not in `RELEASE`"
-            ));
-        }
+    if bstatus != 0 && exe.exists() {
+        failures.push(format!("{name}: the build failed, but wrote a program"));
     }
+    let case_name = case.file_name().unwrap_or_default().to_string_lossy();
+    failures.extend((release_files(case, &case_name).iter()).map(|w| format!("{name}: {w}")));
+    let differs = mode == Mode::Release && case.join("release-status").exists();
     let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
     let got = if bstatus == 0 {
         let args = want("args");
@@ -444,7 +498,7 @@ fn check(
             failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
             return;
         };
-        let counts = if mode == Mode::Naive {
+        let counts = if mode == Mode::Naive || differs {
             String::new()
         } else {
             want("build-stats")
@@ -466,8 +520,12 @@ fn check(
     };
     failures.extend(compiled_files(case).iter().map(|w| format!("{name}: {w}")));
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
-        let w = std::fs::read_to_string(case.join(format!("compiled-{file}")))
-            .unwrap_or_else(|_| want(file));
+        let w = if differs {
+            want(&format!("release-{file}"))
+        } else {
+            std::fs::read_to_string(case.join(format!("compiled-{file}")))
+                .unwrap_or_else(|_| want(file))
+        };
         if w != got {
             failures.push(format!(
                 "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"

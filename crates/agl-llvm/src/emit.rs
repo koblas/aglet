@@ -1001,21 +1001,29 @@ define internal ptr @agl_head() alwaysinline #0 {{
 }
 
 /// The frame of an AGL call, opened and closed inline: `agl-rt`'s `Frames`.
-/// `@agl_push` gives the depth before the frame, or -1 when the call is past
-/// the `calls` limit and the runtime reported the trap. `@agl_pop` stores
-/// that depth back rather than count down from memory: a count read back
-/// there would make each call wait for the store of the one before. It is
-/// an index, since a deeper call may move the stack as it grows. The
+/// `@agl_push` opens it over the `@agl_depth` frames open, or gives true when
+/// the call is past the `calls` limit and the runtime reported the trap. Room
+/// gives the constant false, so that clang drops the caller's test, whose cost
+/// can stop it from inlining the caller. `@agl_pop` stores the depth before the
+/// frame back rather than count down from memory: a count read back there
+/// would make each call wait for the store of the one before. It is an index,
+/// since a deeper call may move the stack as it grows. The
 /// sanitizers do not check the head, which is always there and one task's:
 /// their checks would add over 100 bytes of stack to each call.
 const FRAMES: &str = "\
-define internal i64 @agl_push(i32 %site) alwaysinline #0 {
+define internal i64 @agl_depth() alwaysinline #0 {
+  %h = call ptr @agl_head()
+  %dp = getelementptr i8, ptr %h, i64 -7
+  %depth = load i64, ptr %dp, !nosanitize !{}
+  ret i64 %depth
+}
+
+define internal i1 @agl_push(i64 %depth, i32 %site) alwaysinline #0 {
 entry:
   %h = call ptr @agl_head()
   %sp = getelementptr i8, ptr %h, i64 -23
   %cp = getelementptr i8, ptr %h, i64 -15
   %dp = getelementptr i8, ptr %h, i64 -7
-  %depth = load i64, ptr %dp, !nosanitize !{}
   %cap = load i64, ptr %cp, !nosanitize !{}
   %room = icmp ult i64 %depth, %cap
   br i1 %room, label %open, label %full
@@ -1025,11 +1033,10 @@ open:
   store i32 %site, ptr %at
   %next = add i64 %depth, 1
   store i64 %next, ptr %dp, !nosanitize !{}
-  ret i64 %depth
+  ret i1 false
 full:
   %deep = call i1 @agl_rt_push(i32 %site)
-  %r = select i1 %deep, i64 -1, i64 %depth
-  ret i64 %r
+  ret i1 %deep
 }
 
 define internal void @agl_pop(i64 %depth) alwaysinline #0 {
@@ -2696,6 +2703,18 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(())
     }
 
+    /// Opens the frame of a call at `at` (an `i32` operand). Gives the depth
+    /// before it and whether the call is past the `calls` limit instead: then
+    /// no frame is open and the runtime has reported the trap.
+    fn open_frame(&mut self, at: &str) -> (String, String) {
+        let (depth, deep) = (self.t(), self.t());
+        self.line(&format!("{depth} = call i64 @agl_depth()"));
+        self.line(&format!(
+            "{deep} = call i1 @agl_push(i64 {depth}, i32 {at})"
+        ));
+        (depth, deep)
+    }
+
     /// Opens the frame of a call at `at` (an `i32` operand); past the call
     /// limit the runtime reports the trap and this frame raises it. Gives
     /// the depth before it, for [`Fn::pop`].
@@ -2705,9 +2724,7 @@ impl<'m, 'p> Fn<'m, 'p> {
 
     /// As [`Fn::push`], with the line `undo` emitted before the raise.
     fn push_or(&mut self, at: &str, undo: Option<&str>) -> R<String> {
-        let (depth, deep) = (self.t(), self.t());
-        self.line(&format!("{depth} = call i64 @agl_push(i32 {at})"));
-        self.line(&format!("{deep} = icmp slt i64 {depth}, 0"));
+        let (depth, deep) = self.open_frame(at);
         let (raise, go) = (self.label("deep"), self.label("pushed"));
         self.line(&format!("br i1 {deep}, label %{raise}, label %{go}"));
         self.start(&raise);
@@ -6590,7 +6607,7 @@ mod tests {
             "fn run(n: Int) -> Int {{\n  if n < 2 {{\n    return n\n  }}\n  return run(n - 1) + run(n - 2)\n}}\n\n{MAIN}"
         ));
         let ir = ir.unwrap();
-        // Each frame closes with the depth its own push gave, in order.
+        // Each frame opens and closes with the depth read before it, in order.
         let depths = |call: &str, end: char| -> Vec<String> {
             (ir.lines().filter(|l| l.contains(call)))
                 .map(|l| l.trim().trim_end_matches(')'))
@@ -6598,10 +6615,15 @@ mod tests {
                 .collect()
         };
         let pushed: Vec<String> = (ir.lines())
-            .filter_map(|l| l.trim().split_once(" = call i64 @agl_push("))
+            .filter_map(|l| l.trim().split_once(" = call i64 @agl_depth("))
             .map(|(d, _)| d.to_owned())
             .collect();
         assert_eq!(pushed.len(), 3, "two in `run`, one in `main`");
+        let opened: Vec<&str> = (ir.lines())
+            .filter_map(|l| l.split_once(" = call i1 @agl_push(i64 "))
+            .filter_map(|(_, args)| args.split(',').next())
+            .collect();
+        assert_eq!(opened, pushed);
         assert_eq!(depths("call void @agl_pop(", ' '), pushed);
     }
 

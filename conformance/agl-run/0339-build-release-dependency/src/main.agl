@@ -1,0 +1,22 @@
+module app
+
+import geo.shapes
+
+// Decision RL-1: in a dependency too, a release keeps the clauses of what is
+// marked `pub` there and drops the others.
+fn shown(io: Io, what: String, run: fn() -> Int) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { run() }) {
+    Ok(n) => io.console.print(f"{what}: {n}"),
+    Err(t) => io.console.print(f"{what}: {t.location}: {t.message}"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  shown(io, "pub requires", fn() { shapes.half(zero + 4) })?
+  shown(io, "pub invariant", fn() { shapes.Span(low: zero + 1, high: zero).high })?
+  shown(io, "private requires", fn() { shapes.sixth(zero + 6) })?
+  shown(io, "private invariant", fn() { shapes.step(zero) })?
+  shown(io, "ensures", fn() { shapes.same(zero) })?
+  return Ok(())
+}

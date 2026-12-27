@@ -1,0 +1,3 @@
+requires: src/main.agl:9:12: the result does not fit `Int`
+ensures: src/main.agl:17:11: more than 60 calls deep
+invariant: src/main.agl:31:5: more than 60 calls deep

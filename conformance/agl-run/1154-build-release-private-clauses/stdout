@@ -1,0 +1,12 @@
+requires: src/main.agl:88:32: `requires n > 10` is false; n = 2
+ensures: src/main.agl:15:3: `ensures result > n` is false; n = 2, result = 2
+ensures of a pub function: src/main.agl:19:3: `ensures result > n` is false; n = 2, result = 2
+old: src/main.agl:28:5: more than 50000 calls deep
+mut parameter: src/main.agl:39:3: `ensures xs.len() == old(xs.len()) + 2` is false; xs = [2], n = 1, result = ()
+method: src/main.agl:97:30: `requires self.n > 10` is false; self = Counter(2)
+ensures of a pub method: src/main.agl:53:3: `ensures result == self.n` is false; self = Counter(2), result = 1
+pub method of a private type: src/main.agl:99:52: `requires self.n > 10` is false; self = Counter(2)
+private method of a pub type: src/main.agl:100:52: `requires self.n > 10` is false; self = Total(2)
+function value: src/main.agl:103:12: `requires n > 10` is false; n = 2
+both: src/main.agl:76:3: `ensures result > n` is false; n = 2, result = 2
+both, the kept one: src/main.agl:106:42: `requires n < 100` is false; n = 100

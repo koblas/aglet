@@ -8,7 +8,7 @@
 
 use crate::cache::Cache;
 use crate::manifest::{self, DependencySource};
-use crate::{PackageSource, Report};
+use crate::{Checks, PackageSource, Report};
 use agl_syntax::{Diagnostic, SourceFile, Span, diag};
 use std::collections::HashMap;
 
@@ -402,21 +402,30 @@ pub(crate) fn run_build(b: Build, want: crate::Want, mut cache: Option<&mut Cach
 /// `dir/file`, and the root's tests only. Canonical form is not checked:
 /// the report holds no `format` diagnostic (spec section 14). The program
 /// is `None` when the report holds any other diagnostic, the build's
-/// included, or an internal error. Lowering recurses over the syntax, so
+/// included, or an internal error; the report is the same whichever `checks`
+/// the program is to run. Lowering recurses over the syntax, so
 /// call this on a large stack (`agl-interp`'s `STACK_SIZE`).
-pub fn lower_build(b: Build) -> (Report, Option<agl_ir::Program>) {
-    lowered(b, None)
+pub fn lower_build(b: Build, checks: Checks) -> (Report, Option<agl_ir::Program>) {
+    lowered(b, checks, None)
 }
 
 /// [`lower_build`], reusing what `cache` keeps and adding to it.
-pub fn lower_build_cached(b: Build, cache: &mut Cache) -> (Report, Option<agl_ir::Program>) {
-    lowered(b, Some(cache))
+pub fn lower_build_cached(
+    b: Build,
+    checks: Checks,
+    cache: &mut Cache,
+) -> (Report, Option<agl_ir::Program>) {
+    lowered(b, checks, Some(cache))
 }
 
-fn lowered(b: Build, cache: Option<&mut Cache>) -> (Report, Option<agl_ir::Program>) {
+fn lowered(
+    b: Build,
+    checks: Checks,
+    cache: Option<&mut Cache>,
+) -> (Report, Option<agl_ir::Program>) {
     let crate::Ran {
         report, program, ..
-    } = run_build(b, crate::Want::Lower, cache);
+    } = run_build(b, crate::Want::Lower(checks), cache);
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }

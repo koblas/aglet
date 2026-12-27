@@ -333,7 +333,7 @@ fn check(
         .lines()
         .map(str::to_string)
         .collect();
-    let (report, prog) = match driver::load(case) {
+    let (report, prog) = match driver::load(case, driver::Checks::All) {
         Ok(lowered) => lowered,
         Err(e) => return vec![format!("{name}: does not load: {e:?}")],
     };
@@ -483,7 +483,7 @@ fn native_stack_fault(name: &str, body: &str) {
         ),
     )
     .unwrap();
-    let (report, prog) = driver::load(&dir).expect("the program loads");
+    let (report, prog) = driver::load(&dir, driver::Checks::All).expect("the program loads");
     let (exe, trace) = (dir.join("prog"), dir.join("trace.json"));
     let _ = std::fs::remove_file(&trace);
     let opts = agl_llvm::Options {
@@ -589,7 +589,7 @@ fn run_example(name: &str, pkg: &Path, want_out: &str, want_exit: i64) -> Vec<St
             ));
         }
     };
-    let (report, prog) = match driver::load(pkg) {
+    let (report, prog) = match driver::load(pkg, driver::Checks::All) {
         Ok(lowered) => lowered,
         Err(e) => return vec![format!("{name}: does not load: {e:?}")],
     };

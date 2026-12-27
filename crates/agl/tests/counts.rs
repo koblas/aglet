@@ -7,8 +7,13 @@
 //! call of the `.ll`, or writes it twice, and refuses a module without
 //! exactly that one. `AGL_RT_STATS` stays unset: the check must not need
 //! it. A second release is found only while the freed object is held back,
-//! so the ones here come right after the first. These hold for a debug
-//! build, whose runtime has the check (MS-10).
+//! so the ones here come right after the first.
+//!
+//! A plain build has the check and a release does not (MS-10), so a release
+//! runs each program with a release missed as if nothing were wrong. One with
+//! a release written twice is not run there: it reads freed memory. This
+//! `agl` is a debug build, whose runtimes also check themselves; that of an
+//! installed `agl` does not, so [`Kind::Installed`] compiles one.
 
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
@@ -21,11 +26,44 @@ use common::output_within;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::OnceLock;
+
+#[path = "../../agl-llvm/runtime.rs"]
+mod runtime;
 
 /// The release of a list.
 const RELEASE: &str = "agl_rt_release(ptr";
 /// The release of the narrowed capabilities a frame made.
 const FREE_VIEWS: &str = "agl_rt_views_free(";
+
+/// How a program is built.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Plain,
+    /// `--release`.
+    Release,
+    /// Plain, with the runtime that an `agl` built with `cargo build
+    /// --release` carries.
+    Installed,
+}
+
+/// The runtime of a plain build by an installed `agl`, compiled once. One test
+/// alone may use it: nextest runs each in its own process.
+fn installed() -> &'static Path {
+    static ARCHIVE: OnceLock<PathBuf> = OnceLock::new();
+    ARCHIVE.get_or_init(|| {
+        let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("counts");
+        std::fs::create_dir_all(&dir).unwrap();
+        let out = dir.join("installed.a");
+        let rt = Path::new(env!("CARGO_MANIFEST_DIR")).join("../agl-rt");
+        let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+        let ran = runtime::compile(&rustc, None, &rt, &out, &[runtime::COUNTS])
+            .output()
+            .unwrap();
+        assert!(ran.status.success(), "{ran:?}");
+        out
+    })
+}
 
 /// What to do to the one call that starts with `call` in the blocks of
 /// function `func` whose labels start with `block`.
@@ -55,10 +93,11 @@ fn emitted(name: &str) -> String {
 
 /// Builds the fixture as `name` with `fault` in its module, if any: what
 /// the build printed, and the program.
-fn build(name: &str, fault: Option<&Fault>) -> (Output, PathBuf) {
+fn build(name: &str, kind: Kind, fault: Option<&Fault>) -> (Output, PathBuf) {
+    let name = format!("{name}-{kind:?}");
     let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join("counts");
     std::fs::create_dir_all(&dir).unwrap();
-    let (exe, cc) = (dir.join(name), dir.join(format!("{name}-cc")));
+    let (exe, cc) = (dir.join(&name), dir.join(format!("{name}-cc")));
     let _ = std::fs::remove_file(&exe);
     let edit = fault.map_or("cat".into(), |f| {
         format!(
@@ -70,10 +109,20 @@ fn build(name: &str, fault: Option<&Fault>) -> (Output, PathBuf) {
         )
     });
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let (swap, swapped) = match kind {
+        Kind::Plain | Kind::Release => (String::new(), ""),
+        Kind::Installed => (
+            format!(
+                "  */libagl_rt.a) a='{}' swapped=1 ;;\n",
+                installed().display()
+            ),
+            "[ -n \"$swapped\" ] || { echo 'counts.rs: no runtime to replace' >&2; exit 1; }\n",
+        ),
+    };
     std::fs::write(
         &cc,
         format!(
-            "#!/bin/sh\nfor a; do\n  shift\n  case $a in\n  *.ll)\n    {edit} <\"$a\" >\"$a.edited.ll\" || {{ echo 'counts.rs: not one such call' >&2; exit 1; }}\n    a=$a.edited.ll\n    ;;\n  esac\n  set -- \"$@\" \"$a\"\ndone\nexec '{clang}' \"$@\"\n"
+            "#!/bin/sh\nswapped=\nfor a; do\n  shift\n  case $a in\n{swap}  *.ll)\n    {edit} <\"$a\" >\"$a.edited.ll\" || {{ echo 'counts.rs: not one such call' >&2; exit 1; }}\n    a=$a.edited.ll\n    ;;\n  esac\n  set -- \"$@\" \"$a\"\ndone\n{swapped}exec '{clang}' \"$@\"\n"
         ),
     )
     .unwrap();
@@ -84,6 +133,9 @@ fn build(name: &str, fault: Option<&Fault>) -> (Output, PathBuf) {
         .arg(&exe)
         .env("AGL_CLANG", &cc)
         .current_dir(fixture());
+    if kind == Kind::Release {
+        agl.arg("--release");
+    }
     let out = output_within(agl, None).expect("`agl build` ends in time");
     (out, exe)
 }
@@ -98,8 +150,8 @@ inside && here && index($0, "  call void @" call) == 1 { found++; if (twice) { p
 END { exit found != 1 }"#;
 
 /// The program built as `name` with `fault`, which must build.
-fn built(name: &str, fault: Option<&Fault>) -> PathBuf {
-    let (out, exe) = build(name, fault);
+fn built(name: &str, kind: Kind, fault: Option<&Fault>) -> PathBuf {
+    let (out, exe) = build(name, kind, fault);
     assert!(out.status.success(), "{name} does not build: {out:?}");
     exe
 }
@@ -130,39 +182,55 @@ fn left_of(n: usize, who: &str) -> String {
 
 const TRAPPED: &str = "src/main.agl:16:3: trap Assertion: dies\n  src/main.agl:16:3\n  src/main.agl:51:23\n  src/main.agl:51:7\n";
 
-#[test]
-fn the_unedited_program_runs_clean() {
-    let exe = built("clean", None);
-    for (way, got) in [
-        ("main", 2),
-        ("spawned", 2),
-        ("isolated", 0),
-        ("cancelled", 0),
-        ("crossed", 2),
-        ("viewed", 0),
-        ("views", 0),
-    ] {
+/// What the program prints for each argument, unless its counts are wrong.
+const WAYS: [(&str, i32); 7] = [
+    ("main", 2),
+    ("spawned", 2),
+    ("isolated", 0),
+    ("cancelled", 0),
+    ("crossed", 2),
+    ("viewed", 0),
+    ("views", 0),
+];
+
+/// `exe` runs clean each way.
+fn is_clean(exe: &Path) {
+    for (way, got) in WAYS {
         assert_eq!(
-            run(&exe, way),
+            run(exe, way),
             (0, format!("{way} {got}\n"), String::new()),
             "{way}"
         );
     }
-    assert_eq!(run(&exe, "trapped"), (101, String::new(), TRAPPED.into()));
+    assert_eq!(run(exe, "trapped"), (101, String::new(), TRAPPED.into()));
+}
+
+#[test]
+fn the_unedited_program_runs_clean() {
+    for kind in [Kind::Plain, Kind::Release] {
+        is_clean(&built("clean", kind, None));
+    }
+}
+
+/// The program with the release that `fault` leaves out, built plain. A
+/// release does not find it, whichever way it runs.
+fn missed(name: &str, fault: &Fault) -> PathBuf {
+    is_clean(&built(name, Kind::Release, Some(fault)));
+    built(name, Kind::Plain, Some(fault))
 }
 
 /// The same fault is the spawned task's or `main`'s, whichever ran it. A
 /// spawned task's is found as it ends, so `main` prints nothing more.
 #[test]
 fn a_release_missed_names_the_task_that_ended() {
-    let exe = built(
+    let exe = missed(
         "missed",
-        Some(&Fault {
+        &Fault {
             call: RELEASE,
             func: "holds",
             block: "let",
             twice: false,
-        }),
+        },
     );
     assert_eq!(
         run(&exe, "spawned"),
@@ -179,14 +247,14 @@ fn a_release_missed_names_the_task_that_ended() {
 /// body of `io.isolate` counts for the task that called it (MS-11).
 #[test]
 fn a_release_missed_by_a_cleanup_pad_is_found() {
-    let exe = built(
+    let exe = missed(
         "pad",
-        Some(&Fault {
+        &Fault {
             call: RELEASE,
             func: "dies",
             block: "unwind",
             twice: false,
-        }),
+        },
     );
     let (status, out, err) = run(&exe, "trapped");
     assert_eq!((status, out.as_str()), (3, ""));
@@ -212,14 +280,14 @@ fn a_release_missed_by_a_cleanup_pad_is_found() {
 /// only those a trap left are freed for it.
 #[test]
 fn views_left_by_a_body_that_returned_are_found() {
-    let exe = built(
+    let exe = missed(
         "views",
-        Some(&Fault {
+        &Fault {
             call: FREE_VIEWS,
             func: "narrows",
             block: "endmatch",
             twice: false,
-        }),
+        },
     );
     assert_eq!(
         run(&exe, "views"),
@@ -237,14 +305,14 @@ fn views_left_by_a_body_that_returned_are_found() {
 
 #[test]
 fn a_release_missed_by_a_cancelled_task_is_found() {
-    let exe = built(
+    let exe = missed(
         "cancelled",
-        Some(&Fault {
+        &Fault {
             call: RELEASE,
             func: "waits",
             block: "tryerr",
             twice: false,
-        }),
+        },
     );
     assert_eq!(
         run(&exe, "cancelled"),
@@ -259,14 +327,14 @@ fn a_release_missed_by_a_cancelled_task_is_found() {
 /// A result crossed from the task that made it, so no task is named.
 #[test]
 fn a_crossed_value_never_released_is_the_programs() {
-    let exe = built(
+    let exe = missed(
         "crossed",
-        Some(&Fault {
+        &Fault {
             call: RELEASE,
             func: "takes",
             block: "let",
             twice: false,
-        }),
+        },
     );
     assert_eq!(
         run(&exe, "crossed"),
@@ -278,6 +346,7 @@ fn a_crossed_value_never_released_is_the_programs() {
 fn a_release_written_twice_is_a_count_error_at_once() {
     let exe = built(
         "twice",
+        Kind::Plain,
         Some(&Fault {
             call: RELEASE,
             func: "holds",
@@ -300,6 +369,7 @@ fn a_release_written_twice_is_a_count_error_at_once() {
 fn a_crossed_value_released_twice_is_a_count_error_at_once() {
     let exe = built(
         "crossed-twice",
+        Kind::Plain,
         Some(&Fault {
             call: RELEASE,
             func: "takes",
@@ -322,11 +392,32 @@ fn a_fault_with_no_release_to_edit_does_not_build() {
         block: "let",
         twice: false,
     };
-    let (out, exe) = build("nothing", Some(&fault));
+    let (out, exe) = build("nothing", Kind::Plain, Some(&fault));
     assert!(!out.status.success(), "{out:?}");
     assert!(
         String::from_utf8_lossy(&out.stderr).contains("counts.rs: not one such call"),
         "{out:?}"
     );
     assert!(!exe.exists());
+}
+
+/// A plain build by an installed `agl` finds a release missed and one written
+/// twice, though its runtime does not check itself.
+#[test]
+fn an_installed_agl_builds_programs_that_check_their_counts() {
+    is_clean(&built("clean", Kind::Installed, None));
+    let mut fault = Fault {
+        call: RELEASE,
+        func: "holds",
+        block: "let",
+        twice: false,
+    };
+    let exe = built("missed", Kind::Installed, Some(&fault));
+    assert_eq!(run(&exe, "main"), (3, "main 2\n".into(), left("`main`")));
+    fault.twice = true;
+    let exe = built("twice", Kind::Installed, Some(&fault));
+    assert_eq!(
+        run(&exe, "main"),
+        (3, String::new(), "agl: count error\n".into())
+    );
 }

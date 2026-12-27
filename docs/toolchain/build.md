@@ -2,8 +2,9 @@
 
 `agl build` checks a package as `agl run` does, then compiles `main` and the
 functions it calls to one native executable through LLVM. The executable prints,
-traps and exits as `agl run` does on the same package, but for two things that
-are not defined, in which the two may differ:
+traps and exits as `agl run` does on the same package. `--release`
+[leaves some checks out](#what-a-release-leaves-out). In every build two things
+are not defined, and the executable and `agl run` may differ in them:
 
 - the order in which [tasks run](../language/concurrency.md#what-runs-today);
 - which keys a `SortedMap`, `SortedSet` or `Heap` compares. Only a `cmp` that
@@ -138,15 +139,77 @@ agl: src/main.agl:12:16: not built yet in the bootstrap interpreter: `http.fetch
 | Argument or flag | Does |
 | --- | --- |
 | `-o <path>`, `--output <path>` | Writes the executable to `<path>` instead of `target/<package name>` |
-| `--release` | Optimises the program further, and rejects a package with a `todo` left in it |
+| `--release` | Optimises the program further, leaves out the checks of [private clauses](#what-a-release-leaves-out), and rejects a package with a `todo` left in it |
 | `--json` | Prints the diagnostics of a package that does not check, or that `--release` rejects, as JSON |
 
 `agl build` runs `clang` to compile and link. Set `AGL_CLANG` to use another
 one. A plain build is optimised at clang's `-O1`, and `--release` at `-O2`
 without jump threading, which slows some programs down; no flag gives another
-level. The level changes how fast a program runs, not
-what it prints or how it traps: a release keeps every check of a plain build.
-Both write to the same place, so a release replaces the plain build before it.
+level. The level changes how fast a program runs, not what it prints or how it
+traps. Both write to the same place, so a release replaces the plain build before
+it.
+
+## What a release leaves out
+
+The clauses of private functions and records are checks a package makes of
+itself. A release leaves them out, and with them the `ensures` of every function.
+
+| Check | Plain build | `--release` |
+| --- | --- | --- |
+| `requires` of a `pub` function | Yes | Yes |
+| `requires` of any other function | Yes | No |
+| `ensures` of a function, `pub` or not | Yes | No |
+| `ensures` of a `pub` record, an `opaque` one included | Yes | Yes |
+| `ensures` of any other record | Yes | Only when `json.decode` reads one |
+| Overflow, `assert`, refinements, the `calls` limit and what the standard library requires | Yes | Yes |
+| Each task released every value it made ([Memory](#memory)) | Yes | No |
+
+The word on the declaration decides, in the package and in its dependencies: a
+`pub` function keeps its check even when no other package can reach it.
+
+```rust title="AGL"
+module app
+
+fn half(n: Int) -> Int
+  requires n % 2 == 0
+{
+  n / 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{half(args.len() + 5)}")?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 0 -->
+```text title="agl build"
+```
+
+```text title="./target/app"
+src/main.agl:10:23: trap Contract: `requires n % 2 == 0` is false; n = 5
+  src/main.agl:10:23
+  src/main.agl:10:23
+  src/main.agl:9:1
+```
+
+<!-- agl: exit 0 -->
+```text title="agl build --release"
+```
+
+```text title="./target/app"
+2
+```
+
+A clause that is left out is not worked out at all: one that would trap by itself
+does not, and what it calls takes nothing from the `calls` limit. The gain is a
+program that does less work. The cost is that a mistake inside the package goes on
+unseen in a release. A condition that must stop the program in every build belongs
+in the `requires` of a `pub` function, or in the body, as an `if` that returns an
+`Err`.
+
+A constant is worked out when the package is checked, with every clause, so
+`--release` rejects each constant that `agl check` rejects.
 
 ## A `todo` in a release
 
@@ -216,11 +279,14 @@ each live spawned task is charged 20 KiB, and a spawn past the limit raises
 tasks. Its values have no limit: when an allocation fails, it prints
 `agl: out of memory` and exits 101.
 
+The executable of a plain build checks its own memory: when a task ends, every
+value the task made must have been released, once. A wrong count is a mistake in
+aglet, not in the program. The executable then prints a line that starts with
+`agl: count error` and exits with status 3. The check costs time and memory in a
+program that makes many values, and a release does without it.
+
 ## Not built yet
 
-- The checks a release leaves out. The specification has `--release` drop the
-  `ensures` clauses of private types, and every contract clause but `requires`
-  on a `pub` function. A release checks them all today.
 - A heap limit on a compiled program's values (tasks are counted).
 - A program is not yet one static file: on Linux it links against the C library.
 

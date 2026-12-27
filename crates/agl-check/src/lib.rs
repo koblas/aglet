@@ -34,6 +34,7 @@ mod types;
 use agl_syntax::{Diagnostic, Parsed, SourceFile, Span, diag, fmt, load_source, parse_file};
 use std::collections::HashMap;
 
+pub use lower::Checks;
 pub use modules::is_source_path;
 
 /// Every std member and module function the checker types, as
@@ -162,7 +163,8 @@ impl Unit {
 enum Want {
     Check,
     Api,
-    Lower,
+    /// The program, with the checks it runs.
+    Lower(Checks),
     /// The index `agl query` answers from (design 632): a file that does
     /// not decode or parse is left out, and the rest are checked.
     Query,
@@ -202,7 +204,7 @@ pub fn check_package(src: PackageSource) -> Report {
 pub fn lower_package(src: PackageSource) -> (Report, Option<agl_ir::Program>) {
     let Ran {
         report, program, ..
-    } = run(src, Want::Lower);
+    } = run(src, Want::Lower(Checks::All));
     let clean = report.is_clean();
     (report, program.filter(|_| clean))
 }
@@ -312,7 +314,7 @@ pub(crate) fn run_program(
         // program: only `agl check` reports it (spec section 14).
         let canonical = (cache.as_deref_mut()).is_some_and(|c| c.is_canonical(file.text()));
         let diagnostics = match want {
-            Want::Lower | Want::Api | Want::Query => Vec::new(),
+            Want::Lower(_) | Want::Api | Want::Query => Vec::new(),
             Want::Check if canonical => Vec::new(),
             Want::Check => {
                 let judged = fmt::check_file(file.text());
@@ -694,14 +696,15 @@ fn names(
     // Constants are evaluated at compile time (E0261, E0262, and an
     // E0260 the static pass cannot follow), which needs the lowered program: only a package that
     // is otherwise clean gets that far (decision TL-5).
-    let program = clean.then(|| {
+    let lowered = |checks| {
         let (mut program, decls) = lower::program(&lower::Input {
             pkg: &pkg,
             units,
             resolved: &resolved,
             facts: &facts,
             env: &env,
-            tests: want == Want::Lower,
+            tests: matches!(want, Want::Lower(_)),
+            checks,
         });
         // A dependency's file is named as the root's report names it.
         for (name, u) in program.files.iter_mut().zip(units.iter()) {
@@ -710,13 +713,23 @@ fn names(
                 _ => {}
             }
         }
+        (program, decls)
+    };
+    let program = clean.then(|| {
+        let (program, decls) = lowered(Checks::All);
         #[cfg(test)]
         tests::LAW_TESTS.with(|c| c.set(program.law_tests.len()));
         let limits = manifest.limits.apply(agl_interp::Limits::COMPILE_TIME);
         consts_eval::check(&program, &decls, units, limits, &mut extra, internal);
         program
     });
-    let program = program.filter(|_| want == Want::Lower);
+    // They are judged with every clause, whatever the program will check
+    // (design 956): what `agl check` rejects a release rejects too.
+    let program = match want {
+        Want::Lower(Checks::All) => program,
+        Want::Lower(checks) => program.map(|_| lowered(checks).0),
+        Want::Check | Want::Api | Want::Query => None,
+    };
     // The `wire` block's types (design 167): from a second lowering, of
     // shipped code only.
     let wire = if api && clean {
@@ -727,6 +740,7 @@ fn names(
             facts: &facts,
             env: &env,
             tests: false,
+            checks: Checks::All,
         });
         api::wire::reached(&env, &roots)
     } else {

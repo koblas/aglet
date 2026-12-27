@@ -1,0 +1,178 @@
+[
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 8
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 8
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `d` may be zero; take it as `Positive`, or guard it, as in `if d != 0 { … }`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 11
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`d` is a parameter of type `Int`",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 14
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 14
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Positive.of(d)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "check it with `Positive.of`, which returns an `Option<Positive>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "d.max(1)",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Positive`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "d",
+        "range": ".."
+      }
+    ],
+    "message": "`d` may be less than 1",
+    "needed": {
+      "for": "`let p: Positive`",
+      "range": "1.."
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 17
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`raised` returns `Int`",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 28
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 28
+          }
+        }
+      }
+    ],
+    "code": "contract-divisor-zero",
+    "docs": "agl explain contract-divisor-zero",
+    "fixes": [],
+    "known": [
+      {
+        "expr": "raised(n)",
+        "range": ".."
+      }
+    ],
+    "message": "the divisor `raised(n)` may be zero; take it as `Positive`, or bind it with `let` and guard that name with `!= 0`",
+    "needed": {
+      "clause": "!= 0",
+      "for": "a divisor"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 28
+      }
+    }
+  }
+]

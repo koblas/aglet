@@ -6,6 +6,7 @@
 //! text `agl` would print.
 
 pub use crate::build::Level;
+pub use agl_check::Checks;
 use agl_syntax::{Child, Parsed, Punct, Span, SyntaxKind, TokenKind};
 use std::path::{Path, PathBuf};
 
@@ -19,11 +20,15 @@ pub enum LoadError {
     Report(Box<agl_check::Report>),
 }
 
-/// The package at `root` checked and lowered with its dependencies: the
+/// The package at `root` checked and lowered with its dependencies, to a
+/// program that runs `checks`: the
 /// code runs against the lowered build, dependency code included
 /// (decision LK-52). Layout is not judged (spec section 14). Reuses what
 /// earlier runs on the package kept ([`crate::cache`]).
-pub fn load(root: &Path) -> Result<(agl_check::Report, agl_ir::Program), LoadError> {
+pub fn load(
+    root: &Path,
+    checks: Checks,
+) -> Result<(agl_check::Report, agl_ir::Program), LoadError> {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
         return Err(LoadError::Read(vec![format!(
@@ -33,7 +38,7 @@ pub fn load(root: &Path) -> Result<(agl_check::Report, agl_ir::Program), LoadErr
     }
     let src = read_package(root, &manifest).map_err(|e| LoadError::Read(vec![e]))?;
     let build = load_with_dependencies(root, src).map_err(LoadError::Read)?;
-    let (report, program) = crate::cache::lower(root, build);
+    let (report, program) = crate::cache::lower(root, build, checks);
     match program {
         Some(program) => Ok((report, program)),
         None => Err(LoadError::Report(Box::new(report))),

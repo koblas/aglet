@@ -1499,7 +1499,7 @@ extern "C" fn run(_: *mut u8) -> ! {
         status
     };
     write_report();
-    #[cfg(agl_audit)]
+    #[cfg(agl_counts)]
     sched::run::check_ledgers();
     races::ends();
     head().end().drop();
