@@ -1,0 +1,53 @@
+module app
+
+import std.collections
+
+// A task returns a map and a changed copy of it, which share storage. Once the
+// map is gone, an insert into the copy, a value replaced in it and removes that
+// turn its tree are each released with it.
+fn pair(zero: Int)
+  -> Result<(collections.SortedMap<Int, String>, collections.SortedMap<Int, String>), Cancelled>
+{
+  var m: collections.SortedMap<Int, String> = collections.SortedMap.empty()
+  for k in 1..<8 {
+    m.insert(k * 10, f"v{k + zero}")
+  }
+  var t = m
+  t.insert(65, f"x{zero}")
+  return Ok((m, t))
+}
+
+fn second(io: Io, zero: Int) -> Result<collections.SortedMap<Int, String>, Cancelled> {
+  let (m, t) = io.group(fn(g) {
+    let a = g.spawn(fn(t) { pair(zero) })
+    return Ok(a.join()?)
+  })?
+  io.console.print(f"old {m.len()}")?
+  return Ok(t)
+}
+
+fn build(io: Io, zero: Int; change: Int) -> Result<collections.SortedMap<Int, String>, Cancelled> {
+  var u = second(io, zero)?
+  if change == 2 {
+    for k in [50, 60, 65, 70] {
+      let _ = u.remove(k)
+    }
+  } else {
+    u.insert(5 + 5 * change, f"y{zero}")
+  }
+  return Ok(u)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  for change in 0..<3 {
+    let got = io.group(fn(g) {
+      let a = g.spawn(fn(t) { build(t, zero, change: change) })
+      return Ok(a.join()?)
+    })?
+    for (k, v) in got.seq() {
+      io.console.print(f"{k} {v}")?
+    }
+  }
+  return Ok(())
+}

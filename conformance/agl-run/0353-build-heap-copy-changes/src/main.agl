@@ -1,0 +1,49 @@
+module app
+
+import std.collections
+
+// A task read `m`, its copy was changed, and `m` is gone: a push onto the copy,
+// and pops that turn its tree, in a task that returns it, leave nothing
+// unreleased.
+fn copy(io: Io, zero: Int) -> Result<collections.Heap<String>, Cancelled> {
+  var m: collections.Heap<String> = collections.Heap.empty()
+  for k in 1..<8 {
+    m.push(f"{k + zero}0")
+  }
+  let n = io.group(fn(g) {
+    let a = g.spawn(fn(t) {
+      let z: Result<Natural, Cancelled> = Ok(m.len())
+      return z
+    })
+    return Ok(a.join()?)
+  })?
+  var t = m
+  t.push(f"1{zero + n}")
+  io.console.print(f"old {m.len()}")?
+  return Ok(t)
+}
+
+fn build(io: Io, zero: Int; pops: Int) -> Result<collections.Heap<String>, Cancelled> {
+  var u = copy(io, zero)?
+  if pops == 0 {
+    u.push(f"9{zero}")
+  }
+  for _ in 0..<pops {
+    let _ = u.pop()
+  }
+  return Ok(u)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  for pops in [0, 4] {
+    let got = io.group(fn(g) {
+      let a = g.spawn(fn(t) { build(t, zero, pops: pops) })
+      return Ok(a.join()?)
+    })?
+    for k in got.seq() {
+      io.console.print(k)?
+    }
+  }
+  return Ok(())
+}

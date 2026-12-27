@@ -227,9 +227,15 @@ impl Iterator for Walk {
 }
 
 /// Node `n` as one this owner may write: itself when it has one owner,
-/// else a copy with one, its children and entry given an owner more.
+/// else a copy with one, its children and entry given an owner more. It is
+/// marked just when the tree is, so a change links only like nodes (GT-7).
 fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     if count::owners(n) <= 1 {
+        // An unmarked tree can hold marked nodes, once shared with a tree
+        // that is gone: no other task reaches this one now.
+        if !marked && count::marked(n) {
+            node(n).count = 1;
+        }
         return n;
     }
     let size = NODE + esize(d);
@@ -1470,6 +1476,87 @@ mod tests {
                 .all(|b| count::marked(*b) && count::owners(*b) == 1)
         );
         assert!(nodes(other).iter().all(|n| !count::marked(*n)));
+    }
+
+    /// The box of the `(Int, Box)` entry of node `n`.
+    fn box_of(n: *mut u8) -> *mut u8 {
+        // SAFETY: the box is the entry's second word.
+        unsafe { entry(n).cast::<*mut u8>().add(1).read() }
+    }
+
+    /// Drops an owner of the `Map<Int, Box>` `h`, as its emitted drop does.
+    fn release_box_map(h: *mut u8) {
+        extern "C" fn drop_node(n: *mut u8) {
+            count::release(node(n).left, Some(drop_node));
+            count::release(node(n).right, Some(drop_node));
+            count::release(box_of(n), None);
+        }
+        extern "C" fn drop_head(h: *mut u8) {
+            count::release(head(h).root, Some(drop_node));
+        }
+        count::release(h, Some(drop_head));
+    }
+
+    /// Everything the marked storage of tree `h` reaches is marked (GT-7).
+    fn check_marks(h: *mut u8) {
+        assert!(!count::marked(h) || count::marked(head(h).root));
+        for n in nodes(h) {
+            if count::marked(n) {
+                let below = [node(n).left, node(n).right, box_of(n)];
+                assert!(below.iter().all(|p| p.is_null() || count::marked(*p)));
+            }
+        }
+    }
+
+    #[test]
+    fn a_change_of_a_tree_that_shared_marked_nodes_leaves_none_reaching_an_unmarked_one() {
+        let _g = count::serial();
+        let live = count::stats()[0];
+        let d = Desc {
+            retain: Some(retain_entry_box),
+            ..box_map()
+        };
+        let insert = |t: &mut *mut u8, k: i64| {
+            agl_rt_tree_insert(t, &d, [k, boxed() as i64].as_ptr().cast());
+        };
+        // An insert, a value replaced, and removes that turn the tree.
+        let changes: [(&[i64], &[i64]); 3] = [(&[5], &[]), (&[10], &[]), (&[], &[50, 60, 65, 70])];
+        // Whether the tree crossed whole, before its copy was changed, or with
+        // the changed copy, one owner each: then both headers stay unmarked.
+        for before in [true, false] {
+            for (inserts, removes) in changes {
+                let mut m = agl_rt_tree_new();
+                (1..8).for_each(|k| insert(&mut m, k * 10));
+                if before {
+                    count::cross(true, || release_box_map(m));
+                }
+                count::retain(m);
+                let mut t = m;
+                insert(&mut t, 65);
+                if !before {
+                    count::cross(false, || {
+                        release_box_map(m);
+                        release_box_map(t);
+                    });
+                }
+                assert!(!count::marked(t) && nodes(t).iter().any(|n| count::marked(*n)));
+                release_box_map(m);
+                for k in inserts {
+                    insert(&mut t, *k);
+                    check_marks(t);
+                }
+                for k in removes {
+                    let mut out = [0i64; 2];
+                    let key = (&raw const *k).cast();
+                    assert!(agl_rt_tree_remove(&mut t, &d, key, out.as_mut_ptr().cast()));
+                    release_box(out.as_mut_ptr().wrapping_add(1).cast());
+                    check_marks(t);
+                }
+                check_node(head(t).root, &mut Vec::new());
+                release_box_map(t);
+            }
+        }
+        assert_eq!(count::stats()[0], live);
     }
 
     /// `by_key`, after an insert into the unmarked tree whose slot is
