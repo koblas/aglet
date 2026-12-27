@@ -2212,7 +2212,12 @@ impl Walk<'_, '_> {
         }
         let sourceless = expected.is_none() && !self.lambda_expect_lost(f);
         let mut tys = Vec::new();
-        if let Some(list) = self.ast.node_of(n, SyntaxKind::LamParamList) {
+        let list = self.ast.node_of(n, SyntaxKind::LamParamList);
+        // With another count than expected, which type a parameter should have
+        // is a guess: the count is the error, and the body gets no other.
+        let count = list.map_or(0, |l| self.ast.nodes(l).count());
+        let miscounted = (expected.as_ref()).is_some_and(|(ps, _)| ps.len() != count);
+        if let Some(list) = list {
             for (i, p) in self.ast.nodes(list).enumerate() {
                 let ann = self
                     .ast
@@ -2229,10 +2234,11 @@ impl Walk<'_, '_> {
                 }
                 let from_expected = slot.map(|(_, t)| t.clone());
                 let untyped = ann.is_none() && from_expected.is_none();
+                let guessed = miscounted && ann.is_none();
                 let ty = ann.or(from_expected).unwrap_or(Ty::Unknown);
                 // A parameter too deep (E0254) is the closure's own: its
                 // type, which holds the parameter's, reports it.
-                let bound = if self.deep_chain(&ty) {
+                let bound = if guessed || self.deep_chain(&ty) {
                     Ty::Unknown
                 } else {
                     ty.clone()

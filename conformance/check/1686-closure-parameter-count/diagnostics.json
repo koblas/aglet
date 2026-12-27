@@ -1,0 +1,116 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(String, Int) -> String`, found `fn(String) -> String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> Int`, found `fn() -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(Int) -> Int`, found `fn(Int, _) -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(String, Int) -> String`, found `fn(String) -> String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(String, Int) -> String`, found `fn(String) -> String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [],
+    "message": "`-` is not defined for `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 26
+      }
+    }
+  }
+]
