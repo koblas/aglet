@@ -584,13 +584,10 @@ pub extern "C" fn agl_rt_tree_at(slot: *mut *mut u8, d: *const Desc, i: i64) -> 
     // SAFETY: the emitted code passes a live descriptor.
     let d = unsafe { &*d };
     let h = unique(slot);
-    let (mut link, mut marked, mut i) = (&mut head(h).root, count::marked(h), i);
+    let (mut link, marked, mut i) = (&mut head(h).root, count::marked(h), i);
     while !link.is_null() {
         let n = writable(*link, d, marked);
         *link = n;
-        // A marked node may be this owner's alone in a tree that is not
-        // marked: what it links to is marked all the same (GT-7).
-        marked = count::marked(n);
         let l = size(node(n).left);
         if i == l {
             return n;
@@ -1891,7 +1888,7 @@ mod tests {
     }
 
     #[test]
-    fn a_change_under_a_marked_node_marks_the_nodes_it_copies() {
+    fn a_change_under_a_marked_node_unmarks_the_nodes_on_the_way() {
         let _g = count::serial();
         let d = int_map();
         let mut slot = agl_rt_sorted_from(entries_list(&[(1, 0), (2, 0), (3, 0)]), &d);
@@ -1903,7 +1900,8 @@ mod tests {
         let leaf = node(head(slot).root).left;
         inc(leaf);
         let n = update(&mut slot, &d, 1, 7);
-        assert!(!count::marked(slot) && count::marked(n));
+        assert!(!count::marked(slot) && !count::marked(n));
+        assert!(!count::marked(head(slot).root));
         assert_eq!(
             (n == leaf, count::owners(leaf), count::owners(n)),
             (false, 1, 1)
