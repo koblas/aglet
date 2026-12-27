@@ -184,6 +184,8 @@ The spec text goes in first. Then three PRs, each opened after the one before me
 - rust-reviewer (review, 811c3329): fix-then-ship, 1 MAJOR fixed.
 - spec-reviewer (PR 2, 98da99c8): ship. 2 MINOR fixed: UP-6 says what the call limit does, and `agl-run/0359` pins the invariant of a record around the three types.
 - rust-reviewer (PR 2, 98da99c8): ship, no findings. It confirmed an older fault in how a copied tree is marked, which gets a fix of its own.
+- spec-reviewer (review, 9f2ea325): fix-then-ship, 2 MAJOR and 3 MINOR fixed in the fix pass after it.
+- rust-reviewer (review, 9f2ea325): fix-then-ship, 3 MAJOR and 1 MINOR fixed in the fix pass after it.
 
 ## Appendix: spec text (applied at rev 934)
 
@@ -223,3 +225,4 @@ fn update<R>(mut self, id: Id<T>, body: fn(mut T) -> R) -> Option<R>    // chang
 **DOC-SPEC 14**, "Every name", `format` row: add `format-element-copy-redundant`.
 
 **DOC-SPEC 16**, "Known gaps", the `std.collections` item becomes: "`std.collections` is provisional. `Heap` has no form ordered by a key or largest first, and no graph type is given."
+- spec-reviewer (review, 1474ba18, round 2): fix-then-ship. 1 MAJOR fixed: a change that read another field of the collection's variable counted as a read, and the safe fix moved it to where it is none. 5,500 random functions found no other class, and no changed output

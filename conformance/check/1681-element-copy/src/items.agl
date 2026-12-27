@@ -1,0 +1,88 @@
+module app
+
+import std.collections
+
+// What is written, and where: a field of the item, a place in a record, an
+// item of each type whose write copies a buffer.
+
+pub type Room = { guests: List<String>, count: Int, names: Set<String> }
+
+pub type Hotel = { rooms: List<Room>, by_name: Map<String, Room>, open: Int }
+
+pub fn Hotel.join(mut self, name: String) {
+  var room = self.by_name.get("lobby").or(empty_room)
+  room.guests.push(name)
+  room.names.insert("desk")
+  room.count = room.count + self.open
+  self.by_name.insert("lobby", room)
+}
+
+let empty_room: Room = Room(guests: [], count: 0, names: Set.from([]))
+
+// A nested pair: the inner one is reported, and the outer one is not.
+pub fn nested(m: mut Map<Int, Map<Int, List<Int>>>, x: Int) {
+  var outer = m.get(1).or(Map.from([]))
+  var inner = outer.get(2).or([])
+  inner.push(x)
+  outer.insert(2, inner)
+  m.insert(1, outer)
+}
+
+pub fn deques(rows: mut List<collections.Deque<Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  let _ = row.pop_front()
+  row.push_back(x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+pub fn maps(rows: mut List<Map<Int, Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  row.insert(x, x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+pub fn slots(rows: mut List<collections.Slots<Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  let _ = row.insert(x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+pub fn lrus(rows: mut List<collections.Lru<Int, Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  let _ = row.insert(x, x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+// A comment in the shape would be deleted: no fix.
+pub fn comment(m: mut Map<Int, List<Int>>, x: Int) {
+  var g = m.get(1).or([])
+  // the newest is last
+  g.push(x)
+  m.insert(1, g)
+}
+
+/// A doc example: reported on its doc lines, with no fix.
+///
+/// ```
+/// var m: Map<Int, List<Int>> = Map.from([])
+/// var g = m.get(1).or([])
+/// g.push(2)
+/// m.insert(1, g)
+/// t.equal(m.len(), want: 1)
+/// ```
+pub fn example() -> Int { 1 }
+
+/// A doc example whose fix takes one line, which keeps its `///`.
+///
+/// ```
+/// var rows = [[1]]
+/// var row = rows.get(0).or([])
+/// row.push(2)
+/// let _ = rows.replace(0, row)
+/// t.equal(rows.len(), want: 1)
+/// ```
+pub fn short_example() -> Int { 1 }

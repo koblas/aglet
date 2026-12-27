@@ -174,6 +174,33 @@ fn fix_suite() {
     );
 }
 
+/// The cases of `format-element-copy-redundant` are whole programs: each
+/// prints the same before `agl fix` and after it.
+#[test]
+fn an_item_changed_in_place_prints_the_same() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/fix");
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fix_in_place");
+    let _ = std::fs::remove_dir_all(&scratch);
+    let run = |dir: &Path| {
+        let out = Command::new(env!("CARGO_BIN_EXE_agl"))
+            .arg("run")
+            .current_dir(dir)
+            .output()
+            .expect("run agl");
+        assert!(out.status.success(), "{}: {out:?}", dir.display());
+        String::from_utf8_lossy(&out.stdout).into_owned()
+    };
+    for name in ["0031-element-copy", "0032-element-copy-review"] {
+        let case = root.join(name);
+        let fixed = scratch.join(name);
+        copy_tree(&case.join("expected"), &fixed, &[]);
+        std::fs::copy(case.join("agl.toml"), fixed.join("agl.toml")).unwrap();
+        let before = run(&case);
+        assert!(!before.is_empty(), "{name} prints nothing");
+        assert_eq!(before, run(&fixed), "{name}");
+    }
+}
+
 /// The diagnostics `agl check` gives the package in `dir`.
 fn diagnostics(dir: &Path) -> Vec<Diagnostic> {
     let src = driver::read_package(dir, &dir.join("agl.toml")).expect("read the package");

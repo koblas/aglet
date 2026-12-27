@@ -1,0 +1,257 @@
+module app
+
+import std.collections
+
+// `safe` or `review` (DOC-SPEC 14): a review fix where a trap between the get
+// and the put could leave the collection in another state, or where the item
+// can hold a handle or a function value.
+
+pub type NoRow =
+  | NoRow(at: Int)
+
+pub type Few = { items: List<Int>, spare: List<Int> }
+  ensures items.len() < 9
+
+pub type Name = { text: String }
+
+impl Ord for Name
+
+pub fn Name.cmp(self, other: Name) -> Ordering {
+  self.text.len().cmp(other.text.len())
+}
+
+pub type Ranked = { log: List<Int>, best: collections.SortedSet<Name> }
+
+pub type Hook = { items: List<Int>, run: fn(Int) -> Int }
+
+// The caller sees `rows` after a trap: review.
+pub fn trap_in_argument(rows: mut List<List<Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  row.push(x * 10)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+pub fn trap_in_error(rows: mut List<List<Int>>, x: Int) -> Result<Int, NoRow> {
+  var row = rows.get(0).ok_or(NoRow(x * 10))?
+  row.push(x)
+  let _ = rows.replace(0, row)
+  return Ok(x)
+}
+
+pub fn trap_in_invariant(rows: mut List<Few>, x: Int) -> Option<Int> {
+  var row = rows.get(0)?
+  row.items.push(x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+pub fn trap_in_cmp(rows: mut List<Ranked>, name: Name) -> Option<Int> {
+  var row = rows.get(0)?
+  row.log.push(1)
+  row.best.insert(name)
+  let _ = rows.replace(0, row)
+  return Some(1)
+}
+
+pub fn trap_in_function(rows: mut List<List<Int>>, f: fn(mut Int) -> Int) -> Option<Int> {
+  var row = rows.get(0)?
+  let _ = row.update(0, f)
+  let _ = rows.replace(0, row)
+  return Some(1)
+}
+
+// Nothing sees a local `var` after a trap: safe.
+pub fn local(x: Int) -> Int {
+  var rows: List<List<Int>> = [[1]]
+  guard let Some(old) = rows.get(0) else {
+    return 0
+  }
+  var row = old
+  row.push(x * 10)
+  let _ = rows.replace(0, row)
+  return rows.len()
+}
+
+// On a miss the trap would no longer happen: review.
+pub fn local_miss(x: Int) -> Int {
+  var rows: List<List<Int>> = [[1]]
+  var row = rows.get(7).or([])
+  row.push(x * 10)
+  let _ = rows.replace(7, row)
+  return rows.len()
+}
+
+// Two that can trap would trade places: review.
+pub fn local_order(x: Int) -> Result<Int, NoRow> {
+  var rows: List<List<Int>> = [[1]]
+  var row = rows.get(0).ok_or(NoRow(x * 10))?
+  row.push(x * 20)
+  let _ = rows.replace(0, row)
+  return Ok(rows.len())
+}
+
+// Not `Data`: review.
+pub fn hooks(m: mut Map<Int, Hook>, x: Int) -> Option<Int> {
+  var hook = m.get(1)?
+  hook.items.push(x)
+  m.insert(1, hook)
+  return Some(x)
+}
+
+// The fix would leave `base` unused: review.
+pub fn fallback(rows: mut List<List<Int>>, x: Int) {
+  let base = [1]
+  var row = rows.get(0).or(base)
+  row.push(x)
+  let _ = rows.replace(0, row)
+}
+
+// Each fix alone would leave `base` a use, and both would not: review.
+pub fn fallback_shared(rows: mut List<List<Int>>, x: Int) {
+  let base = [1]
+  var row = rows.get(0).or(base)
+  row.push(x)
+  let _ = rows.replace(0, row)
+  var next = rows.get(1).or(base)
+  next.push(x)
+  let _ = rows.replace(1, next)
+}
+
+// The fix would leave a change to `blank` that nothing reads: review.
+pub fn fallback_changed(rows: mut List<List<Int>>, n: Int) {
+  var blank: List<Int> = []
+  blank.push(n)
+  var row = rows.get(n).or(blank)
+  row.push(n)
+  let _ = rows.replace(n, row)
+}
+
+pub fn fallback_assigned(rows: mut List<List<Int>>, n: Int) {
+  var blank: List<Int> = []
+  if n > 3 {
+    blank = [1]
+  }
+  var row = rows.get(n).or(blank)
+  row.push(n)
+  let _ = rows.replace(n, row)
+}
+
+// The other read comes before the change, so it is no reader of it.
+pub fn fallback_read_before(rows: mut List<List<Int>>, n: Int) -> Int {
+  var blank: List<Int> = []
+  let before = blank.len()
+  blank.push(n)
+  var row = rows.get(n).or(blank)
+  row.push(n)
+  let _ = rows.replace(n, row)
+  return before
+}
+
+// The fix would leave the import unused: review.
+pub fn fallback_import(rows: mut List<collections.Deque<Int>>, x: Int) {
+  var row = rows.get(0).or(collections.Deque.empty())
+  row.push_back(x)
+  let _ = rows.replace(0, row)
+}
+
+pub fn annotated(rows: mut List<collections.Deque<Int>>, x: Int) -> Option<Int> {
+  var row: collections.Deque<Int> = rows.get(0)?
+  row.push_back(x)
+  let _ = rows.replace(0, row)
+  return Some(x)
+}
+
+// The get is the one reader of a local, which the fix takes away: review.
+pub fn only_reader(xs: List<Int>) -> Int {
+  var rows: List<List<Int>> = [[1]]
+  var n = 0
+  for x in xs {
+    var row = rows.get(0).or([])
+    row.push(x)
+    let _ = rows.replace(0, row)
+    n = n + 1
+  }
+  return n
+}
+
+pub fn only_reader_match(xs: List<Int>) -> Int {
+  var m = Map.from([(1, [1])])
+  var n = 0
+  for x in xs {
+    match m.get(1) {
+      None => {},
+      Some(old) => {
+        var g = old
+        g.push(x)
+        m.insert(1, g)
+      },
+    }
+    n = n + 1
+  }
+  return n
+}
+
+// Each of two shapes reads what the other wrote, and neither fix does.
+pub fn only_readers(xs: List<Int>) -> Int {
+  var rows: List<List<Int>> = [[1]]
+  var n = 0
+  for x in xs {
+    var row = rows.get(0).or([])
+    row.push(x)
+    let _ = rows.replace(0, row)
+    var next = rows.get(1).or([])
+    next.push(x)
+    let _ = rows.replace(1, next)
+    n = n + 1
+  }
+  return n
+}
+
+// `get` and `insert` of a sorted map run the package's `cmp`: review.
+pub fn trap_in_key(m: mut collections.SortedMap<Name, List<Int>>, name: Name; x: Int)
+  -> Option<Int>
+{
+  var g = m.get(name)?
+  g.push(x)
+  m.insert(name, g)
+  return Some(x)
+}
+
+pub type Table = { rows: List<List<Int>> }
+  ensures rows.len() < 9
+
+// The clause and `e` can each trap, and would trade places: review, in a
+// local too.
+pub fn local_invariant(x: Int) -> Result<Int, NoRow> {
+  var table = Table([[1]])
+  var row = table.rows.get(0).ok_or(NoRow(x * 10))?
+  row.push(x)
+  let _ = table.rows.replace(0, row)
+  return Ok(table.rows.len())
+}
+
+pub type Grid = { rows: List<List<Int>>, width: Natural }
+
+// What the changes read of `g` ends up inside the one call that
+// changes it, where it is no read: review.
+pub fn own_field(start: Grid, xs: List<Int>) -> Int {
+  var g = start
+  for _ in xs {
+    var row = g.rows.get(0).or([])
+    row.push(g.width)
+    let _ = g.rows.replace(0, row)
+  }
+  return xs.len()
+}
+
+// Something else reads it: safe.
+pub fn own_field_read(start: Grid, xs: List<Int>) -> Int {
+  var g = start
+  for _ in xs {
+    var row = g.rows.get(0).or([])
+    row.push(g.width)
+    let _ = g.rows.replace(0, row)
+  }
+  return g.rows.len()
+}

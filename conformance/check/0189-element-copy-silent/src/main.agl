@@ -1,0 +1,342 @@
+module app
+
+import std.collections
+import std.string
+
+// What `format-element-copy-redundant` leaves alone, one line of the list in
+// design 999 at a time.
+
+pub type Item = { qty: Int, tags: Set<Int>, log: List<Int> }
+
+pub type Shelf = { rows: List<List<Int>>, at: Int, width: Int }
+
+pub type Few = { by_key: Map<Int, List<Int>> }
+  ensures by_key.len() < 9
+
+// No collection is written, though the item holds one.
+pub fn number_only(m: mut Map<Int, Item>, n: Int) -> Option<Int> {
+  var item = m.get(1)?
+  item.qty = n
+  m.insert(1, item)
+  return Some(n)
+}
+
+pub fn count(m: mut Map<String, Int>, w: String) {
+  let n = m.get(w).or(0)
+  m.insert(w, n + 1)
+}
+
+// The collection written was assigned just before, so it has one owner.
+pub fn assigned_first(m: mut Map<Int, Item>, n: Int) -> Option<Int> {
+  var item = m.get(1)?
+  item.log = []
+  item.log.push(n)
+  m.insert(1, item)
+  return Some(n)
+}
+
+// A change to these copies one path.
+pub fn sorted_map(m: mut Map<Int, collections.SortedMap<Int, Int>>, n: Int) -> Option<Int> {
+  var item = m.get(1)?
+  item.insert(n, n)
+  m.insert(1, item)
+  return Some(n)
+}
+
+pub fn sorted_set(m: mut Map<Int, collections.SortedSet<Int>>, n: Int) -> Option<Int> {
+  var item = m.get(1)?
+  item.insert(n)
+  m.insert(1, item)
+  return Some(n)
+}
+
+pub fn heap(m: mut Map<Int, collections.Heap<Int>>, n: Int) -> Option<Int> {
+  var item = m.get(1)?
+  item.push(n)
+  m.insert(1, item)
+  return Some(n)
+}
+
+// The collection is changed or read between the get and the put.
+pub fn changed_between(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  g.push(n)
+  m.insert(2, [])
+  m.insert(1, g)
+}
+
+pub fn read_between(m: mut Map<Int, List<Int>>) {
+  var g = m.get(1).or([])
+  g.push(m.len())
+  m.insert(1, g)
+}
+
+pub fn Shelf.total(self) -> Int {
+  self.rows.len() + self.width
+}
+
+pub fn Shelf.prefix_read(mut self) {
+  var row = self.rows.get(0).or([])
+  row.push(self.total())
+  let _ = self.rows.replace(0, row)
+}
+
+// The key is another one, or changes.
+pub fn other_key(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  g.push(n)
+  m.insert(2, g)
+}
+
+pub fn key_changes(m: mut Map<Int, List<Int>>, n: Int) {
+  var k = n
+  var g = m.get(k).or([])
+  g.push(n)
+  k = k + 1
+  m.insert(k, g)
+}
+
+pub fn key_computed(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(n + 1).or([])
+  g.push(n)
+  m.insert(n + 1, g)
+}
+
+pub fn other_place(m: mut Map<Int, List<Int>>; to: mut Map<Int, List<Int>>) {
+  var g = m.get(1).or([])
+  g.push(1)
+  to.insert(1, g)
+}
+
+// The copy, the item bound by the pattern or the old value is used again.
+pub fn copy_used(m: mut Map<Int, List<Int>>, n: Int) -> Int {
+  var g = m.get(1).or([])
+  g.push(n)
+  m.insert(1, g)
+  return g.len()
+}
+
+pub fn item_used(m: mut Map<Int, List<Int>>, n: Int) -> Int {
+  guard let Some(old) = m.get(1) else {
+    return 0
+  }
+  var g = old
+  g.push(n)
+  m.insert(1, g)
+  return old.len()
+}
+
+pub fn item_used_inside(m: mut Map<Int, List<Int>>) {
+  match m.get(1) {
+    None => {},
+    Some(old) => {
+      var g = old
+      g.append(old)
+      m.insert(1, g)
+    },
+  }
+}
+
+pub fn old_used(rows: mut List<List<Int>>, n: Int) -> Int {
+  var row = rows.get(0).or([])
+  row.push(n)
+  let old = rows.replace(0, row)
+  return old.or([]).len()
+}
+
+// A change that leaves, branches, loops, or holds a function literal.
+pub fn leaves(m: mut Map<Int, List<Int>>, n: Option<Int>) -> Option<Int> {
+  var g = m.get(1).or([])
+  g.push(n?)
+  m.insert(1, g)
+  return n
+}
+
+pub fn returns(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  if n == 0 {
+    return
+  }
+  g.push(n)
+  m.insert(1, g)
+}
+
+pub fn branches(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  g.push(if n > 0 { n } else { 0 })
+  m.insert(1, g)
+}
+
+pub fn loops(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  for i in 0..<n {
+    g.push(i)
+  }
+  m.insert(1, g)
+}
+
+pub fn breaks(m: mut Map<Int, List<Int>>, ns: List<Int>) {
+  for n in ns {
+    var g = m.get(1).or([])
+    g.push(n)
+    if n == 3 {
+      break
+    }
+    m.insert(1, g)
+  }
+}
+
+pub fn literal(m: mut Map<Int, List<Int>>, ns: List<Int>) {
+  var g = m.get(1).or([])
+  g.append(ns.map(fn(n) { n + 1 }))
+  m.insert(1, g)
+}
+
+// A capability.
+pub fn capability(m: mut Map<Int, List<String>>, io: Io) {
+  var g = m.get(1).or([])
+  g.push(stamp(io))
+  m.insert(1, g)
+}
+
+// A resource.
+pub resource type Hold = { width: Int }
+
+pub fn Hold.size(self) -> Int {
+  self.width
+}
+
+pub fn resource_read(m: mut Map<Int, List<Int>>, hold: Hold) {
+  var g = m.get(1).or([])
+  g.push(hold.size())
+  m.insert(1, g)
+}
+
+// A task.
+pub fn task_read(m: mut Map<Int, List<Int>>, job: take Task<Int>) {
+  var g = m.get(1).or([])
+  g.push(job.join())
+  m.insert(1, g)
+}
+
+// A call that never returns.
+pub fn stop() -> Never {
+  assert false, "stop"
+}
+
+pub fn never_put(m: mut Map<Int, List<Int>>) {
+  var g = m.get(1).or([])
+  g.push(stop())
+  m.insert(1, g)
+}
+
+// An argument that changes a variable, by the library or by the package.
+pub fn pops(m: mut Map<Int, List<Int>>, q: mut Set<Int>) {
+  var spare = q.to_list()
+  var g = m.get(1).or([])
+  g.push(spare.pop().or(0))
+  m.insert(1, g)
+}
+
+pub fn next(n: mut Int) -> Int {
+  n = n + 1
+  return n
+}
+
+pub fn draws(m: mut Map<Int, List<Int>>, n: mut Int) {
+  var g = m.get(1).or([])
+  g.push(next(mut n))
+  m.insert(1, g)
+}
+
+// `insert` of the empty value would be judged by the clause, and can trap.
+pub fn Few.add(mut self, n: Int) {
+  var g = self.by_key.get(1).or([])
+  g.push(n)
+  self.by_key.insert(1, g)
+}
+
+// A fallback that is computed traps on a hit today.
+pub fn computed_fallback(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([n + 1])
+  g.push(n)
+  m.insert(1, g)
+}
+
+// An `Lru` made with a bound is not the plain empty value.
+pub fn sized_fallback(m: mut Map<Int, collections.Lru<Int, Int>>, n: Int) {
+  var g = m.get(1).or(collections.Lru.sized(3))
+  let _ = g.insert(n, n)
+  m.insert(1, g)
+}
+
+// Another statement stands between, or binds a name.
+pub fn apart(m: mut Map<Int, List<Int>>, n: Int) {
+  var g = m.get(1).or([])
+  let x = n + 1
+  g.push(x)
+  m.insert(1, g)
+}
+
+// An arm that holds something else, and one with a guard.
+pub fn arm_does_more(m: mut Map<Int, List<Int>>, n: mut Int) {
+  match m.get(1) {
+    None => {},
+    Some(old) => {
+      var g = old
+      g.push(1)
+      m.insert(1, g)
+      n = n + 1
+    },
+  }
+}
+
+// A type of the package with methods of these names.
+pub type Bag = { item: List<Int> }
+
+pub fn Bag.get(self, _k: Int) -> Option<List<Int>> {
+  Some(self.item)
+}
+
+pub fn Bag.insert(mut self, _k: Int, item: List<Int>) {
+  self.item = item
+}
+
+pub fn own_type(bag: mut Bag, n: Int) {
+  var g = bag.get(1).or([])
+  g.push(n)
+  bag.insert(1, g)
+}
+
+// `peek` is no use of the entry, and `insert` is one.
+pub fn peeks(m: mut collections.Lru<Int, List<Int>>, n: Int) {
+  var g = m.peek(1).or([])
+  g.push(n)
+  let _ = m.insert(1, g)
+}
+
+// Changed in place already, and what the fix of a nested pair leaves.
+pub fn in_place(m: mut Map<Int, List<Int>>, n: Int) {
+  let _ = m.update(1, fn(mut g) { g.push(n) })
+}
+
+pub fn outer_half(m: mut Map<Int, Map<Int, List<Int>>>, n: Int) {
+  var outer = m.get(1).or(Map.from([]))
+  if !outer.has(2) {
+    outer.insert(2, [])
+  }
+  let _ = outer.update(2, fn(mut g) { g.push(n) })
+  m.insert(1, outer)
+}
+
+pub fn shown(xs: List<Int>) -> String {
+  string.debug(xs)
+}
+
+fn stamp(io: Io) -> String {
+  if io.clock.now() == io.clock.now() {
+    "same"
+  } else {
+    "later"
+  }
+}

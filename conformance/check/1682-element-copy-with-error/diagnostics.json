@@ -1,0 +1,176 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `Bool`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.get`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`marked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Option.or`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`marked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `List.push`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`marked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.insert`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`marked` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 21
+      }
+    }
+  }
+]

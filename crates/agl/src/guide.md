@@ -19,11 +19,11 @@ agl test
 `agl check` prints nothing and exits 0 when the package is clean. Otherwise it prints one
 diagnostic per mistake, each with a name such as `call-return-missing`, and usually a fix.
 `agl fix` applies the fixes marked `safe`, `agl fmt` changes only the layout, and `agl explain
-<name>` prints the rule behind a name. Read the names: they say what is wrong. Only `agl check`
-reports layout and the other `format-…` names: `format-conversion-redundant`,
-`format-literal-conversion-redundant`, `format-loop-condition-redundant` (`while true`),
-`format-return-redundant` (a body that is only `return e`) and `format-negated-test-redundant`
-(`!x.is_some()`). Those five change the code, so `agl fix` rewrites them, never `agl fmt`.
+<name>` prints the rule behind a name. Only `agl check` reports layout and the other `format-…`
+names: `format-conversion-redundant`, `format-literal-conversion-redundant`,
+`format-loop-condition-redundant` (`while true`), `format-return-redundant` (a body that is only
+`return e`), `format-negated-test-redundant` (`!x.is_some()`) and `format-element-copy-redundant`
+(get, change, put back). Those six change the code, so `agl fix` rewrites them, never `agl fmt`.
 `agl test` and `agl run` read a file in any layout and stop on every other diagnostic, so run
 `agl fix` before you commit, not while you write.
 
@@ -68,6 +68,16 @@ module app
 
 fn absent(x: Option<Int>) -> Bool {
   !x.is_some()
+}
+```
+
+```agl reject=format-element-copy-redundant
+module app
+
+fn add(m: mut Map<String, List<Int>>, k: String, x: Int) {
+  var g = m.get(k).or([])
+  g.push(x)
+  m.insert(k, g)
 }
 ```
 -->

@@ -143,7 +143,11 @@ the limit.
   `name-binding-immutable`. To change the elements of a `List`, loop over
   `xs.enumerate()` and write each one back with
   `let _ = xs.replace(i, changed)`. For a `Map`, write each value back with
-  `m.insert(key, changed)`. To change a `Set`, build a new one.
+  `m.insert(key, changed)`. To change a `Set`, build a new one. An element that
+  is a collection itself is changed in place with `xs.update(i, …)` or
+  `m.update(key, …)`: a `get`, a change and a put copy it whole, and
+  [`format-element-copy-redundant`](../toolchain/diagnostics/format.md#format-element-copy-redundant)
+  reports them.
 - A `String` is not a collection: `for c in "text"` is
   `type-value-not-iterable`. `for c in "text".chars()` gives each character as
   a `Char`, and `for (i, c) in "text".chars().enumerate()` its position too:

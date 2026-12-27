@@ -1,0 +1,85 @@
+module app
+
+import std.string
+
+// The review fixes of `format-element-copy-redundant` (design 999): each can
+// change what the program does after a trap or with a handle. No value here
+// traps, so the program prints the same before and after.
+type NoRow =
+  | NoRow(at: Int)
+
+type Hook = { items: List<Int>, run: fn(Int) -> Int }
+
+fn or_insert(m: mut Map<Int, List<Int>>, x: Int) {
+  var g = m.get(1).or([])
+  g.push(x * 10)
+  m.insert(1, g)
+}
+
+fn or_replace(rows: mut List<List<Int>>, i: Int; x: Int) {
+  var row = rows.get(i).or([])
+  row.push(x * 10)
+  let _ = rows.replace(i, row)
+}
+
+fn try_it(m: mut Map<Int, Hook>, x: Int) -> Option<Int> {
+  var hook = m.get(1)?
+  hook.items.push(x)
+  m.insert(1, hook)
+  return Some(m.len())
+}
+
+fn ok_or(rows: mut List<List<Int>>, i: Int) -> Result<Int, NoRow> {
+  var row = rows.get(i).ok_or(NoRow(i + 1))?
+  row.push(7)
+  let _ = rows.replace(i, row)
+  return Ok(rows.len())
+}
+
+fn guarded(rows: mut List<List<Int>>, x: Int) -> Bool {
+  guard let Some(old) = rows.get(0) else {
+    return false
+  }
+  var row = old
+  row.push(row.len() + x)
+  let _ = rows.replace(0, row)
+  return true
+}
+
+fn matched(rows: mut List<List<Int>>, x: Int) {
+  match rows.get(0) {
+    None => {},
+    Some(old) => {
+      var row = old
+      row.push(row.len() * x)
+      let _ = rows.replace(0, row)
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: Map<Int, List<Int>> = Map.from([])
+  or_insert(mut m, 5)
+  or_insert(mut m, 4)
+  io.console.print(string.debug(m))?
+
+  var rows = [[1], [2]]
+  or_replace(mut rows, 1, x: 3)
+  or_replace(mut rows, 9, x: 3)
+  io.console.print(string.debug(rows))?
+
+  var hooks = Map.from([(1, Hook(items: [], run: fn(n) { n + 1 }))])
+  let tried = try_it(mut hooks, 8).or(0)
+  guard let Some(hook) = hooks.get(1) else {
+    return Ok(())
+  }
+  let run = hook.run
+  io.console.print(f"{tried} {string.debug(hook.items)} {run(1)}")?
+
+  let hit = ok_or(mut rows, 0).or(0)
+  let miss = ok_or(mut rows, 5).is_err()
+  let seen = guarded(mut rows, 10)
+  matched(mut rows, 10)
+  io.console.print(f"{hit} {miss} {seen} {string.debug(rows)}")?
+  return Ok(())
+}

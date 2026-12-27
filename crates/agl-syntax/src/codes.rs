@@ -130,6 +130,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "format-negated-test-redundant", false,
         "negated `Option` or `Result` test",
         "`Option` has `is_some` and `is_none`, and `Result` has `is_ok` and `is_err`, so a test is never negated with `!`: the other test says it directly.\n\nExample: `!x.is_some()`.\n\nFix: `x.is_none()`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A type's own `is_some` is not one of these.";
+    "format-element-copy-redundant", false,
+        "item taken out of a collection, changed and put back",
+        "`get` gives a copy of an item, so changing a collection in that copy and putting it back copies the collection whole each time. `update` changes the item where it sits. This is reported where the get, the changes and the put stand next to each other and name the same collection and key.\n\nExample: `var g = m.get(k)?`, `g.push(x)`, `m.insert(k, g)` on three lines.\n\nFix: `m.update(k, fn(mut g) { g.push(x) })?`. `update` gives `None` for a missing key or index, so a `get` with `.or([])` becomes `if !m.has(k) { m.insert(k, []) }` before it. `agl fix` applies the safe fix. It is a review fix when a trap between the get and the put could leave the collection in another state than before, or when the item can hold a handle or a function value.";
     "foreign-try-catch", false,
         "exceptions",
         "There are no exceptions: no `try`, `catch` or `throw`.\n\nExample: `try { f() } catch (e) { … }`.\n\nFix: return a `Result` and propagate errors with `?`.";
@@ -1178,6 +1181,7 @@ mod tests {
                 "format-loop-condition-redundant",
                 "format-return-redundant",
                 "format-negated-test-redundant",
+                "format-element-copy-redundant",
             ],
         );
     }

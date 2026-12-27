@@ -2,7 +2,7 @@
 
 # `format` diagnostics
 
-The `format` area covers a file that `agl fmt` would change. It has 6 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `format` area covers a file that `agl fmt` would change. It has 7 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `format-file-not-canonical` { #format-file-not-canonical }
 
@@ -75,3 +75,15 @@ negated `Option` or `Result` test
 **Fix.** `x.is_none()`. `agl fix` applies this diagnostic's safe fix; `agl fmt` changes layout only. A type's own `is_some` is not one of these.
 
 **Look it up.** `agl explain format-negated-test-redundant`
+
+## `format-element-copy-redundant` { #format-element-copy-redundant }
+
+item taken out of a collection, changed and put back
+
+`get` gives a copy of an item, so changing a collection in that copy and putting it back copies the collection whole each time. `update` changes the item where it sits. This is reported where the get, the changes and the put stand next to each other and name the same collection and key.
+
+**Example.** `var g = m.get(k)?`, `g.push(x)`, `m.insert(k, g)` on three lines.
+
+**Fix.** `m.update(k, fn(mut g) { g.push(x) })?`. `update` gives `None` for a missing key or index, so a `get` with `.or([])` becomes `if !m.has(k) { m.insert(k, []) }` before it. `agl fix` applies the safe fix. It is a review fix when a trap between the get and the put could leave the collection in another state than before, or when the item can hold a handle or a function value.
+
+**Look it up.** `agl explain format-element-copy-redundant`

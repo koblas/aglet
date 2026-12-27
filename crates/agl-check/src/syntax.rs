@@ -158,6 +158,15 @@ impl<'a> Ast<'a> {
         out.split_whitespace().collect::<Vec<_>>().join(" ")
     }
 
+    /// Whether a comment starts in `span`.
+    pub(crate) fn has_comment(&self, span: Span) -> bool {
+        let tokens = &self.parsed.tokens;
+        let first = tokens.partition_point(|t| t.span.start < span.start);
+        (tokens.iter().skip(first))
+            .take_while(|t| t.span.start < span.end)
+            .any(|t| matches!(t.kind, TokenKind::Comment | TokenKind::DocComment))
+    }
+
     /// The child nodes of `n`. A documented item's doc lines lead its
     /// children and are skipped without a look.
     pub(crate) fn nodes(&self, n: u32) -> impl Iterator<Item = u32> + 'a {

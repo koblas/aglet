@@ -1,0 +1,22 @@
+module app
+
+// A statement of the shape with an error of its own has that report alone.
+
+pub fn argument(m: mut Map<Int, List<Int>>, x: String) {
+  var g = m.get(1).or([])
+  g.push(x)
+  m.insert(1, g)
+}
+
+pub fn put(rows: mut List<List<Int>>) {
+  var row = rows.get(0).or([])
+  row.push(1)
+  let _ = rows.replace(false, row)
+}
+
+@notrap
+pub fn marked(m: mut Map<Int, List<Int>>) {
+  var g = m.get(1).or([])
+  g.push(1)
+  m.insert(1, g)
+}

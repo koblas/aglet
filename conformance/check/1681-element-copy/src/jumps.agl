@@ -1,0 +1,119 @@
+// The miss leaves a loop: the fix keeps the jump and the label it names.
+module app
+
+pub fn bare(rows: mut List<List<Int>>, x: Int) {
+  for i in 0..<9 {
+    guard let Some(old) = rows.get(i) else {
+      break
+    }
+    var row = old
+    row.push(x)
+    let _ = rows.replace(i, row)
+  }
+}
+
+pub fn guard_label(rows: mut List<List<Int>>, x: Int) {
+  outer: for i in 0..<9 {
+    for y in 0..<x {
+      guard let Some(old) = rows.get(i) else {
+        break outer
+      }
+      var row = old
+      row.push(y)
+      let _ = rows.replace(i, row)
+    }
+  }
+}
+
+pub fn match_label(rows: mut List<List<Int>>, x: Int) {
+  outer: for i in 0..<9 {
+    for y in 0..<x {
+      match rows.get(i) {
+        None => {
+          continue outer
+        },
+        Some(old) => {
+          var row = old
+          row.push(y)
+          let _ = rows.replace(i, row)
+        },
+      }
+    }
+  }
+}
+
+// No fix: without the `match`, nothing needs the label.
+pub fn match_nearest(rows: mut List<List<Int>>, x: Int) -> Int {
+  var done = 0
+  each: for i in 0..<9 {
+    if x > i {
+      match rows.get(i) {
+        None => {
+          break each
+        },
+        Some(old) => {
+          var row = old
+          row.push(x)
+          let _ = rows.replace(i, row)
+        },
+      }
+    }
+    done = done + 1
+  }
+  return done
+}
+
+// The label is of a loop inside the block, which keeps it.
+pub fn match_own_label(rows: mut List<List<Int>>, x: Int) -> Int {
+  match rows.get(0) {
+    None => {
+      scan: for {
+        for {
+          break scan
+        }
+      }
+      return 0
+    },
+    Some(old) => {
+      var row = old
+      row.push(x)
+      let _ = rows.replace(0, row)
+    },
+  }
+  return x
+}
+
+// One label, named by two jumps.
+pub fn two_jumps(rows: mut List<List<Int>>, x: Int) {
+  outer: for i in 0..<9 {
+    for y in 0..<x {
+      guard let Some(old) = rows.get(i) else {
+        if y > 3 {
+          break outer
+        }
+        break outer
+      }
+      var row = old
+      row.push(y)
+      let _ = rows.replace(i, row)
+    }
+  }
+}
+
+// A shape in the block for the miss: that one has a fix, and the outer one
+// gets its own once the inner report is gone.
+pub fn nested_miss(rows: mut List<List<Int>>, x: Int) -> Int {
+  guard let Some(old) = rows.get(0) else {
+    guard let Some(older) = rows.get(1) else {
+      return 0
+    }
+    var next = older
+    next.push(x)
+    let _ = rows.replace(1, next)
+    return 1
+  }
+  var row = old
+  row.push(x)
+  let _ = rows.replace(0, row)
+  return 2
+}

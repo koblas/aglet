@@ -31,12 +31,7 @@ fn add(tree: mut collections.Slots<Node>, name: String, parent: Option<collectio
   guard let Some(up) = parent else {
     return id
   }
-  guard let Some(node) = tree.get(up) else {
-    return id
-  }
-  var changed = node
-  changed.children.push(id)
-  let _ = tree.replace(up, changed)
+  let _ = tree.update(up, fn(mut node) { node.children.push(id) })
   return id
 }
 

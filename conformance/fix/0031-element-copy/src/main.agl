@@ -1,0 +1,198 @@
+module app
+
+import std.collections
+import std.string
+
+// Every row of the table for `format-element-copy-redundant` in design 999
+// where the fix is safe. The program prints the same before and after.
+type Missing = | Gone
+
+type Room = { guests: List<String>, count: Int }
+
+fn or_insert(m: mut Map<String, List<Int>>, k: String, x: Int) {
+  var g = m.get(k).or([])
+  g.push(x)
+  m.insert(k, g)
+}
+
+fn or_insert_lru(m: mut collections.Lru<String, List<Int>>, k: String, x: Int) {
+  var g = m.get(k).or([])
+  g.push(x)
+  let _ = m.insert(k, g)
+}
+
+fn or_replace(rows: mut List<List<Int>>, i: Int; x: Int) {
+  var row = rows.get(i).or([])
+  row.push(x)
+  let _ = rows.replace(i, row)
+}
+
+fn try_it(m: mut Map<String, Room>, k: String; guest: String) -> Option<Int> {
+  var room = m.get(k)?
+  room.guests.push(guest)
+  room.count = 1
+  m.insert(k, room)
+  return Some(m.len())
+}
+
+fn ok_or(m: mut collections.SortedMap<String, List<Int>>, k: String) -> Result<Int, Missing> {
+  var g = m.get(k).ok_or(Gone)?
+  let _ = g.pop()
+  m.insert(k, g)
+  return Ok(m.len())
+}
+
+fn guarded(rows: mut List<Set<Int>>, i: Int; x: Int) -> Bool {
+  guard let Some(old) = rows.get(i) else {
+    return false
+  }
+  var row = old
+  row.insert(x)
+  let _ = rows.replace(i, row)
+  return true
+}
+
+fn matched(rows: mut List<List<Int>>, i: Int; x: Int) -> String {
+  match rows.get(i) {
+    None => {
+      return "none"
+    },
+    Some(old) => {
+      var row = old
+      row.push(x)
+      let _ = rows.replace(i, row)
+    },
+  }
+  match rows.get(i) {
+    Some(old) => {
+      var row = old
+      row.push(x)
+      let _ = rows.replace(i, row)
+    },
+    None => {},
+  }
+  return "some"
+}
+
+fn nested(m: mut Map<Int, Map<Int, List<Int>>>, x: Int) {
+  var outer = m.get(1).or(Map.from([]))
+  var inner = outer.get(2).or([])
+  inner.push(x)
+  outer.insert(2, inner)
+  m.insert(1, outer)
+}
+
+fn local(x: Int) -> List<List<Int>> {
+  var rows = [[1]]
+  guard let Some(old) = rows.get(0) else {
+    return []
+  }
+  var row = old
+  row.push(x * 10)
+  let _ = rows.replace(0, row)
+  return rows
+}
+
+fn slotted(cells: mut collections.Slots<List<Int>>, id: collections.Id<List<Int>>) -> Bool {
+  guard let Some(old) = cells.get(id) else {
+    return false
+  }
+  var cell = old
+  cell.push(-1)
+  let _ = cells.replace(id, cell)
+  return true
+}
+
+fn sorted_guard(m: mut collections.SortedMap<Int, List<Int>>, x: Int) -> Bool {
+  guard let Some(old) = m.get(-1) else {
+    return false
+  }
+  var g = old
+  g.push(x)
+  m.insert(-1, g)
+  return true
+}
+
+// Each shape in a miss block is one pass of `agl fix`.
+fn first_of(rows: mut List<List<Int>>, i: Int; x: Int) -> Int {
+  guard let Some(old) = rows.get(i) else {
+    guard let Some(older) = rows.get(1) else {
+      scan: for {
+        for {
+          break scan
+        }
+      }
+      return 0
+    }
+    var next = older
+    next.push(x)
+    let _ = rows.replace(1, next)
+    return 1
+  }
+  var row = old
+  row.push(x)
+  let _ = rows.replace(i, row)
+  return 2
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: Map<String, List<Int>> = Map.from([])
+  or_insert(mut m, "a", 1)
+  or_insert(mut m, "a", 2)
+  io.console.print(string.debug(m))?
+
+  var lru: collections.Lru<String, List<Int>> = collections.Lru.sized(2)
+  for k in ["a", "b", "a", "c"] {
+    or_insert_lru(mut lru, k, 1)
+  }
+  io.console.print(string.debug(lru.seq().to_list()))?
+
+  var rows = [[1], [2]]
+  or_replace(mut rows, 1, x: 5)
+  or_replace(mut rows, 9, x: 5)
+  io.console.print(string.debug(rows))?
+
+  var rooms = Map.from([("den", Room(guests: [], count: 0))])
+  let hit = try_it(mut rooms, "den", guest: "ann")
+  let miss = try_it(mut rooms, "hall", guest: "bob")
+  io.console.print(f"{hit.or(0)} {miss.or(0)} {string.debug(rooms)}")?
+
+  var sorted = collections.SortedMap.from([("a", [1, 2])])
+  let popped = ok_or(mut sorted, "a").is_ok()
+  let gone = ok_or(mut sorted, "b").is_err()
+  io.console.print(f"{popped} {gone} {string.debug(sorted)}")?
+
+  var sets = [Set.from([1])]
+  let set_hit = guarded(mut sets, 0, x: 4)
+  let set_miss = guarded(mut sets, 1, x: 4)
+  io.console.print(f"{set_hit} {set_miss} {string.debug(sets)}")?
+
+  let row_hit = matched(mut rows, 0, x: 7)
+  let row_miss = matched(mut rows, 8, x: 7)
+  io.console.print(f"{row_hit} {row_miss} {string.debug(rows)}")?
+
+  var deep: Map<Int, Map<Int, List<Int>>> = Map.from([])
+  nested(mut deep, 1)
+  nested(mut deep, 2)
+  io.console.print(f"{string.debug(deep)} {string.debug(local(3))}")?
+
+  var cells: collections.Slots<List<Int>> = collections.Slots.empty()
+  let id = cells.insert([1])
+  let cell_hit = slotted(mut cells, id)
+  let kept = cells.get(id).or([])
+  let _ = cells.remove(id)
+  io.console.print(f"{cell_hit} {string.debug(kept)} {slotted(mut cells, id)}")?
+
+  var below = collections.SortedMap.from([(-1, [1])])
+  let below_hit = sorted_guard(mut below, 2)
+  io.console.print(f"{below_hit} {string.debug(below)}")?
+  let _ = below.remove(-1)
+  io.console.print(f"{sorted_guard(mut below, 2)}")?
+
+  var two = [[1], [2]]
+  var none: List<List<Int>> = []
+  let first = first_of(mut two, 0, x: 3)
+  let second = first_of(mut two, 5, x: 4)
+  io.console.print(f"{first} {second} {first_of(mut none, 0, x: 5)} {string.debug(two)}")?
+  return Ok(())
+}
