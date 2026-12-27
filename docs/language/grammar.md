@@ -145,6 +145,7 @@ is [`foreign-statement-semicolon`](../toolchain/diagnostics/foreign.md#foreign-s
 | --- | --- | --- |
 | Int | `0`, `42`, `1_000`, `0xFF`, `0b1010` | No leading zeros and no octal. The type comes from context and defaults to `Int` |
 | Float | `3.14`, `1.0e9` | Digits on both sides of the dot. `Float32` from context, otherwise `Float` |
+| Char | `'a'`, `'\n'`, `'\u{E9}'` | One character or one escape between single quotes: a Unicode scalar value. The type is always `Char` |
 | String | `"total"`, `f"total: {n}"` | Plain or interpolated, on one line or as a block |
 | Bool | `true`, `false` | |
 | Unit | `()` | The one value of the unit type |
@@ -160,11 +161,12 @@ A string literal has four forms:
 
 - In a plain literal, braces are ordinary characters.
 - In an `f` literal, `{expr}` inserts the value of `expr`. A placeholder is an
-  expression on one line that contains no string literal and no brace. There
-  are no format options inside a placeholder.
+  expression on one line that contains no string or character literal and no
+  brace. There are no format options inside a placeholder.
 - `f` touches the opening quote, and it is the only literal prefix.
-- The escapes are the same in every form: `\n`, `\t`, `\r`, `\\`, `\"`, `\{`,
-  `\}` and `\u{HEX}`.
+- The escapes are the same in every form of string: `\n`, `\t`, `\r`, `\\`,
+  `\"`, `\{`, `\}` and `\u{HEX}`. A character literal takes `\n`, `\t`, `\r`,
+  `\\`, `\'` and `\u{HEX}`: `"`, `{` and `}` stand for themselves there.
 - A one-line literal ends on the line where it starts.
 
 A block is the only way to write a string over several lines:
@@ -198,6 +200,11 @@ let wait: Int = 800ms                                // rejected: lex-number-suf
 let ratio: Float = 1.0e9                             // ok
 let ratio: Float = 1e9                               // rejected: lex-number-invalid
 let nothing: () = ()                                 // ok
+let quote: Char = '"'                                // ok
+let letter: Char = '\u{E9}'                          // ok
+let comma: Char = ', '                               // rejected: lex-single-quote-forbidden
+let letter: Char = 'a                                // rejected: lex-char-not-closed
+let brace: Char = '\{'                               // rejected: lex-escape-invalid
 let pattern: String = "[A-Z]-[0-9]{3}"               // ok
 let label: String = f"total: {count}"                // ok
 let label: String = f"total"                         // rejected: lex-placeholder-missing
@@ -220,8 +227,11 @@ Constraints:
   [`type-literal-unrepresentable`](../toolchain/diagnostics/type.md#type-literal-unrepresentable).
 - An `f` literal with no placeholder is [`lex-placeholder-missing`](../toolchain/diagnostics/lex.md#lex-placeholder-missing). The
   `safe` fix removes the `f`.
-- A placeholder that holds a string literal, a brace or a line break is
-  [`lex-placeholder-invalid`](../toolchain/diagnostics/lex.md#lex-placeholder-invalid).
+- Single quotes around no character, or more than one, are
+  [`lex-single-quote-forbidden`](../toolchain/diagnostics/lex.md#lex-single-quote-forbidden). A `'` with no closing `'` after its
+  character is [`lex-char-not-closed`](../toolchain/diagnostics/lex.md#lex-char-not-closed), reported at the opening quote.
+- A placeholder that holds a string or character literal, a brace or a line
+  break is [`lex-placeholder-invalid`](../toolchain/diagnostics/lex.md#lex-placeholder-invalid).
 - A plain literal that contains `{name}`, where `name` is a binding in scope,
   is [`name-plain-placeholder-forbidden`](../toolchain/diagnostics/name.md#name-plain-placeholder-forbidden). The `review` fixes add `f`, or
   escape the brace as `\{`.
@@ -248,6 +258,7 @@ of the lexical forms above.
 | <span id="g-Upper">`Upper`</span> | An identifier of the `Upper` class |
 | <span id="g-IntLit">`IntLit`</span> | An Int literal |
 | <span id="g-FloatLit">`FloatLit`</span> | A Float literal |
+| <span id="g-CharLit">`CharLit`</span> | A character literal |
 | <span id="g-StringLit">`StringLit`</span> | A plain string literal, on one line or as a block |
 | <span id="g-FStringLit">`FStringLit`</span> | An `f` string literal, on one line or as a block |
 | <span id="g-NL">`NL`</span> | A newline that ends a statement or an item, as [Newlines](#newlines) defines |
@@ -589,7 +600,7 @@ Constraints:
 <span id="g-Postfix">Postfix</span>       = <a href="#g-Primary">Primary</a> { "." ( <a href="#g-lower">lower</a> | <a href="#g-Upper">Upper</a> ) | [ <a href="#g-TypeArgs">TypeArgs</a> ] <a href="#g-Args">Args</a> | "?" } .
 <span id="g-Args">Args</span>          = "(" [ <a href="#g-Arg">Arg</a> { "," <a href="#g-Arg">Arg</a> } [ "," ".." <a href="#g-Expr">Expr</a> ] [ "," ] ] ")" .
 <span id="g-Arg">Arg</span>           = [ <a href="#g-lower">lower</a> ":" ] [ <a href="#g-Mode">Mode</a> ] <a href="#g-Expr">Expr</a> .
-<span id="g-Primary">Primary</span>       = <a href="#g-IntLit">IntLit</a> | <a href="#g-FloatLit">FloatLit</a> | <a href="#g-StringLit">StringLit</a> | <a href="#g-FStringLit">FStringLit</a> | "true" | "false"
+<span id="g-Primary">Primary</span>       = <a href="#g-IntLit">IntLit</a> | <a href="#g-FloatLit">FloatLit</a> | <a href="#g-CharLit">CharLit</a> | <a href="#g-StringLit">StringLit</a> | <a href="#g-FStringLit">FStringLit</a> | "true" | "false"
               | <a href="#g-lower">lower</a> | <a href="#g-Upper">Upper</a> | "self" | "todo"
               | "(" ")" | "(" <a href="#g-Expr">Expr</a> ")"
               | "(" <a href="#g-Expr">Expr</a> "," <a href="#g-Expr">Expr</a> { "," <a href="#g-Expr">Expr</a> } [ "," ] ")"
@@ -662,6 +673,7 @@ Constraints:
 
 <pre class="grammar"><code><span id="g-Pattern">Pattern</span>       = "_" | <a href="#g-lower">lower</a> | <a href="#g-Literal">Literal</a>
               | [ "-" ] <a href="#g-IntLit">IntLit</a> ( "..&lt;" | "..=" ) [ "-" ] <a href="#g-IntLit">IntLit</a>
+              | <a href="#g-CharLit">CharLit</a> ( "..&lt;" | "..=" ) <a href="#g-CharLit">CharLit</a>
               | <a href="#g-PatPath">PatPath</a> [ "(" <a href="#g-SubPats">SubPats</a> ")" ]
               | "(" ")"
               | "(" <a href="#g-Pattern">Pattern</a> "," <a href="#g-Pattern">Pattern</a> { "," <a href="#g-Pattern">Pattern</a> } [ "," ] ")"
@@ -670,12 +682,13 @@ Constraints:
 <span id="g-SubPats">SubPats</span>       = <a href="#g-Pattern">Pattern</a>
               | <a href="#g-FieldPat">FieldPat</a> { "," <a href="#g-FieldPat">FieldPat</a> } [ "," ".." ] [ "," ] .
 <span id="g-FieldPat">FieldPat</span>      = <a href="#g-lower">lower</a> [ ":" <a href="#g-Pattern">Pattern</a> ] .
-<span id="g-Literal">Literal</span>       = [ "-" ] <a href="#g-IntLit">IntLit</a> | <a href="#g-StringLit">StringLit</a> | "true" | "false" .</code></pre>
+<span id="g-Literal">Literal</span>       = [ "-" ] <a href="#g-IntLit">IntLit</a> | <a href="#g-CharLit">CharLit</a> | <a href="#g-StringLit">StringLit</a> | "true" | "false" .</code></pre>
 
 <!-- examples: stmt -->
 ```text
 let grade = match n { 0..<50 => "fail", 50..=100 => "pass", _ => "invalid", }   // ok
 let grade = match n { 0..50 => "fail", _ => "invalid", }   // rejected: syntax-range-end-ambiguous
+let kind = match c { 'a'..='z' => "letter", '_' => "underscore", _ => "other", }   // ok
 let sign = match n { -1 => "minus one", 0 => "zero", other => "other", }   // ok
 let width = match shape { Rect(width: w, ..) => w, _ => 0, }   // ok
 let radius = match shape { geometry.Circle(r) => r, _ => 0, }   // ok
@@ -695,9 +708,10 @@ Constraints:
   binds a variable of that name. A field pattern that binds the field's own
   name is written bare, as `total`: the formatter rewrites `total: total` to
   it.
-- A range pattern has both bounds, both Int literals, and states its end.
-- A literal pattern is an Int, a plain string or a Bool. There is no Float
-  pattern.
+- A range pattern has both bounds, both Int literals or both Char literals,
+  and states its end.
+- A literal pattern is an Int, a Char, a plain string or a Bool. There is no
+  Float pattern.
 - There are no alternative patterns joined by `|` and no guards on an arm.
 - The pattern `(a,)` is [`syntax-tuple-element-missing`](../toolchain/diagnostics/syntax.md#syntax-tuple-element-missing).
 

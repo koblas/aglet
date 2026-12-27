@@ -85,12 +85,12 @@ src/main.agl:4:3: trap Overflow: the result does not fit `Int8`
 | Compiles | Refused for now |
 | --- | --- |
 | `Int` and the sized integer types, with every overflow, division and shift check | `Group.lines` and `Group.chunks`, and a resource passed across tasks |
-| `Bool`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | The streaming `http` calls `fetch`, `upload` and `serve_streams`, which `agl run` does not build yet either |
+| `Bool`, `Char`, `Float`, `Float32`, `()`, records, tuples, sums, recursive sums and error unions | The streaming `http` calls `fetch`, `upload` and `serve_streams`, which `agl run` does not build yet either |
 | `match`, `if`, `while`, `for` over a range, a list or a `Seq`, `break`, `continue`, `return` | |
 | Generic functions and types, one copy per set of type arguments | |
 | `List`, `Map`, `Set` and `Seq`, with their members; `collections.Slots`, `Deque`, `Heap`, `Lru`, `SortedMap` and `SortedSet`; closures and function values | A `todo` in a function that `main` can reach |
 | `requires` and `ensures`, `?` and the return trace | |
-| `io.console.print`, `String` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
+| `io.console.print`, `String`, `Char` and `Bytes` members, `f` strings, module-level `let` | Foreign functions |
 | Resource types and `defer`, with abandon actions on `?` exits and traps | `std.time` members other than `ms`, `since`, `to_ms`, comparison and `Duration` arithmetic and printing |
 | `Env.get`, `Env.platform`, `Clock.now`, `Clock.sleep`, `Clock.after` and every `Log` method | |
 | `Rand`, `rand.Secure` and `rand.Seeded`; under the real `Io` they read the operating system's entropy | |

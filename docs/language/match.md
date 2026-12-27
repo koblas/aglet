@@ -60,8 +60,8 @@ that assigns needs braces, as in `_ => { total = 2 },`.
 | --- | --- |
 | `_` | Anything, and binds nothing |
 | `other` | Anything, and binds it to the name |
-| `42`, `"left"`, `true` | An equal `Int`, `String` or `Bool` literal |
-| `1..=9`, `0..<50` | An integer inside the [range](ranges.md) |
+| `42`, `'a'`, `"left"`, `true` | An equal `Int`, `Char`, `String` or `Bool` literal |
+| `1..=9`, `0..<50`, `'a'..='z'` | An integer or a character inside the [range](ranges.md) |
 | `Circle(radius)`, `Some(n)` | A variant with one field. The sub-pattern takes no label |
 | `Rect(width, height)` | A variant or record with several fields. Each sub-pattern is named by its field, in declaration order |
 | `Rect(width: w, ..)` | The same, binding `width` to another name. `..` skips the fields not named |
@@ -167,7 +167,7 @@ depends on the type.
 | --- | --- |
 | A sum type, `Option`, `Result` | Every variant has an arm, or a `_` or bare-name arm takes the rest |
 | `Bool` | `true` and `false` both have an arm |
-| An integer type | The literal and range arms cover the whole type, or a `_` arm takes the rest |
+| An integer type, `Char` | The literal and range arms cover the whole type, or a `_` arm takes the rest |
 | A refinement, such as `Int in 0..=100` | The arms cover the refinement's range. No `_` arm is needed |
 | `String` | A `_` or bare-name arm is present |
 | An error union `A \| B` | Every member has an `is` arm |

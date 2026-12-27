@@ -251,7 +251,7 @@ With the grant, `agl check` accepts the program.
 | Rule | Detail |
 | --- | --- |
 | The symbol | A C identifier. Anything else is [`foreign-symbol-invalid`](../toolchain/diagnostics/foreign.md#foreign-symbol-invalid) |
-| What crosses | Integers, floats and `Bool` by value, `Bytes` and `String` lent for the call, and foreign resource types. A record, a sum type or a collection is [`foreign-signature-type-invalid`](../toolchain/diagnostics/foreign.md#foreign-signature-type-invalid) |
+| What crosses | Integers, floats and `Bool` by value, `Bytes` and `String` lent for the call, and foreign resource types. A record, a sum type, a collection or a `Char` is [`foreign-signature-type-invalid`](../toolchain/diagnostics/foreign.md#foreign-signature-type-invalid). A character crosses as its code point, `Int(c)` |
 | No receiver | A foreign function is not a method: `self` is [`foreign-receiver-forbidden`](../toolchain/diagnostics/foreign.md#foreign-receiver-forbidden) |
 | Capabilities | A capability parameter is not passed to C. It records the authority the caller must hold |
 | Purity | A foreign function with no capability parameter is trusted to be pure. The checker cannot look inside it |

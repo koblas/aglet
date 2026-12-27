@@ -53,7 +53,7 @@ A range appears in three places, and means the same thing in each.
 | Place | Example | Meaning |
 | --- | --- | --- |
 | A `for` header | `for i in 0..<n { }` | `i` takes each value in turn |
-| A pattern | `0..<50 => "fail"` | The arm matches a value inside the range |
+| A pattern | `0..<50 => "fail"`, `'a'..='z' => "letter"` | The arm matches a value inside the range. Only a pattern ranges over `Char` |
 | A refinement | `type Percent = Int in 0..=100` | The type holds only values inside the range |
 
 ```rust title="AGL"
