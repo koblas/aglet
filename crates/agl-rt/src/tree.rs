@@ -277,34 +277,13 @@ fn made_writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     }
     count::copied();
     // The copy replaces the reference the caller held.
-    if let_go(n) {
+    if count::let_go(n) {
         count::release_shared(node(n).left);
         count::release_shared(node(n).right);
         visit(d, entry(n));
         count::free_obj(n);
     }
     c
-}
-
-/// Drops an owner of `p`, a node or a header just copied, and says whether it
-/// was the last: tasks that share `p` can each have found it shared. What `p`
-/// holds is then the caller's to release, which the copy owns too, so none of
-/// that goes. Then `p` is the caller's to free.
-fn let_go(p: *mut u8) -> bool {
-    #[cfg(test)]
-    tests::step();
-    if !count::marked(p) {
-        // This task's alone, or static: its other owners stay.
-        count::release_shared(p);
-        return false;
-    }
-    // As `count::release` does, which has no way to say it was the last.
-    let give_up = || word(p).fetch_sub(1, Ordering::Release);
-    let last = crate::races::atomic(give_up) & !count::SHARED == 1;
-    if last {
-        crate::races::atomic(|| word(p).load(Ordering::Acquire));
-    }
-    last
 }
 
 fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
@@ -483,7 +462,7 @@ fn unique(slot: *mut *mut u8) -> *mut u8 {
     // SAFETY: as above.
     unsafe { *slot = c };
     count::copied();
-    if let_go(h) {
+    if count::let_go(h) {
         count::release_shared(root);
         count::free_obj(h);
     }
@@ -946,6 +925,8 @@ pub(crate) fn index_remove(slot: &mut *mut u8, key: i64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::threads::in_turns;
+    use core::sync::atomic::AtomicPtr;
 
     #[test]
     fn the_entry_starts_where_the_emitted_node_drop_reads_it() {
@@ -1653,35 +1634,6 @@ mod tests {
         assert_eq!(count::stats()[0], live);
     }
 
-    /// Whose turn it is of two threads that take turns, and which are done.
-    static TURN: std::sync::Mutex<(usize, [bool; 2])> = std::sync::Mutex::new((0, [false; 2]));
-    static TURNED: std::sync::Condvar = std::sync::Condvar::new();
-
-    std::thread_local! {
-        /// Which of the two this thread is, if either.
-        static ME: core::cell::Cell<Option<usize>> = const { core::cell::Cell::new(None) };
-    }
-
-    /// Ends the turn of thread `me`, `done` when it was its last, and waits
-    /// for the next.
-    fn turn(me: usize, done: bool) {
-        let mut t = TURN.lock().unwrap();
-        t.1[me] = done;
-        t.0 = 1 - me;
-        TURNED.notify_all();
-        if !done {
-            drop(TURNED.wait_while(t, |t| t.0 != me && !t.1[1 - me]).unwrap());
-        }
-    }
-
-    /// Called by [`let_go`], when an owner has made its copy and is about to
-    /// drop the original: the other thread then runs up to there too.
-    pub(super) fn step() {
-        if let Some(me) = ME.get() {
-            turn(me, false);
-        }
-    }
-
     #[test]
     fn two_threads_that_each_copy_a_shared_tree_leave_nothing_of_it() {
         let g = count::serial();
@@ -1710,30 +1662,19 @@ mod tests {
             }
             count::cross(true, || release_box_map(h));
             count::retain(h);
-            *TURN.lock().unwrap() = (0, [false; 2]);
-            let shared = h.expose_provenance();
-            let made = std::thread::scope(|s| {
-                let run = |me: usize| {
-                    let g = &g;
-                    s.spawn(move || {
-                        let _held = g.lent();
-                        ME.set(Some(me));
-                        let t = TURN.lock().unwrap();
-                        drop(TURNED.wait_while(t, |t| t.0 != me).unwrap());
-                        let mut t = core::ptr::with_exposed_provenance_mut(shared);
-                        let d = Desc {
-                            retain: Some(retain_entry_box),
-                            ..box_map()
-                        };
-                        change(&mut t, &d);
-                        turn(me, true);
-                        t.expose_provenance()
-                    })
+            let slots = [AtomicPtr::new(h), AtomicPtr::new(h)];
+            in_turns(|me| {
+                let _held = g.lent();
+                let mut t = slots[me].load(Ordering::Relaxed);
+                let d = Desc {
+                    retain: Some(retain_entry_box),
+                    ..box_map()
                 };
-                [run(0), run(1)].map(|t| t.join().unwrap())
+                change(&mut t, &d);
+                slots[me].store(t, Ordering::Relaxed);
             });
-            for t in made {
-                let t = core::ptr::with_exposed_provenance_mut(t);
+            for t in slots {
+                let t = t.into_inner();
                 let mut entries = Vec::new();
                 check_node(head(t).root, &mut entries);
                 assert_eq!((entries.len(), head(t).len), (want, want as i64));

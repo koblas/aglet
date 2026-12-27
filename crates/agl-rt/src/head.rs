@@ -5,18 +5,20 @@
 //! and code may keep the address over one.
 //!
 //! Only code that runs on such a stack may ask for the head. A signal
-//! handler and the poller's helper threads run on others.
+//! handler and the poller's helper threads run on others. A debug build ends
+//! the program when a thread that is no worker asks.
 
 use crate::TrapData;
 #[cfg(all(agl_counts, not(test)))]
 use crate::count::ledger::Ledger;
 #[cfg(not(test))]
 use crate::free;
+use crate::par::Turn;
 use crate::worker::Worker;
 use core::cell::Cell;
 use core::mem::{offset_of, size_of};
-use core::ptr::null_mut;
-use core::sync::atomic::AtomicPtr;
+use core::ptr::{null, null_mut};
+use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 /// The state of the task on one stack. Emitted code reads and writes
 /// `frames`, `passes` and `exc` itself, at offsets from the stack's end
@@ -43,6 +45,11 @@ pub(crate) struct Head {
     /// The worker that runs it, written each time it resumes
     /// ([`crate::worker::worker`]).
     pub(crate) worker: AtomicPtr<Worker>,
+    /// What it does for a `par_map`, while it runs an item: in the frame of
+    /// what called the item, or null.
+    pub(crate) turn: Cell<*const Turn>,
+    /// How many entries its shadow stack has room for.
+    room: Cell<usize>,
     exc: Exc,
     /// The passes of its loops that no strip check counted yet.
     passes: Cell<u32>,
@@ -54,8 +61,10 @@ pub(crate) struct Head {
 #[repr(C)]
 pub(crate) struct Frames {
     pub(crate) stack: Cell<*mut i32>,
-    /// How many entries `stack` has room for.
-    pub(crate) cap: Cell<usize>,
+    /// How many frames may be open before the runtime has to look: as many as
+    /// `stack` has room for ([`Head::set_room`]), or 0, which any thread may
+    /// store (`crate::par`).
+    pub(crate) cap: AtomicUsize,
     /// How many frames are open.
     pub(crate) depth: Cell<usize>,
 }
@@ -77,9 +86,9 @@ const _: () = {
     const END: usize = size_of::<Head>();
     assert!(
         END == if cfg!(all(agl_counts, not(test))) {
-            176
+            192
         } else {
-            160
+            176
         }
     );
     assert!(offset_of!(Head, exc) == END - 96);
@@ -100,6 +109,8 @@ impl Head {
             held: Cell::new(0),
             pending: Cell::new(false),
             worker: AtomicPtr::new(null_mut()),
+            turn: Cell::new(null()),
+            room: Cell::new(0),
             exc: Exc {
                 class: Cell::new(EXC_CLASS),
                 private: [const { Cell::new(0) }; 7],
@@ -107,10 +118,47 @@ impl Head {
             passes: Cell::new(0),
             frames: Frames {
                 stack: Cell::new(null_mut()),
-                cap: Cell::new(0),
+                cap: AtomicUsize::new(0),
                 depth: Cell::new(0),
             },
         }
+    }
+
+    /// How many entries its shadow stack has room for.
+    pub(crate) fn room(&self) -> usize {
+        self.room.get()
+    }
+
+    /// Its shadow stack has room for `n` entries now, so its calls open frames
+    /// up to there. But when the item it runs is given up they still look
+    /// first. Whoever gives it up stores that and then closes the room, and
+    /// here the room is stored first and that read after it. All four are
+    /// sequentially consistent, so one of the two sees the other.
+    pub(crate) fn set_room(&self, n: usize) {
+        self.room.set(n);
+        self.frames.cap.store(n, Ordering::SeqCst);
+        if self.past() {
+            self.frames.cap.store(0, Ordering::SeqCst);
+        }
+    }
+
+    /// Whether it runs an item of a `par_map` that `map` never reaches, and
+    /// is to raise with no report where it can.
+    pub(crate) fn past(&self) -> bool {
+        // SAFETY: null, or the turn of a frame that is still open.
+        unsafe { self.turn.get().as_ref() }.is_some_and(Turn::past)
+    }
+
+    /// The next count of a loop's passes asks the runtime.
+    #[cfg(not(test))]
+    pub(crate) fn ask_soon(&self) {
+        self.passes.set(1 << 31);
+    }
+
+    /// Its loops count their passes from zero.
+    #[cfg(not(test))]
+    pub(crate) fn ask_anew(&self) {
+        self.passes.set(0);
     }
 
     /// Calls count from zero, as in an initializer under `agl run`, on top
@@ -122,12 +170,11 @@ impl Head {
 
     /// Closes the frames opened since [`Head::calls_fresh`]; calls count
     /// from `base` again, under `limit`. The stack may have grown past what
-    /// `base` allows: `cap` comes down to it, so that a call past the limit
-    /// still finds no room. The block keeps its size until it next grows.
+    /// `base` allows: the room comes down to it, so that a call past the limit
+    /// still finds none. The block keeps its size until it next grows.
     pub(crate) fn calls_back(&self, base: usize, limit: usize) {
-        let f = &self.frames;
-        f.depth.set(self.base.replace(base));
-        f.cap.set(f.cap.get().min(base.saturating_add(limit)));
+        self.frames.depth.set(self.base.replace(base));
+        self.set_room(self.room().min(base.saturating_add(limit)));
     }
 
     /// The task has ended: frees its shadow stack and gives its report.
@@ -135,7 +182,7 @@ impl Head {
     pub(crate) fn end(&self) -> Report {
         // SAFETY: null or a block `realloc` returned, freed once.
         unsafe { free(self.frames.stack.replace(null_mut()).cast()) };
-        self.frames.cap.set(0);
+        self.set_room(0);
         self.frames.depth.set(0);
         self.report.replace(Report::NONE)
     }
@@ -205,6 +252,8 @@ pub(crate) unsafe fn lay(stack: *mut u8, len: usize, seed: u64) -> *mut Head {
 #[cfg(not(test))]
 #[inline(always)]
 pub(crate) fn head<'a>() -> &'a Head {
+    #[cfg(agl_audit)]
+    crate::worker::check_thread();
     // SAFETY: a constant the emitted module defines; and `lay` wrote the
     // head before anything ran on this stack.
     unsafe {
@@ -308,10 +357,14 @@ mod tests {
     fn an_initializer_counts_calls_from_zero_and_gives_the_count_back() {
         let h = Head::new(0);
         let at = |cap, depth| {
-            h.frames.cap.set(cap);
+            h.set_room(cap);
             h.frames.depth.set(depth);
         };
-        let now = || (h.frames.cap.get(), h.frames.depth.get(), h.base.get());
+        let now = || {
+            let cap = h.frames.cap.load(Ordering::Relaxed);
+            assert_eq!(h.room(), cap);
+            (cap, h.frames.depth.get(), h.base.get())
+        };
         at(100, 60);
         let main = h.calls_fresh();
         assert_eq!((main, now()), (0, (100, 60, 60)));

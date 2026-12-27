@@ -129,9 +129,9 @@ As PR 2 built it, and what PR 3 must do with it (`worker.rs`, `gate.rs`):
 
 ### 7. `par_map`
 
-The caller starts as plain `map`. Once 20 µs have passed with items left, it opens a job: the input, `f`, an output buffer and an atomic next index.
+The caller starts as plain `map`. After 20 µs, once help would save it 20 µs by what the last items took, it opens a job: the input, `f`, an output buffer and an atomic next index.
 
-- **Who helps.** Only idle workers, which opening a job wakes at once, each on a hidden task record that appears in no count, id or deadlock report. The caller takes chunks too. With none left it parks in a state of its own, which only the last participant to leave ends: no cancellation, deadline or broken poller does. An open job counts as something to wait for, so `main` alone is no deadlock. The last to leave sends the poller's interrupt; with a broken poller the worker sleeps on the gate instead.
+- **Who helps.** Only idle workers. Opening a job wakes one for each 40 µs of work, at most one for each item beside the caller's, and whoever ends a chunk wakes more when the items turn out longer. Each is on a hidden task record that appears in no count, id or deadlock report. The caller takes chunks too. With none left it parks in a state of its own, which only the last participant to leave ends: no cancellation, deadline or broken poller does. An open job counts as something to wait for, so `main` alone is no deadlock. The last to leave sends the poller's interrupt; with a broken poller the worker sleeps on the gate instead.
 - **The job's state** is guarded by `SCHED`'s word, which PR 3 brings in. The unlocking store is a helper's last access to the job; word, gate and interrupt are the program's, so the caller may free the job at once.
 - **Nested.** A `par_map` inside an item of another runs as plain `map`.
 - **Chunks** aim at 50 µs from the measured time per item, and at most the rest divided by twice the helpers.
@@ -146,11 +146,40 @@ The caller starts as plain `map`. Once 20 µs have passed with items left, it op
 - **Results** go into the job's buffer with a finished length per chunk. After a trap the caller releases them.
 - **Plain `map`** is used under simulation, with one worker, in a `with` body and in a constant's initializer, neither of which may switch.
 
+As PR 3 built it (`par.rs`, `lock.rs`, `emit/par.rs`), and what PRs 4 and 5 must know:
+
+- **The emitted loop calls `agl_rt_par` first**, with a record of the input, `f`, the output buffer and a helper function that runs items `from` to `to` and catches a raise. It gives the index the loop goes on from: 0 where this is `map`, the count when every item ran, or the one that trapped. The helper function is the emitted code's only new one, made once per type of `f`. An `f` that never returns, or whose parameter is not of the items' type, runs as `map`; the checker lets none of the second kind through, as function types do not vary.
+- **A worker's part** is a `Turn` in the frame of whoever runs the item, named by the head, with the item's index, a pointer to *stop* and the head's frame room. A trap inside a turn writes no report.
+- **When a job opens** (`helpers`, `par.rs`) was tuned on 20,000 short calls: seconds at 1, 10 and 256 workers, best of 3 before and of 5 now. Before, a job opened for any item left after 20 µs and woke every helper.
+
+  | Items, time of a call at one worker | Before | Now |
+  | --- | --- | --- |
+  | 5, 51 µs | 1.03, 1.43, 8.60 | 1.05, 1.05, 1.05 |
+  | 4, 66 µs | 1.32, 1.65, 6.61 | 1.34, 1.34, 1.34 |
+  | 10, 83 µs | 1.67, 1.54, 9.68 | 1.66, 1.42, 1.40 |
+  | 20, 160 µs | 3.25, 1.85, 10.77 | 3.27, 1.85, 1.87 |
+  | 100, 410 µs | 8.23, 2.70, 11.58 | 8.16, 2.64, 2.76 |
+
+  Where a job only just pays (3 items of 22 µs) it takes 1.32 s at 10 workers and 1.34 at 256, from 1.31. Nobody helps with the first item, so 4 or 10 items of 50 ms take 0.1 s at 10 workers, and so do 2, as at one worker. Helpers are made when first called for, so a program with small jobs has few, whatever `AGL_WORKERS` says; it asks no more once the program is at its end.
+- **What a helper makes** is crossed by the helper. The caller's own results are not: they stay with the task that made them, as `map`'s do. Input and results of a `par_map` that opens no job are no longer marked at all (BK-36's D-77 did both).
+- **A helper has no task record.** Its stack has a head with a worker, call depth, base and seed of the caller, and no more. It never enters `world()`, which a debug build checks. PR 5 gives workers tasks, and `helps()` in `agl_rt_preempt` goes.
+- **`TASKS`, `VIEWS` and their peaks** are atomic now, one number each: a peak is the most that all workers together had at one time.
+- **`SCHED` guards jobs and turns only.** The board, the lines and the ended caller's `Parked` are still the first worker's: the last helper sets `ENDED`, and `latch`, at the start of each decision, queues the caller. PR 4 can do both under the lock.
+- **Sites that cannot raise** (a constant's `seed_back`, the walk that drains a stream) leave the loop counter high, so the next loop or call asks again.
+- **Raising strip checks cost only programs that use `par_map`** on the real `Io`; the code of every other program is unchanged but for the order of two checks in loops over lists and streams, which now come before an item is owned or after it has an owner.
+- **A sleeping helper's remote list** is put back in its pages by whoever is about to take a page that no worker uses (`Space::wring`, `pool.rs`), under a lock that a helper takes as it falls asleep and as it wakes. Without that, 4M short strings built in `par_map`, dropped, and built again with `map` had a peak of 369 MB at 1 worker, 558 at 4 and 628 at 10; now 358, 379 and 400. The call is in `pooled::more`, before a block is taken: inside `Heap::take` it changed the registers of every release, and `binary-trees` ran 6% slower at one worker. Only `par_map`'s helpers sleep that way: PR 5 has to call `pool::sleeps` wherever a worker parks.
+- **An exited worker strands its remote list.** No worker exits yet. If PR 5 lets one end, another has to take over its pages first.
+- **`pause` needs the check that `held()` is false** (see "Pull requests"). `agl_rt_par` asks `held()` itself before it opens a job, and that is all that keeps the caller from parking there.
+- **Memory and native stack are not given back.** An item above *stop* that uses up either before it is given up ends the program, where `map` would have trapped. A `calls` limit below what the stack holds rules out the second.
+- **Several items hold memory at once**, so where no item traps the program can still need more than under `map`: eight items that each build 20,000,000 Ints have a peak of 431 MB at 1 worker, 1.7 to 1.9 GB at 4 and 3.0 GB at 8. Whether that may end a program that `map` would not is open to a ruling (#1037), which PR 6 waits for.
+
 *Rejected:* one spawned task per chunk (stacks for work no worker is free to do); passing the report between tasks; letting a helper outlive the call (it would hold a captured `Sender`).
 
 ### 8. How many workers
 
 The cores the process may use: `sched_getaffinity` and the cgroup quota on Linux, online cores on macOS. `AGL_WORKERS=n` overrides it, from 1 to 256; anything else is ignored. Simulated `Io` always has one.
+
+As PR 3 built it: unset is 1, and only `par_map` uses the others. Helper threads start when a job first calls for them, each making the next, and last as long as the process. PR 6 counts the cores.
 
 ## Errors and recovery
 
@@ -188,9 +217,14 @@ Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or
 | `build-par-map-past-a-deadline` | accepts | `within` 5 ms around slow items: the sum is logged, then "timed out" | 3 |
 | `build-par-map-gives-up-in-constant` | accepts | Item 1 traps while item 2 makes `big`; the trap is isolated, then `big` prints | 3 |
 | `build-par-map-main-waits` | accepts | `main` alone waits for a long last item; no deadlock report | 3 |
+| `build-par-map-beside-sleeper` | accepts | The last helper interrupts the poller, on which another task's minute of sleep would keep the caller | 3 |
 | `build-par-map-trap-closes-sender` | rejects | After a caught trap, a `Sender` that `f` captured is closed | 3 |
 | `build-par-map-calls-limit` | rejects | Same trap as `map` near the limit | 3 |
 | `build-par-map-counted-nested` | accepts | Captured, shared and nested values; no leak | 3 |
+| `build-par-map-several-callers` | accepts | Six tasks in `par_map` at once, some items trapping: an older job ends while a newer one is open | 3 |
+| `build-par-map-gives-up-in-steps` | accepts | Items given up in each step of a sequence, each method of a list and each walk that has a strip check; no leak | 3 |
+| `build-par-map-never-returns` | accepts | A function that never returns; over no items too | 3 |
+| `build-par-map-raises-again` | rejects | Items that call `trap.raise()`: the first one's report, once, with the trap's own trace | 3 |
 | `build-locked-read-beside-with` | accepts | The read's owner; red under the address sanitizer at 4 workers | 5 |
 | `build-locked-contended` | accepts | A count kept by 8 tasks is exact | 5 |
 | `build-locked-waiter-cancelled` | rejects | Three tasks want one cell and one is cancelled; the last still gets it | 5 |
@@ -259,3 +293,8 @@ PR 5 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
   - A page's owner shares no cache line with what the owner writes: `owner` at offset 128, blocks from 256. A page holds at most 0.2% fewer blocks, and peak memory of `binary-trees` and `dijkstra` is the same. The gain is small: a remote free into the page its owner works in takes 2.99 ns, from 3.06, and one scattered over 64 pages 4.39 ns, from 4.41.
   - `konst.rs` calls `pool::waits` before it sleeps. No test covers it: with one worker nothing sleeps there, and the unit tests' `waits` does nothing.
   - `konst.rs` credited `sched::hold` with what the missing `Io` ensures. The comment is right now, and PR 5 has the check in `pause`.
+- spec-reviewer (review, cbdb567b): fix-then-ship — 1 MAJOR and 3 MINOR fixed; ruling asked (#1037)
+- rust-reviewer (review, cbdb567b): fix-then-ship — 3 MAJOR fixed, MINORs fixed: a sleeping helper's freed blocks, the exit that waited for every helper to be made, and the race test that stored *stop* by hand
+- rust-reviewer (review, 7c6f7ed5, round 2): fix-then-ship — 1 MAJOR fixed: after some 500 quick items the caller took all the rest as one chunk, slow ones too, and no job opened. A step is now a sixteenth of the items left, or 250 ns of work where that is more, and never over half of them. 1,000 quick items and then 100 of 4 ms take 0.08 s at 10 workers, from 0.41
+- Found after the merge with `main`: `some_at` (`update` on `Lru` and `Slots`) called `agl_rt_box_unique` without the drop function it takes here, which nothing said. It is read only when another worker drops the last other owner during the copy. A debug build now compares each runtime call it emits with the `declare` (`miscalled`)
+- `nbody` ran 22.5% slower in one run on GitHub: the longer argument list of `agl_rt_list_unique` cost each write more. The copy is out of the function now, and `nbody` takes 0.194 s on an M-series Mac, from 0.239, and 0.242 on `main`

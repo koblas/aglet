@@ -290,10 +290,10 @@ impl Fn<'_, '_> {
         self.br(&add);
         self.start(&add);
         let es = self.esize(&ts.entry)?;
-        let r = self.retain_fn(&ts.entry);
+        let fns = self.copy_fns(&ts.entry);
         let slot = self.t();
         self.line(&format!(
-            "{slot} = call i64 @agl_rt_lru_add(ptr {at}, i64 {es}, i64 {hash}, ptr {r})"
+            "{slot} = call i64 @agl_rt_lru_add(ptr {at}, i64 {es}, i64 {hash}, {fns})"
         ));
         let l = self.t();
         self.line(&format!("{l} = load ptr, ptr {at}"));
@@ -361,9 +361,9 @@ impl Fn<'_, '_> {
     /// Makes the entry of `slot` the one used last.
     fn touch(&mut self, at: &str, ts: &Types, slot: &str) -> R<()> {
         let es = self.esize(&ts.entry)?;
-        let r = self.retain_fn(&ts.entry);
+        let fns = self.copy_fns(&ts.entry);
         self.line(&format!(
-            "call void @agl_rt_lru_touch(ptr {at}, i64 {es}, i64 {slot}, ptr {r})"
+            "call void @agl_rt_lru_touch(ptr {at}, i64 {es}, i64 {slot}, {fns})"
         ));
         Ok(())
     }

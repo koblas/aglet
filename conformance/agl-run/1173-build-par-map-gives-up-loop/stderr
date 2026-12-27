@@ -1,0 +1,4 @@
+src/main.agl:31:7: trap Assertion: the only trap
+  src/main.agl:31:7
+  src/main.agl:53:12
+  src/main.agl:39:1

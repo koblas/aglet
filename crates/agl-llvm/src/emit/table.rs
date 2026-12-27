@@ -132,7 +132,7 @@ impl Fn<'_, '_> {
             self.retain(items)?;
         }
         let owned = (count != Traversal::None).then(|| items.clone());
-        let pass = self.loop_open(None, body, Passes::Any);
+        let pass = self.loop_open(None, body, Passes::Any)?;
         let end = self.label("tend");
         let (next, at) = self.table_step(&items.op, &e, &end)?;
         // The entry is borrowed from the table the loop holds, as a list
@@ -146,7 +146,7 @@ impl Fn<'_, '_> {
             count: owned,
         });
         let r = (|| {
-            self.pass(&pass);
+            self.pass(&pass)?;
             let p = self.spill(&x)?;
             let (fail, ok) = (self.label("forpat"), self.label("forok"));
             self.pat(pat, &p, &e, &fail)?;

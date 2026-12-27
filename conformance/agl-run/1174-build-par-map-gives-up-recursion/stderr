@@ -1,0 +1,4 @@
+src/main.agl:17:3: trap Assertion: an item of 0
+  src/main.agl:17:3
+  src/main.agl:30:12
+  src/main.agl:21:1

@@ -723,6 +723,9 @@ impl Poller {
                 return;
             }
             for w in words.iter().take(got / core::mem::size_of::<usize>()) {
+                if *w == INTERRUPT {
+                    continue;
+                }
                 let job = *w as *mut Job;
                 #[cfg(agl_sanitize)]
                 if let Some(at) = self.out.as_slice().iter().position(|j| *j == job) {
@@ -1002,11 +1005,30 @@ pub(crate) fn global<'a>() -> Option<&'a mut Poller> {
         }
         // SAFETY: a fresh block the size of a `Poller`.
         unsafe { p.write(made) };
-        POLLER.store(p, Ordering::Relaxed);
+        POLLER.store(p, Ordering::Release);
     }
     // SAFETY: see above.
     Some(unsafe { &mut *p })
 }
+
+/// Ends the worker's wait, or its next one. Any thread may call this.
+// reason: the unit tests build without the callers.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn interrupt() {
+    let p = POLLER.load(Ordering::Acquire);
+    if !p.is_null() {
+        // SAFETY: made by `global`, never freed, and the descriptor does not
+        // change; one word, as a helper thread writes. A full pipe ends the
+        // wait as well.
+        unsafe {
+            let fd = (&raw const (*p).wake_w).read();
+            write(fd, (&raw const INTERRUPT).cast(), size_of::<usize>());
+        }
+    }
+}
+
+/// The word on the wake pipe that is no job's record ([`interrupt`]).
+static INTERRUPT: usize = 0;
 
 /// The run's poller if one was made: a decision looks no further while
 /// none was.

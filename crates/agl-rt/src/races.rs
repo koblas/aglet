@@ -10,6 +10,11 @@
 //! [`give`] and the other with [`take`] (MS-7). A switch orders nothing.
 //! Each task therefore ignores what the sanitizer takes for ordering, but
 //! in [`give`], [`take`] and [`atomic`]; [`mine`] turns those off too.
+//!
+//! With `--cfg agl_sanitize_workers` as well, `AGL_WORKERS` counts and the
+//! accesses do overlap (design 997). The check is then of what really orders
+//! them: no task ignores ordering, a switch orders the two tasks as they run
+//! on one thread, and [`mine`] covers nothing.
 
 #[cfg(not(agl_sanitize_thread))]
 pub(crate) use off::*;
@@ -114,6 +119,9 @@ mod on {
     use core::ptr::{null, null_mut};
     use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicUsize, Ordering::Relaxed};
 
+    /// Whether the program has the workers `AGL_WORKERS` asks for.
+    const WORKERS: bool = cfg!(agl_sanitize_workers);
+
     unsafe extern "C" {
         fn __tsan_create_fiber(flags: u32) -> *mut u8;
         fn __tsan_destroy_fiber(f: *mut u8);
@@ -200,10 +208,10 @@ mod on {
         /// instrumented may return between this and the switch.
         #[inline(always)]
         pub(crate) fn switch(self) {
-            /// The switch orders nothing.
-            const NO_SYNC: u32 = 1;
+            /// 1 where the switch orders nothing.
+            const FLAGS: u32 = !WORKERS as u32;
             // SAFETY: a live task's fiber.
-            unsafe { __tsan_switch_to_fiber(self.0, NO_SYNC) };
+            unsafe { __tsan_switch_to_fiber(self.0, FLAGS) };
         }
     }
 
@@ -299,27 +307,34 @@ mod on {
     pub(crate) struct Mine;
 
     pub(crate) fn mine() -> Mine {
-        // SAFETY: the sanitizer's own entry points, whose effect is the
-        // running fiber's alone and nests.
-        unsafe {
-            __tsan_ignore_thread_begin();
-            AnnotateIgnoreSyncBegin(null(), 0);
+        if !WORKERS {
+            // SAFETY: the sanitizer's own entry points, whose effect is the
+            // running fiber's alone and nests.
+            unsafe {
+                __tsan_ignore_thread_begin();
+                AnnotateIgnoreSyncBegin(null(), 0);
+            }
         }
         Mine
     }
 
     impl Drop for Mine {
         fn drop(&mut self) {
-            // SAFETY: ends what `mine` began, on the same fiber.
-            unsafe {
-                AnnotateIgnoreSyncEnd(null(), 0);
-                __tsan_ignore_thread_end();
+            if !WORKERS {
+                // SAFETY: ends what `mine` began, on the same fiber.
+                unsafe {
+                    AnnotateIgnoreSyncEnd(null(), 0);
+                    __tsan_ignore_thread_end();
+                }
             }
         }
     }
 
     /// `f`, an atomic access of a count, with the order it asks for.
     pub(crate) fn atomic<R>(f: impl FnOnce() -> R) -> R {
+        if WORKERS {
+            return f();
+        }
         // SAFETY: a task ignores ordering from `starts` to `ends`.
         unsafe { AnnotateIgnoreSyncEnd(null(), 0) };
         let r = f();
@@ -377,21 +392,27 @@ mod on {
     /// orders nothing here, as a task ignores ordering.
     #[unsafe(no_mangle)]
     extern "C" fn agl_rt_race_take(p: *const u8) {
-        take(p);
+        if !WORKERS {
+            take(p);
+        }
     }
 
     /// A task's, `main`'s or a helper's first act: from here on nothing
     /// but [`give`], [`take`] and [`atomic`] orders it with another.
     pub(crate) fn starts() {
-        // SAFETY: the sanitizer's own entry point.
-        unsafe { AnnotateIgnoreSyncBegin(null(), 0) };
+        if !WORKERS {
+            // SAFETY: the sanitizer's own entry point.
+            unsafe { AnnotateIgnoreSyncBegin(null(), 0) };
+        }
     }
 
     /// Its last act: the sanitizer reports a thread that ends still
     /// ignoring.
     pub(crate) fn ends() {
-        // SAFETY: ends what `starts` began.
-        unsafe { AnnotateIgnoreSyncEnd(null(), 0) };
+        if !WORKERS {
+            // SAFETY: ends what `starts` began.
+            unsafe { AnnotateIgnoreSyncEnd(null(), 0) };
+        }
     }
 
     /// The process exits now, maybe inside a [`mine`] and before the task

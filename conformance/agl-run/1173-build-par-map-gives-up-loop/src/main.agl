@@ -1,0 +1,55 @@
+module app
+
+// DOC-SPEC 11 Data parallelism: `map` never reaches the items after a trap, so
+// `par_map` gives them up, one that never ends too, whoever runs it.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn for_ever(n: Int) -> Int {
+  var x = n
+  while x >= 0 {
+    x = (x * 31 + 7) % 1000003
+  }
+  return x
+}
+
+type Work =
+  | Spin(rounds: Int)
+  | Fail(rounds: Int)
+  | Loop
+  | Nested(items: List<Int>)
+
+fn run(w: Work) -> Int {
+  match w {
+    Spin(rounds) => spin(rounds),
+    Fail(rounds) => {
+      assert spin(rounds) < 0, "the only trap"
+      return 0
+    },
+    Loop => for_ever(1),
+    Nested(items) => items.par_map(for_ever).len(),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // The first item lasts until the others help, and the caller goes on with the
+  // second. In the first list that one traps, so the helpers loop. In the second
+  // it is short and another worker has the trap, so the caller loops too.
+  let helpers = [Spin(300000), Fail(500000), Loop, Loop, Loop, Loop]
+  let caller = [Spin(300000), Spin(100000), Fail(1000000), Loop, Loop, Loop, Loop, Loop]
+  let nested = Nested([1, 2, 3])
+  let inner = [Spin(300000), Spin(100000), Fail(1000000), nested, nested, nested, nested, nested]
+  for items in [helpers, caller, inner] {
+    match io.isolate(fn(t) { items.par_map(run) }) {
+      Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+      Err(trap) => io.console.print(f"{trap.location}: {trap.message}")?,
+    }
+  }
+  let xs = inner.par_map(run)
+  return io.console.print(f"no trap: {xs.len()}")
+}

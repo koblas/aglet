@@ -80,6 +80,42 @@ go:
 
 ";
 
+/// [`ENTERED`] of a program that gives up items ([`Module::gives_up`]): both
+/// say whether the caller is to raise, as the item of a `par_map` that it is
+/// part of is given up (design 997, choice 7). Where the caller does not look
+/// at the answer the runtime sees to it that the next to count asks again.
+pub(super) const GIVES_UP: &str = "\
+define internal i1 @agl_ask() alwaysinline #0 {
+entry:
+  %f = load atomic i8, ptr @agl_rt_preempt_flag monotonic, align 1
+  %set = icmp ne i8 %f, 0
+  br i1 %set, label %preempt, label %go
+preempt:
+  %up = call zeroext i1 @agl_rt_preempt()
+  ret i1 %up
+go:
+  ret i1 false
+}
+
+define internal i1 @agl_entered(i32 %n) alwaysinline #0 {
+entry:
+  %h = call ptr @agl_head()
+  %cp = getelementptr i8, ptr %h, i64 -31
+  %c = load i32, ptr %cp, !nosanitize !{}
+  %s = add i32 %c, %n
+  store i32 %s, ptr %cp, !nosanitize !{}
+  %full = icmp uge i32 %s, 4096
+  br i1 %full, label %strip, label %go
+strip:
+  store i32 0, ptr %cp, !nosanitize !{}
+  %up = call i1 @agl_ask()
+  ret i1 %up
+go:
+  ret i1 false
+}
+
+";
+
 /// What is known of a loop's passes before it runs ([`Fn::loop_open`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Passes {
@@ -219,7 +255,15 @@ impl Fn<'_, '_> {
     /// what a pass costs asks for. A switch point in the body leaves it, as
     /// a pass may go past it. A short range of plain code has no check in
     /// its passes, which stay free to vectorize, and counts them here.
-    pub(super) fn loop_open(&mut self, head: Option<&Expr>, body: &Expr, passes: Passes) -> Pass {
+    ///
+    /// Only the count of a short range may raise ([`Fn::asked`]), as the
+    /// caller may already own what no landing pad knows of.
+    pub(super) fn loop_open(
+        &mut self,
+        head: Option<&Expr>,
+        body: &Expr,
+        passes: Passes,
+    ) -> R<Pass> {
         let views = self
             .makes_views(head.into_iter().chain([body]))
             .then(|| self.mark_views());
@@ -229,26 +273,33 @@ impl Fn<'_, '_> {
             (_, Cost::Costly) => Some(self.strip_open(COSTLY_STRIP)),
             (Passes::Stepped, _) | (_, Cost::Calls) => Some(self.strip_open(CALL_STRIP)),
             (Passes::AtMost(n), Cost::Plain) => {
-                self.entered(n);
+                if n > 0 {
+                    self.asked(&format!("@agl_entered(i32 {n})"))?;
+                }
                 None
             }
             (Passes::Any, Cost::Plain) => Some(self.strip_open(STRIP)),
         };
-        Pass { strip, views }
+        Ok(Pass { strip, views })
     }
 
     /// The start of one pass: the views of the one before go, and the
     /// preemption check counts it.
-    pub(super) fn pass(&mut self, p: &Pass) {
+    pub(super) fn pass(&mut self, p: &Pass) -> R<()> {
         self.free_views(p.views.as_deref());
-        if let Some(s) = &p.strip {
-            self.strip_pass(s);
+        match &p.strip {
+            Some(s) => self.strip_pass(s),
+            None => Ok(()),
         }
     }
 
-    /// Before a loop: its preemption check, one each `len` passes.
+    /// Before a loop: its preemption check, one each `len` passes. It does
+    /// not raise ([`Fn::loop_open`]).
     pub(super) fn strip_open(&mut self, len: i128) -> Strip {
-        self.entered(ENTRY);
+        self.line(&format!(
+            "call {} @agl_entered(i32 {ENTRY})",
+            self.m.ask_lty()
+        ));
         self.strip_local(len)
     }
 
@@ -260,18 +311,45 @@ impl Fn<'_, '_> {
     }
 
     /// In each pass of the loop: counts it, and asks at the end of a strip.
-    pub(super) fn strip_pass(&mut self, s: &Strip) {
-        self.strip_end(s, "call void @agl_ask()");
+    /// As the pass may end in a raise there, a landing pad has to know what
+    /// the function owns ([`Fn::call_eh`]).
+    pub(super) fn strip_pass(&mut self, s: &Strip) -> R<()> {
+        self.strip_end(s, |me| me.asked("@agl_ask()"))
     }
 
     /// As [`Fn::strip_pass`], but adds `n` to the program's count at the end
     /// of a strip.
-    pub(super) fn strip_add(&mut self, s: &Strip, n: u32) {
-        self.strip_end(s, &format!("call void @agl_entered(i32 {n})"));
+    pub(super) fn strip_add(&mut self, s: &Strip, n: u32) -> R<()> {
+        self.strip_end(s, |me| me.asked(&format!("@agl_entered(i32 {n})")))
+    }
+
+    /// As [`Fn::strip_pass`], where the function owns what no landing pad
+    /// knows of: it does not raise.
+    pub(super) fn strip_quiet(&mut self, s: &Strip) -> R<()> {
+        self.strip_end(s, |me| {
+            me.line(&format!("call {} @agl_ask()", me.m.ask_lty()));
+            Ok(())
+        })
+    }
+
+    /// Calls `ask`, one of [`ENTERED`], and raises when it says that the
+    /// item being run is given up.
+    pub(super) fn asked(&mut self, ask: &str) -> R<()> {
+        if !self.m.gives_up() {
+            self.line(&format!("call void {ask}"));
+            return Ok(());
+        }
+        let (up, raise, on) = (self.t(), self.label("giveup"), self.label("goeson"));
+        self.line(&format!("{up} = call i1 {ask}"));
+        self.line(&format!("br i1 {up}, label %{raise}, label %{on}"));
+        self.start(&raise);
+        self.raise()?;
+        self.start(&on);
+        Ok(())
     }
 
     /// Counts a pass, and at the end of a strip starts the next with `then`.
-    fn strip_end(&mut self, s: &Strip, then: &str) {
+    fn strip_end(&mut self, s: &Strip, then: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
         let Strip { passed, len } = s;
         let (c, n, full) = (self.t(), self.t(), self.t());
         self.line(&format!("{c} = load i32, ptr {passed}"));
@@ -282,16 +360,10 @@ impl Fn<'_, '_> {
         self.line(&format!("br i1 {full}, label %{ask}, label %{go}"));
         self.start(&ask);
         self.line(&format!("store i32 0, ptr {passed}"));
-        self.line(then);
+        then(self)?;
         self.br(&go);
         self.start(&go);
-    }
-
-    /// Counts a loop that begins, of about `n` passes ([`ENTERED`]).
-    fn entered(&mut self, n: u32) {
-        if n > 0 {
-            self.line(&format!("call void @agl_entered(i32 {n})"));
-        }
+        Ok(())
     }
 
     /// The cost of a pass that evaluates `parts`: the most of what is

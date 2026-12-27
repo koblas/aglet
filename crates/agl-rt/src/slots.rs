@@ -7,6 +7,7 @@
 //! `prev` and `next` chain the live entries in order of insertion; `next`
 //! chains the free ones, the last freed first.
 
+use crate::count::Drop;
 use crate::list::{Retain, agl_rt_list_reserve, agl_rt_list_unique, at, len, set_len};
 
 /// The end of a chain.
@@ -58,11 +59,16 @@ pub extern "C" fn agl_rt_slots_live(
 /// the one last freed, else a new one. `entries` is this owner's alone
 /// after it, and the caller writes the item before anything reads it.
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_slots_insert(t: *mut Slots, esize: i64, retain: Retain) -> i64 {
+pub extern "C" fn agl_rt_slots_insert(
+    t: *mut Slots,
+    esize: i64,
+    retain: Retain,
+    drop: Drop,
+) -> i64 {
     // SAFETY: the emitted code passes the address of a live `Slots`.
     let t = unsafe { &mut *t };
     let slot = if t.free == END {
-        agl_rt_list_reserve(&mut t.entries, esize, 1, retain);
+        agl_rt_list_reserve(&mut t.entries, esize, 1, retain, drop);
         let n = len(t.entries);
         set_len(t.entries, n + 1);
         if let Some(e) = entry(t.entries, esize, n as i64) {
@@ -70,7 +76,7 @@ pub extern "C" fn agl_rt_slots_insert(t: *mut Slots, esize: i64, retain: Retain)
         }
         n as i64
     } else {
-        agl_rt_list_unique(&mut t.entries, esize, retain);
+        agl_rt_list_unique(&mut t.entries, esize, retain, drop);
         let slot = t.free;
         t.free = entry(t.entries, esize, slot).map_or(END, |e| e.next);
         slot
@@ -146,7 +152,7 @@ mod tests {
     }
 
     fn insert(t: &mut Slots, x: i64) -> i64 {
-        let slot = agl_rt_slots_insert(t, ESIZE, None);
+        let slot = agl_rt_slots_insert(t, ESIZE, None, None);
         // SAFETY: the entry of `slot` was just made or reused.
         unsafe { item(t, slot).write(x) };
         slot

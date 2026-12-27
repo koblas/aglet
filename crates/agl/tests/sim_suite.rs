@@ -8,7 +8,8 @@
 //! `agl_interp::run_main_simulated`); `UPDATE_EXPECT=1` rewrites the four
 //! files from it. The compiled build (`driver::link` with
 //! `Options::simulate`) runs with only `PATH` and `AGL_PROBE` in its
-//! environment, which the simulated `Io` must hide, and a line waiting on
+//! environment, which the simulated `Io` must hide, `AGL_WORKERS=4`, which
+//! must change nothing (design 997), and a line waiting on
 //! standard input, which it must never read (SIM-11), and is compared with
 //! the same files; it never writes them. Its counts must balance (BK-20),
 //! and be what the case's `build-stats` file names, if it has one.
@@ -298,6 +299,7 @@ fn build_and_run(
         .env_clear()
         .env("PATH", "/bin")
         .env("AGL_PROBE", "1")
+        .env("AGL_WORKERS", "4")
         .env("AGL_RT_STATS", &stats)
         .stdin(Stdio::piped());
     let out = output_within(cmd).ok_or(Run::Timeout)?;

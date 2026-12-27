@@ -225,10 +225,10 @@ impl Fn<'_, '_> {
         let none = self.build(&ts.option, Some(1), &[])?;
         let np = self.spill(&none)?;
         let es = self.esize(&ts.option)?;
-        let r = self.retain_fn(&ts.option);
+        let fns = self.copy_fns(&ts.option);
         let i = self.t();
         self.line(&format!(
-            "{i} = call i64 @agl_rt_deque_{call}(ptr {at}, i64 {es}, i1 {front}, ptr {np}, ptr {r})"
+            "{i} = call i64 @agl_rt_deque_{call}(ptr {at}, i64 {es}, i1 {front}, ptr {np}, {fns})"
         ));
         let ring = self.t();
         self.line(&format!("{ring} = load ptr, ptr {at}"));

@@ -120,10 +120,22 @@ impl Fn<'_, '_> {
         l: &str,
         e: &ValTy,
         loop_: Option<Walked>,
+        body: impl FnMut(&mut Self, V, &str, &str) -> R<()>,
+    ) -> R<()> {
+        self.each_from("0", l, e, loop_, body)
+    }
+
+    /// As [`Fn::each`], from element `from` on.
+    fn each_from(
+        &mut self,
+        from: &str,
+        l: &str,
+        e: &ValTy,
+        loop_: Option<Walked>,
         mut body: impl FnMut(&mut Self, V, &str, &str) -> R<()>,
     ) -> R<()> {
         let k = self.alloca("i64");
-        self.line(&format!("store i64 0, ptr {k}"));
+        self.line(&format!("store i64 {from}, ptr {k}"));
         let (head, inner, step, end) = (
             self.label("each"),
             self.label("ebody"),
@@ -268,9 +280,9 @@ impl Fn<'_, '_> {
             count: (count != Traversal::None).then(|| items.clone()),
             alone,
         };
-        let pass = self.loop_open(None, body, Passes::Any);
+        let pass = self.loop_open(None, body, Passes::Any)?;
         self.each(&l, &e, Some(walked), |me, x, _, _| {
-            me.pass(&pass);
+            me.pass(&pass)?;
             let p = me.spill(&x)?;
             let fail = me.label("forpat");
             let ok = me.label("forok");
@@ -309,7 +321,7 @@ impl Fn<'_, '_> {
 
     /// Place `p` walked once, emitting nothing into the block: per field
     /// its index, the record's LLVM type and, for a boxed field, the
-    /// payload size and retain function; and the place's type.
+    /// payload size and [`Fn::box_copy_fns`]; and the place's type.
     pub(super) fn place_path(&mut self, p: &Place, loc: Option<Loc>) -> R<PlacePath> {
         let mut t = self.slot_ty(p.root);
         let mut steps = Vec::new();
@@ -318,7 +330,7 @@ impl Fn<'_, '_> {
             let record = self.lty(&t)?;
             let boxed = if self.m.boxed(decl, &ft) {
                 let size = self.m.layout(&ft, 0)?.1;
-                Some((size, self.retain_fn(&ft)))
+                Some((size, self.box_copy_fns(&ft)))
             } else {
                 None
             };
@@ -363,10 +375,10 @@ impl Fn<'_, '_> {
                 "{g} = getelementptr {}, ptr {at}, i32 0, i32 {}",
                 s.record, s.index
             ));
-            if let Some((size, r)) = &s.boxed {
+            if let Some((size, fns)) = &s.boxed {
                 if write {
                     self.line(&format!(
-                        "call void @agl_rt_box_unique(ptr {g}, i64 {size}, ptr {r})"
+                        "call void @agl_rt_box_unique(ptr {g}, i64 {size}, {fns})"
                     ));
                 }
                 let b = self.t();
@@ -509,13 +521,13 @@ impl Fn<'_, '_> {
 
     pub(super) fn unique(&mut self, slot: &str, e: &ValTy, more: Option<&str>) -> R<String> {
         let es = self.esize(e)?;
-        let r = self.retain_fn(e);
+        let fns = self.copy_fns(e);
         match more {
             Some(n) => self.line(&format!(
-                "call void @agl_rt_list_reserve(ptr {slot}, i64 {es}, i64 {n}, ptr {r})"
+                "call void @agl_rt_list_reserve(ptr {slot}, i64 {es}, i64 {n}, {fns})"
             )),
             None => self.line(&format!(
-                "call void @agl_rt_list_unique(ptr {slot}, i64 {es}, ptr {r})"
+                "call void @agl_rt_list_unique(ptr {slot}, i64 {es}, {fns})"
             )),
         }
         let l = self.t();
@@ -729,30 +741,34 @@ impl Fn<'_, '_> {
                 })?;
                 self.load(ValTy::Bool, &r)
             }
-            // `par_map` is `map` on the calling task, in order, with no
-            // draw (BK-36); its input and results cross tasks (D-77), so
-            // they are marked as a spawn's would be.
+            // `par_map` is `map`, with other workers' help before the loop.
+            // Nothing is marked here: the runtime marks what other workers
+            // are to see (design 997, choice 7).
             "map" | "par_map" => {
                 let f = arg(1)?;
                 let ValTy::Fn(_, ret) = &f.ty else {
                     return refuse();
                 };
                 let rt = (**ret).clone();
-                if name == "par_map" {
-                    self.mark(&V {
-                        op: l.clone(),
-                        ty: list_of(e.clone()),
-                    })?;
-                }
                 let n = self.list_len(&l);
                 let out = self.new_list(&rt, &n)?;
+                let par = if name == "par_map" {
+                    let l = V {
+                        op: l.clone(),
+                        ty: list_of(e.clone()),
+                    };
+                    self.par_open(&f, &l, &n, &out, loc)?
+                } else {
+                    None
+                };
+                let from = par.as_ref().map_or("0", |p| p.from.as_str());
                 // Its length grows with each item, so a trap in `f`
                 // releases what is built (design 712).
                 let (op, lt) = self.building(&out, &rt)?;
                 self.guarded(&op, &lt, |me| {
                     let strip = me.strip_open(CALL_STRIP);
-                    me.each(&l, &e, None, |me, x, i, _| {
-                        me.strip_pass(&strip);
+                    me.each_from(from, &l, &e, None, |me, x, i, _| {
+                        me.strip_pass(&strip)?;
                         let y = me.apply(&f, &[x], loc)?;
                         me.put(&out, &rt, i, &y)?;
                         let k = me.t();
@@ -762,14 +778,13 @@ impl Fn<'_, '_> {
                     })
                 })?;
                 self.set_len(&out, &n);
-                let out = V {
+                if let Some(p) = &par {
+                    self.par_close(p);
+                }
+                Ok(V {
                     op: out,
                     ty: list_of(rt),
-                };
-                if name == "par_map" {
-                    self.mark(&out)?;
-                }
-                Ok(out)
+                })
             }
             "filter" | "find" | "any" | "all" => {
                 let f = arg(1)?;
@@ -792,7 +807,7 @@ impl Fn<'_, '_> {
                 self.guarded(&op, &lt, |me| {
                     let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, i, end| {
-                        me.strip_pass(&strip);
+                        me.strip_pass(&strip)?;
                         let b = me.apply(&f, std::slice::from_ref(&x), loc)?;
                         let (yes, no_) = (me.label("yes"), me.label("no"));
                         let (on, off) = if name == "all" {
@@ -866,7 +881,7 @@ impl Fn<'_, '_> {
                 self.guarded(&acc, &acc_ty, |me| {
                     let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, _, _| {
-                        me.strip_pass(&strip);
+                        me.strip_pass(&strip)?;
                         let a = me.load(at.clone(), &acc)?;
                         let y = me.apply(&f, &[a.clone(), x], loc)?;
                         if matches!(y.ty, ValTy::Never) {
@@ -987,7 +1002,7 @@ impl Fn<'_, '_> {
                 self.guarded(&kp, &klt, |me| {
                     let strip = me.strip_open(CALL_STRIP);
                     me.each(&l, &e, None, |me, x, i, _| {
-                        me.strip_pass(&strip);
+                        me.strip_pass(&strip)?;
                         let k = me.apply(&f, std::slice::from_ref(&x), loc)?;
                         me.retain(&x)?;
                         let (t1, t2) = (me.t(), me.t());
@@ -1326,7 +1341,8 @@ pub(super) struct PlacePath {
 }
 
 /// One field of a [`PlacePath`]: its index in the record of LLVM type
-/// `record`, and for a boxed field the payload size and retain function.
+/// `record`, and for a boxed field the payload size and
+/// [`Fn::box_copy_fns`].
 struct Step {
     index: usize,
     record: String,

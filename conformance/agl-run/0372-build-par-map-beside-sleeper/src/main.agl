@@ -1,0 +1,29 @@
+module app
+
+import std.string
+import std.time
+
+// DOC-SPEC 11 Scheduling: a task that sleeps for a minute does not keep another
+// from going on as soon as the last item of its `par_map`, which another worker
+// runs, is done.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<100000 * n {
+    x = (x * 31 + i) % 1000003
+  }
+  return x % 10
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let sleeper = g.spawn(fn(t) { t.clock.sleep(time.seconds(60)) })
+    // It runs, and sleeps, before the first `par_map`.
+    g.io.clock.sleep(time.ms(1))?
+    for last in [20, 0, 15] {
+      let xs = [3, 1, last].par_map(slow)
+      g.io.console.print(string.debug(xs))?
+    }
+    sleeper.cancel()
+    return Ok(())
+  })
+}

@@ -1,0 +1,72 @@
+module app
+
+import std.string
+
+// DOC-SPEC 10 "Sharing between tasks" and 11 Data parallelism: what the function
+// holds, what the items share with each other and with the caller, and what the
+// results share with either, are each released once. A shared value that an item
+// changes is copied, whoever else changes one.
+type Doc = { name: String, tags: List<String>, seen: Map<String, Int>, inner: List<List<Int>> }
+
+let common: List<String> = ["one", "two", "three"]
+
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn change(doc: Doc, extra: List<String>) -> Doc {
+  var out = doc
+  out.name = f"{doc.name}-{extra.len()}"
+  out.tags.push("new")
+  for tag in extra {
+    out.tags.push(tag)
+  }
+  out.seen.insert(doc.name, doc.tags.len())
+  out.inner.push([spin(4000)])
+  return out
+}
+
+fn sizes(docs: List<Doc>) -> Int {
+  var n = 0
+  for d in docs {
+    n = n + d.name.len() + d.tags.len() + d.seen.len() + d.inner.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let tags = ["shared", "by", "all"]
+  let inner = [[1, 2], [3]]
+  var docs: List<Doc> = []
+  for i in 0..<200 {
+    docs.push(Doc(name: f"doc{i}", tags: tags, seen: Map.from([("a", i)]), inner: inner))
+  }
+  let kept = docs
+  let extra = [f"x{args.len()}", "y"]
+  let made = docs.par_map(fn(d) { change(d, extra) })
+  let again = made.par_map(fn(d) { [change(d, common), d] })
+  let names = fn(ds: List<Doc>) -> String {
+    string.join(ds.map(fn(d) { d.name }), separator: "+")
+  }
+  let texts = again.par_map(names)
+  io.console.print(f"{sizes(docs)} {sizes(made)} {again.len()} {tags.len()} {inner.len()}")?
+  io.console.print(string.debug(texts.slice(from: 0, to: 3)))?
+  io.console.print(f"{kept == docs} {texts == again.map(names)}")?
+  // After a trap, the results of the items above it are released too.
+  let r = io.isolate(fn(inner) {
+    made.par_map(fn(d) {
+      let out = change(d, common)
+      assert !d.name.starts_with("doc150"), f"trapped at {d.name}"
+      return out
+    })
+  })
+  match r {
+    Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+    Err(trap) => io.console.print(trap.message)?,
+  }
+  return Ok(())
+}
