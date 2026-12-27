@@ -1,0 +1,59 @@
+module app
+
+import std.string
+
+// No other owner sees what `update_all` changes, of the collection or of an
+// item, and a body that names the collection sees it as it was before the
+// call (DOC-SPEC 13, "Changing every item in place").
+type Box = { rows: List<List<Int>>, by: Map<Int, List<Int>>, next: Option<Box> }
+
+let scores: Map<String, Int> = Map.from([("x", 1), ("y", 2)])
+
+fn grow(b: mut Box) {
+  b.rows.update_all(fn(mut r) { r.push(0) })
+  b.by.update_all(fn(k, mut v) { v.push(k) })
+}
+
+fn show(b: Box) -> String { f"{string.debug(b.rows)} {string.debug(b.by)}" }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let first = [args.len() + 1]
+
+  // The collection and its items, each with an owner more.
+  var rows = [first, first, [2]]
+  let kept = rows
+  rows.update_all(fn(mut r) { r.push(9) })
+  io.console.print(f"{string.debug(rows)} {string.debug(kept)} {string.debug(first)}")?
+
+  // The body reads the old value, whatever it has changed so far.
+  rows.update_all(fn(mut r) {
+    r = [r.len(), rows.fold(0, fn(n, x) { n + x.len() })]
+  })
+  io.console.print(string.debug(rows))?
+  var ages = Map.from([(1, 10), (2, 20)])
+  ages.update_all(fn(k, mut v) { v = v + ages.get(3 - k).or(0) + ages.len() })
+  io.console.print(string.debug(ages))?
+
+  // A loop walks what the collection was when it began.
+  var seen: List<Int> = []
+  for r in rows {
+    seen.push(r.len())
+    rows.update_all(fn(mut x) { x.push(0) })
+  }
+  io.console.print(f"{string.debug(seen)} {string.debug(rows)}")?
+
+  // Of a constant, which keeps its own value.
+  var now = scores
+  now.update_all(fn(name, mut n) { n = n + name.len() })
+  now.insert("z", 0)
+  io.console.print(f"{string.debug(now)} {string.debug(scores)}")?
+
+  // Through a field, and one that is stored in a box.
+  let inner = Box(rows: [first], by: Map.from([(5, first)]), next: None)
+  var outer = Box(rows: [], by: Map.from([]), next: Some(inner))
+  let was = outer
+  outer = Box(rows: inner.rows, by: inner.by, next: outer.next)
+  grow(mut outer)
+  io.console.print(f"{show(outer)} {show(inner)} {string.debug(was.rows)}")?
+  return Ok(())
+}

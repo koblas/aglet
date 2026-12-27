@@ -1,0 +1,74 @@
+module app
+
+import std.string
+import std.task
+
+// A body that traps half way through `update_all`, in the body of `with`:
+// the items before keep their change, that item keeps what the body left,
+// and the rest are as they were (DOC-SPEC 13). What the body stored can be
+// read and released by other tasks.
+type Cell = { rows: List<List<String>>, by: Map<Int, List<String>> }
+
+fn fail(n: Int) -> Int {
+  n * 4
+}
+
+fn change_rows(io: Io, cell: task.Locked<Cell>, at: String) -> Result<(), Cancelled> {
+  cell.with(io, fn(mut c) {
+    c.rows
+      .update_all(fn(mut r) {
+        r.push(f"for {at}")
+        if r.get(0) == Some(at) {
+          r = [f"left {fail(at.len())}"]
+          r.push(f"never {fail(4611686018427387904)}")
+        }
+      })
+  })
+}
+
+fn change_by(io: Io, cell: task.Locked<Cell>, at: Int) -> Result<(), Cancelled> {
+  cell.with(io, fn(mut c) {
+    c.by
+      .update_all(fn(k, mut v) {
+        v.push(f"key {k}")
+        if k == at {
+          v.push(f"last {fail(4611686018427387900 + k)}")
+        }
+      })
+  })
+}
+
+// Whether each value of the map but the one the body trapped on is changed
+// or as it was, since a `Map` is in no order, and whether that one keeps its
+// first change alone.
+fn look(io: Io, cell: task.Locked<Cell>, at: Int) -> Result<(Bool, Bool), Cancelled> {
+  let c = cell.read(io)?
+  let whole = c.by.entries()
+    .all(fn((k, v)) { v.is_empty() || v == [f"key {k}"] || k == at })
+  cell.with(io, fn(mut own) {
+    own.rows.update_all(fn(mut r) { r.push("task") })
+    own.by.update_all(fn(_k, mut v) { v = [] })
+  })?
+  return Ok((whole, c.by.get(at).or([]).len() == 1))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let keys = Seq.range(from: 4, to: 40)
+    .map(fn(k) -> (Int, List<String>) { (k + args.len(), []) })
+  let start = Cell(rows: [["a"], ["b"], ["c"], ["d"]], by: Map.from(keys.to_list()))
+  let cell = task.locked(io, start)
+  for at in ["c", "a"] {
+    let done = io.isolate(fn(inner) { change_rows(inner, cell, at) })
+    io.console.print(f"{done.is_err()} {string.debug(cell.read(io)?.rows)}")?
+  }
+  let done = io.isolate(fn(inner) { change_by(inner, cell, 20) })
+  let seen = io.group(fn(g) {
+    let a = g.spawn(fn(t) { look(t, cell, 20) })
+    let first = a.join()?
+    let b = g.spawn(fn(t) { look(t, cell, 20) })
+    return Ok((first, b.join()?))
+  })?
+  io.console.print(f"{done.is_err()} {string.debug(seen)}")?
+  io.console.print(string.debug(cell.read(io)?.rows))?
+  return Ok(())
+}

@@ -140,12 +140,13 @@ the limit.
   place of the `_` is released as the pass ends, so its
   [channel](concurrency.md#channels) does not close before that.
 - The name is a copy taken from the element, so changing it is
-  `name-binding-immutable`. To change the elements of a `List`, loop over
-  `xs.enumerate()` and write each one back with
-  `let _ = xs.replace(i, changed)`. For a `Map`, write each value back with
-  `m.insert(key, changed)`. To change a `Set`, build a new one. An element that
-  is a collection itself is changed in place with `xs.update(i, …)` or
-  `m.update(key, …)`: a `get`, a change and a put copy it whole, and
+  `name-binding-immutable`. `xs.update_all(fn(mut x) { ... })` changes every
+  item of a `List` in place, and `m.update_all(fn(key, mut v) { ... })` every
+  value of a `Map`: see
+  [Changing every element](#changing-every-element). To change a `Set`, build
+  a new one. To change one element, use `xs.update(i, …)` or
+  `m.update(key, …)`: a `get`, a change and a put copy an element that is a
+  collection itself, and
   [`format-element-copy-redundant`](../toolchain/diagnostics/format.md#format-element-copy-redundant)
   reports them.
 - A `String` is not a collection: `for c in "text"` is
@@ -164,6 +165,52 @@ the limit.
   `guard let` `else` block may end with one. A `break` in a nested loop counts
   only when it names the outer loop's label. A `for { }` that a `break` leaves
   has type `()`, like every other loop.
+
+### Changing every element
+
+A loop reads a collection. `update_all`, a method of `List` and `Map`, changes
+one: it runs its body once on each item where the item sits.
+
+```rust title="AGL"
+module app
+
+import std.string
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var rows = [[1, 2], [], [3]]
+  rows.update_all(fn(mut row) {
+    if row.is_empty() {
+      return
+    }
+    row.push(0)
+  })
+  io.console.print(string.debug(rows))?
+
+  var prices = Map.from([("pear", 40), ("fig", 95)])
+  prices.update_all(fn(name, mut price) { price = price + name.len() })
+  io.console.print(string.debug(prices))?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+[[1, 2, 0], [], [3, 0]]
+Map.from([("fig", 98), ("pear", 44)])
+```
+
+- The body of a `List` takes the item as `mut`. The body of a `Map` takes the
+  key, then the value as `mut`. A `List` is walked first to last, a `Map` in no
+  promised order.
+- The body returns `()`. `return` ends it for that item only, and a `?` on a
+  `Result` is `call-propagate-result-mismatch`. To stop early, or to pass an
+  error on, loop over the indexes or the keys and call `update`.
+- A body that names the collection reads it as it was before the call. That
+  makes a second owner, so the collection's own storage is copied once, and
+  each item's at its first change.
+- No other type has `update_all`. A `SortedMap` and an `Lru` have `update` by
+  key and a `Slots` has it by id, and an item of a `Set` or a `Heap` that
+  changed could belong in another place.
+- `map` builds a new list from an old one, and leaves the old one as it was.
 
 ### `while let`
 

@@ -1,0 +1,63 @@
+module app
+
+import std.string
+
+// The body of `update_all` may be any function value: one a name or a field
+// holds, which the call only borrows, one that a call makes, or an argument
+// that never gives one, which changes nothing.
+type Steps = { item: fn(mut List<Int>) -> (), value: fn(Int, mut List<Int>) -> () }
+
+fn adds(marks: List<Int>) -> fn(mut List<Int>) -> () {
+  fn(mut row) { row.append(marks) }
+}
+
+fn keyed(marks: List<Int>) -> fn(Int, mut List<Int>) -> () {
+  fn(key, mut row) {
+    row.push(key)
+    row.append(marks)
+  }
+}
+
+fn stop(xs: mut List<List<Int>>, trap: Trap) {
+  xs.push([0])
+  xs.update_all(trap.raise())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+  var rows = [[n], []]
+  var none: List<List<Int>> = []
+  var by = Map.from([(n + 5, [n]), (n + 6, [])])
+
+  let item = adds([n + 1])
+  let value = keyed([n + 2])
+  rows.update_all(item)
+  none.update_all(item)
+  rows.update_all(item)
+  by.update_all(value)
+  io.console.print(f"{string.debug(rows)} {string.debug(by)}")?
+
+  let steps = Steps(item: adds([n + 3]), value: keyed([n + 4]))
+  rows.update_all(steps.item)
+  none.update_all(steps.item)
+  by.update_all(steps.value)
+  rows.update_all(adds([n + 7]))
+  none.update_all(adds([n + 7]))
+  io.console.print(f"{string.debug(rows)} {string.debug(by)} {none.len()}")?
+
+  // Each body is still there to call.
+  var last = [n]
+  item(mut last)
+  (steps.item)(mut last)
+  io.console.print(string.debug(last))?
+
+  let trap = Trap(kind: Todo, message: "stop", location: "", trace: [])
+  let kept = rows
+  let done = io.isolate(fn(_u) {
+    var xs = kept
+    stop(mut xs, trap)
+    return xs
+  })
+  io.console.print(f"{done.is_err()} {rows.len()}")?
+  return Ok(())
+}

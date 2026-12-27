@@ -3,7 +3,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`; `rows` must be a `var` or a `mut` parameter",
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `rows`, use `rows.update_all(fn(mut row) { ... })`; `rows` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`row` is bound here",
@@ -37,7 +37,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be passed as `mut`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`; `rows` must be a `var` or a `mut` parameter",
+    "message": "`row` cannot be passed as `mut`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `rows`, use `rows.update_all(fn(mut row) { ... })`; `rows` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`row` is bound here",
@@ -71,7 +71,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `board.rows`, walk `board.rows.enumerate()` and write each changed element back with `let _ = board.rows.replace(i, changed)`; `board` must be a `var` or a `mut` parameter",
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `board.rows`, use `board.rows.update_all(fn(mut row) { ... })`; `board` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`row` is bound here",
@@ -105,7 +105,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`point` cannot be assigned: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `points`, walk `points.enumerate()` and write each changed element back with `let _ = points.replace(i, changed)`; `points` must be a `var` or a `mut` parameter",
+    "message": "`point` cannot be assigned: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `points`, use `points.update_all(fn(mut point) { ... })`; `points` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`point` is bound here",
@@ -139,7 +139,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`point` cannot be changed by `push`, which takes `mut self`: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `points`, walk `points.enumerate()` and write each changed element back with `let _ = points.replace(i, changed)`; `points` must be a `var` or a `mut` parameter",
+    "message": "`point` cannot be changed by `push`, which takes `mut self`: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `points`, use `points.update_all(fn(mut point) { ... })`; `points` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`point` is bound here",
@@ -275,7 +275,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`age` cannot be assigned: `age` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `ages`, walk `ages` as `(key, value)` and write each changed value back with `ages.insert(key, changed)`; `ages` must be a `var` or a `mut` parameter",
+    "message": "`age` cannot be assigned: `age` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every value of `ages`, use `ages.update_all(fn(key, mut age) { ... })`; `ages` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`age` is bound here",

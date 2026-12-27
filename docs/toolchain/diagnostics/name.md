@@ -326,7 +326,7 @@ A place that is assigned, passed as `mut`, or used as the receiver of a `mut sel
 
 **Example.** `let n = 0` then `n = 1`, or `for row in rows { row.push(0) }`.
 
-**Fix.** declare it `var n = 0`, or take the parameter as `mut`. To change the elements of a `List`, walk `xs.enumerate()` and write each one back: `for (i, x) in xs.enumerate() { let _ = xs.replace(i, x + 1) }`. For a `Map`, write each value back with `m.insert(key, changed)`. `xs` or `m` must itself be a `var` or a `mut` parameter. To change a `Set`, build a new one.
+**Fix.** declare it `var n = 0`, or take the parameter as `mut`. To change every item of a `List`, call `xs.update_all(fn(mut x) { x = x + 1 })`, and for every value of a `Map` `m.update_all(fn(key, mut v) { v = v + 1 })`. To change some, or to stop early, loop over the indexes or the keys and call `update`: `for i in 0..<xs.len() { let _ = xs.update(i, fn(mut x) { x = x + 1 }) }`. `xs` or `m` must itself be a `var` or a `mut` parameter. To change a `Set`, build a new one.
 
 **Look it up.** `agl explain name-binding-immutable`
 

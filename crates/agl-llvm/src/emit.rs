@@ -1383,6 +1383,7 @@ declare i64 @agl_rt_table_len(ptr)
 declare ptr @agl_rt_table_next(ptr, i64, ptr)
 declare ptr @agl_rt_table_get(ptr, ptr, ptr)
 declare ptr @agl_rt_table_at(ptr, ptr, ptr)
+declare ptr @agl_rt_table_unique(ptr, ptr)
 declare void @agl_rt_table_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_table_remove(ptr, ptr, ptr, ptr)
 declare i1 @agl_rt_table_pop(ptr, ptr, ptr)
@@ -6396,6 +6397,8 @@ mod tests {
         ] {
             assert_eq!(run(e), stripped(task::CALL_STRIP, loops), "{e}");
         }
+        let all = "  var xs = [n, 2]\n  var m = Map.from([(n, n)])\n  xs.update_all(fn(mut x) { x = slow(x) })\n  m.update_all(fn(_k, mut v) { v = slow(v) })\n  return xs.len() + m.len()\n";
+        assert_eq!(checks(all), stripped(task::CALL_STRIP, 2));
         // The adapter steps the list again for each item it leaves out.
         for e in [
             "xs.seq().filter(fn(x) { x > 1 }).to_list().len()",
@@ -6494,6 +6497,18 @@ mod tests {
             marks(
                 "let _ = x.b.by.update(n, fn(mut l) { l.push(n) })",
                 "@agl_rt_table_at("
+            ),
+            (3, true)
+        );
+        // So does `update_all`, each item, and the collection before them.
+        assert_eq!(
+            marks("x.b.lists.update_all(fn(mut l) { l.push(n) })", list),
+            (3, true)
+        );
+        assert_eq!(
+            marks(
+                "x.b.by.update_all(fn(k, mut l) { l.push(k) })",
+                "@agl_rt_table_unique("
             ),
             (3, true)
         );

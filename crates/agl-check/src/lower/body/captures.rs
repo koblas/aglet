@@ -1,8 +1,9 @@
-//! What a function literal written as the body of a std `update` captures
-//! (DOC-SPEC 5, "Closures"; design 999): each field path it names, and a
-//! whole variable only where it uses the whole. A capture of the variable
-//! that holds the collection would be a second owner, and `update` would
-//! copy the collection at each call.
+//! What a function literal written as the body of a std `update` or
+//! `update_all` captures (DOC-SPEC 5, "Closures"; design 999): each field
+//! path it names, and a whole variable only where it uses the whole. A
+//! capture of the variable that holds the collection would be a second
+//! owner, and each call would copy the collection. Below, `update` stands
+//! for both.
 //!
 //! Lowering binds each path to a slot of its own around the literal, which
 //! then captures that slot as it does any other.

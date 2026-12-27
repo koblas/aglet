@@ -1,0 +1,74 @@
+module app
+
+// The invariant of a record that holds the collection is judged when
+// `update_all` returns, not after each item; the item's own is judged at
+// the change (DOC-SPEC 12).
+type Even = { rows: List<List<Int>>, by: Map<Int, Int> }
+  ensures even(rows) && by.get(1).or(0) < 10
+
+fn even(rows: List<List<Int>>) -> Bool {
+  rows.fold(0, fn(n, r) { n + r.len() }) % 2 == 0
+}
+
+fn grow(e: mut Even; times: Int) -> Int {
+  e.rows
+    .update_all(fn(mut r) {
+      for i in 0..<times {
+        r.push(i)
+      }
+    })
+  return e.rows.get(1).or([]).len()
+}
+
+fn raise(e: mut Even; to: Int) {
+  e.by
+    .update_all(fn(k, mut v) {
+      v = 50
+      v = to + k
+    })
+}
+
+type Span = { low: Int, high: Int }
+  ensures low <= high
+
+fn lift(spans: mut List<Span>; to: Int) {
+  spans.update_all(fn(mut s) {
+    s.high = s.high + to
+    s.low = to
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+  let start = Even(rows: [[], []], by: Map.from([(1, 0), (2, 0)]))
+  let good = io.isolate(fn(inner) {
+    var e = start
+    let n = grow(mut e, times: one)
+    raise(mut e, to: one)
+    return n + e.by.get(2).or(0)
+  })
+  io.console.print(f"{good.or(-1)}")?
+  let odd = io.isolate(fn(inner) {
+    var e = Even(rows: [[], [], [0, 0]], by: start.by)
+    return grow(mut e, times: one)
+  })
+  let high = io.isolate(fn(inner) {
+    var e = Even(rows: [], by: Map.from([(1, 0)]))
+    raise(mut e, to: one * 20)
+    return e.by.get(1).or(0)
+  })
+  let crossed = io.isolate(fn(inner) {
+    var spans = [Span(low: 0, high: 3), Span(low: 0, high: 0)]
+    lift(mut spans, to: one)
+    spans.push(Span(low: -9, high: -8))
+    lift(mut spans, to: one * 5)
+    return spans.len().to_int()
+  })
+  for r in [odd, high, crossed] {
+    match r {
+      Ok(_) => io.console.print("no trap")?,
+      Err(trap) => io.console.print(trap.message)?,
+    }
+  }
+  return Ok(())
+}

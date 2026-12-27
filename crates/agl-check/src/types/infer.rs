@@ -45,6 +45,7 @@ mod interval;
 mod invariant;
 mod join;
 mod linear;
+mod loop_body;
 mod marker;
 mod noalloc;
 mod notrap;
@@ -398,6 +399,10 @@ pub(crate) struct Walk<'e, 'a> {
     placeholders: Vec<(u32, Ty)>,
     /// Each `for` over a collection and its type, for `facts.loop_tys`.
     loops: Vec<(u32, Ty)>,
+    /// Each receiver that a `mut self` method cannot change since it is the
+    /// name of a loop's element, by the span of its error: the `ForStmt`
+    /// and the name's span there, as in `Resolved::copied`.
+    copied: HashMap<Span, (u32, Span)>,
     /// Each value that enters a refinement: its node, the expected and
     /// its own type, whether its own type is a literal's, and
     /// Whether the expectation came from the other operand of an operator,
@@ -877,6 +882,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             facts: Facts::default(),
             placeholders: Vec::new(),
             loops: Vec::new(),
+            copied: HashMap::new(),
             refine_sites: Vec::new(),
             mut_arg_params: Vec::new(),
             mut_self_calls: Vec::new(),
@@ -994,11 +1000,11 @@ fn handle_advice(t: &Ty, deferred: bool) -> &'static str {
 
 impl Facts {
     /// The function literal written as the body of call `n`, when it calls
-    /// the `update` of a std collection (DOC-SPEC 13).
+    /// the `update` or `update_all` of a std collection (DOC-SPEC 13).
     pub(crate) fn update_body(&self, ast: &Ast<'_>, n: u32) -> Option<u32> {
         let callee = ast.nodes(n).next()?;
         let to = self.std.get(&callee)?;
-        if to.name != "update" || !to.method {
+        if !matches!(to.name.as_str(), "update" | "update_all") || !to.method {
             return None;
         }
         let args = ast.node_of(n, SyntaxKind::ArgList)?;

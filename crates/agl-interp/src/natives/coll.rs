@@ -51,6 +51,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["List"], "replace", list_replace),
     Entry(&["List"], "update", list_update),
+    Entry(&["List"], "update_all", list_update_all),
     Entry(&["List"], "remove", list_remove),
     Entry(&["List"], "append", |i, _, a, loc| {
         let more = list(a, 1)?.clone();
@@ -203,6 +204,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         Ok(Value::Unit)
     }),
     Entry(&["Map"], "update", map_update),
+    Entry(&["Map"], "update_all", map_update_all),
     Entry(&["Map"], "remove", |i, _, a, _| {
         let k = arg(a, 1)?.clone();
         let e = i.keys().remove(map_mut(a)?, &k);
@@ -348,10 +350,52 @@ fn map_update(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Va
     update_item(i, value, &body, loc)
 }
 
+/// `List.update_all` (design 1019): `body` run on each item, first to last,
+/// up to one that it stops on. An empty list is not copied.
+fn list_update_all(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    if list(a, 0)?.is_empty() {
+        return Ok(Value::Unit);
+    }
+    let body = arg(a, 1)?.clone();
+    for item in items_mut(a)? {
+        change_item(i, Vec::new(), item, &body, loc)?;
+    }
+    Ok(Value::Unit)
+}
+
+/// `Map.update_all`, as [`list_update_all`], of each value in walk order,
+/// its key given to `body` first.
+fn map_update_all(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let body = arg(a, 1)?.clone();
+    let keys = i.keys();
+    let Some(t) = keys.change_all(map_mut(a)?) else {
+        return Ok(Value::Unit);
+    };
+    for (k, v) in t.iter_mut() {
+        change_item(i, vec![k.clone()], v, &body, loc)?;
+    }
+    Ok(Value::Unit)
+}
+
+/// Runs `body`, whose last parameter alone is `mut`, on `args` and `item`:
+/// its result. The item is out of its collection while the body runs, which
+/// cannot see that, and goes back however the body ends, as the value of a
+/// `Locked` cell does.
+fn change_item(
+    i: &mut Interp<'_>,
+    mut args: Vec<Value>,
+    item: &mut Value,
+    body: &Value,
+    loc: Loc,
+) -> Eval<Value> {
+    args.push(std::mem::take(item));
+    let (out, last) = i.call_mut(body, args, loc);
+    *item = last;
+    out
+}
+
 /// Runs `body`, whose one parameter is `mut`, on `item`: `Some` of its
-/// result, or `None` with no item. The item is out of its collection while
-/// the body runs, which cannot see that, and goes back however the body
-/// ends, as the value of a `Locked` cell does.
+/// result, or `None` with no item.
 pub(super) fn update_item(
     i: &mut Interp<'_>,
     item: Option<&mut Value>,
@@ -361,9 +405,8 @@ pub(super) fn update_item(
     let Some(item) = item else {
         return Ok(i.option(None));
     };
-    let (out, last) = i.call_mut(body, std::mem::take(item), loc);
-    *item = last;
-    out.map(|v| i.option(Some(v)))
+    let out = change_item(i, Vec::new(), item, body, loc)?;
+    Ok(i.option(Some(out)))
 }
 
 /// The item in `option`, the `Some` a collection stores it in, to change.

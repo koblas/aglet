@@ -1,0 +1,23 @@
+module app
+
+// `update_all` calls a function value, so neither mark accepts it, nor the
+// literal it is given (DOC-SPEC 5 and 10).
+@noalloc
+pub fn quiet(xs: mut List<Int>, add: fn(mut Int) -> ()) {
+  xs.update_all(add)
+}
+
+@noalloc
+pub fn quiet_map(m: mut Map<Int, Int>, add: fn(Int, mut Int) -> ()) {
+  m.update_all(add)
+}
+
+@notrap
+pub fn sure(xs: mut List<Int>, add: fn(mut Int) -> ()) {
+  xs.update_all(add)
+}
+
+@notrap
+pub fn sure_map(m: mut Map<Int, Int>, add: fn(Int, mut Int) -> ()) {
+  m.update_all(add)
+}

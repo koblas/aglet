@@ -1,0 +1,49 @@
+module app
+
+import std.collections
+
+// A loop name is a copy, so the error names the method that changes the
+// items: `update_all` where the collection has one, which gives a body the
+// key of a `Map` and no index.
+fn lists(rows: mut List<List<Int>>) {
+  for row in rows {
+    row.push(0)
+  }
+  for row in rows.seq() {
+    row = []
+  }
+  for (_, row) in rows.enumerate() {
+    row.push(0)
+  }
+}
+
+fn maps(ages: mut Map<String, Int>) {
+  for (name, age) in ages {
+    age = age + name.len()
+  }
+  for (_, age) in ages {
+    age = age + 1
+  }
+  for (_, age) in ages.entries() {
+    age = age + 1
+  }
+  for (_, key) in ages.seq() {
+    key = key + 1
+  }
+}
+
+fn without(scores: mut collections.SortedMap<String, Int>, nodes: mut collections.Slots<Int>) {
+  for (_, score) in scores.seq() {
+    score = score + 1
+  }
+  for (_, node) in nodes.seq() {
+    node = node + 1
+  }
+}
+
+// What the errors say to write checks.
+fn accepted(rows: mut List<List<Int>>, ages: mut Map<String, Int>) {
+  rows.update_all(fn(mut row) { row.push(0) })
+  ages.update_all(fn(name, mut age) { age = age + name.len() })
+  ages.update_all(fn(_name, mut age) { age = age + 1 })
+}

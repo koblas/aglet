@@ -459,14 +459,14 @@ impl Walk<'_, '_> {
     }
 
     /// Whether expression `e` was typed, as a type that is not known.
-    fn unknown_at(&self, e: u32) -> bool {
+    pub(super) fn unknown_at(&self, e: u32) -> bool {
         self.resolved_ty_of(e)
             .is_some_and(|t| matches!(self.env.root(&self.tab.settle(&t)), Ty::Unknown))
     }
 
     /// Whether expression `n` names an imported module, `shapes` in
     /// `shapes.Span(…)`: no value, so its lack of a type hides none.
-    fn is_qualifier(&self, n: u32) -> bool {
+    pub(super) fn is_qualifier(&self, n: u32) -> bool {
         let ast = self.ast;
         ast.kind(n) == Some(SyntaxKind::NameExpr)
             && !self.res.locals.contains_key(&n)

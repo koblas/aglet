@@ -92,6 +92,12 @@ fn each_write_copies() {
             "let _ = ms.update(0, fn(mut v) { v = i })",
             1,
         ),
+        ("every item", "ys.update_all(fn(mut y) { y = i })", 1),
+        (
+            "every value of a map",
+            "ms.update_all(fn(k, mut v) { v = i + k })",
+            1,
+        ),
         // The record, whose copy copies the tree in it, then the tree.
         (
             "a sorted map's value",

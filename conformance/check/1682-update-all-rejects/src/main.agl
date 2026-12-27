@@ -1,0 +1,103 @@
+module app
+
+import std.collections
+
+// What the call of `update_all` must be (DOC-SPEC 13): the body takes the
+// item as `mut`, and the key of a `Map` before it, and gives `()`. The
+// receiver is one that can change.
+pub type Percent = Int in 0..=100
+
+pub fn read_only(xs: mut List<List<Int>>) {
+  xs.update_all(fn(r) { r.push(1) })
+}
+
+pub fn no_key(m: mut Map<String, Int>) {
+  m.update_all(fn(mut v) { v = "" })
+}
+
+pub fn an_index(xs: mut List<Int>) {
+  xs.update_all(fn(i, mut x) { x = i })
+}
+
+pub fn a_mut_key(m: mut Map<String, Int>) {
+  m.update_all(fn(mut k, mut v) { v = k.len() })
+}
+
+// A value the body gives would be lost, so it is an error.
+pub fn a_value(xs: mut List<Int>) {
+  xs.update_all(fn(mut n) { n + 1 })
+}
+
+pub fn an_option(xs: mut List<List<Int>>) {
+  xs.update_all(fn(mut r) { r.pop() })
+}
+
+// So is an error it would pass on.
+pub fn read(s: String) -> Result<Int, String> {
+  Int.parse(s).ok_or(f"no number: {s}")
+}
+
+pub fn a_failure(xs: mut List<String>) -> Result<(), String> {
+  xs.update_all(fn(mut s) {
+    let n = read(s)?
+    s = f"{n + 1}"
+  })
+  return Ok(())
+}
+
+pub fn fixed(xs: List<List<Int>>) {
+  xs.update_all(fn(mut r) { r.push(1) })
+}
+
+pub fn a_result(xs: mut List<Int>) -> Int {
+  xs.update_all(fn(mut n) { n = 1 })
+}
+
+pub fn unproved(ps: mut List<Percent>) {
+  ps.update_all(fn(mut p) { p = p + 1 })
+}
+
+// A function that may leave any `Int` in the item is no body for it.
+pub fn widen(n: mut Int) {
+  n = n * 1000
+}
+
+pub fn by_name(ps: mut List<Percent>) {
+  ps.update_all(widen)
+}
+
+// The body works on its own copy of what it captures, a field too.
+pub type Table = { rows: List<List<Int>>, width: Int }
+
+pub fn Table.assign(mut self) {
+  self.rows
+    .update_all(fn(mut r) {
+      r.push(1)
+      self.width = 1
+    })
+}
+
+// No other collection has `update_all`.
+pub fn others(
+  set: mut Set<Int>,
+  sorted: mut collections.SortedMap<Int, Int>,
+  slots: mut collections.Slots<Int>,
+  lru: mut collections.Lru<Int, Int>,
+  heap: mut collections.Heap<Int>,
+  ordered: mut collections.SortedSet<Int>,
+  queue: mut collections.Deque<Int>,
+)
+{
+  set.update_all(fn(mut x) { x = 1 })
+  sorted.update_all(fn(_k, mut v) { v = 1 })
+  slots.update_all(fn(mut x) { x = 1 })
+  lru.update_all(fn(_k, mut v) { v = 1 })
+  heap.update_all(fn(mut x) { x = 1 })
+  ordered.update_all(fn(mut x) { x = 1 })
+  queue.update_all(fn(mut x) { x = 1 })
+}
+
+pub fn accepted(ps: mut List<Percent>, m: mut Map<String, Percent>) {
+  ps.update_all(fn(mut p) { p = (p + 1).min(100) })
+  m.update_all(fn(_k, mut p) { p = (p + 1).min(100) })
+}

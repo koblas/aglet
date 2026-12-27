@@ -540,6 +540,15 @@ pub extern "C" fn agl_rt_table_at(slot: *mut *mut u8, d: *const Desc, key: *cons
     }
 }
 
+/// `Map.update_all` on the table in `slot`, which has an entry: the table,
+/// made its owner's alone, to change each value in place.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_table_unique(slot: *mut *mut u8, d: *const Desc) -> *mut u8 {
+    // SAFETY: `slot` is the owner's live slot.
+    let log2 = head(unsafe { *slot }).log2;
+    writable(slot, desc(d), seed(), log2)
+}
+
 /// `Map.insert` and `Set.insert` on the table in `slot`: entry `e`, owned,
 /// added, or the value of the entry with its key replaced.
 #[unsafe(no_mangle)]

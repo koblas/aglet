@@ -1,0 +1,522 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut List<Int>) -> ()`, found `fn(List<Int>) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(String, mut Int) -> ()`, found `fn(mut String) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> ()`, found `fn(Int, mut _) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(String, mut Int) -> ()`, found `fn(mut String, mut Int) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `()`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `()`, found `Option<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "call-propagate-result-mismatch",
+    "docs": "agl explain call-propagate-result-mismatch",
+    "fixes": [],
+    "message": "`?` on a `Result` needs a function that returns a `Result`; this one returns `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`xs` cannot be changed by `update_all`, which takes `mut self`: `xs` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`xs` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 48
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 5,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`p + 1` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 38,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 33,
+            "line": 57
+          }
+        }
+      },
+      {
+        "message": "`p` is a `mut` parameter of type `Percent`",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 57
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 20,
+            "line": 57
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Percent.of(p + 1)",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 57
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 57
+              }
+            }
+          }
+        ],
+        "title": "check it with `Percent.of`, which returns an `Option<Percent>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(p + 1).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 38,
+                "line": 57
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 33,
+                "line": 57
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Percent`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "p + 1",
+        "range": "1..=101"
+      }
+    ],
+    "message": "this value may be more than 100",
+    "needed": {
+      "for": "`Percent`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Percent) -> ()`, found `fn(mut Int) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "closure-capture-immutable",
+    "docs": "agl explain closure-capture-immutable",
+    "fixes": [],
+    "message": "`self` is captured by this closure, which works on its own copy, so it cannot be assigned: return the new value from the closure instead",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Set<Int>` has no field or method `update_all`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 91
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 91
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "update",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 92
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 92
+              }
+            }
+          }
+        ],
+        "title": "use `update`"
+      }
+    ],
+    "message": "type `collections.SortedMap<Int, Int>` has no field or method `update_all`; the closest member is `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 92
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 92
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "update",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 93
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 93
+              }
+            }
+          }
+        ],
+        "title": "use `update`"
+      }
+    ],
+    "message": "type `collections.Slots<Int>` has no field or method `update_all`; the closest member is `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 93
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 93
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "update",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 94
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 94
+              }
+            }
+          }
+        ],
+        "title": "use `update`"
+      }
+    ],
+    "message": "type `collections.Lru<Int, Int>` has no field or method `update_all`; the closest member is `update`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Heap<Int>` has no field or method `update_all`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `update_all`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Deque<Int>` has no field or method `update_all`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 97
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 97
+      }
+    }
+  }
+]

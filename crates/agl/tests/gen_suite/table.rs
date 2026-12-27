@@ -61,6 +61,8 @@ pub const CALLS: &[Call] = &[
         "{mut List<List<T>>}.update({i}, longer({T}))",
         "Option<Natural>",
     ),
+    call("{mut List<T>}.update_all(set_to({T}))", "()"),
+    call("{mut List<List<T>>}.update_all(grown({T}))", "()"),
     call("{mut List<T>}.remove({i})", "Option<T>"),
     call("{mut List<T>}.append({few List<T>})", "()"),
     call("{var List<T>}.len()", "Natural"),
@@ -140,6 +142,8 @@ pub const CALLS: &[Call] = &[
         "{mut Map<D, List<T>>}.update({D}, longer({T}))",
         "Option<Natural>",
     ),
+    call("{mut Map<D, T>}.update_all(set_by_key({T}))", "()"),
+    call("{mut Map<D, List<T>>}.update_all(grown_by_key({T}))", "()"),
     call("{mut Map<D, T>}.remove({D})", "Option<T>"),
     call("{mut Map<D, T>}.pop()", "Option<(D, T)>"),
     call("{var Map<D, T>}.get({D})", "Option<T>"),
@@ -796,6 +800,44 @@ fn Key.cmp(self, other: Key) -> Ordering {
   fn(mut item: List<T>) {
     item.push(next)
     return item.len()
+  }
+}
+",
+    ),
+    // Bodies of an `update_all`, as the two above; those for a `Map` keep
+    // no key.
+    (
+        "set_to",
+        "fn set_to<T>(next: T) -> fn(mut T) -> () {
+  fn(mut item: T) {
+    item = next
+  }
+}
+",
+    ),
+    (
+        "grown",
+        "fn grown<T>(next: T) -> fn(mut List<T>) -> () {
+  fn(mut item: List<T>) {
+    item.push(next)
+  }
+}
+",
+    ),
+    (
+        "set_by_key",
+        "fn set_by_key<K, T>(next: T) -> fn(K, mut T) -> () {
+  fn(_key: K, mut item: T) {
+    item = next
+  }
+}
+",
+    ),
+    (
+        "grown_by_key",
+        "fn grown_by_key<K, T>(next: T) -> fn(K, mut List<T>) -> () {
+  fn(_key: K, mut item: List<T>) {
+    item.push(next)
   }
 }
 ",

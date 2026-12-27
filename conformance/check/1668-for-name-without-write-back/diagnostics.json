@@ -513,7 +513,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `xs`, walk `xs.enumerate()` and write each changed element back with `let _ = xs.replace(i, changed)`",
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`",
     "related": [
       {
         "message": "`x` is bound here",
@@ -547,7 +547,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`v` cannot be assigned: `v` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `m`, walk `m` as `(key, value)` and write each changed value back with `m.insert(key, changed)`",
+    "message": "`v` cannot be assigned: `v` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every value of `m`, use `m.update_all(fn(key, mut v) { ... })`",
     "related": [
       {
         "message": "`v` is bound here",
@@ -615,7 +615,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `board.rows`, walk `board.rows.enumerate()` and write each changed element back with `let _ = board.rows.replace(i, changed)`",
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `board.rows`, use `board.rows.update_all(fn(mut row) { ... })`",
     "related": [
       {
         "message": "`row` is bound here",
@@ -649,7 +649,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `xs`, walk `xs.enumerate()` and write each changed element back with `let _ = xs.replace(i, changed)`; `xs` must be a `var` or a `mut` parameter",
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`; `xs` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`x` is bound here",
@@ -683,7 +683,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`y` cannot be assigned: `y` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `ys`, walk `ys.enumerate()` and write each changed element back with `let _ = ys.replace(i, changed)`; `ys` must be a `var` or a `mut` parameter",
+    "message": "`y` cannot be assigned: `y` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `ys`, use `ys.update_all(fn(mut y) { ... })`; `ys` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`y` is bound here",
@@ -717,7 +717,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`z` cannot be assigned: `z` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `zs`, walk `zs.enumerate()` and write each changed element back with `let _ = zs.replace(i, changed)`",
+    "message": "`z` cannot be assigned: `z` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `zs`, use `zs.update_all(fn(mut z) { ... })`",
     "related": [
       {
         "message": "`z` is bound here",
@@ -751,7 +751,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `self.rows`, walk `self.rows.enumerate()` and write each changed element back with `let _ = self.rows.replace(i, changed)`; the method must take `mut self`",
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `self.rows`, use `self.rows.update_all(fn(mut row) { ... })`; the method must take `mut self`",
     "related": [
       {
         "message": "`row` is bound here",
@@ -785,7 +785,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `self.rows`, walk `self.rows.enumerate()` and write each changed element back with `let _ = self.rows.replace(i, changed)`",
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `self.rows`, use `self.rows.update_all(fn(mut row) { ... })`",
     "related": [
       {
         "message": "`row` is bound here",

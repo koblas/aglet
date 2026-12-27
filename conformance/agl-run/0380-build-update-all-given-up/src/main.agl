@@ -1,0 +1,70 @@
+module app
+
+// An item of a `par_map` that is given up is left inside `update_all`, at the
+// check its loop makes: what the loop and its body hold goes with it, and the
+// items changed so far are whole (DOC-SPEC 11 and 13).
+type Work =
+  | Fail(rounds: Int)
+  | Rows(rounds: Int)
+  | Table(rounds: Int)
+
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn run(w: Work) -> Int {
+  match w {
+    Fail(rounds) => {
+      assert spin(rounds) < 0, "the only trap"
+      return 0
+    },
+    Rows(rounds) => {
+      var rows = Seq.range(from: 0, to: 2000)
+        .map(fn(n) { [n] })
+        .to_list()
+      let more = [rounds, 1]
+      for _ in 0..<rounds {
+        let was = rows
+        rows.update_all(fn(mut r) { r = [r.len() + more.len()] })
+        if was.is_empty() {
+          return 0
+        }
+      }
+      return rows.len()
+    },
+    Table(rounds) => {
+      var by = Map.from(
+        Seq.range(from: 0, to: 2000)
+          .map(fn(n) { (f"key {n}", [n]) })
+          .to_list(),
+      )
+      let more = [rounds, 1]
+      for _ in 0..<rounds {
+        let was = by
+        by.update_all(fn(k, mut v) { v = [k.len() + v.len() + more.len()] })
+        if was.is_empty() {
+          return 0
+        }
+      }
+      return by.len()
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let long = 1000000000
+  for works in [
+    [Rows(20), Fail(500000), Rows(long), Table(long), Rows(long), Table(long)],
+    [Table(20), Rows(2), Fail(500000), Table(long), Rows(long), Table(long)],
+  ] {
+    match io.isolate(fn(t) { works.par_map(run) }) {
+      Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+      Err(trap) => io.console.print(trap.message)?,
+    }
+  }
+  return Ok(())
+}

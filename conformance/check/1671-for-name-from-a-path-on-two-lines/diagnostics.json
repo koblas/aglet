@@ -43,7 +43,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `board.rows`, walk `board.rows.enumerate()` and write each changed element back with `let _ = board.rows.replace(i, changed)`",
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `board.rows`, use `board.rows.update_all(fn(mut row) { ... })`",
     "related": [
       {
         "message": "`row` is bound here",

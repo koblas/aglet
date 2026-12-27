@@ -78,9 +78,10 @@ variable do not reach the copy.
 
 A closure written directly as the body of `update` captures less. `xs.update(i,
 body)` on a `List` and `m.update(key, body)` on a `Map` change one item where it
-sits, as `update` does on a `SortedMap`, an `Lru` and a `Slots`. The body captures
-each field path it names, such as `self.width`, and not the record that holds the
-field:
+sits, as `update` does on a `SortedMap`, an `Lru` and a `Slots`. `update_all` on a
+`List` or a `Map` [changes every item](control-flow.md#changing-every-element), and
+its body captures as little. The body captures each field path it names, such as
+`self.width`, and not the record that holds the field:
 
 ```rust title="AGL"
 module app

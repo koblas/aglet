@@ -96,7 +96,7 @@ impl Fn<'_, '_> {
     /// Opens a walk of table `h`, whose entries are of type `e`: branches
     /// to `end` past the last. Gives the label of the next step and the
     /// address of the entry, which the table still owns.
-    fn table_step(&mut self, h: &str, e: &ValTy, end: &str) -> R<(String, String)> {
+    pub(super) fn table_step(&mut self, h: &str, e: &ValTy, end: &str) -> R<(String, String)> {
         let size = self.esize(e)?;
         let k = self.alloca("i64");
         self.line(&format!("store i64 0, ptr {k}"));
