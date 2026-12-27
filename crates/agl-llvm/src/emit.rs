@@ -1007,7 +1007,9 @@ define internal ptr @agl_head() alwaysinline #0 {{
 /// can stop it from inlining the caller. `@agl_pop` stores the depth before the
 /// frame back rather than count down from memory: a count read back there
 /// would make each call wait for the store of the one before. It is an index,
-/// since a deeper call may move the stack as it grows. The
+/// since a deeper call may move the stack as it grows. No room is `cold`: LLVM
+/// then moves it out of the way of the caller's code. The declaration must not
+/// say so, as other code opens each of its frames there (BK-144). The
 /// sanitizers do not check the head, which is always there and one task's:
 /// their checks would add over 100 bytes of stack to each call.
 const FRAMES: &str = "\
@@ -1035,7 +1037,7 @@ open:
   store i64 %next, ptr %dp, !nosanitize !{}
   ret i1 false
 full:
-  %deep = call i1 @agl_rt_push(i32 %site)
+  %deep = call i1 @agl_rt_push(i32 %site) cold
   ret i1 %deep
 }
 

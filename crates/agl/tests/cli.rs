@@ -1365,6 +1365,55 @@ fn a_call_with_room_tests_the_limit_once() {
     assert_eq!(count(" = select "), 0, "{fib}");
 }
 
+/// BK-144: the runtime calls that are rare in every program are `cold` where
+/// the module makes them, so that LLVM moves them out of the way of the code
+/// around them. Their declarations are not: a task's body opens its frame with
+/// `agl_rt_push` each time, and LLVM would take the whole body for rare.
+#[cfg(unix)]
+#[test]
+fn a_rare_call_is_cold_and_its_function_is_not() {
+    let main = "module app\n\nlet start: Int = 40\n\nfn fib(n: Int) -> Int {\n  if n < 2 {\n    return n\n  }\n  return fib(n - 1) + fib(n - 2)\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{fib(start + args.len())}\")?\n  return Ok(())\n}\n";
+    let d = package("build-cold-calls", &[("src/main.agl", main)]);
+    build_seen(&d, &d, &["--release"]);
+    let module = read(&d.join("prog.ll"));
+    let body = |module: &str, name: &str| -> String {
+        (module.lines())
+            .skip_while(|l| !(l.starts_with("define ") && l.contains(&format!(" @{name}("))))
+            .take_while(|l| *l != "}")
+            .fold(String::new(), |all, l| all + l + "\n")
+    };
+    for (function, call) in [
+        ("agl_push", "call i1 @agl_rt_push(i32 %site)"),
+        ("c0", "call ptr @agl_rt_const_open()"),
+    ] {
+        let body = body(&module, function);
+        let line = body.lines().find(|l| l.contains(call));
+        assert!(line.is_some_and(|l| l.ends_with(" cold")), "{body}");
+    }
+    let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let o = Command::new(clang)
+        .args(["-O2", "-w", "-S", "-emit-llvm", "-o", "-"])
+        .arg(d.join("prog.ll"))
+        .output()
+        .expect("run clang");
+    assert!(o.status.success(), "{o:?}");
+    let module = String::from_utf8(o.stdout).unwrap();
+    // `main` opens its frame with `agl_rt_push` too. LLVM names a function's
+    // attributes by a group, `#n`.
+    let main = body(&module, "agl_program_main");
+    let group = (main.lines().next().unwrap_or_default())
+        .split_whitespace()
+        .find(|w| w.starts_with('#'))
+        .expect("the attributes of `agl_program_main`");
+    let attributes = (module.lines())
+        .find(|l| l.starts_with(&format!("attributes {group} = ")))
+        .expect("the group");
+    assert!(
+        !attributes.split_whitespace().any(|w| w == "cold"),
+        "{attributes}"
+    );
+}
+
 /// BK-143: each function of a release, the program's and the runtime's, starts
 /// at a multiple of 64 bytes, so that code added elsewhere does not move it
 /// within its cache lines.
