@@ -1330,6 +1330,38 @@ fn build_compiles_the_program_with_optimisation() {
     assert!(modules[0] == modules[1], "the modules differ");
 }
 
+/// BK-117: a call that has room for its frame does not test the `calls`
+/// limit a second time. Every call would pay for that test, and clang counts
+/// its cost against inlining the function that makes the call.
+#[cfg(unix)]
+#[test]
+fn a_call_with_room_tests_the_limit_once() {
+    let main = "module app\n\nfn fib(n: Int) -> Int {\n  if n < 2 {\n    return n\n  }\n  return fib(n - 1) + fib(n - 2)\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{fib(args.len())}\")?\n  return Ok(())\n}\n";
+    let d = package("build-one-limit-test", &[("src/main.agl", main)]);
+    build_seen(&d, &d, &["--release"]);
+    let args = read(&d.join("args"));
+    let level = args.lines().take_while(|a| *a != "-w");
+    let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let o = Command::new(clang)
+        .args(level)
+        .args(["-w", "-S", "-emit-llvm", "-o", "-"])
+        .arg(d.join("prog.ll"))
+        .output()
+        .expect("run clang");
+    assert!(o.status.success(), "{o:?}");
+    let module = String::from_utf8(o.stdout).unwrap();
+    let fib: Vec<&str> = (module.lines())
+        .skip_while(|l| !(l.starts_with("define ") && l.contains(" @f0(")))
+        .take_while(|l| *l != "}")
+        .collect();
+    let count = |what: &str| fib.iter().filter(|l| l.contains(what)).count();
+    let fib = fib.join("\n");
+    assert_eq!(count("call i1 @agl_rt_push("), 2, "{fib}");
+    // `n < 2`, and the room for each of the two calls.
+    assert_eq!(count(" = icmp "), 3, "{fib}");
+    assert_eq!(count(" = select "), 0, "{fib}");
+}
+
 /// BK-140: a clang without LLVM's jump-threading option builds a release at
 /// plain `-O2`, and one that fails for another reason is not run again.
 #[cfg(unix)]
