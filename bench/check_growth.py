@@ -671,9 +671,10 @@ fn known_$n(rows: List<${N}Row>) -> Set<String> {
 fn ${n}_by_$key(rows: List<${N}Row>) -> Map<String, List<${N}Row>> {
   var groups: Map<String, List<${N}Row>> = Map.from([])
   for row in rows {
-    var group = groups.get(row.$key).or([])
-    group.push(row)
-    groups.insert(row.$key, group)
+    if !groups.has(row.$key) {
+      groups.insert(row.$key, [])
+    }
+    let _ = groups.update(row.$key, fn(mut group) { group.push(row) })
   }
   return groups
 }""", N=N, n=n, key=key))
