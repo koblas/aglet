@@ -274,7 +274,7 @@
     "code": "name-binding-immutable",
     "docs": "agl explain name-binding-immutable",
     "fixes": [],
-    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "message": "`c` cannot be changed by `bump`, which takes `mut self`: `c` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `cs`, walk `cs.enumerate()` and write each changed element back with `let _ = cs.replace(i, changed)`; `cs` must be a `var` or a `mut` parameter",
     "related": [
       {
         "message": "`c` is bound here",

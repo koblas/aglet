@@ -1,0 +1,32 @@
+module app
+
+import std.collections
+import std.stream
+import std.string
+
+// What `name-binding-immutable` on a loop name tells the reader to write.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let out = io.console
+  var rows = [[1], [2]]
+  for (i, row) in rows.enumerate() {
+    var changed = row
+    changed.push(0)
+    let _ = rows.replace(i, changed)
+  }
+  out.print(string.debug(rows))?
+
+  var ages = Map.from([("ada", 36), ("bob", 41)])
+  for (key, age) in ages {
+    let changed = age + 1
+    ages.insert(key, changed)
+  }
+  out.print(string.debug(ages))?
+
+  var nodes: collections.Slots<Int> = collections.Slots.empty()
+  let first = nodes.insert(1)
+  for (id, node) in nodes.seq() {
+    let changed = node + 1
+    let _ = nodes.replace(id, changed)
+  }
+  return out.print(string.debug(nodes.get(first)))
+}

@@ -3,7 +3,7 @@
     "code": "type-value-not-iterable",
     "docs": "agl explain type-value-not-iterable",
     "fixes": [],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Digit`",
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Digit`, which has no method that walks it",
     "related": [],
     "severity": "error",
     "span": {

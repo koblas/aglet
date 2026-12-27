@@ -1,0 +1,716 @@
+[
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`; `rows` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be passed as `mut`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`; `rows` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `board.rows`, walk `board.rows.enumerate()` and write each changed element back with `let _ = board.rows.replace(i, changed)`; `board` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 23
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`point` cannot be assigned: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `points`, walk `points.enumerate()` and write each changed element back with `let _ = points.replace(i, changed)`; `points` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`point` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`point` cannot be changed by `push`, which takes `mut self`: `point` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `points`, walk `points.enumerate()` and write each changed element back with `let _ = points.replace(i, changed)`; `points` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`point` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`; `rows` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`tags` cannot be changed by `push`, which takes `mut self`: `tags` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`tags` is bound here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 37
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 16,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`age` cannot be assigned: `age` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `ages`, walk `ages` as `(key, value)` and write each changed value back with `ages.insert(key, changed)`; `ages` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`age` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`age` cannot be assigned: `age` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`age` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 55
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 55
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`name` cannot be assigned: `name` is a copy taken from the `for` loop's element, so a change to it would be lost; to change a set, build a new one",
+    "related": [
+      {
+        "message": "`name` is bound here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 58
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 58
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`node` cannot be assigned: `node` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `nodes`, walk `nodes.seq()` as `(id, item)` and write each changed item back with `let _ = nodes.replace(id, changed)`; `nodes` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`node` is bound here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`score` cannot be assigned: `score` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `scores`, walk `scores.seq()` as `(key, value)` and write each changed value back with `scores.insert(key, changed)`; `scores` must be a `var` or a `mut` parameter",
+    "related": [
+      {
+        "message": "`score` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 64
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 67
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 67
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 77
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 77
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`i` cannot be assigned: `i` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`i` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 84
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 84
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`copy` cannot be changed by `push`, which takes `mut self`: `copy` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`copy` is bound here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 88
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 88
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is bound with `let` or by a pattern, not `var`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 93
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 93
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 94
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 94
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`point` cannot be assigned: `point` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`point` is bound here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 102
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`point` cannot be changed by `push`, which takes `mut self`: `point` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`point` is bound here",
+        "span": {
+          "end": {
+            "col": 16,
+            "line": 105
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 105
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 106
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 106
+      }
+    }
+  }
+]

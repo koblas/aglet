@@ -152,11 +152,11 @@ Each member of a union is a type declared with `type`. A built-in or structural 
 
 `for` over a value that is not a collection
 
-A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type has no elements to take one at a time.
+A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type is not walked by itself, but its type may have a method that walks it: `seq()` on a `Deque`, a `Slots`, a `SortedMap` or a `SortedSet`, and `scalars()` on a `String`, which gives each scalar value as an `Int`. A number, a `Heap` or an `Lru` has none.
 
-**Example.** `for x in 5 { … }`, or `for c in "text" { … }`.
+**Example.** `for x in q { … }` where `q: collections.Deque<Int>`, `for c in "text" { … }`, or `for x in 5 { … }`.
 
-**Fix.** loop over a collection, or build one from the value first, as with a range or a method that returns a `List`.
+**Fix.** call the method that walks the value, `for x in q.seq() { … }`, which the safe fix does where the type has one. Otherwise loop over a collection or a range.
 
 **Look it up.** `agl explain type-value-not-iterable`
 

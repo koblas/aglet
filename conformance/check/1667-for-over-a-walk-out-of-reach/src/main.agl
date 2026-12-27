@@ -1,0 +1,94 @@
+module app
+
+import app.bags
+
+// A method named `seq` that the loop cannot call as `x.seq()` is not
+// offered: the message claims no walk, nor that there is none.
+type Steps = { by: Int }
+
+fn Steps.seq(self, count: Int) -> List<Int> {
+  [self.by, count]
+}
+
+type Total = { n: Int }
+
+fn Total.seq(self) -> Int {
+  self.n
+}
+
+type Queue = { items: List<Int> }
+
+fn Queue.seq(mut self) -> List<Int> {
+  let all = self.items
+  self.items = []
+  return all
+}
+
+type Old = { items: List<Int> }
+
+@deprecated("use old.items")
+fn Old.seq(self) -> List<Int> {
+  self.items
+}
+
+fn walk(bag: bags.Bag, steps: Steps, total: Total, queue: Queue, old: Old) -> Int {
+  var n = 0
+  for _ in bag {
+    n = n + 1
+  }
+  for _ in steps {
+    n = n + 1
+  }
+  for _ in total {
+    n = n + 1
+  }
+  for _ in queue {
+    n = n + 1
+  }
+  for _ in old {
+    n = n + 1
+  }
+  return n
+}
+
+// Only a bag of ordered items has this one.
+type Pile<T> = { items: List<T> }
+
+fn Pile<T: Ord>.seq(self) -> List<T> {
+  self.items.sort()
+}
+
+// Nothing says what `U` is here.
+type Mixed = { n: Int }
+
+fn Mixed.seq<U>(self) -> List<U> {
+  []
+}
+
+fn generic(pile: Pile<Pile<Int>>, mixed: Mixed) -> Int {
+  var n = 0
+  for _ in pile {
+    n = n + 1
+  }
+  for _ in mixed {
+    n = n + 1
+  }
+  return n
+}
+
+// Two bounds give this one, with two signatures.
+interface Numbers {
+  fn seq(self) -> Seq<Int>
+}
+
+interface Words {
+  fn seq(self) -> Seq<String>
+}
+
+fn both<T: Numbers + Words>(x: T) -> Int {
+  var n = 0
+  for _ in x {
+    n = n + 1
+  }
+  return n
+}

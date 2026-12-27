@@ -139,8 +139,15 @@ the limit.
   does not name included. In `for (_, name) in pairs`, a `Sender` in the
   place of the `_` is released as the pass ends, so its
   [channel](concurrency.md#channels) does not close before that.
+- The name is a copy taken from the element, so changing it is
+  `name-binding-immutable`. To change the elements of a `List`, loop over
+  `xs.enumerate()` and write each one back with
+  `let _ = xs.replace(i, changed)`. For a `Map`, write each value back with
+  `m.insert(key, changed)`. To change a `Set`, build a new one.
 - A `String` is not a collection: `for c in "text"` is
-  `type-value-not-iterable`.
+  `type-value-not-iterable`. `for c in "text".scalars()` gives each scalar
+  value as an `Int`. A `Deque`, a `Slots`, a `SortedMap` and a `SortedSet`
+  are walked with `seq()`.
 - There is no C-style `for (i = 0; i < n; i++)`. It is `foreign-c-for-loop`,
   and the form is `for i in 0..<n`.
 - The loop with no condition has one spelling. `while true { }` is
@@ -391,6 +398,7 @@ Python 3.8. `switch` and `case` are `foreign-switch-case`: the form is
   [`syntax-loop-label-duplicate`](../toolchain/diagnostics/syntax.md#syntax-loop-label-duplicate), [`syntax-jump-label-redundant`](../toolchain/diagnostics/syntax.md#syntax-jump-label-redundant),
   [`syntax-jump-label-unknown`](../toolchain/diagnostics/syntax.md#syntax-jump-label-unknown), [`syntax-enclosing-loop-missing`](../toolchain/diagnostics/syntax.md#syntax-enclosing-loop-missing),
   [`format-loop-condition-redundant`](../toolchain/diagnostics/format.md#format-loop-condition-redundant), [`type-value-not-iterable`](../toolchain/diagnostics/type.md#type-value-not-iterable),
+  [`name-binding-immutable`](../toolchain/diagnostics/name.md#name-binding-immutable),
   [`match-loop-pattern-invalid`](../toolchain/diagnostics/match.md#match-loop-pattern-invalid), [`call-value-unused`](../toolchain/diagnostics/call.md#call-value-unused), [`foreign-c-for-loop`](../toolchain/diagnostics/foreign.md#foreign-c-for-loop),
   [`foreign-endless-loop`](../toolchain/diagnostics/foreign.md#foreign-endless-loop), [`foreign-ternary-operator`](../toolchain/diagnostics/foreign.md#foreign-ternary-operator), [`foreign-if-let`](../toolchain/diagnostics/foreign.md#foreign-if-let) and
   [`foreign-switch-case`](../toolchain/diagnostics/foreign.md#foreign-switch-case).

@@ -1,0 +1,24 @@
+module app
+
+import std.collections
+import std.stream
+import std.string
+
+// What `name-binding-immutable` on a loop name says to write for a set and
+// for a sorted map.
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> {
+  let out = io.console
+  let old = collections.SortedSet.from([1, 2, 3])
+  var next: collections.SortedSet<Int> = collections.SortedSet.empty()
+  for n in old.seq() {
+    next.insert(n + 1)
+  }
+  out.print(string.debug(next.to_list()))?
+
+  var scores = collections.SortedMap.from([("ada", 1), ("bob", 2)])
+  for (key, score) in scores.seq() {
+    let changed = score + 1
+    scores.insert(key, changed)
+  }
+  return out.print(string.debug(scores.entries()))
+}

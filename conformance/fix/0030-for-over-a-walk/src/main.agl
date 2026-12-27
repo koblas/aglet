@@ -1,0 +1,14 @@
+module app
+
+import std.collections
+
+fn total(q: collections.Deque<Int>, text: String) -> Int {
+  var n = 0
+  for x in q {
+    n = n + x
+  }
+  for c in text {
+    n = n + c
+  }
+  return n
+}

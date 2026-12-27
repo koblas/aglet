@@ -1,0 +1,110 @@
+[
+  {
+    "code": "format-file-not-canonical",
+    "docs": "agl explain format-file-not-canonical",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 5,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "format the file"
+      }
+    ],
+    "message": "not in canonical form; `agl fmt` rewrites the file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `board.rows`, walk `board.rows.enumerate()` and write each changed element back with `let _ = board.rows.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 16
+      }
+    }
+  }
+]

@@ -417,8 +417,29 @@
   {
     "code": "type-value-not-iterable",
     "docs": "agl explain type-value-not-iterable",
-    "fixes": [],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedMap<Int, Int>`",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 76
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 76
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedMap<Int, Int>`: call `seq()` on it, which gives a `Seq<(Int, Int)>` to loop over",
     "related": [],
     "severity": "error",
     "span": {

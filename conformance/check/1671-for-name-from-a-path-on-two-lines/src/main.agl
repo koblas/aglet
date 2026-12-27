@@ -1,0 +1,23 @@
+module app
+
+type Board = { rows: List<List<Int>> }
+
+// The message writes the path on one line.
+fn clear(board: mut Board) {
+  for row in board
+    .rows {
+    row = []
+  }
+}
+
+// A label is no part of what the loop walks.
+fn first(rows: mut List<List<Int>>) {
+  outer: for row in rows {
+    row = []
+    for n in row {
+      if n > 2 {
+        break outer
+      }
+    }
+  }
+}

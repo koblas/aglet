@@ -1,0 +1,13 @@
+module app
+
+type Bag = { items: List<Int> }
+
+// The method is in a test file, which this file may not use: the message
+// does not offer it.
+fn total(bag: Bag) -> Int {
+  var n = 0
+  for x in bag {
+    n = n + x
+  }
+  return n
+}

@@ -1,0 +1,14 @@
+module app
+
+fn Bag.seq(self) -> List<Int> {
+  self.items
+}
+
+fn test_total(t: Test) {
+  let bag = Bag([1, 2])
+  var n = 0
+  for x in bag {
+    n = n + x
+  }
+  t.equal(n, want: total(bag))
+}

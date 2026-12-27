@@ -1,0 +1,161 @@
+module app
+
+import std.collections
+
+type Board = { rows: List<List<Int>> }
+
+type Grid = { cells: List<Int>, width: Int }
+  ensures cells.len() >= width
+
+// Only a whole element or value can be written back: an index, a key, an id,
+// a whole pair and a part of an element get no way to.
+fn not_the_element(
+  xs: mut List<Int>,
+  m: mut Map<String, Int>,
+  nodes: mut collections.Slots<Int>,
+  pairs: mut List<(Int, Int)>,
+)
+{
+  for (i, _) in xs.enumerate() {
+    i = 1
+  }
+  for pair in xs.enumerate() {
+    pair = (0, 1)
+  }
+  for (k, _) in m {
+    k = "a"
+  }
+  for (id, node) in nodes.seq() {
+    id = nodes.insert(node)
+  }
+  for (_, right) in pairs {
+    right = 0
+  }
+}
+
+// Nor has a loop over something made from the collection.
+fn not_the_collection(xs: mut List<Int>, m: mut Map<String, Int>, s: mut String) {
+  for c in s.scalars() {
+    c = 0
+  }
+  for part in s.split(",") {
+    part = "x"
+  }
+  for k in m.keys() {
+    k = "a"
+  }
+  for v in m.values() {
+    v = 0
+  }
+  for x in xs.reverse() {
+    x = 0
+  }
+  for (_, x) in xs.seq().enumerate() {
+    x = 0
+  }
+}
+
+// A set has nowhere to put a changed element.
+fn sets(names: mut Set<String>, sorted: mut collections.SortedSet<Int>) {
+  for name in names {
+    name = "x"
+  }
+  for name in names.seq() {
+    name = "x"
+  }
+  for name in names.to_list() {
+    name = "x"
+  }
+  for n in sorted.seq() {
+    n = n + 1
+  }
+}
+
+// These walk the collection in place, and it can change as it is.
+fn views(
+  xs: mut List<Int>,
+  m: mut Map<String, Int>,
+  sorted: mut collections.SortedMap<String, Int>,
+  board: mut Board,
+)
+{
+  for x in xs.seq() {
+    x = 0
+  }
+  for (_, v) in m.entries() {
+    v = 0
+  }
+  for (_, v) in sorted.entries() {
+    v = 0
+  }
+  for row in board.rows {
+    row = []
+  }
+}
+
+// The name the place starts at may have to change first.
+fn roots(xs: List<Int>) {
+  for x in xs {
+    x = 0
+  }
+  let ys = [1]
+  for y in ys {
+    y = 0
+  }
+  var zs = [1]
+  for z in zs {
+    z = 0
+  }
+}
+
+fn Board.clear(self) {
+  for row in self.rows {
+    row = []
+  }
+}
+
+fn Board.wipe(mut self) {
+  for row in self.rows {
+    row = []
+  }
+}
+
+// A name that is itself a copy, or that a closure captures, would lose the
+// change again. A constant never changes.
+let fixed: List<Int> = [1, 2]
+
+fn lost(rows: mut List<List<Int>>, maybe: Option<List<Int>>) {
+  for row in rows {
+    for x in row {
+      x = 0
+    }
+  }
+  match maybe {
+    Some(xs) => {
+      for x in xs {
+        x = 0
+      }
+    },
+    None => (),
+  }
+  let clear = fn() {
+    for row in rows {
+      row = []
+    }
+  }
+  clear()
+  for x in fixed {
+    x = 0
+  }
+}
+
+// A value a call gives has no place, and a write to a field may break the
+// invariant of its record.
+fn made(make: fn() -> List<Int>, grid: mut Grid) {
+  for x in make() {
+    x = 0
+  }
+  for cell in grid.cells {
+    cell = 0
+  }
+}
