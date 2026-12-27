@@ -1347,6 +1347,8 @@ fn a_call_with_room_tests_the_limit_once() {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let o = Command::new(clang)
         .args(level)
+        // Apple's clang moves each `cold` call into a function of its own.
+        .args(["-mllvm", "-hot-cold-split=false"])
         .args(["-w", "-S", "-emit-llvm", "-o", "-"])
         .arg(d.join("prog.ll"))
         .output()

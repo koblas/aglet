@@ -135,6 +135,9 @@ def report(doc):
         lines += [f"- Peak memory, geometric mean of {len(mems)} programs: "
                   f"{against(geomean(list(mems.values())), MEMORY)}",
                   f"- Peak memory, worst program: `{top}` at {mems[top]:.2f}x (no line)"]
+    cpu = doc["meta"]["host"].get("cpu")
+    if cpu:
+        lines.append(f"- Measured on: {cpu}")
     out.append("\n".join(lines))
     notes = notes_of(doc, times, mems, go)
     if notes:

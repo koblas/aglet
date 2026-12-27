@@ -164,6 +164,9 @@ def main():
         print("| " + " | ".join(r) + " |")
     if not shown:
         print("| (all) | | | | | | | nothing moved by 5% or more |")
+    cpu = head_doc["meta"].get("host", {}).get("cpu")
+    if cpu:
+        print(f"\nMeasured on: {cpu}.")
     if modes[0] != modes[1]:
         print(f"\nThe base's programs are {modes[0]} builds and the change's are {modes[1]} builds.")
     return 1 if bad else 0
