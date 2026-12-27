@@ -121,8 +121,8 @@ starts with none of the methods of `Int`, and `.value` reaches them.
 
 The prelude declares `Show`, `Ord`, `Add`, `Sub` and `Mul`. `Show` is `fn
 show(self) -> String`, and it is what an `f"…"` placeholder calls. `Int`,
-`Float`, `Bool` and `String` implement it. A type a program declares does not
-until it has a `show` method and an `impl Show` line, and `List`, `Map`, `Set`
+`Float`, `Bool`, `Char` and `String` implement it. A type a program declares
+does not until it has a `show` method and an `impl Show` line, and `List`, `Map`, `Set`
 and tuples do not at all: `f"{xs}"` on a list is `type-bound-not-satisfied`,
 and its message names `string.debug(xs)`.
 
@@ -268,7 +268,7 @@ An operator on a type a program declares is a call to an interface method.
 | Operator | Built in for | Declared types through |
 | --- | --- | --- |
 | `==` `!=` | Every `Data` type | Not overridable |
-| `<` `<=` `>` `>=` | Integers, floats, `String`, `Bytes` | `Ord`: `fn cmp(self, other: Self) -> Ordering` |
+| `<` `<=` `>` `>=` | Integers, floats, `Char`, `String`, `Bytes` | `Ord`: `fn cmp(self, other: Self) -> Ordering` |
 | `+` | Integers, floats | `Add`: `fn add(self, other: Self) -> Self` |
 | `-` | Integers, floats | `Sub`: `fn sub(self, other: Self) -> Self` |
 | `*` | Integers, floats | `Mul`: `fn mul(self, other: Self) -> Self` |

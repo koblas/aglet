@@ -10,7 +10,8 @@ pub const COUNTS: &str = "agl_counts";
 
 /// The command that compiles the runtime at `rt`, the `agl-rt` crate, to the
 /// static library `out`, an absolute path, with each cfg of `cfgs` set; for
-/// the host when there is no `target`.
+/// the host when there is no `target`. Without [`COUNTS`] it is a release's,
+/// and each of its functions starts a cache line, as the program's do (BK-143).
 pub fn compile(rustc: &str, target: Option<&str>, rt: &Path, out: &Path, cfgs: &[&str]) -> Command {
     let mut cmd = Command::new(rustc);
     // Keep these flags in step with `runtime` in .claude/scripts/sanitize.sh.
@@ -22,6 +23,10 @@ pub fn compile(rustc: &str, target: Option<&str>, rt: &Path, out: &Path, cfgs: &
         .args(["-C", "panic=abort", "-C", "opt-level=2"]);
     if let Some(target) = target {
         cmd.args(["--target", target]);
+    }
+    if !cfgs.contains(&COUNTS) {
+        // `ALIGN_FUNCTIONS` in crates/agl/src/build.rs.
+        cmd.args(["-C", "llvm-args=-align-all-functions=6"]);
     }
     for cfg in cfgs {
         cmd.args(["--cfg", cfg]);

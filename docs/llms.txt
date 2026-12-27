@@ -105,6 +105,8 @@ match guards, or-patterns, globals, ambient I/O, warnings, and any way to silenc
 
 For a graph, or a tree with parent links, keep the nodes in a `collections.Slots<Node>` (`import std.collections`) and link them by `collections.Id<Node>`: `insert` returns the id, `get(id)` an `Option`. Change a node where it is: `let _ = nodes.update(id, fn(mut n) { n.done = true })`.
 
+To walk text, write `for c in s.chars()`, or `for (i, c) in s.chars().enumerate()` when you need the position for `slice`. `c` is a `Char`, one character: write `c == '('`, `'a'..='z' =>` in a `match`, `c.is_ascii_digit()`, `c.to_digit(radix: 10)`. It is not a number: `Int(c)` is its code point, and `Char.of(n)` gives an `Option<Char>`. Use `s.scalars()`, a `List<Int>`, only for arithmetic on code points. Build a `String` from characters with `string.from_chars(chars)`. Single quotes hold exactly one character; text takes double quotes. (`lex-single-quote-forbidden`)
+
 For a queue, use `collections.Deque<T>`: `push_back`, `push_front`, `pop_front`, `pop_back`. For a priority queue, use `collections.Heap<T>` with `T: Ord`: `push`, and `pop` gives the smallest. Each `pop` returns an `Option`. Walk either with `for x in heap.seq()`, which takes nothing out; a `Heap` is walked in the order `pop` gives. Do not use `List` with `remove(0)`.
 
 For a cache of bounded size, use `collections.Lru<K, V>`: `collections.Lru.sized(100)`, then `insert(key, value)`, which returns the entry it dropped as `Option<(K, V)>`. `get(key)` counts as a use, so the binding is a `var` or a `mut` parameter, and so does `update(key, fn(mut v) { ... })`; `peek(key)` does not. `for (key, value) in cache.seq()` walks it from the entry used longest ago, and is not a use.
@@ -160,7 +162,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 
 ## Language
 
-- [Strings](https://koblas.github.io/aglet/language/strings/): the four string forms and escapes
+- [Strings](https://koblas.github.io/aglet/language/strings/): the four string forms, escapes, `Char`, walking text
 - [Numbers](https://koblas.github.io/aglet/language/numbers/): integer and float types, overflow traps, conversions
 - [Types](https://koblas.github.io/aglet/language/types/): records, sum types, newtypes, `Option`
 - [Bindings](https://koblas.github.io/aglet/language/bindings/): `let`, `var`, no rebinding

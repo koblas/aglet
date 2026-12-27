@@ -72,6 +72,21 @@ def die(msg):
     sys.exit(2)
 
 
+def cpu_name():
+    """The processor's name, or None. Where code lies changes a program's time
+    on one processor and not on the next, and CI hands out several (BK-143)."""
+    try:
+        if sys.platform == "darwin":
+            p = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True)
+            return p.stdout.strip() or None
+        for line in Path("/proc/cpuinfo").read_text().splitlines():
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return None
+
+
 def benchmarks(only):
     out = []
     for d in sorted(SUITE.iterdir()):
@@ -401,7 +416,7 @@ def main():
 
     meta = {
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-        "host": {"os": platform.system(), "arch": platform.machine(), "cpus": os.cpu_count()},
+        "host": {"os": platform.system(), "arch": platform.machine(), "cpus": os.cpu_count(), "cpu": cpu_name()},
         "runs": args.runs,
         "agl": {k: version([str(v), "--version"]) for k, v in programs.items()},
         "build": modes,

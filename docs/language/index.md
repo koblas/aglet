@@ -36,8 +36,9 @@ for types and variants. Any other shape is an error. Comments are `//` and
 comments.
 
 Literals include integers (`1_000`, `0xFF`), floats with digits on both sides
-of the dot (`1.0e9`) and strings. An integer literal takes its type from the
-context, and one that the type cannot hold is `type-literal-unrepresentable`.
+of the dot (`1.0e9`), characters (`'a'`, `'\n'`) and strings. An integer
+literal takes its type from the context, and one that the type cannot hold is
+`type-literal-unrepresentable`.
 There are no duration literals: a number followed directly by a letter is
 `lex-number-suffix-invalid`, and a duration is the library type
 `time.Duration`, built with `time.ms(800)` or `time.minutes(15)`.
@@ -50,12 +51,13 @@ The string type is `String`, and there are four string forms:
 | Form | Meaning |
 | --- | --- |
 | `"total: {n}"` | A constant. Braces are ordinary characters; nothing is embedded |
-| `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string literal, brace or comment inside, and no format options |
+| `f"total: {n}"` | Embeds values. A placeholder is one simple expression on one line, with no string or character literal, brace or comment inside, and no format options |
 | `"""` ... `"""` | A multi-line block. The opening delimiter ends its line, and the closing `"""` follows the last character of the content, so the string visibly ends there (a closing delimiter on its own line is `lex-closing-delimiter-misplaced`). The indentation the content lines share is stripped. A `"` just before the closing delimiter is written `\"` |
 | `f"""` ... `"""` | A block that embeds values |
 
 `f` is the only prefix and it must touch the quote. There are no raw or byte
 strings. The escapes, in every form, are `\n \t \r \\ \" \{ \} \u{HEX}`.
+`for c in text.chars()` walks a `String` one `Char` at a time.
 
 In full: [Strings](strings.md) and [Grammar](grammar.md).
 
@@ -65,7 +67,8 @@ The specification, section 4. Every value has one static type. There is no
 `null`, no `any` and no cast, and no implicit numeric conversion. `Int` is a
 64-bit signed integer and `Float` is a 64-bit float. The sized types are
 `Int8`, `Int16`, `Int32`, `UInt8` to `UInt64` and `Float32`. An integer
-operation whose result does not fit its type traps.
+operation whose result does not fit its type traps. `Char` is one Unicode
+scalar value and has no arithmetic.
 
 User types take four forms:
 

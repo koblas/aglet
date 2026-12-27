@@ -52,8 +52,8 @@ false
 ## Notes
 
 - An f-string, `f"…"`, embeds values in `{…}`. A placeholder holds an
-  expression but no string literal and no brace: bind the value to a name
-  first, or `agl check` reports `lex-placeholder-invalid`.
+  expression but no string or character literal and no brace: bind the value
+  to a name first, or `agl check` reports `lex-placeholder-invalid`.
 - An integer literal is never a `Float`. `count / 2.0` with an `Int` on the
   left is `type-value-mismatch`: write `count.to_float() / 2.0`.
 - An integer result that does not fit in 64 bits stops the program with a

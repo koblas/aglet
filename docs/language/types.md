@@ -271,9 +271,9 @@ reads `paid: true` and never a bare `true`:
   pattern: `let (count, label) = pair`.
 - `()` is the unit type, the result of a function that returns nothing. It is
   the `()` in `Result<(), Cancelled>`.
-- `Int`, `Float`, `Bool`, `String`, `List<T>`, `Map<K, V>`, `Set<T>`,
-  `Option<T>` and `Result<T, E>` need no import. [Numbers](numbers.md) and
-  [Strings](strings.md) cover the first of these.
+- `Int`, `Float`, `Bool`, `Char`, `String`, `List<T>`, `Map<K, V>`, `Set<T>`,
+  `Option<T>` and `Result<T, E>` need no import. [Numbers](numbers.md) covers
+  `Int` and `Float`, and [Strings](strings.md) covers `Char` and `String`.
 
 ## What the compiler rejects
 
