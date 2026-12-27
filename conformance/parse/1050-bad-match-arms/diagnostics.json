@@ -3,7 +3,7 @@
     "code": "syntax-token-unexpected",
     "docs": "agl explain syntax-token-unexpected",
     "fixes": [],
-    "message": "expected a pattern (literal patterns are Int, String and Bool; compare other numbers with a guard in the arm body), found `1.5`",
+    "message": "expected a pattern (literal patterns are Int, Char, String and Bool; compare other numbers with a guard in the arm body), found `1.5`",
     "related": [],
     "severity": "error",
     "span": {

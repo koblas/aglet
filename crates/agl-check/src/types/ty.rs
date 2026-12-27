@@ -25,9 +25,13 @@ pub(crate) enum Prim {
     Float,
     Float32,
     Bool,
+    Char,
     String,
     Bytes,
 }
+
+/// The first and the last code point of a `Char`.
+pub(crate) const CODE_POINTS: (i128, i128) = (0, char::MAX as i128);
 
 impl Prim {
     pub(crate) fn from_name(name: &str) -> Option<Prim> {
@@ -43,6 +47,7 @@ impl Prim {
             "Float" => Prim::Float,
             "Float32" => Prim::Float32,
             "Bool" => Prim::Bool,
+            "Char" => Prim::Char,
             "String" => Prim::String,
             "Bytes" => Prim::Bytes,
             _ => return None,
@@ -62,6 +67,7 @@ impl Prim {
             Prim::Float => "Float",
             Prim::Float32 => "Float32",
             Prim::Bool => "Bool",
+            Prim::Char => "Char",
             Prim::String => "String",
             Prim::Bytes => "Bytes",
         }
@@ -90,17 +96,19 @@ impl Prim {
         matches!(self, Prim::Float | Prim::Float32)
     }
 
-    /// Whether every value of `self` is a value of the other numeric type
-    /// `to`, a different one: `to(value)` is then a conversion that cannot
-    /// fail (DOC-SPEC 4, "Lossless conversions"). Between integers that is
-    /// range containment; between floats, `Float32` to `Float`. No integer
-    /// type converts losslessly to a float one.
+    /// Whether every value of `self` is a value of the other type `to`, a
+    /// different one: `to(value)` is then a conversion that cannot fail
+    /// (DOC-SPEC 4, "Lossless conversions"). Between integers that is range
+    /// containment; between floats, `Float32` to `Float`. No integer type
+    /// converts losslessly to a float one. A `Char` converts to the integer
+    /// types that hold every code point, and nothing converts to it.
     pub(crate) fn lossless_to(self, to: Prim) -> bool {
         if self == to {
             return false;
         }
         match (self.int_range(), to.int_range()) {
             (Some((lo, hi)), Some((tlo, thi))) => tlo <= lo && hi <= thi,
+            (None, Some((_, max))) => self == Prim::Char && CODE_POINTS.1 <= max,
             _ => self == Prim::Float32 && to == Prim::Float,
         }
     }
@@ -798,9 +806,10 @@ mod tests {
             (UInt64, vec![]),
             (Float32, vec![Float]),
             (Float, vec![]),
+            (Char, vec![Int, UInt32, Int32, UInt64]),
         ];
         let all = [
-            Int8, Int16, Int32, Int, UInt8, UInt16, UInt32, UInt64, Float32, Float,
+            Int8, Int16, Int32, Int, UInt8, UInt16, UInt32, UInt64, Float32, Float, Char,
         ];
         for (from, tos) in &table {
             for to in all {

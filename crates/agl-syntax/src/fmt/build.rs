@@ -1534,6 +1534,7 @@ fn ends_operand(p: Prev) -> bool {
         | TokenKind::Wildcard
         | TokenKind::Int
         | TokenKind::Float
+        | TokenKind::Char
         | TokenKind::StrEnd
         | TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::Question | Punct::RBrace)
         | TokenKind::Keyword(
@@ -1643,7 +1644,7 @@ fn canonical(kind: TokenKind, text: &str) -> String {
             let digits = if trimmed.is_empty() { "0" } else { trimmed };
             format!("{mantissa}e{sign}{digits}")
         }
-        TokenKind::StrPart => unicode_escapes(text),
+        TokenKind::StrPart | TokenKind::Char => unicode_escapes(text),
         TokenKind::Comment | TokenKind::DocComment => text.trim_end().to_string(),
         _ => text.to_string(),
     }

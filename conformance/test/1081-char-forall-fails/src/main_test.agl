@@ -1,0 +1,20 @@
+module app
+
+// A failure is reduced to the simplest character that fails (DOC-SPEC 8).
+fn test_it_is_reduced(t: Test) {
+  t.forall<Char>(fn(each, c) { each.check(that: c < 'b', reason: "below b") })
+}
+
+// The edges are drawn: the first and the last code point.
+fn test_the_first(t: Test) {
+  t.forall<Char>(fn(each, c) { each.check(that: c != '\u{0}', reason: "not the first") })
+}
+
+fn test_the_last(t: Test) {
+  t.forall<Char>(fn(each, c) { each.check(that: Int(c) < 0x10FFFF, reason: "not the last") })
+}
+
+// Both sides of a comparison print as literals.
+fn test_equal_prints_literals(t: Test) {
+  t.equal('\'', want: '"')
+}

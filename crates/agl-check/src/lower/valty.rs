@@ -141,6 +141,8 @@ fn prim(p: Prim) -> ValTy {
         Prim::Float => ValTy::Float(FloatTy::Float),
         Prim::Float32 => ValTy::Float(FloatTy::Float32),
         Prim::Bool => ValTy::Bool,
+        // The compiled backend does not build it.
+        Prim::Char => other(&Ty::Prim(p)),
         Prim::String => ValTy::Str,
         Prim::Bytes => ValTy::Bytes,
     }

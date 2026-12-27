@@ -23,6 +23,7 @@ pub(crate) enum Value {
     #[default]
     Unit,
     Bool(bool),
+    Char(char),
     Int(i128, IntTy),
     Float(f64, FloatTy),
     /// Text: a view of a buffer that holds valid UTF-8.
@@ -81,6 +82,7 @@ impl Clone for Value {
         match self {
             Value::Unit => Value::Unit,
             Value::Bool(b) => Value::Bool(*b),
+            Value::Char(c) => Value::Char(*c),
             Value::Int(n, ty) => Value::Int(*n, *ty),
             Value::Float(f, ty) => Value::Float(*f, *ty),
             Value::Str(t) => Value::Str(t.clone()),
@@ -698,6 +700,7 @@ pub(crate) fn equal<'v>(a: &'v Value, b: &'v Value, linked: Linked) -> bool {
             }
             (Value::Seeded(x), Value::Seeded(y)) => x == y,
             (Value::Bool(x), Value::Bool(y)) => x == y,
+            (Value::Char(x), Value::Char(y)) => x == y,
             (Value::Int(x, _), Value::Int(y, _)) => x == y,
             (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y) == Ordering::Equal,
             (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
@@ -892,6 +895,7 @@ fn begin<'v>(v: &'v Value, seed: u64, linked: Linked, work: &mut Vec<Step<'v>>) 
         Value::Duration(n) | Value::Instant(n) | Value::Int(n, _) => *n as u64,
         Value::Seeded(n) => *n,
         Value::Bool(b) => u64::from(*b),
+        Value::Char(c) => u64::from(*c),
         Value::Float(f, _) => {
             if f.is_nan() {
                 0x7FF8_0000_0000_0000
@@ -982,7 +986,8 @@ pub(crate) fn float_cmp(x: f64, y: f64) -> Ordering {
 }
 
 /// The built-in `Ord` (DOC-SPEC 6): every integer type, both float types
-/// by the total order, `String` by scalar values and `Bytes` by bytes.
+/// by the total order, `Char` by code point, `String` by scalar values and
+/// `Bytes` by bytes.
 /// `None` for any other value: its `Ord` is a package `impl`, which
 /// lowering calls instead (design 034).
 pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
@@ -991,6 +996,7 @@ pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
         | (Value::Duration(x), Value::Duration(y))
         | (Value::Instant(x), Value::Instant(y)) => x.cmp(y),
         (Value::Float(x, _), Value::Float(y, _)) => float_cmp(*x, *y),
+        (Value::Char(x), Value::Char(y)) => x.cmp(y),
         // UTF-8 byte order is scalar-value order.
         (Value::Str(x), Value::Str(y)) | (Value::Bytes(x), Value::Bytes(y)) => {
             x.bytes().cmp(y.bytes())
@@ -1000,11 +1006,13 @@ pub(crate) fn compare(a: &Value, b: &Value) -> Option<Ordering> {
 }
 
 /// The built-in `Show` text (DOC-SPEC 6 and 13) of an `Int`, a `Float`, a
-/// `Bool`, a `String` (as it is) or `()`; `None` for any other value.
+/// `Bool`, a `Char` or a `String` (as it is) or `()`; `None` for any other
+/// value.
 pub(crate) fn show(v: &Value) -> Option<String> {
     Some(match v {
         Value::Unit => "()".to_string(),
         Value::Bool(b) => b.to_string(),
+        Value::Char(c) => c.to_string(),
         Value::Int(n, _) => n.to_string(),
         Value::Float(f, ty) => float_text(*f, *ty),
         Value::Str(s) => s.str().to_string(),
@@ -1183,6 +1191,7 @@ fn write_debug(prog: &Program, v: &Value, cap: usize, guard: usize, out: &mut St
         match v {
             Value::Unit => out.push_str("()"),
             Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+            Value::Char(c) => out.push_str(&agl_ir::spell::char_literal(*c)),
             Value::Int(n, _) => {
                 let _ = write!(out, "{n}");
             }
@@ -1365,17 +1374,9 @@ fn quote(s: &str, stop: usize, out: &mut String) {
             return;
         }
         match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
             '{' => out.push_str("\\{"),
             '}' => out.push_str("\\}"),
-            c if c.is_control() => {
-                let _ = write!(out, "\\u{{{:X}}}", u32::from(c));
-            }
-            c => out.push(c),
+            c => agl_ir::spell::escape(c, '"', out),
         }
     }
     out.push('"');

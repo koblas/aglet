@@ -273,6 +273,15 @@ impl Gen<'_, '_> {
                 Some(_) => true,
                 None => self.int(0, 1) == 1,
             }),
+            Codec::Char => Value::Char(match edge {
+                Some(Edge::Low) => '\0',
+                Some(_) => char::MAX,
+                None => match self.int(0, 19) {
+                    0 => '\0',
+                    1 => char::MAX,
+                    _ => self.scalar(),
+                },
+            }),
             Codec::Int(ty) => Value::Int(self.int_in(nonempty(b.ints(ty.range()))?, s, edge), *ty),
             Codec::Instant => {
                 Value::Instant(self.int_in(nonempty(b.ints(IntTy::Int.range()))?, s, edge))
@@ -1011,6 +1020,7 @@ fn shrink_each(
     };
     match (codec, v) {
         (Codec::Bool, Value::Bool(_))
+        | (Codec::Char, Value::Char(_))
         | (Codec::Float(_), Value::Float(..))
         | (Codec::Str, Value::Str(_)) => leaf_each(v, &b, f),
         (Codec::Int(_), Value::Int(n, ty)) => {
@@ -1217,11 +1227,19 @@ fn shrink_each(
     }
 }
 
-/// Offers `f` the smaller values of a `Bool`, `Float` or `String` leaf
-/// `v`, as [`shrink_each`] does; none for any other value.
+/// Offers `f` the smaller values of a `Bool`, `Char`, `Float` or `String`
+/// leaf `v`, as [`shrink_each`] does; none for any other value.
 fn leaf_each(v: &Value, b: &Bounds, f: &mut Try<'_>) -> Eval<bool> {
     match v {
         Value::Bool(true) => f(Value::Bool(false)),
+        Value::Char(c) => {
+            for y in char_steps(*c) {
+                if f(Value::Char(y))? {
+                    return Ok(true);
+                }
+            }
+            Ok(false)
+        }
         Value::Float(x, ty) => {
             for y in float_steps(*x, *ty) {
                 if f(Value::Float(y, *ty))? {
@@ -1257,6 +1275,19 @@ fn int_steps(n: i128, (lo, hi): (i128, i128)) -> Vec<i128> {
         mag /= 2;
     }
     out
+}
+
+/// The characters shrinking tries for `c`: from past `a` toward it, as
+/// [`int_steps`] does by code point; from before it, `a` alone.
+fn char_steps(c: char) -> Vec<char> {
+    if c < 'a' {
+        return vec!['a'];
+    }
+    let code = |c: char| i128::from(u32::from(c));
+    int_steps(code(c), (code('a'), code(c)))
+        .into_iter()
+        .filter_map(|n| char::from_u32(u32::try_from(n).ok()?))
+        .collect()
 }
 
 /// The floats shrinking tries for `x`: 0, its truncation, its half, each
@@ -1845,9 +1876,16 @@ mod tests {
                 Codec::Str,
                 Codec::Bytes,
                 Codec::Duration,
+                Codec::Char,
             ],
             ..Program::default()
         };
+        assert_eq!(debug_all(&prog, 5, &Value::Char('\0')), vec!["'a'"]);
+        assert_eq!(
+            debug_all(&prog, 5, &Value::Char('e')),
+            vec!["'a'", "'c'", "'d'"]
+        );
+        assert!(all(&prog, 5, &Value::Char('a')).is_empty());
         assert_eq!(debug_all(&prog, 0, &Value::Bool(true)), vec!["false"]);
         assert!(all(&prog, 0, &Value::Bool(false)).is_empty());
         assert_eq!(debug_all(&prog, 1, &int(4)), vec!["0", "2", "3"]);

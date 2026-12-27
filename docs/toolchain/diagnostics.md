@@ -107,8 +107,10 @@ The specification assigns these:
 | Name | Meaning |
 | --- | --- |
 | `lex-number-suffix-invalid` | A letter directly after a number, such as `800ms`. Durations are library values: `time.ms(800)` |
-| `lex-escape-invalid` | Unknown escape in a string |
+| `lex-escape-invalid` | Unknown escape in a string or a character |
 | `lex-string-not-closed` | Line break in a one-line string; reported at the opening quote |
+| `lex-char-not-closed` | A `'` with no closing `'` after one character; reported at the opening quote |
+| `lex-single-quote-forbidden` | Single quotes around no character or several |
 | `lex-placeholder-missing` | An `f` literal with no placeholder; the safe fix removes the `f` |
 | `lex-placeholder-invalid` | A placeholder that is not a simple expression |
 | `lex-closing-delimiter-misplaced` | A block's closing `"""` on a line of its own; it follows the last content character. Safe fix: join it onto the last line |
@@ -200,7 +202,6 @@ The ones today:
 | `lex-encoding-invalid` | Source is not UTF-8 |
 | `lex-character-invalid` | Characters that begin no token |
 | `lex-bom-forbidden` | A byte order mark |
-| `lex-single-quote-forbidden` | Single quotes as string delimiters |
 | `lex-number-invalid` | Malformed number |
 | `foreign-block-comment` | Block comment |
 

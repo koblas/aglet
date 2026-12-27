@@ -1,0 +1,24 @@
+module app
+
+import std.string
+
+// A character where a `String` is expected: the safe fix writes the string,
+// escaped anew.
+fn parts(s: String) -> List<String> {
+  s.split(',')
+}
+
+fn quotes(s: String) -> (Bool, Bool, Bool, Bool) {
+  (s.contains('"'), s.contains('\''), s.starts_with('\u{E9}'), s.ends_with('\n'))
+}
+
+fn text() -> String { '{' }
+
+fn listed() -> String {
+  string.concat(["a", 'b'])
+}
+
+// Not a literal: there is no fix to write.
+fn held(s: String, c: Char) -> List<String> {
+  s.split(c)
+}

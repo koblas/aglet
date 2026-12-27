@@ -16,6 +16,7 @@ use super::{Def, Diagnostic, Keyword, Prim, Punct, SyntaxKind, TokenKind, Ty, Wa
 use crate::items::{Item, ItemKind};
 use crate::syntax::Ast;
 use crate::types::invariant::Invariant;
+use crate::types::ty::CODE_POINTS;
 use agl_syntax::diag::{Edit, Fix};
 use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -861,7 +862,7 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             return match args.as_slice() {
                 [x] => {
                     let (v, t) = self.ivt(*x);
-                    Some((v.unwrap_or(range), t))
+                    Some((v.or_else(|| self.code_points(*x)).unwrap_or(range), t))
                 }
                 _ => None,
             };
@@ -899,6 +900,16 @@ impl<'w, 'e, 'a> Prover<'w, 'e, 'a> {
             self.note_raw(n, v);
         }
         Some((v.unwrap_or(range), taint))
+    }
+
+    /// What `T(x)` may be of a `Char` `x`: a literal's own code point, or
+    /// any there is. `None` when `x` is no `Char`.
+    fn code_points(&self, x: u32) -> Option<Iv> {
+        if let [c] = self.w.ast.chars_of(x).as_slice() {
+            return Some(Iv::point(i128::from(u32::from(*c))));
+        }
+        let root = self.w.env.root(self.ty(x)?);
+        (root == Ty::Prim(Prim::Char)).then(|| Iv::new(CODE_POINTS.0, CODE_POINTS.1))
     }
 
     /// A name: a local's interval, narrowed where it is read, or a

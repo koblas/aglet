@@ -185,6 +185,7 @@ impl Module<'_> {
         Some(match self.prog.codecs.get(c as usize)? {
             Codec::Unit => ValTy::Unit,
             Codec::Bool => ValTy::Bool,
+            Codec::Char => ValTy::Other("Char".into()),
             Codec::Int(it) => ValTy::Int(*it),
             Codec::Float(f) => ValTy::Float(*f),
             Codec::Str => ValTy::Str,

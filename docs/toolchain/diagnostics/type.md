@@ -162,9 +162,9 @@ A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any oth
 
 ## `type-range-bounds-mismatch` { #type-range-bounds-mismatch }
 
-`for` range bounds of two integer types
+range bounds of two types
 
-The two bounds of a range in a `for` header have one integer type, and the loop name has that type. A refinement is read at its base type, so a `Byte` bound and an `Int` bound agree. A literal bound takes the type of the other bound.
+The two bounds of a range in a `for` header have one integer type, and the loop name has that type. A refinement is read at its base type, so a `Byte` bound and an `Int` bound agree. A literal bound takes the type of the other bound. The two bounds of a range pattern are both integers or both characters: `'a'..=122` is this error.
 
 **Example.** `for i in a..<b { … }` with `a: UInt8` and `b: Int32`.
 
@@ -200,7 +200,7 @@ A refinement's range must contain at least one value of its base. A range whose 
 
 conversion by type name that can lose information
 
-`T(value)` converts a number to the type `T` only when every value of its type is also a value of `T`: a signed integer to a wider signed one, an unsigned integer to a wider unsigned one or a strictly wider signed one, `Float32` to `Float`, and a literal to any numeric type it fits. It cannot fail. Every other conversion is named, so the code says what happens to a value that does not fit.
+`T(value)` converts a number to the type `T` only when every value of its type is also a value of `T`: a signed integer to a wider signed one, an unsigned integer to a wider unsigned one or a strictly wider signed one, `Float32` to `Float`, a `Char` to `Int`, `UInt32`, `Int32` or `UInt64` by its code point, and a literal to any numeric type it fits. It cannot fail. Nothing converts to `Char` this way: `Char.of(n)` returns an `Option<Char>`. Every other conversion is named, so the code says what happens to a value that does not fit.
 
 **Example.** `Int8(n)` with `n: Int`, `UInt8(b)` with `b: Int8`, `Float(n)` with `n: Int`.
 

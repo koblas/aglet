@@ -1,0 +1,63 @@
+module app
+
+import std.string
+
+// What `Char` has: every comparison, `Data`, `Show` and `Ord`, the lossless
+// conversions of its code point, and `Char.of` (DOC-SPEC 4 and 6).
+pub let quote: Char = '"'
+
+pub type Letter = new Char
+
+pub type Key = { first: Char, rest: List<Char> }
+
+fn compare(a: Char; b: Char) -> Bool {
+  a == b || a != quote && a < b || a <= 'z' && a > '\n' || a >= '\u{0}'
+}
+
+fn codes(c: Char) -> (Int, UInt32, Int32, UInt64) {
+  (Int(c), UInt32(c), Int32(c), UInt64(c))
+}
+
+fn literal() -> Int {
+  Int('a') + Int('\u{E9}')
+}
+
+// A code point is never negative, and a literal's is known.
+fn index(c: Char) -> Natural {
+  Int(c)
+}
+
+fn comma() -> Byte {
+  Int(',')
+}
+
+fn largest<T: Ord>(xs: List<T>) -> Option<T> {
+  xs.seq().max()
+}
+
+fn text<T: Show>(x: T) -> String { f"<{x}>" }
+
+fn counts(s: String) -> Map<Char, Int> {
+  var seen: Map<Char, Int> = Map.from([])
+  for c in s.chars() {
+    seen.insert(c, seen.get(c).or(0) + 1)
+  }
+  return seen
+}
+
+fn next(c: Char) -> Option<Char> {
+  Char.of(Int(c) + 1)
+}
+
+fn members(c: Char) -> (Bool, Bool, Bool, Option<Natural>, String) {
+  let word = c.is_alphabetic() || c.is_numeric() || c.is_alphanumeric()
+  let shape = c.is_whitespace() || c.is_uppercase() || c.is_lowercase()
+  let ascii = c.is_ascii_digit() || c.is_ascii_alphabetic() || c.is_ascii_alphanumeric()
+  return (word, shape, ascii, c.to_digit(radix: 16), f"{c.upper()}{c.lower()}")
+}
+
+fn uses(s: String) -> (Option<Char>, String, String, Set<Char>, Key, Letter) {
+  let cs = s.chars()
+  let key = Key(first: 'k', rest: cs)
+  return (largest(cs), text('x'), string.from_chars(cs), Set.from(cs), key, Letter('l'))
+}

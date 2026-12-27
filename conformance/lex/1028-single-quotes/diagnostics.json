@@ -4,13 +4,13 @@
     "docs": "agl explain lex-single-quote-forbidden",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
-            "replace": "\"a\"",
+            "replace": "\"ab\"",
             "span": {
               "end": {
-                "col": 8,
+                "col": 9,
                 "line": 1
               },
               "file": "input.agl",
@@ -21,15 +21,15 @@
             }
           }
         ],
-        "title": "write `\"a\"`"
+        "title": "write `\"ab\"`"
       }
     ],
-    "message": "single quotes do not delimit strings; string literals use `\"`",
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 8,
+        "col": 9,
         "line": 1
       },
       "file": "input.agl",
@@ -44,7 +44,7 @@
     "docs": "agl explain lex-single-quote-forbidden",
     "fixes": [
       {
-        "applicability": "review",
+        "applicability": "safe",
         "edits": [
           {
             "replace": "\"say \\\"hi\\\"\"",
@@ -64,7 +64,7 @@
         "title": "write `\"say \\\"hi\\\"\"`"
       }
     ],
-    "message": "single quotes do not delimit strings; string literals use `\"`",
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
     "related": [],
     "severity": "error",
     "span": {

@@ -1,0 +1,228 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  "comment // Each line is one error: where the quoted text ends is found with nothing",
+  "newline \n",
+  "comment // after it lost, a bracket, a string or a comment.",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower s",
+        "punct :",
+        ["PathType", "upper String"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Char"]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["CallExpr",
+          ["FieldExpr",
+            ["NameExpr", "lower s"],
+            "punct .",
+            "lower split"
+          ],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error ', '"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error '->'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower d"],
+        "punct =",
+        ["BinExpr",
+          ["NameExpr", "lower s"],
+          "punct ==",
+          ["ErrorExpr", "error 'don\\'t'"]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower e"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error 'a\\'b'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["IfExpr",
+          "keyword if",
+          ["BinExpr",
+            ["NameExpr", "lower c"],
+            "punct ==",
+            ["ErrorExpr", "error 'a"]
+          ],
+          ["Block",
+            "punct {",
+            "comment // don't",
+            "newline \n",
+            ["ExprStmt",
+              ["CallExpr",
+                ["NameExpr", "lower g"],
+                ["ArgList",
+                  "punct (",
+                  ["Arg",
+                    ["NameExpr", "lower c"]
+                  ],
+                  "punct )"
+                ]
+              ]
+            ],
+            "newline \n",
+            "punct }"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower h"],
+        "punct =",
+        ["ListExpr",
+          "punct [",
+          ["ErrorExpr", "error 'a"],
+          "punct ,",
+          ["StringLit", "string_start \"", "string_part it's", "string_end \""],
+          "punct ]"
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower i"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error 'a"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "comment // it's fine",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower j"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error 'say \"hi\"'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower k"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error '\\u00e9'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower l"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error '\\x41'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower m"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr",
+                ["NameExpr", "lower b"],
+                "error 'a"
+              ]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "comment // it's fine",
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

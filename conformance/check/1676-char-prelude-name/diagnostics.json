@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
+    "fixes": [],
+    "message": "`Char` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 4
+      }
+    }
+  }
+]

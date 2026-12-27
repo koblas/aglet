@@ -1,0 +1,105 @@
+module app
+
+import std.string
+
+// `Char` at run time (DOC-SPEC 4, 6, 7 and 13): the walk of a text and its
+// positions, `Show` and `string.debug`, a constant, the conversions, every
+// member, patterns, order and equality.
+let quote: Char = '"'
+
+let marks: List<Char> = ['\'', '"', '\\', '{', '\n', '\t', '\r', '\u{0}', '\u{7F}', 'é', '𝄞']
+
+pub type Tok = { at: Int, first: Char }
+
+fn kind(c: Char) -> String {
+  match c {
+    'a'..='z' => "letter",
+    '0'..<':' => "digit",
+    '\'' => "quote",
+    '\u{E000}'..='\u{10FFFF}' => "high",
+    _ => "other",
+  }
+}
+
+fn classes(c: Char) -> String {
+  let flags = [
+    (c.is_alphabetic(), "alphabetic"),
+    (c.is_numeric(), "numeric"),
+    (c.is_alphanumeric(), "alphanumeric"),
+    (c.is_whitespace(), "whitespace"),
+    (c.is_uppercase(), "uppercase"),
+    (c.is_lowercase(), "lowercase"),
+    (c.is_ascii_digit(), "ascii_digit"),
+    (c.is_ascii_alphabetic(), "ascii_alphabetic"),
+    (c.is_ascii_alphanumeric(), "ascii_alphanumeric"),
+  ]
+  var names: List<String> = []
+  for (yes, name) in flags {
+    if yes {
+      names.push(name)
+    }
+  }
+  return string.join(names, separator: " ")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let text = "hé, 𝄞!"
+  for c in text.chars() {
+    io.console.print(f"{c} {Int(c)} {kind(c)}")?
+  }
+  for (i, c) in text.chars().enumerate() {
+    if c == ',' {
+      io.console.print(f"{i} {text.slice(from: 0, to: i)}")?
+    }
+  }
+  io.console.print(string.debug(marks))?
+  io.console.print(string.debug("'\""))?
+  io.console.print(string.debug(Tok(at: 1, first: quote)))?
+  io.console.print(string.from_chars(marks.slice(from: 0, to: 4)))?
+  io.console.print(string.from_chars(text.chars().reverse()))?
+  let none = "".chars()
+  io.console.print(f"[{string.from_chars(none)}] {none.len()}")?
+  for c in ['q', 'Q', 'é', '7', '٣', '½', '\u{A0}', '_'] {
+    io.console.print(f"{Int(c)}: {classes(c)}")?
+  }
+  let digits = [
+    '7'.to_digit(radix: 10),
+    'f'.to_digit(radix: 16),
+    'Z'.to_digit(radix: 36),
+    '7'.to_digit(radix: 2),
+    '٣'.to_digit(radix: 10),
+    '1'.to_digit(radix: 1),
+    '1'.to_digit(radix: 37),
+    '1'.to_digit(radix: -1),
+    '1'.to_digit(radix: Int.max_value),
+  ]
+  io.console.print(string.debug(digits))?
+  let cased = ('ß'.upper(), 'É'.lower(), '7'.upper(), 'İ'.lower())
+  io.console.print(string.debug(cased))?
+  let of = [
+    Char.of(233),
+    Char.of(0),
+    Char.of(0xD7FF),
+    Char.of(0xD800),
+    Char.of(0xDFFF),
+    Char.of(0xE000),
+    Char.of(0x10FFFF),
+    Char.of(0x110000),
+    Char.of(-1),
+    Char.of(4294967393),
+  ]
+  let codes = of.seq().map(fn(o) { o.map(fn(c) { Int(c) }) }).to_list()
+  io.console.print(string.debug(codes))?
+  let wide = (UInt32('a'), Int32('\u{10FFFF}'), UInt64('é'))
+  io.console.print(string.debug(wide))?
+  var seen: Map<Char, Int> = Map.from([])
+  for c in "abcab{".chars() {
+    seen.insert(c, seen.get(c).or(0) + 1)
+  }
+  io.console.print(string.debug(seen))?
+  let some = "banana".chars()
+  io.console.print(f"{string.debug(some.sort())} {string.debug(some.seq().max())}")?
+  let order = ('a' < 'b', 'z' <= 'a', 'é' > 'z', '𝄞' >= '\u{FFFF}', 'a' != 'a')
+  io.console.print(string.debug(order))?
+  return Ok(())
+}

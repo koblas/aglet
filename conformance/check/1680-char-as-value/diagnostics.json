@@ -1,0 +1,21 @@
+[
+  {
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
+    "fixes": [],
+    "message": "`Char` is a type, not a value: `Char.of(n)` gives the character with code point `n`, or None",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 6
+      }
+    }
+  }
+]

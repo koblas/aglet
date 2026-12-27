@@ -1,0 +1,303 @@
+[
+  {
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [],
+    "message": "`Digit` has a bound that is not a literal, or a form with no check, so nothing proves a value lies in it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Char`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Char`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 12
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 28,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 31,
+                "line": 12
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "a `for` header runs over integers, and the bounds of this range are `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 24
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 24
+      }
+    }
+  }
+]

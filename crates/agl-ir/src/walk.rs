@@ -18,6 +18,7 @@ pub fn children<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
     match e {
         Expr::Unit
         | Expr::Bool(_)
+        | Expr::Char(_)
         | Expr::Int(..)
         | Expr::Float(..)
         | Expr::Str(_)

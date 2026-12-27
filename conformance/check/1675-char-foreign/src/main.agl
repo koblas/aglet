@@ -1,0 +1,8 @@
+module app
+
+// `Char` has no C type: a code point crosses as an `Int` (DOC-SPEC 8).
+pub foreign fn put(c: Char) -> Int = "putchar"
+
+pub foreign fn get() -> Char = "getchar"
+
+pub foreign fn put_code(c: Int) -> Int = "putchar"

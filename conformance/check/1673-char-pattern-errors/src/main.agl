@@ -1,0 +1,71 @@
+module app
+
+// A pattern of a character matches a `Char` and nothing else, a range has
+// both its bounds of one type, and a `match` names every character
+// (DOC-SPEC 7).
+fn wrong_type(c: Char, n: Int, s: String) -> Int {
+  let a = match c {
+    97 => 1,
+    "a" => 2,
+    _ => 0,
+  }
+  let b = match n {
+    'a' => 1,
+    'b'..='z' => 2,
+    _ => 0,
+  }
+  let d = match s {
+    'a' => 1,
+    _ => 0,
+  }
+  return a + b + d
+}
+
+fn mixed(c: Char, n: Int) -> Int {
+  let a = match c {
+    'a'..=122 => 1,
+    _ => 0,
+  }
+  let b = match n {
+    97..='z' => 1,
+    _ => 0,
+  }
+  return a + b
+}
+
+fn empty(c: Char) -> Int {
+  match c {
+    'z'..='a' => 1,
+    _ => 0,
+  }
+}
+
+fn open(c: Char) -> Int {
+  match c {
+    'a'..='z' => 1,
+  }
+}
+
+fn below(c: Char) -> Int {
+  match c {
+    '\u{E000}'..='\u{10FFFF}' => 1,
+    '\u{0}'..='\u{D7FE}' => 2,
+  }
+}
+
+fn quote_left(c: Char) -> Int {
+  match c {
+    '\u{0}'..='&' => 1,
+    '('..='\u{10FFFF}' => 2,
+  }
+}
+
+fn unreachable(c: Char) -> Int {
+  match c {
+    'a'..='z' => 1,
+    'q' => 2,
+    '\u{0}'..='\u{D7FF}' => 3,
+    '\u{E000}'..='\u{10FFFF}' => 4,
+    _ => 5,
+  }
+}

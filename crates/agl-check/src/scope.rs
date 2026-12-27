@@ -249,6 +249,7 @@ enum AsValue {
     Interface,
     /// A numeric prelude type, as in `Int(x)`.
     Numeric,
+    Char,
     Param,
     Other,
 }
@@ -274,6 +275,9 @@ fn prelude_kind(name: &str) -> AsValue {
     }
     if crate::types::Prim::from_name(name).is_some_and(|p| p.is_int() || p.is_float()) {
         return AsValue::Numeric;
+    }
+    if name == "Char" {
+        return AsValue::Char;
     }
     AsValue::Other
 }
@@ -737,7 +741,7 @@ impl Walk<'_, '_> {
                         self.unknown_upper(t, Want::CtorOrType);
                     } else if !ctor && !self.is_field_base(n) {
                         let what = self.local_kind(name);
-                        let conversion = matches!(what, AsValue::Numeric)
+                        let conversion = matches!(what, AsValue::Numeric | AsValue::Char)
                             .then(|| crate::types::Prim::from_name(name))
                             .flatten()
                             .filter(|_| self.is_callee(n));
@@ -1882,6 +1886,10 @@ impl Walk<'_, '_> {
             AsValue::Numeric => format!(
                 "`{shown}` is a type, not a value: `{shown}(x)` converts a number that always \
                  fits, and every other conversion is named, as `x.to_int()` or `f.round()`"
+            ),
+            AsValue::Char => format!(
+                "`{shown}` is a type, not a value: `{shown}.of(n)` gives the character with code \
+                 point `n`, or None"
             ),
             AsValue::Param => format!("`{shown}` is a type parameter, not a value"),
             AsValue::Other => format!("`{shown}` is a type, not a value"),

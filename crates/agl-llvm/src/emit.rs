@@ -1935,6 +1935,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 | Pat::Str(_)
                 | Pat::Bool(_)
                 | Pat::Range { .. }
+                | Pat::Chars { .. }
                 | Pat::Unit
                 | Pat::Unsupported { .. } => {}
             }
@@ -3113,6 +3114,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 op: if *b { "true" } else { "false" }.into(),
                 ty: ValTy::Bool,
             }),
+            Expr::Char(_) => no("a character literal", None),
             Expr::Int(n, i) => Ok(V {
                 op: n.to_string(),
                 ty: ValTy::Int(*i),
@@ -4355,6 +4357,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.test(&format!("icmp eq i1 {}, {b}", v.op), fail);
                 Ok(())
             }
+            Pat::Chars { .. } => no("a character pattern", None),
             Pat::Int(n) => {
                 let ValTy::Int(i) = ty else {
                     return no("this integer pattern", None);

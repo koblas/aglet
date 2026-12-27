@@ -65,6 +65,7 @@ pub(super) fn unbuilt(cx: &Cx<'_>, root: CodecId) -> Option<String> {
             Codec::Unsupported(why) => return Some(why.clone()),
             Codec::Unit
             | Codec::Bool
+            | Codec::Char
             | Codec::Int(_)
             | Codec::Float(_)
             | Codec::Str
@@ -109,6 +110,7 @@ pub(super) fn holds_float(cx: &Cx<'_>, root: CodecId) -> bool {
             Codec::Unsupported(_)
             | Codec::Unit
             | Codec::Bool
+            | Codec::Char
             | Codec::Int(_)
             | Codec::Str
             | Codec::Bytes
@@ -181,6 +183,7 @@ fn prim(p: Prim) -> Codec {
         Prim::Float => Codec::Float(FloatTy::Float),
         Prim::Float32 => Codec::Float(FloatTy::Float32),
         Prim::Bool => Codec::Bool,
+        Prim::Char => Codec::Char,
         Prim::String => Codec::Str,
         Prim::Bytes => Codec::Bytes,
     }

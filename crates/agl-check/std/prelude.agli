@@ -51,8 +51,34 @@ fn String.trim(self) -> String
 fn String.upper(self) -> String
 fn String.lower(self) -> String
 fn String.replace(self; from: String, to: String) -> String
+fn String.chars(self) -> List<Char>
 fn String.scalars(self) -> List<Int>
 fn String.to_bytes(self) -> Bytes
+
+@noalloc
+fn Char.of(code: Int) -> Option<Char>
+@noalloc
+fn Char.is_alphabetic(self) -> Bool
+@noalloc
+fn Char.is_numeric(self) -> Bool
+@noalloc
+fn Char.is_alphanumeric(self) -> Bool
+@noalloc
+fn Char.is_whitespace(self) -> Bool
+@noalloc
+fn Char.is_uppercase(self) -> Bool
+@noalloc
+fn Char.is_lowercase(self) -> Bool
+@noalloc
+fn Char.is_ascii_digit(self) -> Bool
+@noalloc
+fn Char.is_ascii_alphabetic(self) -> Bool
+@noalloc
+fn Char.is_ascii_alphanumeric(self) -> Bool
+@noalloc
+fn Char.to_digit(self; radix: Int) -> Option<Natural>
+fn Char.upper(self) -> String
+fn Char.lower(self) -> String
 
 @noalloc
 fn Bytes.len(self) -> Natural

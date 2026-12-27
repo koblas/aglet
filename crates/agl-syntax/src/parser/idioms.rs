@@ -282,6 +282,7 @@ fn ends_operand(k: TokenKind) -> bool {
             | TokenKind::Upper
             | TokenKind::Int
             | TokenKind::Float
+            | TokenKind::Char
             | TokenKind::StrEnd
             | TokenKind::Punct(Punct::RParen | Punct::RBracket | Punct::RBrace | Punct::Question)
             | TokenKind::Keyword(
@@ -396,6 +397,7 @@ fn foreign_test(p: &Parser<'_>, i: usize) -> Option<usize> {
                 | TokenKind::Upper
                 | TokenKind::Int
                 | TokenKind::Float
+                | TokenKind::Char
                 | TokenKind::StrStart(_)
                 | TokenKind::Keyword(Keyword::True | Keyword::False | Keyword::SelfValue)
                 | TokenKind::Punct(Punct::Bang | Punct::Minus)
