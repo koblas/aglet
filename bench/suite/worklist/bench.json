@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["2000000"], "what": "A set of 2M items emptied one item at a time, and 4M items taken out of a set that gets a new one each time"}

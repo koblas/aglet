@@ -76,6 +76,43 @@ pub(crate) fn room(len: usize, log2: u32) -> u32 {
     }
 }
 
+/// `log2` of the table that a `pop` takes one of the `len` entries of a
+/// table of `log2` from: the same, or when fewer than 1/8 of its slots are
+/// in use the smallest at most 3/8 full. So [`pick`] finds one soon, and a
+/// table that shrank takes many changes to shrink again or to grow.
+#[inline]
+pub(crate) fn fewer(len: usize, log2: u32) -> u32 {
+    if len * 8 >= slots(log2) {
+        return log2;
+    }
+    let mut to = MIN_LOG2;
+    while len * 8 > slots(to) * 3 {
+        to += 1;
+    }
+    to.min(log2)
+}
+
+/// A slot in use of a table of `log2` that has an entry: the one a `pop`
+/// empties. It looks at slots a large fixed step apart, on from where
+/// `looks`, how many this table's pops have looked at, says the last one
+/// stopped. After as many misses as there are slots it tries each in turn.
+#[inline]
+pub(crate) fn pick(log2: u32, looks: &mut u32, at: impl Fn(usize) -> u64) -> usize {
+    let mut i = 0;
+    for _ in 0..slots(log2) {
+        *looks = looks.wrapping_add(1);
+        i = (u64::from(*looks).wrapping_mul(GOLDEN) >> (64 - log2)) as usize;
+        if at(i) != 0 {
+            return i;
+        }
+    }
+    // The table has an entry, so this ends.
+    while at(i) == 0 {
+        i = after(i, log2);
+    }
+    i
+}
+
 /// The slot an entry of hash `x` goes to when it is free. It mixes in the
 /// capacity: entries put into a smaller table in the order of a walk would
 /// else all land in one run.
@@ -206,6 +243,47 @@ mod tests {
         assert_eq!([0, 1, 2, 3].map(|n| room(n, 2)), [2, 2, 2, 3]);
         assert_eq!([5, 6].map(|n| room(n, 3)), [3, 4]);
         assert_eq!([11, 12].map(|n| room(n, 4)), [4, 5]);
+    }
+
+    #[test]
+    fn a_table_under_an_eighth_full_shrinks_to_at_most_three_eighths() {
+        // 16 of 128 slots are an eighth; 15 are not, and 24 is 3/8 of 64.
+        assert_eq!([15, 16, 17].map(|n| fewer(n, 7)), [6, 7, 7]);
+        assert_eq!([12, 13].map(|n| fewer(n, 10)), [5, 6]);
+        assert_eq!([1, 2].map(|n| fewer(n, 20)), [2, 3]);
+        // Nothing is smaller than the smallest.
+        assert_eq!([1, 2, 3].map(|n| fewer(n, 2)), [2, 2, 2]);
+        for log2 in 2..24 {
+            for len in 1..=slots(log2).min(4096) / 8 {
+                let to = fewer(len, log2);
+                assert!(to <= log2 && room(len, to) == to, "{len} of 2^{log2}");
+                assert!(len * 8 >= slots(to) || to == MIN_LOG2);
+            }
+        }
+    }
+
+    #[test]
+    fn a_pick_finds_the_one_entry_wherever_it_is() {
+        for log2 in 2..10 {
+            for only in 0..slots(log2) {
+                // From far on too, where the count of looks begins again.
+                for start in [0, 1, 77, u32::MAX - 5] {
+                    let mut looks = start;
+                    let at = |i| u64::from(i == only);
+                    assert_eq!(pick(log2, &mut looks, at), only);
+                    let n = looks.wrapping_sub(start) as usize;
+                    assert!((1..=slots(log2)).contains(&n));
+                }
+            }
+        }
+    }
+
+    /// The first looks of a table, which both back ends must share.
+    #[test]
+    fn a_full_table_is_picked_from_at_steps_of_the_golden_ratio() {
+        let mut looks = 0;
+        let got = [(); 6].map(|()| pick(4, &mut looks, |_| 1));
+        assert_eq!((got, looks), ([9, 3, 13, 7, 1, 11], 6));
     }
 
     /// Whichever order three keys go in, each seed gives one order, and over

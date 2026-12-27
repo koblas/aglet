@@ -4639,7 +4639,7 @@ impl Walk<'_, '_> {
         // against the target once typed (design 050).
         let conversion = self.conversions.contains_key(&call_node);
         let req_callee = self.req_callees.remove(&callee_node);
-        let (callee, shape) = self.call_shape((call_node, callee_node, list), callee, &args);
+        let (mut callee, shape) = self.call_shape((call_node, callee_node, list), callee, &args);
         if shape == update::ArgShape::Reported {
             // The base still decides the record's type arguments.
             for (a, p) in arg_params(&self.ast, &callee.params, &args) {
@@ -4736,6 +4736,14 @@ impl Walk<'_, '_> {
             if let Some(hint) = self.ctor_label_hint(callee_node, &callee, &args) {
                 d.message.push_str(&hint);
             }
+            if let Some(edit) = self.pop_of_one(callee_node, &args) {
+                d.message.push_str("; `remove` takes out the one you name");
+                // What `remove` gives instead has no second report.
+                callee.result = Ty::Unknown;
+                if let Some(edit) = edit {
+                    d = d.with_fix("use `remove`", Applicability::Review, vec![edit]);
+                }
+            }
             let fix = match self.ctor_label_edits(callee_node, &callee, &args) {
                 Some(edits) => Some((Applicability::Safe, edits)),
                 None => self.param_label_edits(callee_node, &callee, &args),
@@ -4765,6 +4773,24 @@ impl Walk<'_, '_> {
             f.callee = Some(callee);
         }
         self.pending_args = Some((list, expects));
+    }
+
+    /// Whether a call with `args` that does not match is of the `pop` of a
+    /// `List`, a `Map` or a `Set`, as Python removes one index or key; and
+    /// when it has one plain argument, the edit that calls `remove` instead.
+    fn pop_of_one(&self, callee_node: u32, args: &[u32]) -> Option<Option<Edit>> {
+        self.facts
+            .std
+            .get(&callee_node)
+            .filter(|f| f.method && f.name == "pop" && matches!(f.owner, "List" | "Map" | "Set"))?;
+        let plain = |a: u32| {
+            arg_label(&self.ast, a).is_none() && super::env::param_mode(&self.ast, a) == Mode::Read
+        };
+        let name = self.ast.tokens(callee_node).last()?;
+        Some(matches!(args, [a] if plain(*a)).then(|| Edit {
+            span: self.ast.token_span(name),
+            replace: "remove".into(),
+        }))
     }
 
     /// Whether `callee` is a constructor of two or more labelled fields.

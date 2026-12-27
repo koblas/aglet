@@ -1,0 +1,7 @@
+module app
+
+// Passes under some seeds only; `--explore` finds one it fails under.
+fn test_newest(t: Test) {
+  var items = Set.from([1])
+  t.equal(newest(mut items), want: 2)
+}

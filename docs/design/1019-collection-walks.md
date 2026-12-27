@@ -1,6 +1,6 @@
 # 1015, 1016, 1019: take one out, change every one, walk them all
 
-**Implements:** DOC-SPEC 13, 10 (Copies), 8 (purity), 5 (closures). **Invariants:** INV-3, INV-5, INV-8. **Status:** reviewed. The owner approved the spec text below, and it is in the spec at rev 934. PR 1 (section 3) is built. Builds on `update` (#999). No grammar change, no new diagnostic name.
+**Implements:** DOC-SPEC 13, 10 (Copies), 8 (purity), 5 (closures). **Invariants:** INV-3, INV-5, INV-8. **Status:** reviewed. The owner approved the spec text below, and it is in the spec at rev 934. PRs 1 (section 3) and 2 (section 1) are built. Builds on `update` (#999). No grammar change, no new diagnostic name.
 
 ## 1. `pop` (#1015)
 
@@ -165,3 +165,5 @@ Cut 305:
 - spec-reviewer (design): fix-then-ship. 5 MAJOR settled above: the search takes the step again, rule 8 promises only what one owner gets, the purity words are exact, two false sentences are gone, HM-15 and the seeded case are in. `pop_first`, `pop_last` and `update_all` beyond `List` and `Map` are cut: no issue asks for them
 - spec-reviewer (review of `seq`, bc7a7e56): ship. 2 MINOR, both missing cases, added: `Lru.to_list`, and a loop that changes the collection it walks.
 - rust-reviewer (review of `seq`, bc7a7e56): ship. 1 MINOR fixed: `agl-run/0347` now pins its allocations, so a walk that first gathers a list goes red.
+- spec-reviewer (review of `pop`, 74976eb7): ship. 1 MINOR fixed: `run/0131` pops from what `union`, `intersect` and `minus` give.
+- rust-reviewer (review of `pop`, 74976eb7): ship. 3 MINOR, all tests that a fault would pass, fixed: how often a loop that pops asks, that each pop goes on from the last one's slot, and that `s.pop(mut n)` offers no fix.

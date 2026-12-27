@@ -1067,6 +1067,15 @@ impl Walk<'_, '_> {
                 format!(
                     "type `{tn}` has no field or method `{member}`: take a tuple apart with a pattern"
                 )
+            } else if member == "pop"
+                && matches!(
+                    base,
+                    Ty::Named(Def::Std("collections", "SortedMap" | "SortedSet"), _)
+                )
+            {
+                format!(
+                    "type `{tn}` has no field or method `pop`: `first` gives the smallest and `last` the largest, and `remove` takes it out"
+                )
             } else {
                 cands = self.value_cands(n, lit.as_ref().unwrap_or(bt));
                 format!("type `{tn}` has no field or method `{member}`")

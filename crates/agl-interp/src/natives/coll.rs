@@ -208,6 +208,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         let e = i.keys().remove(map_mut(a)?, &k);
         Ok(i.option(e.map(|e| e.1)))
     }),
+    Entry(&["Map"], "pop", |i, _, a, _| {
+        let e = i.keys().pop(map_mut(a)?);
+        Ok(i.option(e.map(|(k, v)| pair(k, v))))
+    }),
     Entry(&["Set"], "from", |i, _, a, _| {
         let xs = i.keys().table(list(a, 0)?.iter().cloned());
         Ok(Value::Set(Counted::new(xs)))
@@ -225,6 +229,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         let x = arg(a, 1)?.clone();
         i.keys().remove(set_mut(a)?, &x);
         Ok(Value::Unit)
+    }),
+    Entry(&["Set"], "pop", |i, _, a, _| {
+        let x = i.keys().pop(set_mut(a)?);
+        Ok(i.option(x))
     }),
     // The receiver, then each item of the other it lacks: with none to add
     // it is the receiver itself.

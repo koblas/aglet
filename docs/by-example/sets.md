@@ -36,6 +36,21 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     io.console.print(f"{prime}")?
   }
 
+  // `pop` takes out any one member. A set of things still to visit is
+  // emptied this way, and the body may insert more.
+  let links = Map.from([(1, [2, 3]), (2, [3, 4]), (3, [1]), (4, [])])
+  var seen = Set.from([1])
+  var to_visit = seen
+  while let Some(page) = to_visit.pop() {
+    for next in links.get(page).or([]) {
+      if !seen.has(next) {
+        seen.insert(next)
+        to_visit.insert(next)
+      }
+    }
+  }
+  io.console.print(string.debug(seen))?
+
   // A set drops the repeats from a list, and the order of the list with them.
   let words = ["tea", "milk", "tea", "rice", "milk"]
   io.console.print(string.debug(Set.from(words).to_list().sort()))?
@@ -53,6 +68,7 @@ Set.from([2])
 3
 5
 7
+Set.from([1, 2, 3, 4])
 ["milk", "rice", "tea"]
 ```
 
@@ -61,6 +77,8 @@ Set.from([2])
 - `string.debug` sorts the members by their text, so its output is the same on
   every run.
 - `insert` and `remove` return nothing. `has` is the test for membership.
+- `pop` returns `None` when the set is empty. Which member it takes is not
+  specified, so do not let a result depend on it.
 - Only a `var` set changes. `insert` on a `let` set is
   `name-binding-immutable`.
 - `union`, `intersect` and `minus` leave both sets as they were.

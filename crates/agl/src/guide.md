@@ -1681,10 +1681,9 @@ A line that is not UTF-8, or a failed read, is `Err(stream.Failed(reason))`.
 A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a new one, and `to_list`, `fold`,
 `first` and a `for` loop run it.
 
-`Map` and `Set` are in no order: `keys`, `values`, `entries`, `to_list` and a `for` loop agree
-with each other, and may give another order in the next run. Sort what you show, or use
-`collections.SortedMap` and `collections.SortedSet` of `std.collections`, which keep their keys in
-order.
+`Map` and `Set` are in no order, and the next run may give another. Sort what you show, or use
+`collections.SortedMap` and `collections.SortedSet`, which keep their keys in order. `s.pop()` and
+`m.pop()` take out any one item or `(key, value)`: drain with `while let Some(x) = s.pop()`.
 
 Change a collection held in another with `update`: `let _ = m.update(k, fn(mut g) { g.push(x) })`
 changes it in place and gives `None` for a missing key or index. A `get`, a change and an `insert`

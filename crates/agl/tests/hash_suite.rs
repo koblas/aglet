@@ -4,7 +4,7 @@
 //! same under every seed, any other order changes with it, and under the
 //! real `Io` it changes from one process to the next.
 //!
-//! The programs are those of `conformance/run/0107` and `0110`, which
+//! The programs are those of `conformance/run/0107`, `0110` and `0131`, which
 //! `sim_suite` runs under one seed. clang (`$AGL_CLANG`, else `clang`) must
 //! be present, as there.
 
@@ -117,6 +117,14 @@ fn both_back_ends_walk_alike_under_every_seed() {
 fn both_back_ends_walk_keys_of_std_alike_under_every_seed() {
     let outs = under_each_seed("0110-hash-walk-std-keys");
     assert!(outs.iter().collect::<BTreeSet<_>>().len() > 1, "{outs:?}");
+}
+
+#[test]
+fn both_back_ends_pop_alike_under_every_seed() {
+    let outs = under_each_seed("0131-pop-order-shared");
+    // Twelve `Int`s, and a constant's after its first pop took the seed.
+    assert!(texts(&outs, 0) > 1, "the seed changes no order: {outs:?}");
+    assert!(texts(&outs, 3) > 1, "a constant's pops: {outs:?}");
 }
 
 /// Prints a constant's items, then those of a set it makes, both of 40
