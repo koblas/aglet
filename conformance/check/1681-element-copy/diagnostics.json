@@ -1,0 +1,3603 @@
+[
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !m.has(k) {\n    m.insert(k, [])\n  }\n  let _ = m.update(k, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 13
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 11
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 13
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 11
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !m.has(3) {\n    m.insert(3, [])\n  }\n  let _ = m.update(3, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 19
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 19
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 17
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !m.has(k) {\n    let _ = m.insert(k, Set.from([]))\n  }\n  let _ = m.update(k, fn(mut g) { g.insert(x) })",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 25
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Set` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 25
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 25
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 23
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 31
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 31
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 29
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(id, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 37
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 37
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 37
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 35
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.update(k, fn(mut g) { g.push(x) })?",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 43
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 43
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 43
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 41
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.update(k, fn(mut g) { g.push(x) })?",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 50
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 48
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 50
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 50
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 48
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(x, fn(mut row) { row.insert(x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 57
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 55
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Set` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 57
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 57
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 55
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.update(k, fn(mut g) { g.push(x) })\n    .ok_or(Gone)?",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 64
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 62
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 64
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 64
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 62
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.update(k, fn(mut g) { g.push(x) })\n    .ok_or(Gone)?",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 73
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 71
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 73
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 73
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 71
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { let _ = row.replace(0, x) })\n    .ok_or(Gone)?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 80
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 80
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 80
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 78
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if m.update(k, fn(mut g) { g.push(x) })\n    .is_none() {\n    return false\n  }",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 90
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 85
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 90
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 90
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 85
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 25,
+        "line": 85
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if m.update(k, fn(mut g) { g.push(x) })\n    .is_none() {\n    return false\n  }",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 100
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 95
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 100
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 100
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 95
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 25,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(0, fn(mut row) { row.push(x) })\n    .is_none() {\n    return false\n  }",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 110
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 105
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 110
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 110
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 105
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 25,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = m.update(k, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 122
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 115
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 21,
+            "line": 120
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 7,
+            "line": 120
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 115
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 9,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = m.update(k, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 133
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 126
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 29,
+            "line": 130
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 15,
+            "line": 130
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 126
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 9,
+        "line": 126
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(0, fn(mut row) { row.push(x) })\n    .is_none() {\n    return 0\n  }",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 146
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 137
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 144
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 15,
+            "line": 144
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 137
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 9,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "m.update(-1, fn(mut g) { g.push(-1) })?",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 154
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 152
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 154
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 154
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 152
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 152
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !m.has(1) {\n    m.insert(1, collections.Deque.empty())\n  }\n  let _ = m.update(1, fn(mut g) { g.push_back(x) })",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 163
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 161
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Deque` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 163
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 3,
+            "line": 163
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 161
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 11,
+        "line": 161
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.insert(x, x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 169
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 167
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Map` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 169
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 169
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 167
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 167
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.insert(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 175
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 173
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Set` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 175
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 175
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 173
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 173
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 182
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 180
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 182
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 182
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 180
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 180
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 191
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 3,
+                "line": 189
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 191
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 11,
+            "line": 191
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 189
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 189
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !m.has(1) {\n      m.insert(1, [])\n    }\n    let _ = m.update(1, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 203
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 5,
+                "line": 201
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 203
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 5,
+            "line": 203
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 201
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 13,
+        "line": 201
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(0, fn(mut row) { row.push(x) })\n      .is_none() {\n      break\n    }",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 218
+              },
+              "file": "src/forms.agl",
+              "start": {
+                "col": 5,
+                "line": 213
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 218
+          },
+          "file": "src/forms.agl",
+          "start": {
+            "col": 13,
+            "line": 218
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 213
+      },
+      "file": "src/forms.agl",
+      "start": {
+        "col": 27,
+        "line": 213
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "if !self.by_name.has(\"lobby\") {\n    self.by_name.insert(\"lobby\", empty_room)\n  }\n  let _ = self.by_name\n    .update(\"lobby\", fn(mut room) {\n      room.guests.push(name)\n      room.names.insert(\"desk\")\n      room.count = room.count + self.open\n    })",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 17
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "change the item with `self.by_name.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `self.by_name.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 17
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 3,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 13
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 14,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if !outer.has(2) {\n    outer.insert(2, [])\n  }\n  let _ = outer.update(2, fn(mut inner) { inner.push(x) })",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 27
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "change the item with `outer.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `outer.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 25,
+            "line": 27
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 3,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 25
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 15,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) {\n    let _ = row.pop_front()\n    row.push_back(x)\n  })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 35
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 32
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Deque` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 35
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 11,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 32
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 13,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.insert(x, x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 42
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 40
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Map` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 42
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 11,
+            "line": 42
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 40
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 13,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { let _ = row.insert(x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 49
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 47
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Slots` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 49
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 11,
+            "line": 49
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 47
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 13,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { let _ = row.insert(x, x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 56
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 3,
+                "line": 54
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Lru` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 56
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 11,
+            "line": 56
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 54
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 13,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 65
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 3,
+            "line": 65
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 62
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 11,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 74
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 5,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 72
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 13,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(2) })",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 85
+              },
+              "file": "src/items.agl",
+              "start": {
+                "col": 5,
+                "line": 83
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 85
+          },
+          "file": "src/items.agl",
+          "start": {
+            "col": 13,
+            "line": 85
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 83
+      },
+      "file": "src/items.agl",
+      "start": {
+        "col": 15,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(i, fn(mut row) { row.push(x) })\n      .is_none() {\n      break\n    }",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 11
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 5,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 11
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 13,
+            "line": 11
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 6
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 27,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(i, fn(mut row) { row.push(y) })\n        .is_none() {\n        break outer\n      }",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 23
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 7,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 23
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 15,
+            "line": 23
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 18
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 29,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(i, fn(mut row) { row.push(y) })\n        .is_none() {\n        continue outer\n      }",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 40
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 7,
+                "line": 31
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 39,
+            "line": 38
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 19,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 31
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 13,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 39,
+            "line": 57
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 19,
+            "line": 57
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 50
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 13,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(0, fn(mut row) { row.push(x) })\n    .is_none() {\n    scan: for {\n      for {\n        break scan\n      }\n    }\n    return 0\n  }",
+            "span": {
+              "end": {
+                "col": 4,
+                "line": 82
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 3,
+                "line": 68
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 80
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 15,
+            "line": 80
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 68
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 9,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(i, fn(mut row) { row.push(y) })\n        .is_none() {\n        if y > 3 {\n          break outer\n        }\n        break outer\n      }",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 98
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 7,
+                "line": 90
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 98
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 15,
+            "line": 98
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 90
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 29,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 117
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 11,
+            "line": 117
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 106
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 25,
+        "line": 106
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(1, fn(mut next) { next.push(x) })\n      .is_none() {\n      return 0\n    }",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 112
+              },
+              "file": "src/jumps.agl",
+              "start": {
+                "col": 5,
+                "line": 107
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 34,
+            "line": 112
+          },
+          "file": "src/jumps.agl",
+          "start": {
+            "col": 13,
+            "line": 112
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 107
+      },
+      "file": "src/jumps.agl",
+      "start": {
+        "col": 29,
+        "line": 107
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.push(x * 10) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 31
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 29
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 31
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 31
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 29
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.push(x) })\n    .ok_or(NoRow(x * 10))?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 38
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 38
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 38
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 36
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.items.push(x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 45
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 43
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 45
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 45
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 43
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) {\n    row.log.push(1)\n    row.best.insert(name)\n  })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 53
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 53
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 53
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 50
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { let _ = row.update(0, f) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 60
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 58
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 60
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 60
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 58
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "if rows.update(0, fn(mut row) { row.push(x * 10) })\n    .is_none() {\n    return 0\n  }",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 72
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 67
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 72
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 72
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 67
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 25,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(7, fn(mut row) { row.push(x * 10) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 81
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 81
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 81
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 79
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.push(x * 20) })\n    .ok_or(NoRow(x * 10))?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 90
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 88
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 90
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 90
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 88
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 88
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "m.update(1, fn(mut hook) { hook.items.push(x) })?",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 98
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 96
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 98
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 3,
+            "line": 98
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 96
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 14,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 107
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 105
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 107
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 107
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 105
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 105
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 115
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 113
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 115
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 115
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 113
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 113
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(1, fn(mut next) { next.push(x) })",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 118
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 116
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 118
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 118
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 116
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 14,
+        "line": 116
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(n, fn(mut row) { row.push(n) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 127
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 125
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 127
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 127
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 125
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(n, fn(mut row) { row.push(n) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 137
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 135
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 137
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 137
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 135
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 135
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(n, fn(mut row) { row.push(n) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 147
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 145
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 147
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 147
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 145
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 145
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push_back(x) })",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 155
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 153
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Deque` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 155
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 155
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 153
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 153
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "rows.update(0, fn(mut row) { row.push_back(x) })?",
+            "span": {
+              "end": {
+                "col": 31,
+                "line": 161
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 159
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `Deque` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 31,
+            "line": 161
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 161
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 159
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 37,
+        "line": 159
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 172
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 170
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 172
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 13,
+            "line": 172
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 170
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 15,
+        "line": 170
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = m.update(1, fn(mut g) { g.push(x) })",
+            "span": {
+              "end": {
+                "col": 6,
+                "line": 189
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 182
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 187
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 9,
+            "line": 187
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 182
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 11,
+        "line": 182
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(0, fn(mut row) { row.push(x) })",
+            "span": {
+              "end": {
+                "col": 33,
+                "line": 202
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 200
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 202
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 13,
+            "line": 202
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 200
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 15,
+        "line": 200
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = rows.update(1, fn(mut next) { next.push(x) })",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 205
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 203
+              }
+            }
+          }
+        ],
+        "title": "change the item with `rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 34,
+            "line": 205
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 13,
+            "line": 205
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 203
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 16,
+        "line": 203
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "m.update(name, fn(mut g) { g.push(x) })?",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 217
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 215
+              }
+            }
+          }
+        ],
+        "title": "change the item with `m.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `m.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 20,
+            "line": 217
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 3,
+            "line": 217
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 215
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 11,
+        "line": 215
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "table.rows.update(0, fn(mut row) { row.push(x) })\n    .ok_or(NoRow(x * 10))?",
+            "span": {
+              "end": {
+                "col": 37,
+                "line": 230
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 3,
+                "line": 228
+              }
+            }
+          }
+        ],
+        "title": "change the item with `table.rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `table.rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 37,
+            "line": 230
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 11,
+            "line": 230
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 228
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 13,
+        "line": 228
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = g.rows.update(0, fn(mut row) { row.push(g.width) })",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 243
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 241
+              }
+            }
+          }
+        ],
+        "title": "change the item with `g.rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `g.rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 243
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 13,
+            "line": 243
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 241
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 15,
+        "line": 241
+      }
+    }
+  },
+  {
+    "code": "format-element-copy-redundant",
+    "docs": "agl explain format-element-copy-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "let _ = g.rows.update(0, fn(mut row) { row.push(g.width) })",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 254
+              },
+              "file": "src/review.agl",
+              "start": {
+                "col": 5,
+                "line": 252
+              }
+            }
+          }
+        ],
+        "title": "change the item with `g.rows.update`"
+      }
+    ],
+    "message": "this item is changed and put back, which copies a whole `List` each time: `g.rows.update` changes it in place",
+    "related": [
+      {
+        "message": "the item is put back here",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 254
+          },
+          "file": "src/review.agl",
+          "start": {
+            "col": 13,
+            "line": 254
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 252
+      },
+      "file": "src/review.agl",
+      "start": {
+        "col": 15,
+        "line": 252
+      }
+    }
+  }
+]

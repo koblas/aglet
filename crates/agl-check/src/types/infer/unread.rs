@@ -117,6 +117,8 @@ struct Facts {
     unresolved: HashSet<u32>,
     /// The starts of the errors already reported, sorted.
     errors: Vec<u32>,
+    /// Names taken as not there: they read nothing.
+    gone: HashSet<u32>,
 }
 
 /// The state of one stretch of code: what a path from here reads.
@@ -180,10 +182,22 @@ struct Flow<'f, 'a> {
 impl Walk<'_, '_> {
     /// `name-change-unused` over every body of the file.
     pub(super) fn unread_changes(&mut self) {
-        let facts = self.change_facts();
-        if !facts.changes.values().any(|c| c.judged) {
-            return;
-        }
+        let facts = self.change_facts(HashSet::new());
+        let unread = self.unread(&facts);
+        self.report_unread(&facts, unread);
+    }
+
+    /// The variables with a change that nothing would read if the names
+    /// `gone` were not there.
+    pub(super) fn unread_without(&self, gone: HashSet<u32>) -> HashSet<usize> {
+        let facts = self.change_facts(gone);
+        (self.unread(&facts).iter())
+            .filter_map(|n| Some(facts.changes.get(n)?.var))
+            .collect()
+    }
+
+    /// The changes that nothing reads.
+    fn unread(&self, facts: &Facts) -> Vec<u32> {
         let mut judged: HashSet<u32> = HashSet::new();
         for c in facts.changes.values().filter(|c| c.judged) {
             judged.extend(facts.vars.get(&c.var).map(|(_, body)| *body));
@@ -192,7 +206,7 @@ impl Walk<'_, '_> {
         for &b in facts.bodies.iter().filter(|b| judged.contains(b)) {
             let mut flow = Flow {
                 ast: self.ast,
-                f: &facts,
+                f: facts,
                 never_calls: &self.lin.never_calls,
                 tried_selects: &self.lin.tried_selects,
                 locals: &self.res.locals,
@@ -214,7 +228,7 @@ impl Walk<'_, '_> {
             }
             unread.append(&mut flow.unread);
         }
-        self.report_unread(&facts, unread);
+        unread
     }
 
     /// One report for each variable of `unread`, at its first change.
@@ -319,22 +333,33 @@ impl Walk<'_, '_> {
         out
     }
 
-    /// Finds the file's changes, and what its expressions do.
-    fn change_facts(&self) -> Facts {
+    /// Finds the file's changes, and what its expressions do, without the
+    /// names `gone`.
+    fn change_facts(&self, gone: HashSet<u32>) -> Facts {
         let ast = self.ast;
-        let mut f = Facts::default();
+        let mut f = Facts {
+            gone,
+            ..Facts::default()
+        };
         for d in self.out.iter() {
             if d.code == "name-value-unknown" {
                 f.unresolved.insert(d.span.start);
             }
-            if d.severity == Severity::Error && !agl_syntax::codes::is_format(d.code) {
+            // A change already reported as unread is still a change.
+            if d.severity == Severity::Error
+                && !agl_syntax::codes::is_format(d.code)
+                && d.code != "name-change-unused"
+            {
                 f.errors.push(d.span.start);
             }
         }
         f.errors.sort_unstable();
         let plain = self.res.plain_names.values().flatten();
         let plain = plain.filter_map(|&(id, lambda)| Some((id, lambda?)));
-        for (id, lambda) in self.res.captures.values().copied().chain(plain) {
+        let named = (self.res.captures.iter())
+            .filter(|(n, _)| !f.gone.contains(n))
+            .map(|(_, &c)| c);
+        for (id, lambda) in named.chain(plain) {
             f.captures.entry(lambda).or_default().push(id);
         }
         for ids in f.captures.values_mut() {
@@ -503,7 +528,7 @@ impl Walk<'_, '_> {
 
     /// The places call `n` changes: a `mut self` receiver and each `mut`
     /// argument.
-    fn changed_places(&self, n: u32) -> Vec<u32> {
+    pub(super) fn changed_places(&self, n: u32) -> Vec<u32> {
         let ast = self.ast;
         let recv = (ast.nodes(n).next())
             .and_then(|c| ast.nodes(c).next())
@@ -518,7 +543,7 @@ impl Walk<'_, '_> {
     /// Whether the callee of call `n` is known and pure (spec section 8):
     /// nothing it is given is a capability, a task or a resource. A value
     /// of an unknown type may be one.
-    fn pure_call(&self, n: u32) -> bool {
+    pub(super) fn pure_call(&self, n: u32) -> bool {
         let ast = self.ast;
         if !self.lin.known_calls.contains(&n) {
             return false;
@@ -540,7 +565,7 @@ impl Walk<'_, '_> {
     }
 
     /// The settled type of expression `n`.
-    fn type_at(&self, n: u32) -> Option<Ty> {
+    pub(super) fn type_at(&self, n: u32) -> Option<Ty> {
         let (_, t) = self.node_tys.get(*self.node_ty_at.get(&n)?)?;
         Some(self.tab.settle(t))
     }
@@ -739,7 +764,7 @@ impl Flow<'_, '_> {
     fn node(&mut self, e: u32, work: &mut Vec<Item>) {
         let ast = self.ast;
         let Some(kind) = ast.kind(e) else { return };
-        if self.f.places.contains(&e) {
+        if self.f.places.contains(&e) || self.f.gone.contains(&e) {
             return;
         }
         if let Some(c) = self.f.changes.get(&e) {
@@ -903,6 +928,9 @@ impl Flow<'_, '_> {
         let mut names: Vec<usize> = Vec::new();
         for ev in self.ast.tree().preorder_from(s) {
             let WalkEvent::Enter(n) = ev else { continue };
+            if self.f.gone.contains(&n) {
+                continue;
+            }
             let plain = self.plain_names.get(&n).into_iter().flatten();
             for v in self.locals.get(&n).into_iter().chain(plain.map(|(v, _)| v)) {
                 if self.f.vars.contains_key(v) && !names.contains(v) {
@@ -1098,12 +1126,12 @@ fn is_body(k: SyntaxKind) -> bool {
     )
 }
 
-fn is_type(ast: Ast<'_>, n: u32) -> bool {
+pub(super) fn is_type(ast: Ast<'_>, n: u32) -> bool {
     ast.kind(n).is_some_and(SyntaxKind::is_type)
 }
 
 /// Expression `n`, out of its parentheses.
-fn bare(ast: Ast<'_>, mut n: u32) -> u32 {
+pub(super) fn bare(ast: Ast<'_>, mut n: u32) -> u32 {
     while ast.kind(n) == Some(SyntaxKind::ParenExpr)
         && let Some(k) = ast.nodes(n).next()
     {
@@ -1126,7 +1154,7 @@ fn sequence(ast: Ast<'_>, s: u32) -> Vec<u32> {
 }
 
 /// The value of `let _ = v`.
-fn discarded(ast: Ast<'_>, n: u32) -> Option<u32> {
+pub(super) fn discarded(ast: Ast<'_>, n: u32) -> Option<u32> {
     let mut kids = ast.nodes(n);
     let pattern = kids.next()?;
     if ast.kind(pattern) != Some(SyntaxKind::WildcardPat) {

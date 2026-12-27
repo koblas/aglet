@@ -38,6 +38,7 @@ mod chars;
 mod convert;
 mod deep_chain;
 mod diag_index;
+mod element_copy;
 mod evidence;
 mod exhaust;
 mod interval;
@@ -744,6 +745,8 @@ pub(crate) fn check_file(
     w.finish();
     w.notrap();
     w.noalloc();
+    // Last, so a shape with an error in it has that report alone.
+    w.element_copies();
     w.facts.bindings = (w.bindings.iter())
         .map(|(&id, t)| (id, w.tab.settle(t)))
         .collect();

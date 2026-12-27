@@ -201,7 +201,7 @@ corrected.
 - A file's fixes are applied whole or not at all. A fix that overlaps one
   taken before it waits for the next pass.
 - Layout is fixed too: `format-file-not-canonical` carries a `safe` fix, so a
-  package that `agl fix` leaves clean needs no [`agl fmt`](fmt.md). The five
+  package that `agl fix` leaves clean needs no [`agl fmt`](fmt.md). The six
   `format` rewrites that change the code, such as `format-return-redundant`
   above, are applied by `agl fix` and never by `agl fmt`.
 - `agl.toml` is never rewritten, and a diagnostic about a dependency is not

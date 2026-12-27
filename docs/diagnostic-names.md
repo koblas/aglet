@@ -223,6 +223,7 @@ matches the `format-` prefix.
 | E0010 | `while true` instead of `for` | `format-loop-condition-redundant` | `agl-check/src/types/infer/rewrite.rs:loop_condition` | yes |
 | E0010 | body that is only `return e` | `format-return-redundant` | `agl-check/src/types/infer/rewrite.rs:lone_return` | yes |
 | E0010 | negated `Option` or `Result` test | `format-negated-test-redundant` | `agl-check/src/types/infer/rewrite.rs:negated_test` | yes |
+| — | item taken out of a collection, changed and put back | `format-element-copy-redundant` | `agl-check/src/types/infer/element_copy.rs:element_copies` | yes |
 | E0020 | `try`, `catch`, `throw` | `foreign-try-catch` | `agl-syntax/src/parser/idioms.rs:advice`, `agl-syntax/src/parser/idioms.rs:classify`, `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0021 | `null`, `nil`, `undefined` | `foreign-null-value` | `agl-check/src/scope.rs:use_name (IDIOMS)` | yes |
 | E0022 | `x += 1`, `x++` | `foreign-compound-assignment` | `agl-syntax/src/lexer.rs:compound` | yes |

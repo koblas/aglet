@@ -1,0 +1,222 @@
+module app
+
+import std.collections
+
+// Every get form with every put form (DOC-SPEC 14, "Layout and rewrites"):
+// one report at each get, whose fix is `safe` here.
+
+pub type Missing = | Gone
+
+pub fn or_map(m: mut Map<String, List<Int>>, k: String, x: Int) {
+  var g = m.get(k).or([])
+  g.push(x)
+  m.insert(k, g)
+}
+
+pub fn or_sorted(m: mut collections.SortedMap<Int, List<Int>>, x: Int) {
+  var g = m.get(3).or([])
+  g.push(x)
+  m.insert(3, g)
+}
+
+pub fn or_lru(m: mut collections.Lru<String, Set<Int>>, k: String, x: Int) {
+  var g = m.get(k).or(Set.from([]))
+  g.insert(x)
+  let _ = m.insert(k, g)
+}
+
+pub fn or_list(rows: mut List<List<Int>>, x: Int) {
+  var row = rows.get(0).or([])
+  row.push(x)
+  let _ = rows.replace(0, row)
+}
+
+pub fn or_slots(rows: mut collections.Slots<List<Int>>, id: collections.Id<List<Int>>, x: Int) {
+  var row = rows.get(id).or([])
+  row.push(x)
+  let _ = rows.replace(id, row)
+}
+
+pub fn try_map(m: mut Map<String, List<Int>>, k: String, x: Int) -> Option<Int> {
+  var g = m.get(k)?
+  g.push(x)
+  m.insert(k, g)
+  return Some(x)
+}
+
+pub fn try_lru(m: mut collections.Lru<String, List<Int>>, k: String, x: Int) -> Option<Int> {
+  var g = m.get(k)?
+  g.push(x)
+  let _ = m.insert(k, g)
+  return Some(x)
+}
+
+pub fn try_list(rows: mut List<Set<Int>>, x: Int) -> Option<Int> {
+  var row = rows.get(x)?
+  row.insert(x)
+  let _ = rows.replace(x, row)
+  return Some(x)
+}
+
+pub fn ok_or_map(m: mut Map<String, List<Int>>, k: String, x: Int) -> Result<Int, Missing> {
+  var g = m.get(k).ok_or(Gone)?
+  g.push(x)
+  m.insert(k, g)
+  return Ok(x)
+}
+
+pub fn ok_or_lru(m: mut collections.Lru<String, List<Int>>, k: String, x: Int)
+  -> Result<Int, Missing>
+{
+  var g = m.get(k).ok_or(Gone)?
+  g.push(x)
+  let _ = m.insert(k, g)
+  return Ok(x)
+}
+
+pub fn ok_or_list(rows: mut List<List<Int>>, x: Int) -> Result<Int, Missing> {
+  var row = rows.get(0).ok_or(Gone)?
+  let _ = row.replace(0, x)
+  let _ = rows.replace(0, row)
+  return Ok(x)
+}
+
+pub fn guard_map(m: mut Map<String, List<Int>>, k: String, x: Int) -> Bool {
+  guard let Some(old) = m.get(k) else {
+    return false
+  }
+  var g = old
+  g.push(x)
+  m.insert(k, g)
+  return true
+}
+
+pub fn guard_lru(m: mut collections.Lru<String, List<Int>>, k: String, x: Int) -> Bool {
+  guard let Some(old) = m.get(k) else {
+    return false
+  }
+  var g = old
+  g.push(x)
+  let _ = m.insert(k, g)
+  return true
+}
+
+pub fn guard_list(rows: mut List<List<Int>>, x: Int) -> Bool {
+  guard let Some(old) = rows.get(0) else {
+    return false
+  }
+  var row = old
+  row.push(x)
+  let _ = rows.replace(0, row)
+  return true
+}
+
+pub fn match_map(m: mut Map<String, List<Int>>, k: String, x: Int) {
+  match m.get(k) {
+    None => {},
+    Some(old) => {
+      var g = old
+      g.push(x)
+      m.insert(k, g)
+    },
+  }
+}
+
+pub fn match_lru(m: mut collections.Lru<String, List<Int>>, k: String, x: Int) {
+  match m.get(k) {
+    Some(old) => {
+      var g = old
+      g.push(x)
+      let _ = m.insert(k, g)
+    },
+    None => {},
+  }
+}
+
+pub fn match_list(rows: mut List<List<Int>>, x: Int) -> Int {
+  match rows.get(0) {
+    None => {
+      return 0
+    },
+    Some(old) => {
+      var row = old
+      row.push(x)
+      let _ = rows.replace(0, row)
+    },
+  }
+  return x
+}
+
+// A negative number is one literal, as a key and as an argument.
+pub fn negative(m: mut Map<Int, List<Int>>) -> Option<Int> {
+  var g = m.get(-1)?
+  g.push(-1)
+  m.insert(-1, g)
+  return Some(1)
+}
+
+// Fallbacks: another empty value, one that is dropped, and one that is read
+// again after its shape.
+pub fn or_empty(m: mut Map<Int, collections.Deque<Int>>, x: Int) {
+  var g = m.get(1).or(collections.Deque.empty())
+  g.push_back(x)
+  m.insert(1, g)
+}
+
+pub fn or_no_map(rows: mut List<Map<Int, Int>>, x: Int) {
+  var row = rows.get(0).or(Map.from([]))
+  row.insert(x, x)
+  let _ = rows.replace(0, row)
+}
+
+pub fn or_no_set(rows: mut List<Set<Int>>, x: Int) {
+  var row = rows.get(0).or(Set.from([]))
+  row.insert(x)
+  let _ = rows.replace(0, row)
+}
+
+pub fn or_read_again(rows: mut List<List<Int>>, x: Int) -> Int {
+  let base = [1]
+  var row = rows.get(0).or(base)
+  row.push(x)
+  let _ = rows.replace(0, row)
+  return base.len()
+}
+
+pub fn or_changed_read_again(rows: mut List<List<Int>>, x: Int) -> Int {
+  var base: List<Int> = []
+  base.push(x)
+  var row = rows.get(0).or(base)
+  row.push(x)
+  let _ = rows.replace(0, row)
+  return base.len()
+}
+
+// Nothing but the shape reads the local, and the fix still does: `has`, and
+// the test for a miss.
+pub fn local_has(xs: List<Int>) -> Int {
+  var m: Map<Int, List<Int>> = Map.from([])
+  var n = 0
+  for x in xs {
+    var g = m.get(1).or([])
+    g.push(x)
+    m.insert(1, g)
+    n = n + 1
+  }
+  return n
+}
+
+pub fn local_miss_tested(xs: List<Int>) -> Int {
+  var rows: List<List<Int>> = [[1]]
+  var n = 0
+  for x in xs {
+    guard let Some(old) = rows.get(0) else {
+      break
+    }
+    var row = old
+    row.push(x)
+    let _ = rows.replace(0, row)
+    n = n + 1
+  }
+  return n
+}

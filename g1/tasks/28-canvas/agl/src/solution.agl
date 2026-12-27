@@ -14,14 +14,7 @@ fn Canvas.set(mut self, x: Int; y: Int, ch: String) {
   if x < 0 || x >= self.width {
     return
   }
-  match self.rows.get(y) {
-    Some(cells) => {
-      var changed = cells
-      let _ = changed.replace(x, ch)
-      let _ = self.rows.replace(y, changed)
-    },
-    None => {},
-  }
+  let _ = self.rows.update(y, fn(mut cells) { let _ = cells.replace(x, ch) })
 }
 
 fn Canvas.hline(mut self, x: Int; y: Int, length: Int, ch: String) {

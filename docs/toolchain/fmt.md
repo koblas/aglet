@@ -95,11 +95,15 @@ while it is being written.
 
 ## What it does not change
 
-Five rewrites change the code and not only its layout, so they are fixes:
+Six rewrites change the code and not only its layout, so they are fixes:
 `format-return-redundant`, `format-conversion-redundant`,
-`format-literal-conversion-redundant`, `format-loop-condition-redundant` and
-`format-negated-test-redundant`. `agl check` reports each with a `safe` fix,
-[`agl fix`](fix.md) applies it, and `agl fmt` leaves the code as written.
+`format-literal-conversion-redundant`, `format-loop-condition-redundant`,
+`format-negated-test-redundant` and `format-element-copy-redundant`.
+`agl check` reports each, [`agl fix`](fix.md) applies its `safe` fix, and
+`agl fmt` leaves the code as written. The last one has a `review` fix where the
+rewrite could change what the program does:
+[`format-element-copy-redundant`](diagnostics/format.md#format-element-copy-redundant)
+says when.
 Comments are kept in place and never reflowed.
 
 ## A file with syntax errors
