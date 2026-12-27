@@ -273,9 +273,9 @@ impl Fn<'_, '_> {
             return Ok((field, l.to_string()));
         }
         let size = self.m.layout(&t, 0)?.1;
-        let r = self.retain_fn(&t);
+        let fns = self.box_copy_fns(&t);
         self.line(&format!(
-            "call void @agl_rt_box_unique(ptr {field}, i64 {size}, ptr {r})"
+            "call void @agl_rt_box_unique(ptr {field}, i64 {size}, {fns})"
         ));
         let (b, at) = (self.t(), self.t());
         self.line(&format!("{b} = load ptr, ptr {field}"));

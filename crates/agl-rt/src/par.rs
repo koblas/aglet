@@ -36,6 +36,10 @@ const ALONE: i64 = 20_000;
 /// nanoseconds. After each it asks again if help pays.
 const LOOK: i64 = 10_000;
 
+/// How long it is to take at least where the items allow, in nanoseconds, so
+/// that to ask again costs little beside it.
+const GLANCE: i64 = 250;
+
 /// How long a chunk of a job's is to take, in nanoseconds.
 const CHUNK: i64 = 50_000;
 
@@ -66,6 +70,14 @@ fn helpers(each: i64, left: i64, most: i64) -> i64 {
         return 0;
     }
     k
+}
+
+/// How many of the `left` items the caller runs before it asks again if help
+/// pays, after a chunk of `step` whose items took `each` nanoseconds. It is a
+/// small part of them, as those to come may take far longer than those before.
+fn next_step(step: i64, each: i64, left: i64) -> i64 {
+    let part = (left / 16).max(GLANCE / each).min(left / 2);
+    (2 * step).min(LOOK / each).min(part).max(1)
 }
 
 /// What a worker does for a job. The emitted code writes the first field and
@@ -227,7 +239,7 @@ pub(crate) use run::{
 /// The calls, the helpers and what they share.
 #[cfg(not(test))]
 pub(crate) mod run {
-    use super::{ALONE, Items, LOOK, Made, Parked, Turn, helpers, stop_after, workers};
+    use super::{ALONE, Items, Made, Parked, Turn, helpers, next_step, stop_after, workers};
     use crate::chan::Wait;
     use crate::count::{self, Drop};
     use crate::gate::Gate;
@@ -410,7 +422,7 @@ pub(crate) mod run {
             let then = cap::agl_rt_clock_now();
             let each = ((then - now) / (to - done).max(1)).max(1);
             (now, done, trapped) = (then, to, raised);
-            step = (2 * step).min(LOOK / each).max(1);
+            step = next_step(step, each, c.n - done);
             let pays = now - began >= ALONE && helpers(each, c.n - done, most_helpers()) > 0;
             opens = pays.then_some(each);
         }
@@ -921,6 +933,30 @@ mod tests {
             (i64::MAX, 9, 9, 8),
         ] {
             assert_eq!(helpers(each, left, most), want, "{left} of {each} ns");
+        }
+    }
+
+    #[test]
+    fn the_caller_asks_again_before_it_runs_out_of_items() {
+        for (step, each, left, want) in [
+            (1, 10, 10_000, 2),
+            // No longer than a look takes.
+            (512, 10, 100_000, 1_000),
+            (1, LOOK * 5, 10_000, 1),
+            // Quick items so far say nothing of the ones to come.
+            (512, 10, 1_600, 100),
+            // To ask costs something too.
+            (512, 10, 100, 25),
+            (512, 10, 30, 15),
+            (512, 10, 3, 1),
+            (512, 10, 1, 1),
+            (512, 10, 0, 1),
+        ] {
+            assert_eq!(
+                next_step(step, each, left),
+                want,
+                "{step}, {left} of {each} ns"
+            );
         }
     }
 

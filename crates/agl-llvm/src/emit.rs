@@ -935,6 +935,7 @@ impl<'p> Module<'p> {
         // Unwind tables on every function: a trap unwinds through them.
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         debug_assert_eq!(late_slot(&head), None, "a stack slot past the entry block");
+        debug_assert_eq!(miscalled(&head), None, "a runtime call its declare refuses");
         head
     }
 
@@ -993,6 +994,44 @@ fn late_slot(ir: &str) -> Option<(&str, &str)> {
         }
     }
     None
+}
+
+/// The first call in module text `ir` of a runtime function with more or
+/// fewer arguments than its `declare` has. Neither LLVM nor the linker says
+/// so: the function reads what its register happens to hold.
+fn miscalled(ir: &str) -> Option<&str> {
+    let mut wants = HashMap::new();
+    for line in ir.lines() {
+        let Some((before, call)) = line.split_once("@agl_rt_") else {
+            continue;
+        };
+        let Some((name, args)) = call.split_once('(') else {
+            continue;
+        };
+        if before.starts_with("declare ") {
+            wants.insert(name, arguments(args));
+        } else if (before.contains("call ") || before.contains("invoke "))
+            && wants.get(name).is_some_and(|n| *n != arguments(args))
+        {
+            return Some(line);
+        }
+    }
+    None
+}
+
+/// How many arguments `text` has up to the parenthesis that closes them.
+fn arguments(text: &str) -> usize {
+    let (mut depth, mut commas) = (0, 0);
+    for (i, c) in text.char_indices() {
+        match c {
+            '(' | '[' | '{' => depth += 1,
+            ')' if depth == 0 => return if i == 0 { 0 } else { commas + 1 },
+            ')' | ']' | '}' => depth -= 1,
+            ',' if depth == 0 => commas += 1,
+            _ => {}
+        }
+    }
+    commas + 1
 }
 
 /// The length of every stack of a program given `bytes` of it, `main`'s and
@@ -6066,6 +6105,20 @@ mod tests {
             late_slot(&format!("{ok}{f}  %c = alloca i8\n")),
             Some(("define void @f() {", "  %c = alloca i8"))
         );
+    }
+
+    #[test]
+    fn a_runtime_call_with_too_few_arguments_is_found() {
+        let ir = "declare void @agl_rt_f(ptr, i64)\ndeclare i64 @agl_rt_g()\n";
+        let ok = "  call void @agl_rt_f(ptr getelementptr (i8, ptr @x, i64 8), i64 1)\n  \
+                  %a = invoke i64 @agl_rt_g() to label %b unwind label %c\n";
+        assert_eq!(miscalled(&format!("{ir}{ok}")), None);
+        for bad in [
+            "  call void @agl_rt_f(ptr %p)",
+            "  %a = call i64 @agl_rt_g(ptr %p)",
+        ] {
+            assert_eq!(miscalled(&format!("{ir}{ok}{bad}\n")), Some(bad));
+        }
     }
 
     /// `agl-rt` `SITE_KINDS` and `SITE_LABELS` read these numbers.

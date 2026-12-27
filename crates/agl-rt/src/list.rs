@@ -101,12 +101,22 @@ pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Ret
     // SAFETY: `slot` is the owner's live slot.
     let l = unsafe { *slot };
     if count::owners(l) > 1 {
-        let cap = head(l).len.max(0) as usize;
-        // SAFETY: as above.
-        unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
-        count::copied();
-        count::release_copied(l, drop);
+        copy_shared(slot, esize, retain, drop);
     }
+}
+
+/// The copy of [`agl_rt_list_unique`], out of it: a loop that writes asks at
+/// each write, and seldom copies.
+#[cold]
+#[inline(never)]
+fn copy_shared(slot: *mut *mut u8, esize: i64, retain: Retain, drop: Drop) {
+    // SAFETY: `slot` is the owner's live slot.
+    let l = unsafe { *slot };
+    let cap = head(l).len.max(0) as usize;
+    // SAFETY: as above.
+    unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
+    count::copied();
+    count::release_copied(l, drop);
 }
 
 /// Ends a pass of a `for` that has owned list `l` alone since before its
@@ -148,25 +158,34 @@ pub extern "C" fn agl_rt_box_unique(slot: *mut *mut u8, size: i64, retain: Retai
     // SAFETY: `slot` is the owner's live slot.
     let b = unsafe { *slot };
     if count::owners(b) > 1 {
-        let size = size.max(0) as usize;
-        let out = count::new_obj(size + 8);
-        // SAFETY: both boxes hold a count word then `size` payload bytes.
-        unsafe {
-            out.cast::<i64>().write(1);
-            core::ptr::copy_nonoverlapping(b.add(8), out.add(8), size);
-        }
-        // A marked box may sit in marked storage (a box on the path
-        // before it), which must reach only marked storage (GT-7).
-        count::carry(b, out);
-        if let Some(r) = retain {
-            // SAFETY: as above.
-            r(unsafe { out.add(8) });
-        }
-        // SAFETY: as above.
-        unsafe { *slot = out };
-        count::copied();
-        count::release_copied(b, drop);
+        copy_shared_box(slot, size, retain, drop);
     }
+}
+
+/// The copy of [`agl_rt_box_unique`], out of it as [`copy_shared`] is.
+#[cold]
+#[inline(never)]
+fn copy_shared_box(slot: *mut *mut u8, size: i64, retain: Retain, drop: Drop) {
+    // SAFETY: `slot` is the owner's live slot.
+    let b = unsafe { *slot };
+    let size = size.max(0) as usize;
+    let out = count::new_obj(size + 8);
+    // SAFETY: both boxes hold a count word then `size` payload bytes.
+    unsafe {
+        out.cast::<i64>().write(1);
+        core::ptr::copy_nonoverlapping(b.add(8), out.add(8), size);
+    }
+    // A marked box may sit in marked storage (a box on the path
+    // before it), which must reach only marked storage (GT-7).
+    count::carry(b, out);
+    if let Some(r) = retain {
+        // SAFETY: as above.
+        r(unsafe { out.add(8) });
+    }
+    // SAFETY: as above.
+    unsafe { *slot = out };
+    count::copied();
+    count::release_copied(b, drop);
 }
 
 /// Makes the list in `slot` unique with room for `n` more elements,
