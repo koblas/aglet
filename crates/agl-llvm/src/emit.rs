@@ -37,6 +37,7 @@ mod task;
 mod testing;
 mod text;
 mod tree;
+mod update;
 mod view;
 
 use self::list::Written;
@@ -1281,6 +1282,7 @@ declare void @agl_rt_const_close(ptr)
 declare i64 @agl_rt_table_len(ptr)
 declare ptr @agl_rt_table_next(ptr, i64, ptr)
 declare ptr @agl_rt_table_get(ptr, ptr, ptr)
+declare ptr @agl_rt_table_at(ptr, ptr, ptr)
 declare void @agl_rt_table_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_table_remove(ptr, ptr, ptr, ptr)
 declare ptr @agl_rt_table_from(ptr, ptr)
@@ -6113,7 +6115,7 @@ mod tests {
     fn a_loop_whose_passes_call_the_library_asks_as_often_as_the_member_costs() {
         let run = |item: &str| {
             checks(&format!(
-                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1)\n"
+                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  let f2 = fn(mut y: Int) {{ y + n }}\n  var ys = xs\n  var ms = m\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1) + ys.update(0, f2).or(1) + ms.update(0, f2).or(1)\n"
             ))
         };
         for (item, len) in [
@@ -6123,6 +6125,8 @@ mod tests {
             // A function in a local is called where no literal shows it.
             ("o.map(f).or(1)", task::CALL_STRIP),
             ("m.get(j).or(1)", task::CALL_STRIP),
+            ("ys.update(j, f2).or(1)", task::CALL_STRIP),
+            ("ms.update(j, f2).or(1)", task::CALL_STRIP),
             ("xs.sort().len()", task::COSTLY_STRIP),
             ("xs.map(f).len()", task::COSTLY_STRIP),
             ("Int.parse(\"12\").or(0)", task::COSTLY_STRIP),
@@ -6238,7 +6242,7 @@ mod tests {
                 ""
             };
             let (_, ir) = emit(&format!(
-                "{import}type A = {{ b: B, items: List<Int> }}\n\ntype B = {{ a: Option<A>, items: List<Int>, m: Map<Int, Int>, buf: Bytes }}\n\nfn add(l: mut List<Int>, n: Int) {{\n  l.push(n)\n}}\n\nfn run(n: Int) -> Int {{\n  let e: Map<Int, Int> = Map.from([])\n  var x = A(b: B(a: None, items: [], m: e, buf: Bytes.empty()), items: [])\n  {stmt}\n  return x.b.items.len() + x.items.len()\n}}\n\n{MAIN}"
+                "{import}type A = {{ b: B, items: List<Int> }}\n\ntype B = {{ a: Option<A>, items: List<Int>, m: Map<Int, Int>, buf: Bytes, lists: List<List<Int>>, by: Map<Int, List<Int>> }}\n\nfn add(l: mut List<Int>, n: Int) {{\n  l.push(n)\n}}\n\nfn run(n: Int) -> Int {{\n  let e: Map<Int, Int> = Map.from([])\n  var x = A(b: B(a: None, items: [], m: e, buf: Bytes.empty(), lists: [], by: Map.from([])), items: [])\n  {stmt}\n  return x.b.items.len() + x.items.len()\n}}\n\n{MAIN}"
             ));
             let ir = ir.unwrap();
             let tail = ir
@@ -6261,6 +6265,19 @@ mod tests {
         assert_eq!(
             marks("let _ = x.b.m.remove(n)", "@agl_rt_table_remove("),
             (1, true)
+        );
+        // `update` marks the item too, in its buffer: after the call and
+        // when it traps.
+        assert_eq!(
+            marks("let _ = x.b.lists.update(n, fn(mut l) { l.push(n) })", list),
+            (3, true)
+        );
+        assert_eq!(
+            marks(
+                "let _ = x.b.by.update(n, fn(mut l) { l.push(n) })",
+                "@agl_rt_table_at("
+            ),
+            (3, true)
         );
         // A function value's call: the write is the indirect call, whose
         // callee is taken out of the value first.

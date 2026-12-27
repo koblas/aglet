@@ -649,7 +649,7 @@ impl Fn<'_, '_> {
     /// `written` ([`Fn::call_marking`]). A std function value
     /// (its environment [`STD_ENV`]) pushes no frame, as `agl run` counts
     /// none for it (BK-54, BK-63).
-    fn apply_given(
+    pub(super) fn apply_given(
         &mut self,
         f: &V,
         args: &[V],

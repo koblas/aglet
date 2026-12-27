@@ -105,6 +105,11 @@ pub(super) struct Facts {
     /// Bindings a closure captures with E0421 (or beside a callee that did
     /// not resolve): that is their error, so no E0500 or E0501 as well.
     pub(super) capture_errs: HashSet<usize>,
+    /// The field paths each body of a std `update` captures out of a
+    /// resource: read where the closure is made (decision UP-5).
+    pub(super) captured_paths: HashMap<u32, Vec<u32>>,
+    /// The names those paths start at.
+    pub(super) captured_names: HashSet<u32>,
     /// The places an update's base names, by root name, each with the value
     /// taken from it (`c` and `c?`). When that value holds a resource the
     /// update has a report, so nothing follows it: the place is neither used
@@ -1945,9 +1950,11 @@ impl Flow<'_, '_, '_> {
             return Some(SELF);
         }
         // A binding of an enclosing function is its own business, unless
-        // this scoped literal took it.
+        // this scoped literal took it, or an `update` body captures a path
+        // of it here.
         if let Some(&(id, _)) = self.w.res.captures.get(&e) {
-            return self.captured.contains(&id).then_some(id);
+            let here = self.captured.contains(&id) || self.w.lin.captured_names.contains(&e);
+            return here.then_some(id);
         }
         self.w.res.locals.get(&e).copied()
     }
@@ -2596,6 +2603,10 @@ impl Flow<'_, '_, '_> {
             SyntaxKind::Lambda => {
                 if self.w.lin.scoped.contains_key(&e) {
                     self.scoped_literal(e, st);
+                } else if let Some(paths) = self.w.lin.captured_paths.get(&e) {
+                    for p in paths.clone() {
+                        self.expr(p, st, Use::Read);
+                    }
                 }
             }
             SyntaxKind::IfExpr => self.branch_if(e, st, how),

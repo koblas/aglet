@@ -1,0 +1,1 @@
+{"kind": "cpu", "args": ["2000000"], "what": "2M events into 1,000 lists in a Map and 1,000 sets in a List, each changed in place"}

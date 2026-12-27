@@ -1,0 +1,124 @@
+module app
+
+// The body of `update` captures a field path by what the path holds
+// (DOC-SPEC 5, "Closures"; section 10, rule 7): a path that is or holds a
+// resource, a whole variable that does, and a capability stay outside.
+foreign resource type Handle = "handle"
+
+fn Handle.size(self) -> Int { 0 }
+
+resource type Part = { handle: Handle, step: Int }
+
+resource type Lease = {
+  rows: List<List<Int>>,
+  width: Int,
+  handle: Handle,
+  part: Part,
+  spare: Option<Handle>,
+}
+
+fn Lease.total(self) -> Int {
+  self.width
+}
+
+fn Lease.finish(take self) -> Int {
+  self.width
+}
+
+fn Lease.by_method(mut self) {
+  let _ = self.rows.update(0, fn(mut r) { r.push(self.total()) })
+}
+
+fn Lease.by_handle(mut self) {
+  let _ = self.rows.update(0, fn(mut r) { r.push(self.handle.size()) })
+}
+
+fn Lease.by_part(mut self) {
+  let _ = self.rows.update(0, fn(mut r) { r.push(step_of(self.part)) })
+}
+
+fn Lease.by_option(mut self) {
+  let _ = self.rows.update(0, fn(mut r) { r.push(held(self.spare)) })
+}
+
+fn step_of(p: Part) -> Int {
+  p.step
+}
+
+fn held(h: Option<Handle>) -> Int {
+  if h.is_some() {
+    1
+  } else {
+    0
+  }
+}
+
+fn whole(xs: mut List<Int>, l: Lease) {
+  let _ = xs.update(0, fn(mut x) { x = l.width + l.total() })
+}
+
+fn in_a_literal(xs: mut List<Int>, l: Lease) {
+  let _ = xs.update(0, fn(mut x) {
+    x = [1].fold(0, fn(a, b) { a + b + l.handle.size() })
+  })
+}
+
+// The closure around the call captures all of `l`.
+fn around(xs: List<List<Int>>, l: Lease) -> List<Int> {
+  xs.map(fn(x) {
+    var y = x
+    let _ = y.update(0, fn(mut n) { n = l.width })
+    return y.len()
+  })
+}
+
+// Only a literal written as the argument captures by path, and only that of
+// a library `update`.
+fn named_first(xs: mut List<Int>, l: Lease) {
+  let body = fn(mut x: Int) { x = l.width }
+  let _ = xs.update(0, body)
+}
+
+type Mine = { n: Int }
+
+fn Mine.update(self, f: fn(Int) -> Int) -> Int {
+  f(self.n)
+}
+
+fn of_mine(m: Mine, l: Lease) -> Int {
+  m.update(fn(x) { x + l.width })
+}
+
+resource type Held<S> = { item: S, n: Int }
+
+fn use_item<S>(h: Held<S>) -> Int {
+  h.n
+}
+
+fn may_be<S>(xs: mut List<Int>, h: Held<S>) {
+  let _ = xs.update(0, fn(mut x) {
+    let _ = h.item
+    x = h.n
+  })
+}
+
+fn after(xs: mut List<Int>, l: take Lease) -> Int {
+  let n = l.finish()
+  let _ = xs.update(0, fn(mut x) { x = x + l.width })
+  return n
+}
+
+fn capability(io: Io, xs: mut List<Int>) {
+  let _ = xs.update(0, fn(mut x) {
+    x = if io.console.print("x").is_ok() { 1 } else { 0 }
+  })
+}
+
+fn misspelled(xs: mut List<Int>, l: Lease) {
+  let _ = xs.update(0, fn(mut x) { x = l.widht })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  assert args.len() >= 0, "used"
+  return Ok(())
+}

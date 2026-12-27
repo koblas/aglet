@@ -1,0 +1,98 @@
+module app
+
+// A key the call made is let go of when an argument leaves the function
+// before `update` runs, and a hit through a boxed field that is shared
+// copies the box, the collection and the item once each.
+type Tree = { rows: List<List<Int>>, by: Map<Int, List<Int>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+fn at(xs: mut List<Int>, i: Option<Int>) -> Option<Int> {
+  xs.update(i?, fn(mut x) {
+    let was = x
+    x = x + 1
+    return was
+  })
+}
+
+fn key_of(n: Int) -> Result<String, String> {
+  if n == 0 {
+    Err(f"no key {n}")
+  } else {
+    Ok(f"k{n}")
+  }
+}
+
+fn by_key(m: mut Map<String, Int>, n: Int) -> Result<Bool, String> {
+  let r = m.update(f"{key_of(n)?}", fn(mut v) { v = v + 1 })
+  return Ok(r.is_some())
+}
+
+// The key is made, and the body leaves.
+fn by_body(m: mut Map<String, Int>, n: Int) -> Result<Bool, String> {
+  let r = m.update(
+    f"k{n}",
+    if n == 0 {
+      return Err(f"no body {n}")
+    } else {
+      fn(mut v: Int) { v = v + 1 }
+    },
+  )
+  return Ok(r.is_some())
+}
+
+// An argument that always leaves.
+fn never_key(m: mut Map<String, Int>, trap: Trap) -> Bool {
+  let r = m.update(trap.raise(), fn(mut v) { v = v + 1 })
+  return r.is_some()
+}
+
+fn never_body(m: mut Map<String, Int>, n: Int) -> Result<Bool, String> {
+  let r: Option<()> = m.update(
+    f"k{n}",
+    if n == 1 { return Err("one") } else { return Err(f"no body for {n}") },
+  )
+  return Ok(r.is_some())
+}
+
+fn shown(r: Result<Bool, String>) -> String {
+  match r {
+    Ok(hit) => f"{hit}",
+    Err(why) => why,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+  var xs = [n]
+  let none = at(mut xs, None).is_none()
+  let one = at(mut xs, Some(0)).or(9)
+  io.console.print(f"{none} {one} {xs.get(0).or(9)}")?
+  var m = Map.from([(f"k{n + 1}", 1)])
+  for i in 0..<3 {
+    let key = shown(by_key(mut m, i))
+    let body = shown(by_body(mut m, i))
+    io.console.print(f"{key} {body}")?
+  }
+  let made = Trap(kind: Todo, message: "made", location: "", trace: [])
+  let start = m
+  let raised = io.isolate(fn(_inner) {
+    var own = start
+    return never_key(mut own, made)
+  })
+  io.console.print(f"{raised.is_err()} {shown(never_body(mut m, n + 1))}")?
+  let left = m.get("k1").or(0)
+  io.console.print(f"{left}")?
+
+  var t = Boxed(Tree(rows: [[n], [2]], by: Map.from([(1, [n]), (2, [2])]), next: None))
+  let kept = t
+  for i in 0..<3 {
+    let _ = t.tree.rows.update(0, fn(mut r) { r.push(i) })
+    let _ = t.tree.by.update(1, fn(mut r) { r.push(i) })
+  }
+  for x in [t, kept] {
+    let (r, v) = (x.tree.rows.get(0).or([]).len(), x.tree.by.get(1).or([]).len())
+    io.console.print(f"{r} {v}")?
+  }
+  return Ok(())
+}

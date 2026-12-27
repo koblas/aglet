@@ -1,0 +1,60 @@
+module app
+
+import std.string
+import std.task
+
+// A body that traps in `update`, in the body of `with`, leaves the item as
+// it was at the trap (DOC-SPEC 11 and 13), and what it stored can be read
+// and released by other tasks.
+type Cell = { rows: List<List<String>>, by: Map<Int, List<String>> }
+
+fn fail(n: Int) -> Int {
+  n * 4
+}
+
+fn change(io: Io, cell: task.Locked<Cell>, n: Int) -> Result<Int, Cancelled> {
+  cell.with(io, fn(mut c) {
+    let a = c.rows
+      .update(0, fn(mut r) {
+        r.push(f"row {n}")
+        return if n % 2 == 0 { fail(4611686018427387904 + n) } else { r.len() }
+      })
+    let b = c.by
+      .update(1, fn(mut r) {
+        r = [f"value {n}", f"{r.len()}"]
+        return fail(4611686018427387904 + n)
+      })
+    return a.or(0) + b.or(0)
+  })
+}
+
+type Seen = { rows: List<String>, by: List<String> }
+
+fn look(io: Io, cell: task.Locked<Cell>, k: Int) -> Result<Seen, Cancelled> {
+  let c = cell.read(io)?
+  let rows = c.rows.get(0).or([])
+  cell.with(io, fn(mut own) {
+    let _ = own.rows.update(0, fn(mut r) { r.push(f"task {k}") })
+  })?
+  return Ok(Seen(rows: rows.slice(from: 0, to: 5), by: c.by.get(1).or([])))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let start = Cell(rows: [[f"first {args.len()}"]], by: Map.from([(1, [])]))
+  let cell = task.locked(io, start)
+  for n in 1..<5 {
+    let done = io.isolate(fn(inner) { change(inner, cell, n) })
+    io.console.print(f"{n} trapped {done.is_err()}")?
+  }
+  let seen = io.group(fn(g) {
+    let a = g.spawn(fn(t) { look(t, cell, 0) })
+    let b = g.spawn(fn(t) { look(t, cell, 1) })
+    return Ok([a.join()?, b.join()?])
+  })?
+  for s in seen {
+    io.console.print(f"{string.debug(s.rows)} {string.debug(s.by)}")?
+  }
+  let end = cell.read(io)?
+  io.console.print(f"{end.rows.get(0).or([]).len()}")?
+  return Ok(())
+}

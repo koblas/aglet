@@ -333,13 +333,13 @@ fn countdown(from: Int) -> List<Int> {
 ```
 
 `for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`) as it was when the loop
-began; use `while` to see changes. `x` is a copy: to change an item, walk `xs.enumerate()` and call
-`xs.replace(i, new)`. `for i in a..<b` counts with `b` excluded, `a..=b` included. A bare `a..b` is
-`syntax-range-end-ambiguous`; `..` alone is for a refinement with no upper bound (`0..`). The
-bounds share one integer type (a refinement counts as its base, a literal takes the other bound's;
-`UInt8` against `Int32` is `type-range-bounds-mismatch`), and the loop name has it. `while c { }`,
-the endless `for { }` with `break`, and `while let Some(x) = e { }` loop too; `continue` skips to
-the next pass. `while let` runs while `e` is `Some` (no other pattern). It reads
+began; use `while` to see changes. `x` is a copy: change an item with
+`xs.update(i, fn(mut x) { … })`. `for i in a..<b` counts with `b` excluded, `a..=b` included. A bare
+`a..b` is `syntax-range-end-ambiguous`; `..` alone is for a refinement with no upper bound (`0..`).
+The bounds share one integer type (a refinement counts as its base, a literal takes the other
+bound's; `UInt8` against `Int32` is `type-range-bounds-mismatch`), and the loop name has it.
+`while c { }`, the endless `for { }` with `break`, and `while let Some(x) = e { }` loop too;
+`continue` skips to the next pass. `while let` runs while `e` is `Some` (no other pattern). It reads
 input:
 
 ```agl file=src/input.agl
@@ -1595,8 +1595,9 @@ fn test_lists(t: Test) {
   t.equal(ys, want: [3, 1, 2, 4, 5, 6])
   t.equal(ys.pop(), want: Some(6))
   t.equal(ys.replace(0, 9), want: Some(3))
+  t.equal(ys.update(0, fn(mut y) { y = y + 1 }), want: Some(()))
   t.equal(ys.remove(1), want: Some(1))
-  t.equal(ys, want: [9, 2, 4, 5])
+  t.equal(ys, want: [10, 2, 4, 5])
 }
 
 fn test_maps(t: Test) {
@@ -1670,21 +1671,23 @@ A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a 
 `Map` and `Set` are in no order: `keys`, `values`, `entries`, `to_list` and a `for` loop agree
 with each other, and may give another order in the next run. Sort what you show, or use
 `collections.SortedMap` and `collections.SortedSet` of `std.collections`, which keep their keys in
-order. `Int.parse` takes digits with an optional leading `-` and nothing
-else. `sort` and `sort_by` are stable: equal items or keys keep their order. Tuples have no `Ord`,
-so to sort on several keys implement `Ord` for the item type and call `sort`, as `schedule`
-does, or chain `sort_by` calls, minor key first. The variable of `for i in a..<b` runs from `a`
-to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
-`Natural` with no conversion. A start that may be negative proves nothing. A counter kept by
-hand is `var i: Natural = 0`: a guard narrows a `var` only until the next assignment or `mut`
-call.
+order.
 
-An index or a position is a plain `Int` wherever the function already answers a value out of
-range: `get`, `replace` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative
-or past-the-end index, and `slice` on `String`, `Bytes` and `List` clamps both bounds. A count, a
-size or an exponent stays `Natural` or `Positive`, since a negative one has no answer: `limit`,
-`skip`, `repeat`, `pow`. Results that cannot be negative, such as `len`, `count`, `find` and
-`enumerate`'s index, are `Natural`.
+Change a collection held in another with `update`: `let _ = m.update(k, fn(mut g) { g.push(x) })`
+changes it in place and gives `None` for a missing key or index. A `get`, a change and an `insert`
+copy it whole.
+
+`sort` and `sort_by` are stable. Tuples have no `Ord`, so to sort on several keys implement `Ord`
+for the item type and call `sort`, as `schedule` does. The variable of `for i in a..<b` runs from
+`a` to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
+`Natural` with no conversion. A start that may be negative proves nothing. A counter kept by hand is
+`var i: Natural = 0`: a guard narrows a `var` only until the next assignment or `mut` call.
+
+An index or a position is a plain `Int` where the function answers one out of range: `get`,
+`replace`, `update` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative or
+past-the-end index, and `slice` on `String`, `Bytes` and `List` clamps both bounds. A count or a
+size (`limit`, `skip`, `repeat`, `pow`) is `Natural` or `Positive`. `len`, `count` and `find` return
+a `Natural`.
 
 <!--
 ```agl reject=type-bound-not-satisfied

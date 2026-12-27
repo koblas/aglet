@@ -362,6 +362,9 @@ impl Walk<'_, '_> {
             };
             self.lin.bases.insert(root, (v, value));
             let holds = self.base_refused(value);
+            if holds {
+                self.path_captures.retain(|c| !c.is_at(root));
+            }
             let at = self.ast.span(root);
             if holds
                 && self.take_back(errs_at, |d| {

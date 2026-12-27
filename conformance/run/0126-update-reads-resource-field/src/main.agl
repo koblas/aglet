@@ -1,0 +1,69 @@
+module app
+
+import std.string
+import std.time
+
+// The body of `update` may read a plain field of a resource, its own or
+// another's: it captures the field, not the resource (DOC-SPEC 5,
+// "Closures"), which its owner still has to finish.
+type Size = { width: Int, names: List<String> }
+
+resource type Lease = { rows: List<List<Int>>, size: Size, step: Int }
+
+resource type Held<S> = { item: S, n: Int }
+
+fn Lease.add(mut self, i: Int) {
+  let _ = self.rows.update(i, fn(mut r) { r.push(self.size.width) })
+}
+
+// In a literal of the body, and in an `update` of the body.
+fn Lease.nested(mut self) {
+  let _ = self.rows
+    .update(0, fn(mut r) {
+      r = r.map(fn(x) { x + self.step })
+      let _ = r.update(0, fn(mut x) { x = x * self.size.width })
+    })
+}
+
+fn Lease.finish(take self) -> List<List<Int>> {
+  self.rows
+}
+
+fn lent(xs: mut List<String>, l: Lease) {
+  let _ = xs.update(0, fn(mut x) { x = f"{x}{l.size.names.len()}" })
+}
+
+fn count<S>(xs: mut List<Int>, h: Held<S>) {
+  let _ = xs.update(0, fn(mut x) { x = x + h.n })
+}
+
+fn taken(xs: mut List<Int>, l: take Lease) -> List<List<Int>> {
+  let _ = xs.update(0, fn(mut x) { x = x + l.step })
+  return l.finish()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let two = args.len() + 2
+  let names = [f"n{two}"]
+  let l = Lease(rows: [[1], [two]], size: Size(width: two + 1, names: names), step: 10)
+  l.add(1)
+  l.nested()
+  var texts = ["t"]
+  lent(mut texts, l)
+  var xs = [0]
+  let h = Held(item: "a", n: 5)
+  count(mut xs, h)
+  // In a literal that may use the resource itself.
+  let seen = io.within(time.ms(5), fn(_t) {
+    var ys = [two]
+    let _ = ys.update(0, fn(mut y) { y = y + l.step })
+    return ys
+  })
+  let rows = taken(mut xs, take l)
+  io.console.print(f"{string.debug(rows)} {string.debug(texts)} {string.debug(xs)}")?
+  match seen {
+    Finished(ys) => io.console.print(string.debug(ys))?,
+    TimedOut => io.console.print("late")?,
+  }
+  return Ok(())
+}

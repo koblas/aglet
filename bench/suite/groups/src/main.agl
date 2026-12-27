@@ -1,0 +1,63 @@
+module groups
+
+// Groups: n generated events, each added to one of 1,000 lists held in a map
+// and one of 1,000 sets held in a list, so the time is the change of a
+// collection inside another. Prints the number of events in the lists, the
+// number of distinct items in the sets, and a hash of every group.
+type Groups = { seen: Map<Int, List<Int>>, kinds: List<Set<Int>>, bias: Int }
+
+let size: Int = 1000
+
+fn empty() -> Groups {
+  var g = Groups(seen: Map.from([]), kinds: [], bias: 7)
+  for key in 0..<size {
+    g.seen.insert(key, [])
+    g.kinds.push(Set.from([]))
+  }
+  return g
+}
+
+fn Groups.add(mut self, key: Int; kind: Int, item: Int) {
+  let _ = self.seen.update(key, fn(mut events) { events.push(item + self.bias) })
+  let _ = self.kinds.update(kind, fn(mut items) { items.insert(item) })
+}
+
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(s) => Int.parse(s).or(1000000),
+    None => 1000000,
+  }
+  var g = empty()
+  var x = 42
+  for _ in 0..<n {
+    x = next(x)
+    let key = x / 65536 % size
+    x = next(x)
+    let kind = x / 65536 % size
+    x = next(x)
+    g.add(key, kind: kind, item: x / 65536 % 4096)
+  }
+  var events = 0
+  var distinct = 0
+  var hash = 0
+  for key in 0..<size {
+    let list = g.seen.get(key).or([])
+    events = events + list.len()
+    for item in list {
+      hash = (hash * 31 + item) % 1000000007
+    }
+    let items = g.kinds.get(key).or(Set.from([]))
+    distinct = distinct + items.len()
+    for item in 0..<4096 {
+      if items.has(item) {
+        hash = (hash * 31 + item) % 1000000007
+      }
+    }
+  }
+  io.console.print(f"{events} {distinct} {hash}")?
+  return Ok(())
+}

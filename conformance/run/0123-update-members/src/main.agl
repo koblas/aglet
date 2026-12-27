@@ -1,0 +1,115 @@
+module app
+
+import std.string
+
+// `List.update` and `Map.update` (DOC-SPEC 13): the body's result, a miss
+// that runs no body, one `update` in another, and a body left by `return`
+// or `?` with the item changed so far.
+type Row = { name: String, seen: List<Int> }
+
+fn take_last(xs: mut List<Int>) -> Result<Int, String> {
+  xs.pop().ok_or("empty")
+}
+
+fn last(rows: mut List<List<Int>>, i: Int) -> Result<Int, String> {
+  let n = rows.update(i, take_last).ok_or(f"no row {i}")??
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  var rows = [[1, 2], [zero + 3], []]
+  let len = rows.update(1, fn(mut r) {
+    r.push(4)
+    return r.len()
+  })
+  io.console.print(f"{len == Some(2)} {string.debug(rows)}")?
+  for i in [-1, 3, 9_000_000_000] {
+    let missed = rows.update(i, fn(mut r) {
+      r.push(99)
+      return r.len()
+    })
+    io.console.print(f"{i} {missed.is_none()}")?
+  }
+  io.console.print(f"{string.debug(rows)}")?
+
+  // The result of the body can be nothing, or itself an `Option`.
+  let unit = rows.update(0, fn(mut r) { r.push(5) })
+  let inner = rows.update(2, fn(mut r) { r.pop() })
+  io.console.print(f"{unit == Some(())} {inner == Some(None)} {string.debug(rows)}")?
+
+  // A named function whose body can fail too.
+  for i in [0, 2, 7] {
+    match last(mut rows, i) {
+      Ok(n) => io.console.print(f"last {n} {string.debug(rows)}")?,
+      Err(why) => io.console.print(f"{why} {string.debug(rows)}")?,
+    }
+  }
+
+  // `return` and `?` leave the body only, with the item as it is then.
+  let small = rows.update(1, fn(mut r) {
+      r.push(6)
+      if r.len() > 2 {
+        return "long"
+      }
+      r.push(7)
+      return "short"
+    })
+    .or("none")
+  let failed = rows.update(1, fn(mut r) -> Result<Int, String> {
+    r.push(8)
+    let n = r.get(50).ok_or("past the end")?
+    r.push(n)
+    return Ok(n)
+  })
+  let past = failed == Some(Err("past the end"))
+  io.console.print(f"{small} {past} {string.debug(rows)}")?
+
+  // An item that is no collection: a number, a string, a record's field.
+  var counts = [1, 2]
+  let _ = counts.update(0, fn(mut n) { n = n + 10 })
+  var words = ["a", "b"]
+  let old = words.update(1, fn(mut w) {
+      let before = w
+      w = f"{w}!"
+      return before
+    })
+    .or("none")
+  var people = [Row(name: "x", seen: [])]
+  let _ = people.update(0, fn(mut p) {
+    p.name = "y"
+    p.seen.push(1)
+  })
+  let seen = people.map(fn(p) { f"{p.name}{string.debug(p.seen)}" })
+  io.console.print(f"{string.debug(counts)} {string.debug(words)} {old} {string.debug(seen)}")?
+
+  var m: Map<String, List<Int>> = Map.from([("a", [1]), ("b", [2])])
+  let got = m.update("a", fn(mut g) {
+    g.push(zero + 9)
+    return g.len()
+  })
+  let missed = m.update("z", fn(mut g) {
+    g.push(99)
+    return g.len()
+  })
+  let (has, a) = (m.has("z"), m.get("a").or([]))
+  io.console.print(f"{got == Some(2)} {missed.is_none()} {has} {string.debug(a)}")?
+
+  // One in another gives an `Option` in an `Option`.
+  var deep: Map<Int, Map<Int, List<Int>>> = Map.from([(1, Map.from([(2, [3])]))])
+  for (a, b) in [(1, 2), (1, 5), (6, 2)] {
+    let r = deep.update(a, fn(mut inner) {
+      inner.update(b, fn(mut xs) {
+        xs.push(4)
+        return xs.len()
+      })
+    })
+    let word = match r {
+      Some(Some(n)) => f"length {n}",
+      Some(None) => "no inner key",
+      None => "no outer key",
+    }
+    io.console.print(word)?
+  }
+  return Ok(())
+}

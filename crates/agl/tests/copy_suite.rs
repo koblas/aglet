@@ -75,6 +75,12 @@ fn each_write_copies() {
         ("a list member", "xs.push(i)", 1),
         ("a map member", "m.insert(i % 3, i)", 1),
         ("a set member", "s.insert(i)", 1),
+        ("an item", "let _ = ys.update(0, fn(mut y) { y = i })", 1),
+        (
+            "a map's value",
+            "let _ = ms.update(0, fn(mut v) { v = i })",
+            1,
+        ),
         ("a field", "p.n = i", 1),
         // The outer record holds the inner one, which its copy copies too,
         // before the inner one is written.
@@ -85,7 +91,7 @@ fn each_write_copies() {
     for (what, write, want) in writes {
         let copies = |passes: usize| {
             let test = format!(
-                "module app\n\ntype P = {{ n: Int }}\n\ntype Q = {{ p: P }}\n\nfn test_write(t: Test) {{\n  var xs: List<Int> = []\n  var m: Map<Int, Int> = Map.from([])\n  var s: Set<Int> = Set.from([])\n  var p = P(0)\n  var q = Q(P(0))\n  for i in Seq.range(from: 0, to: {passes}) {{\n    {write}\n  }}\n  t.equal(xs.len() + m.len() + s.len() + p.n + q.p.n > 0, want: true)\n}}\n"
+                "module app\n\ntype P = {{ n: Int }}\n\ntype Q = {{ p: P }}\n\nfn test_write(t: Test) {{\n  var xs: List<Int> = []\n  var m: Map<Int, Int> = Map.from([])\n  var s: Set<Int> = Set.from([])\n  var ys = [0]\n  var ms = Map.from([(0, 0)])\n  var p = P(0)\n  var q = Q(P(0))\n  for i in Seq.range(from: 0, to: {passes}) {{\n    {write}\n  }}\n  t.equal(xs.len() + m.len() + s.len() + p.n + q.p.n + ys.len() + ms.len() > 0, want: true)\n}}\n"
             );
             copies_of(&test)
         };

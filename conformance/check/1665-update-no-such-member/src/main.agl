@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// A changed item of a `Set`, `SortedSet` or `Heap` could belong in another
+// position, and a `Deque` has no access by position: none of them has
+// `update` (DOC-SPEC 13).
+pub fn of_set(s: mut Set<Int>) {
+  let _ = s.update(1, fn(mut x) { x = 2 })
+}
+
+pub fn of_sorted(s: mut collections.SortedSet<Int>) {
+  let _ = s.update(1, fn(mut x) { x = 2 })
+}
+
+pub fn of_heap(h: mut collections.Heap<Int>) {
+  let _ = h.update(1, fn(mut x) { x = 2 })
+}
+
+pub fn of_deque(d: mut collections.Deque<Int>) {
+  let _ = d.update(1, fn(mut x) { x = 2 })
+}
