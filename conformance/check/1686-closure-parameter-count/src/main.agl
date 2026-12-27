@@ -1,0 +1,27 @@
+module app
+
+// A function literal with too few or too many parameters is one error. Which
+// type each parameter should have is not known, so its body is not judged by
+// a guess.
+
+pub fn too_few(xs: List<Int>) -> String {
+  xs.fold("", fn(x) { x + 1 })
+}
+
+pub fn too_few_mut(m: mut Map<String, Int>) {
+  let _ = m.update("a", fn() { 1 })
+}
+
+pub fn too_many(xs: List<Int>) -> List<Int> {
+  xs.map(fn(name, x) { name.len() + x })
+}
+
+pub fn tuple(xs: List<Int>) -> String {
+  xs.fold("", fn((text, x)) { text.concat(x) })
+}
+
+// A type that is written is known, so what the body does wrong with it is an
+// error of its own.
+pub fn written(xs: List<Int>) -> String {
+  xs.fold("", fn(x: String) { x - 1 })
+}
