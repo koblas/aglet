@@ -3,4 +3,5 @@
 mod build;
 pub mod cache;
 pub mod driver;
+pub mod fix;
 pub mod guide;

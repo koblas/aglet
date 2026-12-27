@@ -11,10 +11,9 @@
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
 
-#[path = "common/shard.rs"]
-mod shard;
-
-use shard::{Shard, shards};
+use agl::driver;
+use agl::fix::FixEnd;
+use agl_syntax::{Applicability, Diagnostic};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -175,32 +174,28 @@ fn fix_suite() {
     );
 }
 
-/// The `--json` diagnostics `agl check` prints for the package in `dir`.
-fn diagnostics(dir: &Path) -> Vec<serde_json::Value> {
-    let out = Command::new(env!("CARGO_BIN_EXE_agl"))
-        .args(["--json", "check", "."])
-        .current_dir(dir)
-        .output()
-        .expect("run agl");
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).unwrap_or_else(|e| panic!("{}: {e}: {l}", dir.display())))
-        .collect()
+/// The diagnostics `agl check` gives the package in `dir`.
+fn diagnostics(dir: &Path) -> Vec<Diagnostic> {
+    let src = driver::read_package(dir, &dir.join("agl.toml")).expect("read the package");
+    let build = driver::load_with_dependencies(dir, src).expect("read its dependencies");
+    let report = agl_check::build::check_build(build);
+    let files = report.files.into_iter();
+    files.flat_map(|f| f.diagnostics).collect()
 }
 
-fn has_safe_fix(d: &serde_json::Value) -> bool {
-    d["fixes"]
-        .as_array()
-        .is_some_and(|fs| fs.iter().any(|f| f["applicability"] == "safe"))
+fn has_safe_fix(d: &Diagnostic) -> bool {
+    d.fixes
+        .iter()
+        .any(|f| f.applicability == Applicability::Safe)
 }
 
-shards!(safe_fixes_remove_their_diagnostics:
-    safe_fixes_remove_their_diagnostics_across_the_check_suite_1
-    safe_fixes_remove_their_diagnostics_across_the_check_suite_2
-    safe_fixes_remove_their_diagnostics_across_the_check_suite_3
-    safe_fixes_remove_their_diagnostics_across_the_check_suite_4
-);
+/// Whether the case's `diagnostics.json` has a safe fix. `agl-check`'s own
+/// suite holds that file to what the checker reports, so the cases without
+/// one need no check here.
+fn lists_a_safe_fix(case: &Path) -> bool {
+    let text = std::fs::read_to_string(case.join("diagnostics.json")).unwrap_or_default();
+    text.contains("\"applicability\": \"safe\"")
+}
 
 /// DOC-SPEC 14: "A `safe` fix removes its diagnostic and cannot change the
 /// meaning of code that already compiled." Over every `conformance/check/`
@@ -209,47 +204,64 @@ shards!(safe_fixes_remove_their_diagnostics:
 /// that code that carried a safe fix. A package with an old `impl` block is
 /// not checked until the block is gone, so there only the codes
 /// reported before are counted. (Meaning is not compared: running the code is the `test/`
-/// suite's.)
-fn safe_fixes_remove_their_diagnostics(shard: Shard) {
+/// suite's.) The command itself is [`fix_suite`]'s: this runs what it runs, in
+/// this process.
+#[test]
+fn safe_fixes_remove_their_diagnostics_across_the_check_suite() {
+    // The checker recurses: the stack `agl` gives it.
+    std::thread::Builder::new()
+        .stack_size(agl_interp::STACK_SIZE)
+        .spawn(safe_fixes_remove_their_diagnostics)
+        .unwrap()
+        .join()
+        .unwrap();
+}
+
+fn safe_fixes_remove_their_diagnostics() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/check");
-    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("fix_property_{}", shard.n));
+    let scratch = Path::new(env!("CARGO_TARGET_TMPDIR")).join("fix_property");
     let _ = std::fs::remove_dir_all(&scratch);
     let mut cases: Vec<_> = std::fs::read_dir(&root)
         .unwrap()
         .flatten()
         .map(|e| e.path())
-        .filter(|p| p.join("agl.toml").is_file())
+        .filter(|p| p.join("agl.toml").is_file() && lists_a_safe_fix(p))
         .collect();
     cases.sort();
     let mut tried = 0;
     let mut failures = Vec::new();
-    for case in shard.take(cases) {
+    for case in cases {
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
         let work = scratch.join(&name);
         copy_tree(&case, &work, &["diagnostics.json"]);
+        // Names the case if the checker panics; shown only on a failure.
+        eprintln!("{name}");
         let before = diagnostics(&work);
         if !before.iter().any(has_safe_fix) {
+            failures.push(format!("{name}: no safe fix, but diagnostics.json has one"));
             continue;
         }
         tried += 1;
-        let out = Command::new(env!("CARGO_BIN_EXE_agl"))
-            .arg("fix")
-            .current_dir(&work)
-            .output()
-            .expect("run agl");
-        if out.status.code() == Some(2) {
-            failures.push(format!(
-                "{name}: exit 2: {}",
-                String::from_utf8_lossy(&out.stderr)
-            ));
-            continue;
+        match agl::fix::fix(&work, false).end {
+            // What `agl fix` ends with status 2 for: the formatter failed on
+            // the fixed text.
+            FixEnd::Settled(report) => {
+                failures.extend(report.internal.iter().map(|m| format!("{name}: {m}")));
+            }
+            FixEnd::Unsettled => {
+                failures.push(format!("{name}: the fixes never settle"));
+                continue;
+            }
+            FixEnd::Failed(why) => {
+                failures.push(format!("{name}: {}", why.join("; ")));
+                continue;
+            }
         }
         let after = diagnostics(&work);
-        let count = |ds: &[serde_json::Value]| {
-            let mut m = BTreeMap::<String, usize>::new();
+        let count = |ds: &[Diagnostic]| {
+            let mut m = BTreeMap::<&str, usize>::new();
             for d in ds {
-                *m.entry(d["code"].as_str().unwrap_or("").to_string())
-                    .or_default() += 1;
+                *m.entry(d.code).or_default() += 1;
             }
             m
         };
