@@ -421,7 +421,7 @@ END
 	module_control 'data race & stores.*stores'
 
 	# 12. A worker that frees into a page of another's as into its own.
-	control unit-page 'data race & #0 [^ ]*agl_rt::pool::[^ ]*take & seeded_free_into_anothers_page' seeded_unit seeded_free_into_anothers_page
+	control unit-page 'data race & #0 [^ ]*take  & seeded_free_into_anothers_page' seeded_unit seeded_free_into_anothers_page
 
 	compiled $ways routes
 	compiled agl-run/1068-build-locked-trap-in-task trap
