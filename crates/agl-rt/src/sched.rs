@@ -431,13 +431,14 @@ pub(crate) mod run {
     use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
     #[cfg(agl_counts)]
-    use crate::count::ledger::{self, Ledger};
+    use crate::count::ledger;
     use crate::head::{self, Report, head};
     use crate::sim::net::NetWait;
     use crate::stacks::Stacks;
     use crate::sys::{alloc, die, err};
     use crate::view::View;
     use crate::wake::{Board, Heap, Node, Order, Siblings, Waiters};
+    use crate::worker::worker;
     use crate::{agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, races, table, trap_with};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
@@ -561,9 +562,6 @@ pub(crate) mod run {
         at: i32,
         /// What it waits for in [`super::State::Chan`].
         wait: Wait,
-        /// The counted objects that are its own.
-        #[cfg(agl_counts)]
-        ledger: Ledger,
     }
 
     #[repr(C)]
@@ -709,8 +707,6 @@ pub(crate) mod run {
             spawned: -1,
             at: -1,
             wait: Wait::None,
-            #[cfg(agl_counts)]
-            ledger: Ledger::new(),
         }
     }
 
@@ -1135,6 +1131,7 @@ pub(crate) mod run {
                     return task_of(picked);
                 }
                 Next::Idle(wake) => {
+                    crate::pool::waits(&worker().heap);
                     let until = earlier(wake, next_timer());
                     // The host waiters are looked at again: what ran
                     // since the round began may have left none, and then a
@@ -1323,6 +1320,25 @@ pub(crate) mod run {
         }
     }
 
+    /// The calling worker is about to switch to task `next`, which it runs
+    /// from then on.
+    ///
+    /// # Safety
+    /// `next` is a live record with a stack.
+    unsafe fn resume(next: *mut Task) {
+        let w = world();
+        w.running = next;
+        // SAFETY: the caller's; `lay` wrote the head of its stack.
+        unsafe {
+            (*next).state = State::Running;
+            let (stack, len) = ((*next).stack, w.stacks.len());
+            (*head::head_at(stack.addr(), len - 1))
+                .worker
+                .store(core::ptr::from_ref(worker()).cast_mut(), Ordering::Relaxed);
+            fiber::leave(stack, len);
+        }
+    }
+
     /// Runs `next` in place of `me`, which is ready or blocked; returns
     /// when `me` is picked again.
     fn switch_to(me: *mut Task, next: *mut Task) {
@@ -1334,10 +1350,7 @@ pub(crate) mod run {
         // SAFETY: `me` and `next` are live records; `next.sp` was saved by
         // `switch` or made by `init_stack`.
         unsafe {
-            (*next).state = State::Running;
-            let w = world();
-            w.running = next;
-            fiber::leave((*next).stack, w.stacks.len());
+            resume(next);
             (*next).fiber.switch();
             arch::switch(&raw mut (*me).sp, (*next).sp);
         }
@@ -1871,9 +1884,7 @@ pub(crate) mod run {
         let mut gone = null_mut();
         // SAFETY: `next` is a live record whose `sp` was saved or made.
         unsafe {
-            (*next).state = State::Running;
-            w.running = next;
-            fiber::leave((*next).stack, w.stacks.len());
+            resume(next);
             races::ends();
             (*next).fiber.switch();
             arch::switch(&raw mut gone, (*next).sp);
@@ -1924,16 +1935,9 @@ pub(crate) mod run {
         }
     }
 
-    /// The running task's ledger.
-    #[cfg(agl_counts)]
-    pub(crate) fn ledger() -> *const Ledger {
-        // SAFETY: the running task's record.
-        unsafe { &raw const (*world().running).ledger }
-    }
-
-    /// Ended task `t` released every value of its own, or the program ends
-    /// here (DOC-SPEC 15, requirement 4), once the report of the trap that
-    /// `t`, still running, ended in is written, if it did.
+    /// Ended task `t`, still running, released every value of its own, or
+    /// the program ends here (DOC-SPEC 15, requirement 4), once the report of
+    /// the trap that `t` ended in is written, if it did.
     #[cfg(agl_counts)]
     fn check_ledger(t: *mut Task, trapped: bool) {
         let report = || {
@@ -1943,7 +1947,7 @@ pub(crate) mod run {
         };
         // SAFETY: the caller's live record.
         let t = unsafe { &*t };
-        t.ledger.check(report, || {
+        head().ledger.check(report, || {
             super::write_who(t.node.id, crate::sys::loc(t.spawned), &mut err);
         });
     }

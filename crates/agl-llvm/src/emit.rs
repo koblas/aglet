@@ -936,7 +936,7 @@ impl<'p> Module<'p> {
             let h = self.helper(helper::Helper::Release, &ty);
             let _ = write!(
                 body,
-                "  %f{id} = load atomic i8, ptr @cd{id} acquire, align 1\n  %d{id} = icmp ne i8 %f{id}, 0\n  br i1 %d{id}, label %r{id}, label %n{id}\nr{id}:\n  call void {h}(ptr @cv{id})\n  br label %n{id}\nn{id}:\n"
+                "  %f{id} = load atomic i8, ptr @cd{id} acquire, align 1\n  %d{id} = icmp eq i8 %f{id}, 1\n  br i1 %d{id}, label %r{id}, label %n{id}\nr{id}:\n  call void {h}(ptr @cv{id})\n  br label %n{id}\nn{id}:\n"
             );
         }
         Ok(format!(
@@ -1296,8 +1296,8 @@ declare ptr @agl_rt_tree_list(ptr, i64, i64, ptr)
 declare i1 @agl_rt_tree_eq(ptr, ptr, ptr)
 declare i64 @agl_rt_tree_hash(ptr, i64, i64, ptr, ptr, i64)
 declare i64 @agl_rt_seed()
-declare ptr @agl_rt_const_open()
-declare void @agl_rt_const_close(ptr)
+declare ptr @agl_rt_const_open(ptr)
+declare void @agl_rt_const_close(ptr, ptr, i1 zeroext)
 declare i64 @agl_rt_table_len(ptr)
 declare ptr @agl_rt_table_next(ptr, i64, ptr)
 declare ptr @agl_rt_table_get(ptr, ptr, ptr)

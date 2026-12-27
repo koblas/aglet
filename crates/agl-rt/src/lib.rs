@@ -42,6 +42,8 @@ mod deque;
 mod fiber;
 mod float;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
+mod gate;
+#[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod grow;
 mod hash;
 mod head;
@@ -50,6 +52,7 @@ mod host_fs;
 #[allow(dead_code)]
 mod http1;
 mod json;
+mod konst;
 mod list;
 mod lru;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
@@ -87,6 +90,7 @@ mod unwind;
 mod view;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod wake;
+mod worker;
 
 /// Whether `main` runs under the simulated `Io` (design 715): the virtual
 /// clock, no environment, Linux on X64, the stream seeded with
@@ -809,13 +813,19 @@ pub struct Reader {
     base: usize,
 }
 
-/// A constant's initializer begins, with the seed of constants and a fresh
-/// count of calls (BK-132). Gives what the reader had, for
-/// [`agl_rt_const_close`]: one value, since each that the emitted reader
-/// keeps over the initializer can cost it a register save on every read.
+/// A task read a constant whose flag is `flag` and not yet *made*. Null when
+/// it is to look at the flag again: another worker was making the constant,
+/// and is done ([`konst`]). Else the task is to make it, and its
+/// initializer begins, with the seed of constants and a fresh count of calls
+/// (BK-132). Gives what the reader had, for [`agl_rt_const_close`]: one
+/// value, since each that the emitted reader keeps over the initializer can
+/// cost it a register save on every read.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_const_open() -> *mut Reader {
+pub extern "C" fn agl_rt_const_open(flag: &core::sync::atomic::AtomicU8) -> *mut Reader {
+    if !konst::begin(flag) {
+        return core::ptr::null_mut();
+    }
     let p = alloc(core::mem::size_of::<Reader>()).cast::<Reader>();
     // SAFETY: a fresh block of a `Reader`'s size.
     unsafe {
@@ -827,10 +837,16 @@ pub extern "C" fn agl_rt_const_open() -> *mut Reader {
     p
 }
 
-/// The initializer returned or trapped: the reader has back what `was` holds.
+/// The initializer trapped, or returned and its value is stored and marked
+/// (`made`): the reader has back what `was` holds, and `flag` says to the
+/// other tasks whether they may read the constant.
 #[cfg(not(test))]
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_const_close(was: *mut Reader) {
+pub extern "C" fn agl_rt_const_close(
+    was: *mut Reader,
+    flag: &core::sync::atomic::AtomicU8,
+    made: bool,
+) {
     // SAFETY: the block `agl_rt_const_open` gave, freed once; and a constant
     // the emitted module defines.
     let (was, limit) = unsafe {
@@ -840,6 +856,7 @@ pub extern "C" fn agl_rt_const_close(was: *mut Reader) {
     };
     head().calls_back(was.base, limit);
     table::seed_back(was.seed);
+    konst::end(flag, made);
 }
 
 /// Closes the innermost frame.
@@ -1574,10 +1591,14 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
         err(b"agl: cannot start `main`: no memory for its stack\n");
         die(2);
     };
+    static FIRST: worker::Worker = worker::Worker::new();
+    FIRST.begin();
     let mut never = core::ptr::null_mut();
     // SAFETY: a new stack, which this one leaves for good.
     unsafe {
         let h = head::lay(stack, len, table::program_seed());
+        (*h).worker
+            .store((&raw const FIRST).cast_mut(), Ordering::Relaxed);
         let sp = arch::init_stack(h.cast(), run, core::ptr::null_mut());
         fiber::leave(stack, len);
         arch::switch(&raw mut never, sp);
