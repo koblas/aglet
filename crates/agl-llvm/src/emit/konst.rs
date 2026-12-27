@@ -53,6 +53,7 @@ impl Module<'_> {
     }
 
     /// The initializer `@ci<id>` and reader `@c<id>` of constant `id`.
+    /// Only the first read runs the initializer, so that path is `cold` (BK-144).
     pub(super) fn konst(&mut self, id: u32) -> R<String> {
         let consts = self.consts;
         let Some(Some(f)) = consts.get(id as usize) else {
@@ -76,7 +77,7 @@ impl Module<'_> {
 define private {rl} @c{id}() #0 personality ptr @agl_rt_personality {{\nentry:\n  br label %look\n\
 look:\n  %f = load atomic i8, ptr @cd{id} acquire, align 1\n  \
 %d = icmp eq i8 %f, 1\n  br i1 %d, label %done, label %open\n\
-open:\n  %s = call ptr @agl_rt_const_open(ptr @cd{id})\n  \
+open:\n  %s = call ptr @agl_rt_const_open(ptr @cd{id}) cold\n  \
 %n = icmp eq ptr %s, null\n  br i1 %n, label %look, label %init\n\
 init:\n  %v = invoke {rl} @ci{id}() to label %made unwind label %thrown\n\
 thrown:\n  %e = landingpad {{ ptr, i32 }} cleanup\n  \
