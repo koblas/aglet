@@ -1,0 +1,5 @@
+src/main.agl:17:3: trap Assertion: 0 is small
+  src/main.agl:17:3
+  src/main.agl:32:30
+  src/main.agl:32:11
+  src/main.agl:29:1

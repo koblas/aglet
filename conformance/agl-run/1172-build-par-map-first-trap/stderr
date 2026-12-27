@@ -1,0 +1,5 @@
+src/main.agl:18:3: trap Assertion: the lowest item
+  src/main.agl:18:3
+  src/main.agl:24:12
+  src/main.agl:54:12
+  src/main.agl:41:1

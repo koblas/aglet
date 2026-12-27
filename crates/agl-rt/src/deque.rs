@@ -8,7 +8,7 @@
 //! and a pointer to a `None`, and moves the item in or out of the cell a
 //! call names.
 
-use crate::count;
+use crate::count::{self, Drop};
 use crate::list::{Retain, at, len, new, set_len};
 
 /// The fewest cells a ring that grows is given.
@@ -38,7 +38,10 @@ fn cells(from: *const u8, to: *mut u8, n: usize, esize: usize) {
 /// besides those it has. One that is shared, or too short, is replaced by a
 /// new one, the items from cell 0 on: copied from a shared ring, moved from
 /// one with one owner. A new ring of marked storage is marked (GT-7).
-fn rebuild(d: &mut Deque, esize: usize, more: usize, none: *const u8, retain: Retain) {
+/// `counts` adds an owner to what a cell holds, and releases what a ring
+/// holds ([`count::release_copied`]).
+fn rebuild(d: &mut Deque, esize: usize, more: usize, none: *const u8, counts: (Retain, Drop)) {
+    let (retain, drop) = counts;
     let (old, cap) = (d.ring, len(d.ring));
     let (head, n) = (d.head.max(0) as usize, d.len.max(0) as usize);
     let shared = count::owners(old) > 1;
@@ -68,7 +71,7 @@ fn rebuild(d: &mut Deque, esize: usize, more: usize, none: *const u8, retain: Re
             }
         }
         count::copied();
-        count::release_shared(old);
+        count::release_copied(old, drop);
     } else {
         count::free_obj(old);
     }
@@ -86,10 +89,11 @@ pub extern "C" fn agl_rt_deque_push(
     front: bool,
     none: *const u8,
     retain: Retain,
+    drop: Drop,
 ) -> i64 {
     // SAFETY: the emitted code passes the address of a live `Deque`.
     let d = unsafe { &mut *d };
-    rebuild(d, esize.max(0) as usize, 1, none, retain);
+    rebuild(d, esize.max(0) as usize, 1, none, (retain, drop));
     let cap = len(d.ring);
     let head = d.head.max(0) as usize;
     let cell = if front {
@@ -114,10 +118,11 @@ pub extern "C" fn agl_rt_deque_pop(
     front: bool,
     none: *const u8,
     retain: Retain,
+    drop: Drop,
 ) -> i64 {
     // SAFETY: as in `agl_rt_deque_push`.
     let d = unsafe { &mut *d };
-    rebuild(d, esize.max(0) as usize, 0, none, retain);
+    rebuild(d, esize.max(0) as usize, 0, none, (retain, drop));
     let cap = len(d.ring);
     let head = d.head.max(0) as usize;
     d.len -= 1;
@@ -133,6 +138,8 @@ pub extern "C" fn agl_rt_deque_pop(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::threads::in_turns;
+    use core::sync::atomic::{AtomicPtr, Ordering::Relaxed};
 
     /// A cell: whether it holds an item, then the item, a counted box.
     type Cell = [i64; 2];
@@ -148,6 +155,18 @@ mod tests {
         let [some, b] = unsafe { c.cast::<Cell>().read() };
         if some == 1 {
             count::retain(b as *mut u8);
+        }
+    }
+
+    /// Releases the item of each cell of `ring`, as the emitted drop of a
+    /// list of cells does.
+    extern "C" fn drop_ring(ring: *mut u8) {
+        for i in 0..len(ring) {
+            // SAFETY: a cell of the ring.
+            let [some, b] = unsafe { at(ring, ESIZE as usize, i).cast::<Cell>().read() };
+            if some == 1 {
+                count::release(b as *mut u8, None);
+            }
         }
     }
 
@@ -190,7 +209,7 @@ mod tests {
     }
 
     fn put(d: &mut Deque, front: bool, n: i64) {
-        let i = agl_rt_deque_push(d, ESIZE, front, none(), Some(retain_cell));
+        let i = agl_rt_deque_push(d, ESIZE, front, none(), Some(retain_cell), Some(drop_ring));
         let c = cell(d, i as usize);
         // SAFETY: `c` is a cell of the ring.
         unsafe {
@@ -201,7 +220,7 @@ mod tests {
 
     /// The item taken, the owner it had with it.
     fn take(d: &mut Deque, front: bool) -> i64 {
-        let i = agl_rt_deque_pop(d, ESIZE, front, none(), Some(retain_cell));
+        let i = agl_rt_deque_pop(d, ESIZE, front, none(), Some(retain_cell), Some(drop_ring));
         let c = cell(d, i as usize);
         // SAFETY: `c` is a cell of the ring.
         let [some, b] = unsafe { c.replace(NONE) };
@@ -246,6 +265,36 @@ mod tests {
                 assert_eq!(take(&mut d, !front), n - 3);
             }
             assert_eq!((d.ring, len(d.ring)), (ring, 4));
+        }
+    }
+
+    #[test]
+    fn two_threads_that_each_copy_a_shared_ring_leave_nothing_of_it() {
+        let g = count::serial();
+        let live = count::stats()[0];
+        let changes: [fn(&mut Deque); 2] = [|d| put(d, false, 9), |d| assert_eq!(take(d, true), 0)];
+        for (change, want) in changes.into_iter().zip([vec![0, 1, 2, 9], vec![1, 2]]) {
+            let shared = queue(4, 2, 3);
+            count::cross(true, || count::release(shared.ring, Some(drop_ring)));
+            count::retain(shared.ring);
+            let ring = AtomicPtr::new(shared.ring);
+            in_turns(|_| {
+                let _held = g.lent();
+                let mut d = Deque {
+                    ring: ring.load(Relaxed),
+                    head: 2,
+                    len: 3,
+                };
+                change(&mut d);
+                assert_ne!(d.ring, ring.load(Relaxed));
+                let n = d.len as usize;
+                let items = (0..n).map(|i| wrapped(d.head as usize, i, len(d.ring)));
+                // SAFETY: cells of the ring that hold an item.
+                let items = items.map(|i| unboxed(unsafe { (*cell(&d, i))[1] }));
+                assert_eq!(items.collect::<Vec<_>>(), want);
+                count::release(d.ring, Some(drop_ring));
+            });
+            assert_eq!(count::stats()[0], live, "a change to {want:?}");
         }
     }
 

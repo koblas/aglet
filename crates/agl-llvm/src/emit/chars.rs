@@ -122,7 +122,7 @@ impl Fn<'_, '_> {
         if count == Traversal::Retain {
             self.retain(&s)?;
         }
-        let mut pass = self.loop_open(None, body, Passes::Any);
+        let mut pass = self.loop_open(None, body, Passes::Any)?;
         let strip = pass.take_strip();
         let (buf, off, len) = (self.t(), self.t(), self.t());
         for (r, i) in [(&buf, 0), (&off, 1), (&len, 2)] {
@@ -160,7 +160,17 @@ impl Fn<'_, '_> {
         self.line(&format!("{all} = icmp eq ptr {p}, {end}"));
         self.line(&format!("br i1 {all}, label %{done}, label %{ask}"));
         self.start(&ask);
-        self.line("call void @agl_ask()");
+        // A raise there leaves the loop, which owns the text.
+        self.loops.push(Loop {
+            cont: head.clone(),
+            end: done.clone(),
+            depth: self.scopes.len(),
+            defers: self.defers.len(),
+            count: (count != Traversal::None).then(|| s.clone()),
+        });
+        let asked = self.asked("@agl_ask()");
+        self.loops.pop();
+        asked?;
         self.stretch(&p, &end, strip, &limit);
         self.br(&head);
         self.start(&inner);
@@ -209,7 +219,7 @@ impl Fn<'_, '_> {
 
     /// One pass of a walk whose item is `item`.
     fn char_pass(&mut self, pat: &Pat, item: &V, pass: &super::task::Pass, body: &Expr) -> R<()> {
-        self.pass(pass);
+        self.pass(pass)?;
         let p = self.spill(item)?;
         let (fail, ok) = (self.label("forpat"), self.label("forok"));
         self.pat(pat, &p, &item.ty, &fail)?;

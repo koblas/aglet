@@ -522,7 +522,7 @@ impl Fn<'_, '_> {
         self.line(&format!("{asks} = icmp eq i32 {st}, {NEED}"));
         self.line(&format!("br i1 {asks}, label %{need}, label %{go}"));
         self.start(&need);
-        self.strip_pass(&strip);
+        self.strip_quiet(&strip)?;
         let (v, max, n) = (self.t(), self.t(), self.t());
         self.line(&format!(
             "{v} = call ptr @agl_rt_reader_needy(ptr {r}, ptr {maxp})"

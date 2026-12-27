@@ -26,7 +26,7 @@
 #![cfg_attr(agl_sanitize_thread, feature(sanitize))]
 
 use core::sync::atomic::{AtomicI64, AtomicPtr, Ordering};
-use head::{Frames, Report, head};
+use head::{Head, Report, head};
 
 // Those marked `sanitize(thread = "off")` keep the worker's own records,
 // which every task touches by design (design 940).
@@ -54,9 +54,13 @@ mod http1;
 mod json;
 mod konst;
 mod list;
+// reason: the unit tests build without the callers.
+#[cfg_attr(test, allow(dead_code))]
+mod lock;
 mod lru;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod net;
+mod par;
 mod pattern;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod poll;
@@ -732,7 +736,7 @@ pub extern "C" fn agl_rt_alloc(n: i64) -> *mut u8 {
 pub extern "C" fn agl_rt_push(site: i32) -> bool {
     let f = &head().frames;
     let depth = f.depth.get();
-    if depth >= f.cap.get() {
+    if depth >= f.cap.load(Ordering::Relaxed) {
         return push_full(depth, site);
     }
     // SAFETY: the stack holds `cap > depth` entries.
@@ -742,14 +746,26 @@ pub extern "C" fn agl_rt_push(site: i32) -> bool {
 }
 
 /// [`agl_rt_push`] with no room at `depth`: the trap at the `calls`
-/// limit, else a larger stack and the frame.
+/// limit, else a larger stack and the frame. Where an item trapped elsewhere
+/// the room was closed only so that this looks ([`par`]): true with no report
+/// if the item run here is given up too.
 #[cfg(not(test))]
 #[cold]
 #[inline(never)]
 fn push_full(depth: usize, site: i32) -> bool {
+    if par::given_up() {
+        return true;
+    }
     // SAFETY: a constant the emitted module defines.
     let limit = unsafe { agl_calls_limit }.max(1) as usize;
     let h = head();
+    if depth < h.room() {
+        h.set_room(h.room());
+        // SAFETY: the stack holds that many entries.
+        unsafe { *h.frames.stack.get().add(depth) = site };
+        h.frames.depth.set(depth + 1);
+        return false;
+    }
     let most = limit.saturating_add(h.base.get());
     if depth >= most {
         let mut buf = [0u8; 24];
@@ -772,18 +788,20 @@ fn push_full(depth: usize, site: i32) -> bool {
         trap_with(b"StackOverflow", msg.get(..n).unwrap_or_default(), site);
         return true;
     }
-    grow(&h.frames, depth, most);
+    grow(h, depth, most);
     // SAFETY: `grow` left room for more than `depth` entries.
     unsafe { *h.frames.stack.get().add(depth) = site };
     h.frames.depth.set(depth + 1);
     false
 }
 
-/// Doubles the shadow stack `f`, to at most `limit` entries; `depth < limit`.
-/// No memory for it ends the process with `agl: out of memory`.
+/// Doubles the shadow stack of `h`, to at most `limit` entries;
+/// `depth < limit`. No memory for it ends the process with `agl: out of
+/// memory`.
 #[cfg(not(test))]
-fn grow(f: &Frames, depth: usize, limit: usize) {
-    let cap = stack_cap(f.cap.get(), depth, limit);
+fn grow(h: &Head, depth: usize, limit: usize) {
+    let f = &h.frames;
+    let cap = stack_cap(h.room(), depth, limit);
     let p = cap
         .checked_mul(core::mem::size_of::<i32>())
         // SAFETY: `stack` is null or a block `malloc`/`realloc` returned.
@@ -794,7 +812,7 @@ fn grow(f: &Frames, depth: usize, limit: usize) {
         die(101);
     }
     f.stack.set(p.cast());
-    f.cap.set(cap);
+    h.set_room(cap);
 }
 
 /// The next shadow-stack size from `cap`: double, at least 1024, at most
@@ -1190,9 +1208,13 @@ fn write_report() {
 }
 
 /// A trap raised here: keeps it as data and formats its report; the
-/// compiled caller then raises (design 712).
+/// compiled caller then raises (design 712). One in an item of a `par_map`
+/// has no report: the item runs again, outside one ([`par`]).
 #[cfg(not(test))]
 fn trap_with(kind: &[u8], msg: &[u8], site: i32) {
+    if !head().turn.get().is_null() {
+        return;
+    }
     hold_trap(kind, msg, site);
     write_trap();
 }
@@ -1517,6 +1539,7 @@ extern "C" fn run(_: *mut u8) -> ! {
         status
     };
     write_report();
+    par::rest();
     #[cfg(agl_counts)]
     sched::run::check_ledgers();
     races::ends();
@@ -1544,6 +1567,20 @@ extern "C" fn on_fault(_: i32) {
     unsafe { _exit(101) }
 }
 
+/// Gives the calling thread a stack for the fault handler: a task's is
+/// exhausted then. It lasts as long as the process.
+#[cfg(not(test))]
+fn fault_stack() {
+    let ss = StackT {
+        sp: alloc(ALT_STACK),
+        flags: 0,
+        size: ALT_STACK,
+    };
+    fiber::never_freed(ss.sp);
+    // SAFETY: libc `sigaltstack`, `ss` naming a block never freed.
+    unsafe { sigaltstack(&ss, core::ptr::null_mut()) };
+}
+
 /// The process entry: checks the arguments are UTF-8 (AR-9), ignores
 /// `SIGPIPE`, catches a stack overflow (GT-5), then runs `main` on a stack
 /// like every task's (BK-6) and exits with its status.
@@ -1561,21 +1598,15 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
     }
     stats_from_env();
     cap::start_clock();
+    par::count_workers();
     table::start();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
-    // The fault handler has a stack of its own: the task's is exhausted.
-    let ss = StackT {
-        sp: alloc(ALT_STACK),
-        flags: 0,
-        size: ALT_STACK,
-    };
-    fiber::never_freed(ss.sp);
-    // SAFETY: libc calls with valid arguments, `ss` naming a block never
-    // freed; `SIGPIPE` is 13 and `SIG_IGN` 1 on Linux and macOS.
+    fault_stack();
+    // SAFETY: libc calls with valid arguments; `SIGPIPE` is 13 and
+    // `SIG_IGN` 1 on Linux and macOS.
     unsafe {
         signal(13, 1);
-        sigaltstack(&ss, core::ptr::null_mut());
         let act = SigAction {
             handler: on_fault as extern "C" fn(i32) as usize,
             flags: os::SA_ONSTACK,

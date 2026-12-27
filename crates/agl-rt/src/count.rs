@@ -271,15 +271,14 @@ pub(crate) fn stats() -> [i64; 8] {
     ]
 }
 
-/// One more in `now`, whose most yet is `peak`. One worker makes and frees
-/// what they count, so no other write comes between.
+/// One more in `now`, whose most yet is `peak`: the most that all workers
+/// together had at one time.
 // reason: the unit tests build without the scheduler's entry points.
 #[cfg_attr(test, allow(dead_code))]
 fn one_more(now: &AtomicI64, peak: &AtomicI64) {
-    let n = now.load(Ordering::Relaxed) + 1;
-    now.store(n, Ordering::Relaxed);
+    let n = now.fetch_add(1, Ordering::Relaxed) + 1;
     if n > peak.load(Ordering::Relaxed) {
-        peak.store(n, Ordering::Relaxed);
+        peak.fetch_max(n, Ordering::Relaxed);
     }
 }
 
@@ -294,7 +293,7 @@ pub(crate) fn view_made() {
 // reason: as for [`one_more`].
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) fn view_gone() {
-    VIEWS.store(VIEWS.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
+    VIEWS.fetch_sub(1, Ordering::Relaxed);
 }
 
 /// A spawned task's record was made.
@@ -308,7 +307,7 @@ pub(crate) fn task_made() {
 // reason: as for [`one_more`].
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) fn task_gone() {
-    TASKS.store(TASKS.load(Ordering::Relaxed) - 1, Ordering::Relaxed);
+    TASKS.fetch_sub(1, Ordering::Relaxed);
 }
 
 /// A new counted object of `n` bytes; the caller writes its count.
@@ -715,6 +714,24 @@ pub extern "C" fn agl_rt_mark_into(v: *mut u8, release: Drop) {
 /// Drops an owner of object `p`, which another owner still holds.
 pub(crate) fn release_shared(p: *mut u8) {
     release(p, None);
+}
+
+/// Drops the owner that a writer had of `p`, which it found shared and has
+/// just copied, as [`release`] does. Workers that share `p` can each have
+/// found it shared, so this may be the last owner: `drop` then releases what
+/// `p` holds, which the copy owns too.
+pub(crate) fn release_copied(p: *mut u8, drop: Drop) {
+    #[cfg(test)]
+    worker::threads::step();
+    release(p, drop);
+}
+
+/// As [`release_copied`], for a caller that releases what `p` holds itself:
+/// true when this was the last owner. Then `p` is the caller's to free.
+pub(crate) fn let_go(p: *mut u8) -> bool {
+    #[cfg(test)]
+    worker::threads::step();
+    give_up(p, None).is_some()
 }
 
 /// Object `p`, whose last owner went, dropped and freed once the

@@ -250,7 +250,10 @@ fn writable(slot: *mut *mut u8, d: &Desc, seed: u64, log2: u32) -> *mut u8 {
         }
         count::copied();
         // The copy replaces the reference the caller held.
-        count::release_shared(h);
+        if count::let_go(h) {
+            entries(h, d.esize).for_each(|e| visit(d, e));
+            count::free_obj(h);
+        }
     } else {
         count::free_obj(h);
     }
@@ -697,6 +700,8 @@ pub(crate) fn sort_texts(out: &mut Grow<u8>, spans: &mut Grow<Span>) {
 mod tests {
     use super::*;
     use crate::json::tests::list_of;
+    use crate::worker::threads::in_turns;
+    use core::sync::atomic::AtomicPtr;
     use std::collections::BTreeMap;
 
     extern "C" fn int_hash(k: *const u8, _: u64) -> u64 {
@@ -1190,6 +1195,46 @@ mod tests {
             .iter()
             .for_each(|h| count::release(*h, Some(drop_boxes)));
         assert_eq!(count::stats()[0], live, "an object is not freed");
+    }
+
+    #[test]
+    fn two_threads_that_each_copy_a_shared_table_leave_nothing_of_it() {
+        let g = count::serial();
+        let live = count::stats()[0];
+        // What each does to the table of 0 to 4 they share.
+        let changes: [fn(&mut *mut u8, &Desc); 3] = [
+            |t, d| assert!(put(t, d, 7, [9, boxed() as i64].as_mut_ptr().cast())),
+            |t, d| assert!(!put(t, d, 7, [3, boxed() as i64].as_mut_ptr().cast())),
+            |t, d| {
+                let (key, mut out) = (3i64, [0i64; 2]);
+                let (key, out) = ((&raw const key).cast(), (&raw mut out).cast::<u8>());
+                assert!(take(t, d, 7, key, out));
+                release_box(out.wrapping_add(8));
+            },
+        ];
+        for (change, want) in changes.into_iter().zip([6, 5, 4]) {
+            let mut h = new(0, 7, 16, false);
+            for k in 0..5 {
+                put(
+                    &mut h,
+                    &box_map(),
+                    7,
+                    [k, boxed() as i64].as_mut_ptr().cast(),
+                );
+            }
+            count::cross(true, || count::release(h, Some(drop_boxes)));
+            count::retain(h);
+            let shared = AtomicPtr::new(h);
+            in_turns(|_| {
+                let _held = g.lent();
+                let mut t = shared.load(Ordering::Relaxed);
+                change(&mut t, &box_map());
+                assert_ne!(t, shared.load(Ordering::Relaxed));
+                assert_eq!(entries(t, 16).count(), want);
+                count::release(t, Some(drop_boxes));
+            });
+            assert_eq!(count::stats()[0], live, "a change to {want} entries");
+        }
     }
 
     #[test]

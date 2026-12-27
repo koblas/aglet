@@ -1,0 +1,71 @@
+module app
+
+import std.string
+import std.time
+
+// DOC-SPEC 11 Data parallelism: several tasks are in a `par_map` at once, and
+// one that began later may end first. Each gets the results of `map`, or the
+// trap of its own first item that has one, whoever runs the items.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn entry(n: Int) -> String { f"{spin(n * 100)}" }
+
+// Made by whichever item reads it first.
+let table: List<String> = [30, 40, 50, 60].map(entry)
+
+fn work(n: Int; base: List<String>) -> List<String> {
+  let x = spin(3000 + n * 797 % 9000)
+  var out = base
+  out.push(f"{x}{table.len()}")
+  return out
+}
+
+fn job(io: Io, id: Int, base: List<String>; rounds: Int) -> Result<Int, Cancelled> {
+  let items = Seq.range(from: id, to: id + 25).to_list()
+  var n = 0
+  for r in 0..<rounds {
+    let made = items.par_map(fn(i) { work(i + r, base: base) })
+    if made == items.map(fn(i) { work(i + r, base: base) }) {
+      n = n + 1
+    }
+    if r % 5 == id % 5 {
+      io.clock.sleep(time.us(50 * id))?
+    }
+    let trapped = io.isolate(fn(inner) {
+      items.par_map(fn(i) {
+        let w = work(i, base: base)
+        assert i < id + 7, f"task {id}, item {i - id}"
+        return w
+      })
+    })
+    match trapped {
+      Ok(_) => {},
+      Err(t) => {
+        if t.message == f"task {id}, item 7" {
+          n = n + 1
+        }
+      },
+    }
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let base = ["a", f"b{args.len()}"]
+  let right = io.group(fn(g) -> Result<List<Int>, Cancelled> {
+    let t1 = g.spawn(fn(t) { job(t, 1, base, rounds: 6) })
+    let t2 = g.spawn(fn(t) { job(t, 2, base, rounds: 6) })
+    let t3 = g.spawn(fn(t) { job(t, 3, base, rounds: 6) })
+    let t4 = g.spawn(fn(t) { job(t, 4, base, rounds: 6) })
+    let t5 = g.spawn(fn(t) { job(t, 5, base, rounds: 6) })
+    let t6 = g.spawn(fn(t) { job(t, 6, base, rounds: 6) })
+    return Ok([t1.join()?, t2.join()?, t3.join()?, t4.join()?, t5.join()?, t6.join()?])
+  })?
+  return io.console.print(string.debug(right))
+}

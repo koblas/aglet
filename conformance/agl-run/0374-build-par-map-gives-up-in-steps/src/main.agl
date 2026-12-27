@@ -1,0 +1,133 @@
+module app
+
+import std.string
+
+// DOC-SPEC 11 Data parallelism: an item that `map` never reaches is given up in
+// whatever it is doing: a step of a sequence that looks for an item, a call of
+// a list's method, a walk of a collection. What it holds is released, the item
+// or the part of a result in hand too.
+//
+// A loop looks before its 256th item, a step once it has left out 256, and a call
+// as it begins. The item before that is long, so where a function is called for
+// each, the trap comes while it has that one, and what is to look first does.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+let kinds: Int = 14
+
+fn step(kind: Int, s: String, texts: List<String>; few: List<String>, rejects: List<String>)
+  -> Int
+{
+  let many = Seq.repeat(s).limit(30000)
+  return match kind {
+    0 => many.chunks(20000).count(),
+    1 => rejects.seq()
+      .filter(fn(x) { x.upper().is_empty() })
+      .count(),
+    2 => many.skip(29000).to_list().len(),
+    3 => rejects.seq()
+      .flat_map(fn(x) {
+        few.seq().limit(if x.upper().is_empty() { 1 } else { 0 })
+      })
+      .count(),
+    4 => rejects.seq()
+      .skip_while(fn(x) { !x.upper().is_empty() })
+      .count(),
+    5 => rejects.seq()
+      .filter_map(fn(x) {
+        if x.upper().is_empty() {
+          Some([x])
+        } else {
+          None
+        }
+      })
+      .count(),
+    6 => few.seq()
+      .fold(s, fn(a, x) { x.upper() })
+      .len(),
+    7 => {
+      var n = 0
+      for x in many {
+        let held = [x, s]
+        n = n + held.len()
+      }
+      n
+    },
+    8 => {
+      var n = 0
+      for c in string.join(texts, separator: s).chars() {
+        if c == 't' {
+          n = n + 1
+        }
+      }
+      n
+    },
+    9 => few.map(fn(x) { x.upper() })
+      .len(),
+    10 => few.fold(s, fn(a, x) { x.upper() })
+      .len(),
+    11 => few.sort_by(fn(x) { x.upper() })
+      .len(),
+    12 => few.filter(fn(x) { x.upper().is_empty() })
+      .len(),
+    _ => {
+      var n = 0
+      for (k, v) in Map.from(texts.map(fn(x) { (x, [x]) })) {
+        let held = [k, s]
+        n = n + held.len() + v.len()
+      }
+      n
+    },
+  }
+}
+
+fn item(n: Int, texts: List<String>; few: List<String>, rejects: List<String>, round: Int) -> Int {
+  if n == 0 {
+    return spin(100000)
+  }
+  if n == 1 {
+    assert spin(200000 + round * 5000) < 0, "the only trap"
+  }
+  var t = n
+  while t >= 0 {
+    t = (t + step((n + round) % kinds, f"a text {n} {t}", texts, few: few, rejects: rejects)) % 1000
+  }
+  return t
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var texts: List<String> = []
+  for i in 0..<6000 {
+    texts.push(f"t{i}")
+  }
+  let long = string.join(texts, separator: " and ")
+  var few = texts.slice(from: 0, to: 254)
+  few.push(long)
+  for x in texts.slice(from: 254, to: 300) {
+    few.push(x)
+  }
+  var rejects: List<String> = []
+  for i in 0..<256 {
+    rejects.push(if i == 255 { long } else { f"t{i}" })
+  }
+  let items = Seq.range(from: 0, to: 12).to_list()
+  var traps = 0
+  for round in 0..<2 * kinds {
+    match io.isolate(fn(t) {
+      items.par_map(fn(n) { item(n, texts, few: few, rejects: rejects, round: round) })
+    }) {
+      Ok(_) => {},
+      Err(trap) => {
+        if trap.message == "the only trap" {
+          traps = traps + 1
+        }
+      },
+    }
+  }
+  return io.console.print(f"{traps}")
+}

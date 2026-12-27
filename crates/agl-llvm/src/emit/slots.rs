@@ -185,10 +185,10 @@ impl Fn<'_, '_> {
     fn slots_insert(&mut self, at: &str, ts: &Types, x: &V) -> R<V> {
         let some = self.build(&ts.option, Some(0), std::slice::from_ref(x))?;
         let es = self.esize(&ts.entry)?;
-        let r = self.retain_fn(&ts.entry);
+        let fns = self.copy_fns(&ts.entry);
         let slot = self.t();
         self.line(&format!(
-            "{slot} = call i64 @agl_rt_slots_insert(ptr {at}, i64 {es}, ptr {r})"
+            "{slot} = call i64 @agl_rt_slots_insert(ptr {at}, i64 {es}, {fns})"
         ));
         let l = self.t();
         self.line(&format!("{l} = load ptr, ptr {at}"));

@@ -1,0 +1,31 @@
+module app
+
+// DOC-SPEC 5 and 11: an item given up in the middle of a constant's initializer
+// leaves the constant as if it was never read, and its next reader makes it.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+let big: Int = spin(3000000)
+
+fn work(n: Int) -> Int {
+  if n == 0 {
+    return spin(300000)
+  }
+  if n == 1 {
+    assert spin(300000) < 0, "the second item"
+  }
+  return big + n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  match io.isolate(fn(inner) { [0, 1, 2, 3, 4].par_map(work) }) {
+    Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+    Err(trap) => io.console.print(trap.message)?,
+  }
+  return io.console.print(f"{big}")
+}

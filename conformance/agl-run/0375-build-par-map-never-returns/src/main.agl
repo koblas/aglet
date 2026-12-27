@@ -1,0 +1,31 @@
+module app
+
+import std.string
+
+// DOC-SPEC 11 Data parallelism: `par_map` with a function that never returns is
+// `map`, which runs the first item alone. So is one over no items.
+type Percent = Int in 0..=100
+
+fn spin(n: Percent) -> Int {
+  var x: Int = n
+  for i in 0..<300000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn never(n: Percent) -> Never {
+  let x = spin(n)
+  return Trap(kind: Assertion, message: f"item {n}: {x}", location: "here", trace: []).raise()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let ps: List<Percent> = [1, 2, 3, 4, 5, 6]
+  match io.isolate(fn(t) { ps.par_map<Never>(never).len() }) {
+    Ok(n) => io.console.print(f"no trap: {n}")?,
+    Err(trap) => io.console.print(trap.message)?,
+  }
+  let none: List<Percent> = []
+  io.console.print(f"{none.par_map<Never>(never).len()}")?
+  return io.console.print(string.debug(ps.par_map(spin)))
+}

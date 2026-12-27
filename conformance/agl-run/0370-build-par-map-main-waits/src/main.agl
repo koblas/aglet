@@ -1,0 +1,22 @@
+module app
+
+import std.string
+
+// DOC-SPEC 11 Scheduling: `main` alone, with nothing left to do itself, waits
+// for the last item of its `par_map`, which another worker runs. That is no
+// deadlock.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<100000 * n {
+    x = (x * 31 + i) % 1000003
+  }
+  return x % 10
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for last in [20, 0, 15] {
+    let xs = [3, 1, last].par_map(slow)
+    io.console.print(string.debug(xs))?
+  }
+  return Ok(())
+}

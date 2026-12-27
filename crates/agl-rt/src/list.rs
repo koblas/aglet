@@ -2,14 +2,15 @@
 //! pointer to `{ i64 count, i64 len, i64 cap, elements }`, elements inline
 //! at `HEAD` bytes, `esize` bytes apart. The calls are type-erased: the
 //! emitted code passes the element size and, for an element type that
-//! holds counted storage, a function that retains one element.
+//! holds counted storage, a function that retains one element and the drop
+//! function of the list.
 //!
 //! A buffer with one owner is written in place (rule 3); a shared one is
 //! copied first, its elements retained, and the copy replaces this
 //! owner's reference to the original (design 714). Growth at one owner
 //! moves the elements to a new buffer and frees the old.
 
-use crate::count;
+use crate::count::{self, Drop};
 use crate::sys::out_of_memory;
 
 /// The header's size: count, len and cap.
@@ -92,9 +93,11 @@ pub extern "C" fn agl_rt_list_new(cap: i64, esize: i64) -> *mut u8 {
 }
 
 /// Makes the list in `slot` one this owner may write: a shared buffer is
-/// copied once and the copy stored in `slot`.
+/// copied once and the copy stored in `slot`. `drop` releases what a list of
+/// its type holds: this may drop the original's last owner
+/// ([`count::release_copied`]).
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Retain) {
+pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Retain, drop: Drop) {
     // SAFETY: `slot` is the owner's live slot.
     let l = unsafe { *slot };
     if count::owners(l) > 1 {
@@ -102,7 +105,7 @@ pub extern "C" fn agl_rt_list_unique(slot: *mut *mut u8, esize: i64, retain: Ret
         // SAFETY: as above.
         unsafe { *slot = copy(l, esize.max(0) as usize, cap, retain) };
         count::copied();
-        count::release_shared(l);
+        count::release_copied(l, drop);
     }
 }
 
@@ -138,9 +141,10 @@ pub extern "C" fn agl_rt_list_passed(l: *mut u8, i: i64, esize: i64, release: Re
 /// Makes the box in `slot` (`{ i64 count, payload }`, a boxed field,
 /// BK-12) one this owner may write: a shared box is copied once, its
 /// `size` payload bytes retained by `retain`, and the copy stored in
-/// `slot`. With one owner it is written in place (rule 3).
+/// `slot`. With one owner it is written in place (rule 3). `drop` releases
+/// what the box holds, as for [`agl_rt_list_unique`].
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_box_unique(slot: *mut *mut u8, size: i64, retain: Retain) {
+pub extern "C" fn agl_rt_box_unique(slot: *mut *mut u8, size: i64, retain: Retain, drop: Drop) {
     // SAFETY: `slot` is the owner's live slot.
     let b = unsafe { *slot };
     if count::owners(b) > 1 {
@@ -161,15 +165,21 @@ pub extern "C" fn agl_rt_box_unique(slot: *mut *mut u8, size: i64, retain: Retai
         // SAFETY: as above.
         unsafe { *slot = out };
         count::copied();
-        count::release_shared(b);
+        count::release_copied(b, drop);
     }
 }
 
 /// Makes the list in `slot` unique with room for `n` more elements,
 /// doubling its capacity when it grows. A shared buffer is copied once,
-/// straight to the grown capacity.
+/// straight to the grown capacity. `drop` is as for [`agl_rt_list_unique`].
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, retain: Retain) {
+pub extern "C" fn agl_rt_list_reserve(
+    slot: *mut *mut u8,
+    esize: i64,
+    n: i64,
+    retain: Retain,
+    drop: Drop,
+) {
     // SAFETY: `slot` is the owner's live slot.
     let l = unsafe { *slot };
     let h = head(l);
@@ -183,7 +193,7 @@ pub extern "C" fn agl_rt_list_reserve(slot: *mut *mut u8, esize: i64, n: i64, re
         };
         let out = copy(l, esize.max(0) as usize, cap, retain);
         count::copied();
-        count::release_shared(l);
+        count::release_copied(l, drop);
         out
     } else if need > h.cap {
         // One owner: the elements move to the grown buffer.
@@ -341,6 +351,8 @@ pub extern "C" fn agl_rt_args() -> *mut u8 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::worker::threads::in_turns;
+    use core::sync::atomic::{AtomicPtr, Ordering};
 
     fn ints(xs: &[i64]) -> *mut u8 {
         let l = new(xs.len(), 8);
@@ -379,14 +391,14 @@ mod tests {
         let l = ints(&[1, 2, 3]);
         head(l).count = 2;
         let mut slot = l;
-        agl_rt_list_reserve(&mut slot, 8, 1, None);
+        agl_rt_list_reserve(&mut slot, 8, 1, None, None);
         assert_ne!(slot, l);
         assert_eq!((head(slot).count, head(slot).cap), (1, 6));
         assert_eq!(read(slot), [1, 2, 3]);
         // The copy replaced this owner's reference to the original.
         assert_eq!(head(l).count, 1);
         let grown = slot;
-        agl_rt_list_reserve(&mut slot, 8, 1, None);
+        agl_rt_list_reserve(&mut slot, 8, 1, None, None);
         assert_eq!(slot, grown);
     }
 
@@ -439,7 +451,7 @@ mod tests {
             b.add(8).cast::<i64>().write(7);
         }
         let mut slot = b;
-        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        agl_rt_box_unique(&mut slot, 8, Some(bump), None);
         assert_ne!(slot, b);
         assert_eq!(count::owners(slot), 1);
         // SAFETY: both boxes are live.
@@ -450,11 +462,88 @@ mod tests {
         // The copy replaced this owner's reference to the original.
         assert_eq!(count::owners(b), 1);
         let copy = slot;
-        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        agl_rt_box_unique(&mut slot, 8, Some(bump), None);
         assert_eq!(slot, copy, "one owner: written in place");
         assert!(!count::marked(copy));
         count::free_obj(b);
         count::free_obj(copy);
+    }
+
+    /// A counted object with one owner.
+    fn object() -> *mut u8 {
+        let p = count::new_obj(8);
+        // SAFETY: `p` holds a count.
+        unsafe { p.cast::<i64>().write(1) };
+        p
+    }
+
+    /// Adds an owner to the object whose pointer is the element at `p`.
+    extern "C" fn retain_object(p: *mut u8) {
+        // SAFETY: the element is an object's pointer.
+        count::retain(unsafe { p.cast::<*mut u8>().read() });
+    }
+
+    extern "C" fn drop_objects(l: *mut u8) {
+        for i in 0..len(l) {
+            // SAFETY: as above.
+            count::release(unsafe { at(l, 8, i).cast::<*mut u8>().read() }, None);
+        }
+    }
+
+    extern "C" fn drop_boxed(b: *mut u8) {
+        // SAFETY: the box holds a count and an object's pointer.
+        count::release(unsafe { b.add(8).cast::<*mut u8>().read() }, None);
+    }
+
+    #[test]
+    fn two_threads_that_each_copy_a_shared_list_or_box_leave_nothing_of_it() {
+        let g = count::serial();
+        let list: fn() -> *mut u8 = || {
+            let l = new(3, 8);
+            for i in 0..3 {
+                // SAFETY: element `i` is within the capacity.
+                unsafe { at(l, 8, i).cast::<*mut u8>().write(object()) };
+            }
+            set_len(l, 3);
+            l
+        };
+        let boxed: fn() -> *mut u8 = || {
+            let b = count::new_obj(16);
+            // SAFETY: `b` holds a count word and a pointer.
+            unsafe {
+                b.cast::<i64>().write(1);
+                b.add(8).cast::<*mut u8>().write(object());
+            }
+            b
+        };
+        type Case = (&'static str, fn() -> *mut u8, Drop, fn(&mut *mut u8));
+        let cases: [Case; 3] = [
+            ("unique", list, Some(drop_objects), |l| {
+                agl_rt_list_unique(l, 8, Some(retain_object), Some(drop_objects));
+            }),
+            ("reserve", list, Some(drop_objects), |l| {
+                agl_rt_list_reserve(l, 8, 1, Some(retain_object), Some(drop_objects));
+            }),
+            ("box", boxed, Some(drop_boxed), |b| {
+                agl_rt_box_unique(b, 8, Some(retain_object), Some(drop_boxed));
+            }),
+        ];
+        let left = cases.map(|(name, make, drop, change)| {
+            let live = count::stats()[0];
+            let p = make();
+            count::cross(true, || count::release(p, drop));
+            count::retain(p);
+            let shared = AtomicPtr::new(p);
+            in_turns(|_| {
+                let _held = g.lent();
+                let mut mine = shared.load(Ordering::Relaxed);
+                change(&mut mine);
+                assert_ne!(mine, shared.load(Ordering::Relaxed));
+                count::release(mine, drop);
+            });
+            (name, count::stats()[0] - live)
+        });
+        assert_eq!(left, [("unique", 0), ("reserve", 0), ("box", 0)]);
     }
 
     #[test]
@@ -467,7 +556,7 @@ mod tests {
             b.add(8).cast::<i64>().write(7);
         }
         let mut slot = b;
-        agl_rt_box_unique(&mut slot, 8, Some(bump));
+        agl_rt_box_unique(&mut slot, 8, Some(bump), None);
         assert_ne!(slot, b, "a static box is never written in place");
         assert_eq!(count::owners(slot), 1);
         assert!(!count::marked(slot));
@@ -491,7 +580,7 @@ mod tests {
             b.add(8).cast::<i64>().write(7);
         }
         let mut slot = b;
-        agl_rt_box_unique(&mut slot, 8, None);
+        agl_rt_box_unique(&mut slot, 8, None, None);
         assert_ne!(slot, b);
         assert!(count::marked(slot));
         assert_eq!((count::owners(slot), count::owners(b)), (1, 1));
@@ -506,7 +595,7 @@ mod tests {
         head(l).count = 1 | count::SHARED;
         let cap = head(l).cap;
         let mut slot = l;
-        agl_rt_list_reserve(&mut slot, 8, cap - 3 + 1, None);
+        agl_rt_list_reserve(&mut slot, 8, cap - 3 + 1, None, None);
         assert_ne!(slot, l, "grown past its capacity");
         assert!(count::marked(slot));
         assert_eq!(count::owners(slot), 1);

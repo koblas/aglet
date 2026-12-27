@@ -81,6 +81,10 @@ pub(crate) enum Wait {
     Net(crate::sim::net::NetWait, *mut Chan),
     /// Host I/O under the real `Io` (design 844).
     Host(crate::poll::HostWait),
+    /// The helpers of its `par_map`, in [`crate::sched::State::Par`].
+    // reason: the unit tests build without the scheduler's entry points.
+    #[cfg_attr(test, allow(dead_code))]
+    Par(*const crate::par::Parked),
 }
 
 /// One live arm of a `select`, as the compiled code lays it out: the end,
@@ -530,7 +534,7 @@ pub(crate) fn grant(wait: Wait, n: *mut Node) {
                 unsafe { Node::grant(n, i, arm_came(a, i, n)) };
             }
         }
-        Wait::None | Wait::Net(..) | Wait::Host(_) => {}
+        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Par(_) => {}
     }
 }
 
@@ -570,7 +574,7 @@ pub(crate) fn left(wait: Wait) {
                 pass(chan_of(arm.end), arm.send != 0);
             }
         }
-        Wait::None | Wait::Net(..) | Wait::Host(_) => {}
+        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Par(_) => {}
     }
 }
 
@@ -618,6 +622,8 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
         Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
         Wait::Net(crate::sim::net::NetWait::Http, _) => put(b"for an HTTP response"),
         Wait::Host(_) => put(b"for host I/O"),
+        // Never reported: with a `par_map` open there is no deadlock.
+        Wait::Par(_) => put(b"for a `par_map`"),
     }
 }
 
@@ -1443,6 +1449,9 @@ mod tests {
             false
         }
         fn cancel(&mut self, _: usize) {}
+        fn par_over(&self, _: *mut Node) -> bool {
+            false
+        }
         fn all_done(&self, _: usize) -> bool {
             false
         }

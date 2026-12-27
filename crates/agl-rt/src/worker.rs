@@ -26,6 +26,11 @@ pub(crate) struct Worker {
     thread: AtomicUsize,
     /// The one that began before it.
     next: AtomicPtr<Worker>,
+    /// The bounds of the stack it runs on, for `crate::fiber`.
+    #[cfg(all(agl_sanitize, not(test)))]
+    pub(crate) low: AtomicUsize,
+    #[cfg(all(agl_sanitize, not(test)))]
+    pub(crate) top: AtomicUsize,
 }
 
 /// The worker that began last. A worker is there until the process ends:
@@ -39,6 +44,10 @@ impl Worker {
             counts: count::Own::new(),
             thread: AtomicUsize::new(0),
             next: AtomicPtr::new(null_mut()),
+            #[cfg(all(agl_sanitize, not(test)))]
+            low: AtomicUsize::new(0),
+            #[cfg(all(agl_sanitize, not(test)))]
+            top: AtomicUsize::new(0),
         }
     }
 
@@ -82,18 +91,34 @@ pub(crate) fn worker<'a>() -> &'a Worker {
     unsafe { &*head().worker.load(Ordering::Relaxed) }
 }
 
+/// The worker that the calling thread is.
+#[cfg(all(any(agl_audit, agl_sanitize), not(test)))]
+pub(crate) fn mine() -> Option<&'static Worker> {
+    // SAFETY: libc `pthread_self`.
+    let me = unsafe { pthread_self() };
+    all().find(|w| w.thread.load(Ordering::Relaxed) == me)
+}
+
 /// A debug build ends the program when a thread that is no worker asks for
 /// its worker: a helper thread, whose stack has no head to ask, or a task
 /// that still names the worker it was last on.
 #[cfg(all(agl_audit, not(test)))]
 fn check() {
-    // SAFETY: libc `pthread_self`.
-    let me = unsafe { pthread_self() };
-    let mine = all().find(|w| w.thread.load(Ordering::Relaxed) == me);
     let named = |w: &Worker| core::ptr::eq(w, head().worker.load(Ordering::Relaxed));
-    if !mine.is_some_and(named) {
+    if !mine().is_some_and(named) {
         crate::sys::err(b"agl: count error: an object was made or freed on no worker\n");
         crate::sys::die(3);
+    }
+}
+
+/// A debug build ends the program when a thread that is no worker asks for
+/// its head ([`crate::head`]), before it reads a stack that has none.
+#[cfg(all(agl_audit, not(test)))]
+#[inline(never)]
+pub(crate) fn check_thread() {
+    if mine().is_none() {
+        crate::sys::err(b"agl: internal error: a thread that is no worker ran a task's code\n");
+        crate::sys::die(4);
     }
 }
 
@@ -150,6 +175,48 @@ pub(crate) mod threads {
                 std::thread::yield_now();
             }
         }
+    }
+
+    /// Whose turn it is of the two threads of [`in_turns`], and which are
+    /// done.
+    static TURN: AtomicUsize = AtomicUsize::new(0);
+    static DONE: [AtomicBool; 2] = [const { AtomicBool::new(false) }; 2];
+
+    std::thread_local! {
+        /// Which of the two this thread is, if either.
+        static ME: core::cell::Cell<Option<usize>> = const { core::cell::Cell::new(None) };
+    }
+
+    /// Waits until it is the turn of thread `me`, or the other is done.
+    fn await_turn(me: usize) {
+        while TURN.load(Relaxed) != me && !DONE[1 - me].load(Relaxed) {
+            std::thread::yield_now();
+        }
+    }
+
+    /// An owner has made its copy and is about to drop the original
+    /// (`count::let_go`): in [`in_turns`], the other thread then runs up to
+    /// there too.
+    pub(crate) fn step() {
+        if let Some(me) = ME.get() {
+            TURN.store(1 - me, Relaxed);
+            await_turn(me);
+        }
+    }
+
+    /// Runs `f(0)` and `f(1)`, each on a thread of its own, one at a time:
+    /// the other goes on at each [`step`]. The caller holds `count::serial`,
+    /// so that no two tests take turns at once.
+    pub(crate) fn in_turns<F: Fn(usize) + Sync>(f: F) {
+        TURN.store(0, Relaxed);
+        DONE.iter().for_each(|d| d.store(false, Relaxed));
+        at_once(2, |me| {
+            ME.set(Some(me));
+            await_turn(me);
+            f(me);
+            ME.set(None);
+            DONE[me].store(true, Relaxed);
+        });
     }
 
     struct Job<'a, F> {

@@ -5,9 +5,15 @@
 # programs of conformance/run (sim_suite) and conformance/agl-run (build_suite),
 # generated ones (gen_suite), and the unit tests of agl-rt, which start no task:
 # all of them with the address one; with the thread one those of the pool, the
-# counts and the constants, whose workers are threads of the test. First come
-# the controls: seeded faults that must be reported. `generated` runs the
-# generated programs alone: a seed, a range `FROM..TO`, or the fixed set.
+# counts, the constants, the containers, the lock and `par_map`, whose workers
+# are threads of the test. First come the controls: seeded faults that must be
+# reported. `generated` runs the generated programs alone: a seed, a range
+# `FROM..TO`, or the fixed set.
+#
+# With the thread sanitizer those programs have one worker, whatever
+# AGL_WORKERS says, so that nothing but a hand-off orders two tasks (design 940).
+# The par-map cases then run again on the workers they ask for, with a runtime
+# that lets the sanitizer see what orders them (design 997).
 #
 # Prints one "<step> rc=<n>" line per step and exits 1 if any failed. A report
 # the sanitizer wrote fails it, whatever a suite's exit status. Everything goes
@@ -281,6 +287,8 @@ wrapper "$run/cc-sim" "$run/runtime.a"
 wrapper "$run/cc-build" "$run/runtime.a"
 wrapper "$run/cc-gen" "$run/runtime.a"
 wrapper "$run/cc-planted" "$run/bug.a"
+wrapper "$run/cc-par" "$run/workers.a"
+wrapper "$run/cc-par-control" "$run/workers-bug.a"
 others=
 [ -n "$generated" ] || others='--test sim_suite --test build_suite'
 # shellcheck disable=SC2086 # the suites are words
@@ -290,13 +298,18 @@ step runtime runtime "$run/runtime.a" "$run/log" &
 good=$!
 bugs=
 units=
+workers=
 if [ -z "$generated" ]; then
 	step runtime-with-bugs runtime "$run/bug.a" "$run/control" --cfg agl_sanitize_bug &
 	bugs=$!
 	step unit-build-with-bugs unit "$run/control" '--cfg agl_sanitize_bug' --no-run &
 	units=$!
+	step runtime-workers runtime "$run/workers.a" "$run/log" --cfg agl_sanitize_workers &
+	workers=$!
+	step runtime-workers-with-bugs runtime "$run/workers-bug.a" "$run/control" --cfg agl_sanitize_workers --cfg agl_sanitize_bug &
+	workers="$workers $!"
 fi
-for job in $suites $good $bugs $units; do
+for job in $suites $good $bugs $units $workers; do
 	wait "$job" || failed=1
 done
 [ "$failed" -eq 0 ] || exit 1
@@ -315,9 +328,10 @@ module_control() {
 	control module-without-attribute none module "$run/bare"
 }
 
-# compiled <case> <name>: the case's program, with the runtime that has faults.
+# compiled <case> <name> [wrapper]: the case's program, with the runtime that
+# has faults.
 compiled() {
-	(cd "conformance/$1" && AGL_CLANG=$run/cc-control "$target/debug/agl" build -o "$run/$2") || failed=1
+	(cd "conformance/$1" && AGL_CLANG=$run/${3:-cc-control} "$target/debug/agl" build -o "$run/$2") || failed=1
 }
 # seeded <fault> <name> [argument...]: runs that program with the fault. The
 # stats are on, as the suites have them, so that a freed object must really be
@@ -470,6 +484,44 @@ END
 	route copied-count sorted "#[0-9]+ [^ ]*writable & $(frame sorted_there)"
 	# 4. The last owner writes in place, after an unordered read of the count.
 	control relaxed-owner 'data race' seeded relaxed-owner trap
+
+	# 13. Several workers that count the owners of what none of them marked.
+	compiled agl-run/0371-build-par-map-counted-nested par cc-par-control
+	control no-bug-par none on_workers seeded none par
+	control unmarked-par 'data race' on_workers seeded unmarked par
+}
+
+# on_workers <command...>: with 4 of them.
+on_workers() {
+	(
+		export AGL_WORKERS=4
+		"$@"
+	)
+}
+
+# par_map: each par-map case, on the workers its `env` asks for, 10 times. What
+# it prints, its status and what it leaves live are those of the case.
+par_map() {
+	wrong=0
+	for case in conformance/agl-run/*-build-par-map-*; do
+		grep -q '^AGL_WORKERS=' "$case/env" || continue
+		program=${case##*/}
+		(cd "$case" && AGL_CLANG=$run/cc-par "$target/debug/agl" build -o "$run/$program") || return 1
+		for n in 1 2 3 4 5 6 7 8 9 10; do
+			rm -f "$run/par.stats"
+			# shellcheck disable=SC2046 # a variable a word
+			(cd "$case" && env -i PATH="$PATH" $(cat env) AGL_RT_STATS="$run/par.stats" "$run/$program" >"$run/par.out" 2>"$run/par.err")
+			status=$?
+			if [ "$status" -eq "$(cat "$case/status")" ] && cmp "$run/par.out" "$case/stdout" &&
+				cmp "$run/par.err" "$case/stderr" && grep -qx 'live 0' "$run/par.stats"; then
+				continue
+			fi
+			echo "error: $program, run $n: status $status"
+			head -5 "$run/par.err" "$run/par.stats"
+			wrong=1
+		done
+	done
+	return "$wrong"
 }
 
 # generate <wrapper> <directory for reports>: the generated programs. The suite
@@ -508,7 +560,7 @@ fi
 
 if [ -z "$generated" ]; then
 	threaded=
-	[ "$kind" = address ] || threaded='-- pool:: konst:: count::'
+	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: deque:: lock:: par::'
 	# shellcheck disable=SC2086 # the filters are words
 	step unit-tests unit "$run/log" '' $threaded &
 	units=$!
@@ -519,6 +571,7 @@ if [ -z "$generated" ]; then
 	for job in $units $sim $build; do
 		wait "$job" || failed=1
 	done
+	step par_map par_map || failed=1
 fi
 step gen_suite generate cc-gen "$run/log" || failed=1
 grep '^gen_suite: ' "$run/gen_suite.log"
@@ -536,6 +589,7 @@ lines() {
 # well start none.
 parts='sim build gen'
 [ -z "$generated" ] || parts=gen
+[ -n "$generated" ] || lines par_map-programs "$run/cc-par.linked" "linked with the sanitizer"
 for part in $parts; do
 	lines "${part}_suite-programs" "$run/cc-$part.linked" "linked with the sanitizer"
 	[ "$kind$seeds" != threadfull ] || lines "${part}_suite-tasks" "$run/cc-$part.tasks" "runs started a task"

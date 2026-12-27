@@ -1,0 +1,56 @@
+module app
+
+// DOC-SPEC 11 Data parallelism: `par_map`'s result equals `map`'s, and so does
+// its trap (SR-16). The first item is long, so that other workers take part from
+// the second on. Of several items that trap, the lowest one's trap is the one
+// seen, though a later item traps sooner, on whichever worker each runs. One
+// report is written, with the trace that `map` has.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn late(n: Int) -> Int {
+  let x = spin(300000)
+  assert x < 0, "the lowest item"
+  return n
+}
+
+fn item(n: Int) -> Int {
+  if n == 3 {
+    return late(n)
+  }
+  let x = spin(100000)
+  assert n < 5, "a later item, sooner"
+  return x % 7 + n
+}
+
+// The caller goes on with the second item while the others start.
+fn at_once(n: Int) -> Int {
+  if n == 0 {
+    return spin(300000)
+  }
+  assert n != 1, "the caller's own"
+  assert spin(200000) < 0, "a later item"
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let items = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+  for f in [item, at_once] {
+    match io.isolate(fn(inner) { items.par_map(f) }) {
+      Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+      Err(trap) => {
+        io.console.print(f"{trap.location}: {trap.message}")?
+        for line in trap.trace {
+          io.console.print(f"  {line}")?
+        }
+      },
+    }
+  }
+  let xs = items.par_map(item)
+  return io.console.print(f"no trap: {xs.len()}")
+}

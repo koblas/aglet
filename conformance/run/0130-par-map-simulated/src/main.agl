@@ -1,0 +1,40 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11: under the simulated `Io` one worker runs everything, `par_map`
+// too, however many the program is told to use: the trace is that of `map`.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<40000 * n {
+    x = (x * 31 + i) % 1000003
+  }
+  return x % 10
+}
+
+fn maps(io: Io, name: String, out: Sender<String>) -> Result<(), Cancelled | task.Closed> {
+  for last in [9, 1] {
+    let xs = [4, 1, last].par_map(slow)
+    out.send(io, f"{name}: {string.debug(xs)}")?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled | task.Closed> {
+  let (tx, rx) = task.channel<String>(io, capacity: 1)
+  return io.group(fn(g) -> Result<(), Cancelled | task.Closed> {
+    let a = g.spawn(fn(t) { maps(t, "a", tx) })
+    let b = g.spawn(fn(t) { maps(t, "b", tx) })
+    let c = g.spawn(fn(t) { maps(t, "c", tx) })
+    for _ in 0..<6 {
+      match rx.recv(g.io)? {
+        Some(line) => g.io.console.print(line)?,
+        None => g.io.console.print("closed")?,
+      }
+    }
+    a.join()?
+    b.join()?
+    return c.join()
+  })
+}

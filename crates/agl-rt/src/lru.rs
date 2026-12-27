@@ -10,6 +10,7 @@
 //! `index`, a tree of `Int`s ([`crate::tree`]), gives the first entry of
 //! each hash, and `same` the next one of that hash.
 
+use crate::count::Drop;
 use crate::list::{Retain, agl_rt_list_reserve, agl_rt_list_unique, at, len, set_len};
 use crate::tree::{index_get, index_put, index_remove};
 
@@ -111,13 +112,13 @@ fn unlink(t: &mut Lru, esize: i64, slot: i64) {
 /// Makes the live entry of `slot` of the `Lru` at `t` the one used last;
 /// nothing is copied when it is already.
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_lru_touch(t: *mut Lru, esize: i64, slot: i64, retain: Retain) {
+pub extern "C" fn agl_rt_lru_touch(t: *mut Lru, esize: i64, slot: i64, retain: Retain, drop: Drop) {
     // SAFETY: the emitted code passes the address of a live `Lru`.
     let t = unsafe { &mut *t };
     if t.last == slot {
         return;
     }
-    agl_rt_list_unique(&mut t.entries, esize, retain);
+    agl_rt_list_unique(&mut t.entries, esize, retain, drop);
     unlink(t, esize, slot);
     link(t, esize, slot);
 }
@@ -127,16 +128,22 @@ pub extern "C" fn agl_rt_lru_touch(t: *mut Lru, esize: i64, slot: i64, retain: R
 /// after it, and the caller, who found no entry with the key, writes the
 /// item before anything reads it.
 #[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_lru_add(t: *mut Lru, esize: i64, hash: i64, retain: Retain) -> i64 {
+pub extern "C" fn agl_rt_lru_add(
+    t: *mut Lru,
+    esize: i64,
+    hash: i64,
+    retain: Retain,
+    drop: Drop,
+) -> i64 {
     // SAFETY: as in `agl_rt_lru_touch`.
     let t = unsafe { &mut *t };
     let slot = if t.free == END {
-        agl_rt_list_reserve(&mut t.entries, esize, 1, retain);
+        agl_rt_list_reserve(&mut t.entries, esize, 1, retain, drop);
         let n = len(t.entries);
         set_len(t.entries, n + 1);
         n as i64
     } else {
-        agl_rt_list_unique(&mut t.entries, esize, retain);
+        agl_rt_list_unique(&mut t.entries, esize, retain, drop);
         let slot = t.free;
         t.free = entry(t.entries, esize, slot).map_or(END, |e| e.next);
         slot
@@ -226,7 +233,7 @@ mod tests {
     }
 
     fn add(t: &mut Lru, hash: i64, k: i64, v: i64) -> i64 {
-        let slot = agl_rt_lru_add(t, ESIZE, hash, None);
+        let slot = agl_rt_lru_add(t, ESIZE, hash, None, None);
         // SAFETY: the entry of `slot` was just made or reused.
         unsafe { item(t, slot).write((k, v)) };
         slot
@@ -329,7 +336,10 @@ mod tests {
         let before = [(1, 10), (8, 80), (2, 20), (9, 90), (3, 30)];
         type Change = fn(&mut Lru);
         let changes: [(Change, &[i64]); 3] = [
-            (|t| agl_rt_lru_touch(t, ESIZE, 0, None), &[8, 2, 9, 3, 1]),
+            (
+                |t| agl_rt_lru_touch(t, ESIZE, 0, None, None),
+                &[8, 2, 9, 3, 1],
+            ),
             (
                 |t| {
                     add(t, 5, 7, 70);
@@ -338,7 +348,7 @@ mod tests {
             ),
             (
                 |t| {
-                    agl_rt_list_unique(&mut t.entries, ESIZE, None);
+                    agl_rt_list_unique(&mut t.entries, ESIZE, None, None);
                     agl_rt_lru_unlink(t, ESIZE, 2);
                 },
                 &[1, 8, 9, 3],
@@ -349,7 +359,7 @@ mod tests {
             count::agl_rt_retain(kept.entries);
             count::agl_rt_retain(kept.index);
             let mut t = Lru { ..kept };
-            agl_rt_lru_touch(&mut t, ESIZE, t.last, None);
+            agl_rt_lru_touch(&mut t, ESIZE, t.last, None, None);
             assert_eq!(t.entries, kept.entries);
             change(&mut t);
             assert_ne!(t.entries, kept.entries);
@@ -385,7 +395,7 @@ mod tests {
                     plain.remove(was);
                 }
                 (_, Some(at), Some(was)) => {
-                    agl_rt_lru_touch(&mut t, ESIZE, at, None);
+                    agl_rt_lru_touch(&mut t, ESIZE, at, None, None);
                     // SAFETY: the entry of `at` is live.
                     unsafe { item(&t, at).write((k, n)) };
                     plain.remove(was);

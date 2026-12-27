@@ -88,6 +88,11 @@ pub(crate) enum State<T, G> {
     AnyDone(G, usize),
     /// In `send`, `recv` or `select`, as the task's record says.
     Chan,
+    /// In `par_map`, with items left that other workers run. Nothing but
+    /// their end wakes it (design 997, choice 7).
+    // reason: the unit tests build without the callers.
+    #[cfg_attr(test, allow(dead_code))]
+    Par,
     Done,
 }
 
@@ -121,6 +126,8 @@ pub(crate) trait Tasks {
     /// Whether `n`, in [`State::Chan`], can go on: a scope it waits
     /// through is cancelled, or an operation it waits for can complete.
     fn chan_ready(&self, n: *mut Node, now: i64) -> bool;
+    /// Whether the `par_map` that `n`, in [`State::Par`], called is done.
+    fn par_over(&self, n: *mut Node) -> bool;
     /// The earliest instant after `now` at which the clock may end `n`'s
     /// wait or stop at it: its sleep's end, or a deadline over a scope it
     /// waits through.
@@ -168,7 +175,7 @@ pub(crate) fn write_state<T, G>(
             put(opened);
         }
         State::Sleep(_) => put(b"for the clock"),
-        State::Ready | State::Running | State::Chan | State::Done => {}
+        State::Ready | State::Running | State::Chan | State::Par | State::Done => {}
     }
 }
 
@@ -182,6 +189,7 @@ fn can_go<W: Tasks>(w: &W, n: *mut Node, now: i64) -> bool {
         State::GroupEnd(g) => w.all_done(g),
         State::AnyDone(g, seen) => w.ended_in(g) > seen,
         State::Chan => w.chan_ready(n, now),
+        State::Par => w.par_over(n),
         State::Ready | State::Running | State::Done => false,
     }
 }
@@ -439,7 +447,9 @@ pub(crate) mod run {
     use crate::view::View;
     use crate::wake::{Board, Heap, Node, Order, Siblings, Waiters};
     use crate::worker::worker;
-    use crate::{agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, races, table, trap_with};
+    use crate::{
+        agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, par, races, table, trap_with,
+    };
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
 
@@ -637,6 +647,10 @@ pub(crate) mod run {
     /// for it several times.
     #[inline]
     fn world<'a>() -> &'a mut World {
+        #[cfg(agl_audit)]
+        if par::helps() {
+            internal(b"an item of a `par_map` used the scheduler");
+        }
         let mut w = WORLD.load(Ordering::Relaxed);
         if w.is_null() {
             w = new_world();
@@ -1023,6 +1037,15 @@ pub(crate) mod run {
                 Wait::Net(NetWait::Accept, c) => ch(c).queued() > 0,
                 Wait::Net(NetWait::Read | NetWait::Http, c) => ch(c).recv_ready(),
                 Wait::Host(h) => crate::poll::existing().is_some_and(|p| p.host_ready(h)),
+                Wait::Par(_) => false,
+            }
+        }
+
+        fn par_over(&self, n: *mut Node) -> bool {
+            // SAFETY: as above; what it waits on is in its frame.
+            match unsafe { (*task_of(n)).wait } {
+                Wait::Par(p) => unsafe { &*p }.over(),
+                _ => false,
             }
         }
 
@@ -1109,6 +1132,7 @@ pub(crate) mod run {
                 now = cap::agl_rt_clock_now();
             }
             fire_timers(now);
+            par::latch();
             let w = world();
             let next = match super::decide(&mut Records, &mut w.board, now, &mut w.rng) {
                 Ok(next) => next,
@@ -1136,7 +1160,15 @@ pub(crate) mod run {
                     // The host waiters are looked at again: what ran
                     // since the round began may have left none, and then a
                     // round with no instant to wait for is a deadlock.
-                    if host_waits() {
+                    if par::waits_for() {
+                        // A helper that ends it interrupts the poller, and
+                        // wakes this worker where there is none to wait on.
+                        let bounded = until.is_some() || host_waits();
+                        match bounded.then(crate::poll::global).flatten() {
+                            Some(p) if !p.broken => par::polled(|| wait_host(until)),
+                            _ => par::await_end(),
+                        }
+                    } else if host_waits() {
                         w.since_poll = 0;
                         w.last_poll = now;
                         wait_host(until);
@@ -1295,6 +1327,17 @@ pub(crate) mod run {
         chan::left(wait);
     }
 
+    /// The running task waits for the helpers of its `par_map`, as `wait`
+    /// says; no cancellation or deadline ends that.
+    pub(crate) fn wait_for_job(wait: Wait) {
+        let me = world().running;
+        // SAFETY: the running task's record.
+        unsafe { (*me).wait = wait };
+        pause(State::Par, null_mut());
+        // SAFETY: as above.
+        unsafe { (*me).wait = Wait::None };
+    }
+
     /// The running task's node.
     pub(crate) fn running_node() -> *mut Node {
         // SAFETY: the running task's record.
@@ -1409,8 +1452,13 @@ pub(crate) mod run {
                         }
                         return true;
                     }
-                    Wait::None => {}
+                    Wait::None | Wait::Par(_) => {}
                 },
+                State::Par => {
+                    if let Wait::Par(p) = wait {
+                        Node::wait_on(n, (*p).waiter());
+                    }
+                }
                 // The clock, or a cancellation, wakes it.
                 State::Sleep(_) => world().board.clocked(),
                 State::Ready | State::Running | State::Done => {}
@@ -1449,26 +1497,33 @@ pub(crate) mod run {
 
     /// The preemption flag (GT-3), which a loop with no switch point loads
     /// once per strip of at most 4096 passes: whether another task is
-    /// alive ([`super::asks`]), so the loop calls [`agl_rt_preempt`].
+    /// alive ([`super::asks`]) or an item of a `par_map` may be given up, so
+    /// the loop calls [`agl_rt_preempt`].
     // reason: the symbol name emitted code links against.
     #[allow(non_upper_case_globals)]
     #[unsafe(no_mangle)]
     pub static agl_rt_preempt_flag: AtomicU8 = AtomicU8::new(0);
 
-    /// Sets the flag anew, after a task began or ended.
-    fn flag_loops() {
-        let on = super::asks(&world().board, crate::simulated());
+    /// Sets the flag anew, after a task or a `par_map` began or ended.
+    pub(crate) fn flag_loops() {
+        let on = super::asks(&world().board, crate::simulated()) || par::asks();
         agl_rt_preempt_flag.store(u8::from(on), Ordering::Relaxed);
     }
 
     /// A loop's strip check found the flag set: yields once the turn has
     /// had its time slice (DOC-SPEC 11 Scheduling; BK-122), unless the loop
-    /// runs in code that must end first ([`super::hold`]).
+    /// runs in code that must end first ([`super::hold`]). True when the loop
+    /// is in an item of a `par_map` that is given up: the caller raises. A
+    /// helper has no task to yield to.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_preempt() {
-        if !super::held() && world().turn.is_over(now()) {
+    pub extern "C" fn agl_rt_preempt() -> bool {
+        if par::given_up() {
+            return true;
+        }
+        if !par::helps() && !super::held() && world().turn.is_over(now()) {
             yield_now();
         }
+        false
     }
 
     /// `main`'s `Io`: the root scope.
@@ -2086,6 +2141,8 @@ mod tests {
         cancelled: Vec<bool>,
         deadlines: Vec<Option<i64>>,
         groups: Vec<usize>,
+        /// Whose helpers have all left its `par_map`.
+        helped: Vec<bool>,
     }
 
     impl Fake {
@@ -2095,6 +2152,7 @@ mod tests {
                 cancelled: vec![false; states.len()],
                 deadlines: vec![None; states.len()],
                 groups: vec![0; states.len()],
+                helped: vec![false; states.len()],
             }
         }
 
@@ -2161,6 +2219,10 @@ mod tests {
         /// A channel waiter here goes on when its scope is cancelled.
         fn chan_ready(&self, n: *mut Node, now: i64) -> bool {
             self.cancelled(n, now)
+        }
+
+        fn par_over(&self, n: *mut Node) -> bool {
+            self.helped[at(n)]
         }
 
         fn ended_in(&self, g: usize) -> usize {
@@ -2294,6 +2356,18 @@ mod tests {
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Stuck);
         w.cancelled[1] = true;
         assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1, 1));
+    }
+
+    #[test]
+    fn a_par_map_waits_for_its_helpers_and_for_no_cancellation() {
+        let mut w = Fake::new(&[State::Par, Ready]);
+        w.cancelled[0] = true;
+        let mut rng = SplitMix64::new(1);
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(1, 1));
+        assert_eq!(w.states[0], State::Par);
+        w.states[1] = State::Done;
+        w.helped[0] = true;
+        assert_eq!(decide(&mut w, 0, &mut rng), Next::Run(0, 1));
     }
 
     #[test]

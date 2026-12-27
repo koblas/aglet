@@ -1,0 +1,31 @@
+module app
+
+import std.string
+import std.time
+
+// DOC-SPEC 11 Cancellation: pure code is not interrupted. A deadline that
+// passes during a `par_map` leaves it to end, as it does a `map`, and the next
+// blocking call gives `Cancelled`.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<600000 * n {
+    x = (x * 31 + i) % 1000003
+  }
+  return x % 10
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let r = io.within(time.ms(5), fn(t) -> Result<Int, Cancelled> {
+    // The last item is another worker's, and the caller waits for it.
+    let xs = [2, 3, 1, 8].par_map(slow)
+    t.log.info(string.debug(xs))
+    t.checkpoint()?
+    return Ok(xs.len())
+  })
+  match r {
+    Finished(Ok(n)) => io.console.print(f"in time: {n}")?,
+    Finished(Err(_)) => io.console.print("cancelled")?,
+    TimedOut => io.console.print("timed out")?,
+  }
+  return Ok(())
+}

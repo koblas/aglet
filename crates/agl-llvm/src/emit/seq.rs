@@ -282,14 +282,14 @@ impl Fn<'_, '_> {
         // iterable's (BK-17).
         let loc = loc_of(body).unwrap_or(at);
         let site = self.m.loc(loc).to_string();
-        let pass = self.loop_open(None, body, Passes::Stepped);
+        let pass = self.loop_open(None, body, Passes::Stepped)?;
         self.drain(items, &t, &site, true, |me, x, _| {
-            me.pass(&pass);
             // Each item is owned by its pass: the pattern's bindings
             // borrow from it, released at the pass's end or exit.
             let p = me.spill(&x)?;
             me.scopes.push(Vec::new());
             me.own_place(p.clone(), t.clone());
+            me.pass(&pass)?;
             let fail = me.label("forpat");
             let ok = me.label("forok");
             me.pat(pat, &p, &t, &fail)?;
@@ -620,9 +620,10 @@ impl Fn<'_, '_> {
     }
 
     /// Goes back to `head` of [`Fn::steps`] for the next step.
-    fn again(&mut self, strip: &Strip, head: &str) {
-        self.strip_add(strip, SKIP_ADDS);
+    fn again(&mut self, strip: &Strip, head: &str) -> R<()> {
+        self.strip_add(strip, SKIP_ADDS)?;
         self.br(head);
+        Ok(())
     }
 
     fn not(&mut self, c: &str) -> String {
@@ -762,7 +763,13 @@ impl Fn<'_, '_> {
         let strip = (!loop_).then(|| self.strip_open(CALL_STRIP));
         self.br(&head);
         self.start(&head);
-        let ok = self.guarded(&cp, &cur.ty, |me| me.next_of(&c, site, &out))?;
+        let ok = self.guarded(&cp, &cur.ty, |me| {
+            // Before the step, which gives an item that no pad knows of.
+            if let Some(s) = &strip {
+                me.strip_pass(s)?;
+            }
+            me.next_of(&c, site, &out)
+        })?;
         self.line(&format!("br i1 {ok}, label %{inner}, label %{end}"));
         self.start(&inner);
         let x = self.load(t.clone(), &out)?;
@@ -778,9 +785,6 @@ impl Fn<'_, '_> {
             self.loops.pop();
             r
         } else {
-            if let Some(s) = &strip {
-                self.strip_pass(s);
-            }
             self.guarded(&cp, &cur.ty, |me| body(me, x, &end))
         };
         r?;
@@ -1216,7 +1220,7 @@ impl Fn<'_, '_> {
                     self.line(&format!("br i1 {}, label %{yes}, label %{drop}", y.op));
                     self.start(&drop);
                     self.release(&x)?;
-                    self.again(&strip, &head);
+                    self.again(&strip, &head)?;
                     self.start(&yes);
                 } else {
                     self.release(&x)?;
@@ -1226,7 +1230,7 @@ impl Fn<'_, '_> {
                     let none = self.label("reject");
                     self.line(&format!("br i1 {some}, label %{yes}, label %{none}"));
                     self.start(&none);
-                    self.again(&strip, &head);
+                    self.again(&strip, &head)?;
                     self.start(&yes);
                     let p = self.payload_moved(&y, 0)?;
                     self.line(&format!("store {il} {}, ptr %out", p.op));
@@ -1266,7 +1270,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("store {FN_LTY} {}, ptr {sp}", sq.op));
                 let c = self.start_of(&sq.op, "%site")?;
                 self.line(&format!("store {FN_LTY} {c}, ptr {ip}"));
-                self.again(&strip, &head);
+                self.again(&strip, &head)?;
             }
             "keep_while" => {
                 let dp = nth(s, 2)?;
@@ -1311,7 +1315,7 @@ impl Fn<'_, '_> {
                 self.line(&format!("br i1 {}, label %{drop}, label %{take}", b.op));
                 self.start(&drop);
                 self.release(&x)?;
-                self.again(&strip, &head);
+                self.again(&strip, &head)?;
                 self.start(&take);
                 self.line(&format!("store i1 false, ptr {kp}"));
                 self.br(&yes);
@@ -1449,7 +1453,7 @@ impl Fn<'_, '_> {
                 self.start(&gone);
                 let x = self.load(t.clone(), &tmp)?;
                 self.release(&x)?;
-                self.again(&strip, &head);
+                self.again(&strip, &head)?;
                 self.start(&end);
                 self.line(&format!("store i64 0, ptr {ap}"));
                 self.line("ret i1 0");
@@ -1550,7 +1554,7 @@ impl Fn<'_, '_> {
                 self.start(&add);
                 let x = self.load(t.clone(), &tmp)?;
                 self.push_to(&slot, t, &x)?;
-                self.again(&strip, &head);
+                self.guarded(&slot, &chunk, |me| me.again(&strip, &head))?;
                 self.start(&fin);
                 let l = self.t();
                 self.line(&format!("{l} = load ptr, ptr {slot}"));

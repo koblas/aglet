@@ -20,7 +20,7 @@ doctest = false
 # The `agl_sanitize` ones are set by `.claude/scripts/sanitize.sh` alone.
 [lints.rust]
 unsafe_code = "allow"
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(agl_audit)', 'cfg(agl_counts)', 'cfg(agl_sanitize)', 'cfg(agl_sanitize_bug)', 'cfg(agl_sanitize_thread)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(agl_audit)', 'cfg(agl_counts)', 'cfg(agl_sanitize)', 'cfg(agl_sanitize_bug)', 'cfg(agl_sanitize_thread)', 'cfg(agl_sanitize_workers)'] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

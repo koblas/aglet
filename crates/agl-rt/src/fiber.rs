@@ -144,17 +144,13 @@ mod on {
             concat!(env!("AGL_SANITIZE_OPTIONS"), "\0").as_ptr()
         }
 
-        /// Where a fault is a stack overflow: the running task's stack, its
-        /// guard included. What is mapped there cannot fault, so that is
-        /// the guard.
-        static LOW: AtomicUsize = AtomicUsize::new(0);
-        static TOP: AtomicUsize = AtomicUsize::new(0);
-
         /// The next switch goes to the stack of `len` bytes at `to`. No side
         /// stack is saved: the options turn it off.
         pub(crate) fn leave(to: *mut u8, len: usize) {
-            LOW.store(to.addr(), Relaxed);
-            TOP.store(to.addr() + len, Relaxed);
+            if let Some(w) = crate::worker::mine() {
+                w.low.store(to.addr(), Relaxed);
+                w.top.store(to.addr() + len, Relaxed);
+            }
             // SAFETY: the bounds of a mapped stack.
             unsafe { __sanitizer_start_switch_fiber(null_mut(), to, len) };
         }
@@ -214,11 +210,15 @@ mod on {
         type Handler = extern "C" fn(i32, *const u8, *mut u8);
 
         /// A fault: the runtime's handler has it when it is a stack
-        /// overflow, else the sanitizer's.
+        /// overflow, else the sanitizer's. It is one inside the stack that the
+        /// thread runs on, its guard included: the rest is mapped and cannot
+        /// fault.
         extern "C" fn on_fault(sig: i32, info: *const u8, context: *mut u8) {
             // SAFETY: the kernel passes a `siginfo_t`.
             let at = unsafe { info.add(SI_ADDR).cast::<usize>().read() };
-            if !(LOW.load(Relaxed)..TOP.load(Relaxed)).contains(&at) {
+            let overflow = crate::worker::mine()
+                .is_some_and(|w| (w.low.load(Relaxed)..w.top.load(Relaxed)).contains(&at));
+            if !overflow {
                 // SAFETY: the handler `sigaction` gave, of this signature.
                 let report: Option<Handler> =
                     unsafe { core::mem::transmute(REPORTER.load(Relaxed)) };

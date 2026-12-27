@@ -26,6 +26,7 @@ mod list;
 mod literal;
 mod lru;
 mod net;
+mod par;
 mod proc;
 mod rand;
 mod seq;
@@ -351,6 +352,8 @@ struct Module<'p> {
     /// The function a constant's initializer and a helper are emitted
     /// as part of: `main`, or in a test build the first test.
     anchor: FuncId,
+    /// [`Module::gives_up`].
+    gives_up: bool,
 }
 
 pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
@@ -398,7 +401,9 @@ impl<'p> Module<'p> {
         lams: &'p [closure::Lam],
         consts: &'p [Option<Func>],
     ) -> Self {
+        let real = !opts.tests && opts.simulate.is_none();
         Module {
+            gives_up: real && prog.std.iter().any(|s| s.name == "par_map"),
             lams,
             consts,
             const_queue: Vec::new(),
@@ -906,19 +911,44 @@ impl<'p> Module<'p> {
         } else {
             head.push_str(&simulate_globals(self.opts.simulate.as_ref()));
         }
-        head.push_str(RUNTIME_DECLS);
+        if self.gives_up() {
+            let (decl, up) = ("declare void @agl_rt_preempt()", "zeroext i1");
+            debug_assert!(RUNTIME_DECLS.contains(decl));
+            head.push_str(&RUNTIME_DECLS.replace(decl, &decl.replace("void", up)));
+        } else {
+            head.push_str(RUNTIME_DECLS);
+        }
         for name in &self.intrinsics {
             head.push_str(name);
         }
         head.push_str(&std::mem::take(&mut self.out));
         head.push_str(&std::mem::take(&mut self.globals));
         head.push_str(&head_of_a_task(stack_len(self.opts.stack_bytes)));
-        head.push_str(FRAMES);
-        head.push_str(task::ENTERED);
+        if self.gives_up() {
+            debug_assert!(FRAMES.contains(ROOM));
+            head.push_str(&FRAMES.replace(ROOM, SHARED_ROOM));
+            head.push_str(task::GIVES_UP);
+        } else {
+            head.push_str(FRAMES);
+            head.push_str(task::ENTERED);
+        }
         // Unwind tables on every function: a trap unwinds through them.
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         debug_assert_eq!(late_slot(&head), None, "a stack slot past the entry block");
         head
+    }
+
+    /// Whether the program's `par_map` may run on several workers, so that
+    /// any of its code may be given up in the middle (design 997, choice 7):
+    /// its loops' checks may then raise. Under a simulated `Io` one worker
+    /// runs everything.
+    fn gives_up(&self) -> bool {
+        self.gives_up
+    }
+
+    /// The type of what `@agl_ask` and `@agl_entered` give ([`task`]).
+    fn ask_lty(&self) -> &'static str {
+        if self.gives_up() { "i1" } else { "void" }
     }
 
     /// `@agl_release_globals`, which the runtime calls once `main`
@@ -1052,6 +1082,12 @@ define internal void @agl_pop(i64 %depth) alwaysinline #0 {
 }
 
 ";
+
+/// The load of the frame room in [`FRAMES`], and what it is in a program
+/// whose items are given up ([`Module::gives_up`]): another thread may store
+/// 0 there.
+const ROOM: &str = "load i64, ptr %cp, ";
+const SHARED_ROOM: &str = "load atomic i64, ptr %cp monotonic, align 8, ";
 
 const RUNTIME_DECLS: &str = "declare void @agl_rt_retain(ptr)
 declare void @agl_rt_release(ptr, ptr)
@@ -1300,6 +1336,8 @@ declare ptr @agl_rt_tree_list(ptr, i64, i64, ptr)
 declare i1 @agl_rt_tree_eq(ptr, ptr, ptr)
 declare i64 @agl_rt_tree_hash(ptr, i64, i64, ptr, ptr, i64)
 declare i64 @agl_rt_seed()
+declare i64 @agl_rt_par(ptr)
+declare void @agl_rt_par_done(ptr)
 declare ptr @agl_rt_const_open(ptr)
 declare void @agl_rt_const_close(ptr, ptr, i1 zeroext)
 declare i64 @agl_rt_table_len(ptr)
@@ -1317,23 +1355,23 @@ declare i64 @agl_rt_table_hash(ptr, i64, i64, ptr, i1 zeroext)
 declare void @agl_rt_table_drop(ptr, i64, ptr)
 declare void @agl_rt_text_sort(ptr)
 declare ptr @agl_rt_list_new(i64, i64)
-declare void @agl_rt_list_unique(ptr, i64, ptr)
+declare void @agl_rt_list_unique(ptr, i64, ptr, ptr)
 declare i64 @agl_rt_list_passed(ptr, i64, i64, ptr)
-declare void @agl_rt_box_unique(ptr, i64, ptr)
-declare void @agl_rt_list_reserve(ptr, i64, i64, ptr)
+declare void @agl_rt_box_unique(ptr, i64, ptr, ptr)
+declare void @agl_rt_list_reserve(ptr, i64, i64, ptr, ptr)
 declare i1 @agl_rt_slots_live(ptr, i64, i64, i64)
-declare i64 @agl_rt_slots_insert(ptr, i64, ptr)
+declare i64 @agl_rt_slots_insert(ptr, i64, ptr, ptr)
 declare void @agl_rt_slots_unlink(ptr, i64, i64)
-declare i64 @agl_rt_deque_push(ptr, i64, i1 zeroext, ptr, ptr)
-declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr)
+declare i64 @agl_rt_deque_push(ptr, i64, i1 zeroext, ptr, ptr, ptr)
+declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr, ptr)
 declare ptr @agl_rt_heap_from(ptr, ptr)
 declare void @agl_rt_heap_push(ptr, ptr, ptr)
 declare i1 @agl_rt_heap_pop(ptr, ptr, ptr)
 declare ptr @agl_rt_sorted_from(ptr, ptr)
 declare i64 @agl_rt_sorted_between(ptr, ptr, ptr, ptr, ptr)
 declare i64 @agl_rt_lru_find(ptr, ptr, i64, i64, ptr, ptr)
-declare void @agl_rt_lru_touch(ptr, i64, i64, ptr)
-declare i64 @agl_rt_lru_add(ptr, i64, i64, ptr)
+declare void @agl_rt_lru_touch(ptr, i64, i64, ptr, ptr)
+declare i64 @agl_rt_lru_add(ptr, i64, i64, ptr, ptr)
 declare void @agl_rt_lru_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
@@ -4167,13 +4205,13 @@ impl<'m, 'p> Fn<'m, 'p> {
             Stmt::While { cond, body } => {
                 let (head, inner, end) =
                     (self.label("while"), self.label("body"), self.label("wend"));
-                let pass = self.loop_open(Some(cond), body, Passes::Any);
+                let pass = self.loop_open(Some(cond), body, Passes::Any)?;
                 self.br(&head);
                 self.start(&head);
                 let c = self.eval(cond, Some(&ValTy::Bool))?;
                 self.line(&format!("br i1 {}, label %{inner}, label %{end}", c.op));
                 self.start(&inner);
-                self.pass(&pass);
+                self.pass(&pass)?;
                 self.loops.push(Loop {
                     cont: head.clone(),
                     end: end.clone(),
@@ -4200,10 +4238,10 @@ impl<'m, 'p> Fn<'m, 'p> {
                 } else {
                     Passes::Any
                 };
-                let pass = self.loop_open(Some(value), body, passes);
+                let pass = self.loop_open(Some(value), body, passes)?;
                 self.br(&head);
                 self.start(&head);
-                self.pass(&pass);
+                self.pass(&pass)?;
                 let depth = self.scopes.len();
                 self.scopes.push(Vec::new());
                 let v = self.eval(value, None)?;
@@ -4288,7 +4326,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     }
                     _ => Passes::Any,
                 };
-                let pass = self.loop_open(None, body, passes);
+                let pass = self.loop_open(None, body, passes)?;
                 let (head, inner, step, end) = (
                     self.label("for"),
                     self.label("fbody"),
@@ -4299,7 +4337,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("{first} = icmp {cmp} i{w} {}, {}", lo.op, hi.op));
                 self.line(&format!("br i1 {first}, label %{inner}, label %{end}"));
                 self.start(&inner);
-                self.pass(&pass);
+                self.pass(&pass)?;
                 let kv = self.load(lo.ty.clone(), &k)?;
                 let kp = self.spill(&kv)?;
                 let fail = self.label("forpat");
@@ -6124,9 +6162,10 @@ mod tests {
 
     /// The preemption checks of the loops in module `ir`, in order.
     fn counted(ir: &str) -> Vec<Check> {
-        (ir.replace(task::ENTERED, "").lines())
+        let ir = (ir.replace(task::ENTERED, "")).replace(task::GIVES_UP, "");
+        (ir.lines())
             .filter_map(|l| {
-                if let Some(n) = l.trim().strip_prefix("call void @agl_entered(i32 ") {
+                if let Some((_, n)) = l.split_once("@agl_entered(i32 ") {
                     return Some(Check::Entry(n.strip_suffix(')')?.parse().unwrap()));
                 }
                 let (_, n) = l.split_once(" = icmp uge i32 ")?.1.split_once(", ")?;

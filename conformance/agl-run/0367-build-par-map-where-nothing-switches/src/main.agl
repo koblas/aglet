@@ -1,0 +1,44 @@
+module app
+
+import std.string
+import std.task
+
+// DOC-SPEC 11: `with` has its cell to itself, and a constant is made once
+// (DOC-SPEC 5). A `par_map` in either must not let another task run, one that
+// wants the cell or reads the constant, while it waits for its last items.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<50000 * n {
+    x = (x * 31 + i) % 1000003
+  }
+  return x % 5
+}
+
+// The first is the caller's, and the last lasts the longest.
+let sums: List<Int> = [4, 1, 12].par_map(slow)
+
+fn add(io: Io, cell: task.Locked<List<Int>>) -> Result<Int, Cancelled> {
+  for _ in 0..<2 {
+    cell.with(io, fn(mut xs) {
+      let ys = [4, 1, 12].par_map(slow)
+      xs.push(ys.len())
+    })?
+    io.checkpoint()?
+  }
+  return Ok(sums.len())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none: List<Int> = []
+  let cell = task.locked(io, none)
+  let seen = io.group(fn(g) -> Result<Int, Cancelled> {
+    let a = g.spawn(fn(t) { add(t, cell) })
+    let b = g.spawn(fn(t) { add(t, cell) })
+    let c = g.spawn(fn(t) -> Result<Int, Cancelled> {
+      t.checkpoint()?
+      return Ok(sums.len())
+    })
+    return Ok(a.join()? + b.join()? + c.join()?)
+  })?
+  return io.console.print(f"{string.debug(cell.read(io)?)} {seen}")
+}

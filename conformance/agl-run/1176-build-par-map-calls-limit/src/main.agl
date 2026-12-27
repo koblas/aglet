@@ -1,0 +1,46 @@
+module app
+
+// DOC-SPEC 11 Data parallelism: an item has as many calls to go as `map` would
+// give it, on whichever worker it runs: those open around the `par_map` count.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn down(n: Int) -> Int {
+  if n <= 0 {
+    0
+  } else {
+    1 + down(n - 1)
+  }
+}
+
+fn work(n: Int) -> Int {
+  if n == 0 {
+    return spin(300000) % 2
+  }
+  // The caller has the second item, and others the rest.
+  if n == 1 {
+    return spin(600000) % 2
+  }
+  return down(n)
+}
+
+// Calls `par_map` below `n` calls of its own.
+fn below(n: Int; items: List<Int>) -> Int {
+  if n == 0 {
+    return items.par_map(work)
+      .fold(0, fn(a, b) { a + b })
+  }
+  return below(n - 1, items: items)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // `main` 1, `below` 11, `work` 1 and `down` 47, the last with 46 to go.
+  io.console.print(f"{below(10, items: [0, 1, 2, 46, 46, 46]) > 138}")?
+  io.console.print(f"{below(10, items: [0, 1, 2, 46, 47, 46])}")?
+  return Ok(())
+}

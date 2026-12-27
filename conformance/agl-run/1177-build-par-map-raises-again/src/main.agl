@@ -1,0 +1,48 @@
+module app
+
+import std.string
+
+// DOC-SPEC 13 and 11 Data parallelism: an item that raises a trap caught
+// before is one that traps. The report is that of the first such item, written
+// once, with the location and the trace that the trap has.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn small(n: Int) -> Int {
+  assert n > 5, f"{n} is small"
+  return n
+}
+
+fn work(traps: List<Trap>, n: Int) -> Int {
+  let x = spin(if n == 2 { 900000 } else { 300000 })
+  return match traps.get(n - 2) {
+    Some(trap) => trap.raise(),
+    None => x + n,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var traps: List<Trap> = []
+  for n in 0..<5 {
+    match io.isolate(fn(t) { small(n) }) {
+      Ok(_) => {},
+      Err(trap) => {
+        traps.push(trap)
+      },
+    }
+  }
+  let ns = [0, 1, 2, 3, 4, 5, 6]
+  match io.isolate(fn(t) {
+    ns.par_map(fn(n) { work(traps, n) })
+  }) {
+    Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
+    Err(trap) => io.console.print(f"{trap.location} {trap.message} {string.debug(trap.trace)}")?,
+  }
+  let xs = ns.par_map(fn(n) { work(traps, n) })
+  return io.console.print(f"no trap: {xs.len()}")
+}

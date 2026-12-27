@@ -1,0 +1,45 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11, channels: a channel closes as its last `Sender` goes. One that
+// the function of a `par_map` holds goes with the trap that leaves the call:
+// no worker keeps it.
+fn spin(rounds: Int) -> Int {
+  var x = 1
+  for i in 0..<rounds {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn work(held: Sender<Int>; n: Int) -> Int {
+  let x = spin(100000)
+  assert n != 3, "the fourth item"
+  return x + n
+}
+
+fn maps(tx: Sender<Int>) -> Int {
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].par_map(fn(n) { work(tx, n: n) })
+    .len()
+}
+
+// Every `Sender` of the channel is gone when this returns.
+fn trapped(io: Io) -> Result<Receiver<Int>, Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  match io.isolate(fn(inner) { maps(tx) }) {
+    Ok(n) => io.console.print(f"no trap: {n}")?,
+    Err(trap) => io.console.print(trap.message)?,
+  }
+  return Ok(rx)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let rx = trapped(io)?
+  match rx.recv(io)? {
+    Some(n) => io.console.print(f"a message: {n}")?,
+    None => io.console.print("closed")?,
+  }
+  let (tx, _) = task.channel<Int>(io, capacity: 1)
+  return io.console.print(f"no trap: {maps(tx)}")
+}

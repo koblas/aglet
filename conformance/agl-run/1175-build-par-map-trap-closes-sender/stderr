@@ -1,0 +1,6 @@
+src/main.agl:18:3: trap Assertion: the fourth item
+  src/main.agl:18:3
+  src/main.agl:23:57
+  src/main.agl:23:10
+  src/main.agl:44:39
+  src/main.agl:37:1

@@ -117,6 +117,13 @@ pub(super) enum Helper {
     /// taking the string at `field`; `variant` numbered as `agl-rt`'s
     /// outcomes, 1 to 4 ([`Fn::file_error_body`]; design 846).
     FileError,
+    /// `i64 (ptr call, ptr turn, i64 from, i64 to)`: runs a chunk of the
+    /// items of a `par_map`, the type that of its function, for the runtime
+    /// ([`Fn::par_run_body`]; design 997).
+    ParRun,
+    /// As [`Helper::ParRun`], which calls it, but a trap goes on out of it
+    /// ([`Fn::par_items_body`]).
+    ParItems,
 }
 
 impl Module<'_> {
@@ -295,6 +302,15 @@ impl Fn<'_, '_> {
         }
     }
 
+    /// What the runtime needs to copy a list of `e` that others share, as two
+    /// call operands: the retain helper of an element, and the list's drop
+    /// function, as the copy may let go of the original's last owner.
+    pub(super) fn copy_fns(&mut self, e: &ValTy) -> String {
+        let r = self.retain_fn(e);
+        let d = self.drop_fn(&ValTy::List(Box::new(e.clone())));
+        format!("ptr {r}, ptr {d}")
+    }
+
     /// Retains the value of type `t` at pointer `p`.
     pub(super) fn retain_at(&mut self, p: &str, t: &ValTy) -> R<()> {
         if !self.m.counted(t) {
@@ -446,6 +462,23 @@ impl Fn<'_, '_> {
             ValTy::List(e) if !self.m.counted(e) => "null".into(),
             _ if table::parts(t).is_some_and(|(e, ..)| !self.m.counted(&e)) => "null".into(),
             _ => self.m.helper(Helper::Drop, t),
+        }
+    }
+
+    /// As [`Fn::copy_fns`], for a box whose payload is of type `t`.
+    pub(super) fn box_copy_fns(&mut self, t: &ValTy) -> String {
+        let r = self.retain_fn(t);
+        let d = self.box_drop_fn(t);
+        format!("ptr {r}, ptr {d}")
+    }
+
+    /// The drop function of a box whose payload is of type `t`, as
+    /// [`Fn::drop_fn`] gives one.
+    fn box_drop_fn(&mut self, t: &ValTy) -> String {
+        if self.m.counted(t) {
+            self.m.helper(Helper::BoxDrop, t)
+        } else {
+            "null".into()
         }
     }
 
@@ -1141,11 +1174,7 @@ impl Fn<'_, '_> {
                         if decl.is_some_and(|d| me.m.boxed(d, ft)) {
                             let b = me.t();
                             me.line(&format!("{b} = load ptr, ptr {p}"));
-                            let d = if me.m.counted(ft) {
-                                me.m.helper(Helper::BoxDrop, ft)
-                            } else {
-                                "null".into()
-                            };
+                            let d = me.box_drop_fn(ft);
                             me.line(&format!("call void @agl_rt_release(ptr {b}, ptr {d})"));
                         } else {
                             me.release_at(p, ft)?;
@@ -1263,6 +1292,8 @@ impl Fn<'_, '_> {
                     String::new(),
                 )
             }
+            Helper::ParRun => (me.par_run_body(&t), None, String::new()),
+            Helper::ParItems => (me.par_items_body(&t)?, None, String::new()),
             Helper::StdValue { .. } | Helper::CtorValue { .. } => {
                 let (sig, rl) = me.value_body(&t, kind)?;
                 maker_sig = sig;

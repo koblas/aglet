@@ -19,6 +19,7 @@
 //! out: it must see each block made and freed.
 
 use crate::gate::Gate;
+use crate::lock::Lock;
 use core::ptr::null_mut;
 use core::sync::atomic::{
     AtomicBool, AtomicPtr, AtomicUsize,
@@ -222,6 +223,11 @@ struct Space {
     kept: AtomicUsize,
     /// Pages with no block in use whose memory the host has back.
     returned: Pages,
+    /// Held to change whether a heap's worker sleeps, or to use the heap of
+    /// one that does.
+    sleep: Lock,
+    /// The heaps whose workers slept once, each before the next.
+    sleepers: AtomicPtr<Heap>,
     #[cfg(test)]
     host: tests::Host,
 }
@@ -243,6 +249,8 @@ impl Space {
             empty: Pages::new(),
             kept: AtomicUsize::new(0),
             returned: Pages::new(),
+            sleep: Lock::new(),
+            sleepers: AtomicPtr::new(null_mut()),
             #[cfg(test)]
             host: tests::Host::new(),
         }
@@ -259,9 +267,26 @@ impl Space {
     /// Whether [`Space::page`] would find none, as when the host refused
     /// the bytes and each block is asked for here first.
     fn spent(&self) -> bool {
-        self.uncut() < PAGE
-            && self.empty.0.load(Relaxed).is_null()
-            && self.returned.0.load(Relaxed).is_null()
+        self.uncut() < PAGE && self.all_used()
+    }
+
+    /// Whether no page cut is free, as far as the calling worker sees.
+    fn all_used(&self) -> bool {
+        self.empty.0.load(Relaxed).is_null() && self.returned.0.load(Relaxed).is_null()
+    }
+
+    /// Puts what others freed of the pages of workers that sleep back in those
+    /// pages, which may leave some empty.
+    fn wring(&self) {
+        let _held = self.sleep.lock();
+        let mut at = self.sleepers.load(Relaxed).cast_const();
+        // SAFETY: a heap lasts. One whose worker sleeps is the lock's.
+        while let Some(h) = unsafe { at.as_ref() } {
+            if h.others.asleep.load(Relaxed) {
+                h.collect(self);
+            }
+            at = h.others.sleeper.load(Relaxed);
+        }
     }
 
     /// The bytes not yet cut into pages.
@@ -356,20 +381,32 @@ pub(crate) struct Heap {
     current: [AtomicPtr<Page>; CLASSES],
     /// The other pages of each size that have a block free and one in use.
     partial: [Pages; CLASSES],
-    /// Blocks of its pages that other workers freed.
-    freed: Freed,
+    others: Others,
 }
 
-/// On a cache line of its own, which other workers write.
+/// What other workers write of a heap, on a cache line of its own.
 #[repr(align(128))]
-struct Freed(AtomicPtr<Free>);
+struct Others {
+    /// Blocks of its pages that they freed.
+    freed: AtomicPtr<Free>,
+    /// Whether its worker sleeps, and another may use it ([`Space::sleep`]).
+    asleep: AtomicBool,
+    /// Whether it is one of [`Space::sleepers`], and the next of them.
+    listed: AtomicBool,
+    sleeper: AtomicPtr<Heap>,
+}
 
 impl Heap {
     pub(crate) const fn new() -> Heap {
         Heap {
             current: [const { AtomicPtr::new(null_mut()) }; CLASSES],
             partial: [const { Pages::new() }; CLASSES],
-            freed: Freed(AtomicPtr::new(null_mut())),
+            others: Others {
+                freed: AtomicPtr::new(null_mut()),
+                asleep: AtomicBool::new(false),
+                listed: AtomicBool::new(false),
+                sleeper: AtomicPtr::new(null_mut()),
+            },
         }
     }
 
@@ -461,13 +498,22 @@ impl Heap {
         true
     }
 
+    /// Whether a block of `n` bytes needs a page while none is free, and some
+    /// worker slept: [`Space::wring`] may then find one.
+    fn wants_page(&self, space: &Space, n: usize) -> bool {
+        !space.sleepers.load(Relaxed).is_null()
+            && space.all_used()
+            && (self.partial.get(n.saturating_sub(1) / STEP))
+                .is_some_and(|p| p.0.load(Relaxed).is_null())
+    }
+
     /// Another worker frees `b`, a block of a page of this heap's. Its page
     /// may be the next worker's as soon as `b` is on the list.
     #[cold]
     #[inline(never)]
     fn give_from_afar(&self, b: *mut u8) {
         let b: *mut Free = b.cast();
-        let mut first = self.freed.0.load(Relaxed);
+        let mut first = self.others.freed.load(Relaxed);
         loop {
             // SAFETY: a block in use, which its owner gives up.
             unsafe {
@@ -477,8 +523,8 @@ impl Heap {
                 });
             }
             match self
+                .others
                 .freed
-                .0
                 .compare_exchange_weak(first, b, Release, Relaxed)
             {
                 Ok(_) => return,
@@ -490,10 +536,10 @@ impl Heap {
     /// Puts the blocks that other workers freed back in their pages; false
     /// when there are none.
     fn collect(&self, space: &Space) -> bool {
-        if self.freed.0.load(Relaxed).is_null() {
+        if self.others.freed.load(Relaxed).is_null() {
             return false;
         }
-        let mut b = self.freed.0.swap(null_mut(), Acquire);
+        let mut b = self.others.freed.swap(null_mut(), Acquire);
         while !b.is_null() {
             // SAFETY: a freed block of a page of this heap's, which `put`
             // may write.
@@ -502,6 +548,28 @@ impl Heap {
             b = next;
         }
         true
+    }
+
+    /// The worker whose heap this is does `sleep`, and makes and frees nothing
+    /// there. Meanwhile others that need a page put back what was freed of its
+    /// pages ([`Space::wring`]), which would stay out of use until it wakes.
+    fn sleeps(&self, space: &Space, sleep: impl FnOnce()) {
+        self.collect(space);
+        {
+            let _held = space.sleep.lock();
+            self.others.asleep.store(true, Relaxed);
+            if !self.others.listed.swap(true, Relaxed) {
+                self.others
+                    .sleeper
+                    .store(space.sleepers.load(Relaxed), Relaxed);
+                space
+                    .sleepers
+                    .store(core::ptr::from_ref(self).cast_mut(), Relaxed);
+            }
+        }
+        sleep();
+        let _held = space.sleep.lock();
+        self.others.asleep.store(false, Relaxed);
     }
 
     /// Lists `b`, a block of its page `p`, as free.
@@ -578,8 +646,19 @@ mod pooled {
     #[cold]
     #[inline(never)]
     fn more(h: &Heap, n: usize) -> *mut u8 {
+        if h.wants_page(&SPACE, n) {
+            wring();
+        }
         let b = h.take(&SPACE, n);
         if b.is_null() { sys::alloc(n) } else { b }
+    }
+
+    /// [`Space::wring`] with no argument: with one, LLVM passes the space on to
+    /// what a release of a block calls too, and `binary-trees` runs 6% slower.
+    #[cold]
+    #[inline(never)]
+    fn wring() {
+        SPACE.wring();
     }
 
     /// Frees block `b`, from any worker's [`alloc`]; `h` is the caller's.
@@ -594,6 +673,12 @@ mod pooled {
     /// what others freed, which may leave pages for them to use.
     pub(crate) fn waits(h: &Heap) {
         h.collect(&SPACE);
+    }
+
+    /// The calling worker, whose heap is `h`, sleeps in `sleep`: as [`waits`],
+    /// but what others free meanwhile is of use to them.
+    pub(crate) fn sleeps(h: &Heap, sleep: impl FnOnce()) {
+        h.sleeps(&SPACE, sleep);
     }
 
     /// The bytes block `b`, from [`alloc`], has room for.
@@ -621,6 +706,12 @@ mod plain {
     }
 
     pub(crate) fn waits(_: &Heap) {}
+
+    // reason: the unit tests build without the caller.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn sleeps(_: &Heap, sleep: impl FnOnce()) {
+        sleep();
+    }
 
     pub(crate) fn size(b: *mut u8) -> usize {
         sys::block_size(b)
@@ -873,6 +964,70 @@ mod tests {
         // It is the other worker's now.
         assert!(a.give(&space, x));
         assert!(b.collect(&space));
+    }
+
+    #[test]
+    fn a_page_freed_while_its_owner_sleeps_serves_who_needs_one() {
+        let space = Space::new(2 * PAGE);
+        let (a, b) = (Heap::new(), Heap::new());
+        // As `pooled::more`.
+        let take = |n| {
+            if b.wants_page(&space, n) {
+                space.wring();
+            }
+            b.take(&space, n)
+        };
+        let (first, second) = (page_of(&space, &a), page_of(&space, &a));
+        for &x in first.iter().chain(&second) {
+            assert!(b.give(&space, x));
+        }
+        assert!(take(32).is_null(), "the owner is awake");
+        // What is there as it falls asleep, and what comes later.
+        a.sleeps(&space, || {
+            let x = take(32);
+            assert_eq!(Page::of(x), Page::of(first[0]));
+            assert!(take(512).is_null(), "it kept the page in turn");
+        });
+        let more = page_of(&space, &a);
+        assert_eq!(Page::of(more[0]), Page::of(second[0]));
+        a.sleeps(&space, || {
+            more.iter().for_each(|&x| assert!(b.give(&space, x)));
+            assert!(!a.others.freed.load(Relaxed).is_null());
+            assert!(take(512).is_null());
+            assert!(a.others.freed.load(Relaxed).is_null(), "put back for it");
+        });
+        assert!(!a.take(&space, 512).is_null());
+    }
+
+    /// Two workers sleep and wake while two others free into their pages and
+    /// look through their heaps. Run under the thread sanitizer too.
+    #[test]
+    fn a_heap_is_its_workers_again_once_it_wakes() {
+        const WORKERS: usize = 4;
+        let space = Space::new(256 * PAGE);
+        let heaps = [const { Heap::new() }; WORKERS];
+        let slots: Vec<AtomicPtr<u8>> = (0..1 << 12).map(|_| AtomicPtr::default()).collect();
+        at_once(WORKERS, |i| {
+            for round in 0..300 {
+                let seed = (round * WORKERS + i + 1) as u64;
+                trades(&space, &heaps[i], &slots, seed, 500);
+                if i < 2 {
+                    heaps[i].sleeps(&space, std::thread::yield_now);
+                } else {
+                    space.wring();
+                }
+            }
+        });
+        for slot in slots {
+            let b = slot.into_inner();
+            if !b.is_null() {
+                frees(&space, &heaps[0], b);
+            }
+        }
+        for h in &heaps {
+            h.collect(&space);
+            assert!(h.partial.iter().all(|l| l.0.load(Relaxed).is_null()));
+        }
     }
 
     /// Workers trade blocks through `slots`: each puts one it filled in a
