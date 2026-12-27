@@ -1,0 +1,77 @@
+module app
+
+import std.collections
+
+// DOC-SPEC 7: a `for` loop takes no type of `std.collections` itself. Each
+// has `seq`, which the error names and the safe fix calls.
+fn over_each(
+  heap: collections.Heap<Int>,
+  cache: collections.Lru<String, Int>,
+  queue: collections.Deque<Int>,
+  table: collections.Slots<Int>,
+  map: collections.SortedMap<String, Int>,
+  set: collections.SortedSet<Int>,
+)
+  -> Int
+{
+  var n = 0
+  for x in heap {
+    n = n + x
+  }
+  for (_, x) in cache {
+    n = n + x
+  }
+  for x in queue {
+    n = n + x
+  }
+  for (_, x) in table {
+    n = n + x
+  }
+  for (_, x) in map {
+    n = n + x
+  }
+  for x in set {
+    n = n + x
+  }
+  return n
+}
+
+// Behind a call, and with an item type that is a parameter.
+fn made() -> collections.Heap<Int> {
+  collections.Heap.from([1, 2])
+}
+
+fn count<T: Ord>(heap: collections.Heap<T>) -> Int {
+  var n = 0
+  for _ in heap {
+    n = n + 1
+  }
+  for _ in made() {
+    n = n + 1
+  }
+  return n
+}
+
+// `seq` gives a value to walk and nothing else: no list, no item of another
+// type, and no entry of an `Lru` as a key alone.
+fn listed(heap: collections.Heap<Int>) -> List<Int> {
+  heap.to_list()
+}
+
+fn entries(cache: collections.Lru<String, Int>) -> List<(String, Int)> {
+  cache.to_list()
+}
+
+fn items(heap: collections.Heap<Int>) -> Seq<String> {
+  heap.seq()
+}
+
+fn keys(cache: collections.Lru<String, Int>) -> Seq<String> {
+  cache.seq()
+}
+
+// A walk allocates (decision NA-3).
+@noalloc
+fn walked(heap: collections.Heap<Int>, cache: collections.Lru<Int, Int>) -> Bool {
+  heap.seq().first().is_some() && cache.seq().first().is_some()
+}

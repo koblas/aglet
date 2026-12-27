@@ -146,8 +146,8 @@ the limit.
   `m.insert(key, changed)`. To change a `Set`, build a new one.
 - A `String` is not a collection: `for c in "text"` is
   `type-value-not-iterable`. `for c in "text".scalars()` gives each scalar
-  value as an `Int`. A `Deque`, a `Slots`, a `SortedMap` and a `SortedSet`
-  are walked with `seq()`.
+  value as an `Int`. Each collection of `std.collections`, such as a `Deque`
+  or a `Heap`, is walked with `seq()`.
 - There is no C-style `for (i = 0; i < n; i++)`. It is `foreign-c-for-loop`,
   and the form is `for i in 0..<n`.
 - The loop with no condition has one spelling. `while true { }` is

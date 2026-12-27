@@ -5288,7 +5288,11 @@ impl<'m, 'p> Fn<'m, 'p> {
         };
         let (owner, name) = (r.owner.as_str(), r.name.as_str());
         let v = if owner == "Seq"
-            || (name == "seq" && matches!(owner, "List" | "Map" | "Set" | "Slots" | "Deque"))
+            || (name == "seq"
+                && matches!(
+                    owner,
+                    "List" | "Map" | "Set" | "Slots" | "Deque" | "Heap" | "Lru"
+                ))
             || (matches!(name, "seq" | "between") && matches!(owner, "SortedMap" | "SortedSet"))
         {
             Some(self.seq_member(owner, name, args, loc, ord, want)?)

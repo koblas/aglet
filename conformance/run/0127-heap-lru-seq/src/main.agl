@@ -1,0 +1,200 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 13, "Linked structures": `seq` of a `Heap` gives its items in the
+// order `pop` would, equal ones as pushed, and `seq` of an `Lru` its entries
+// from the one used longest ago. Neither changes what it walks: a walk of an
+// `Lru` is not a use (decisions LNK-39 to LNK-41).
+type Job = { rank: Int, name: String }
+
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
+}
+
+impl Ord for Job
+
+let start: collections.Heap<Int> = collections.Heap.from([3, 1, 2])
+
+let in_order: List<Int> = start.seq().to_list()
+
+fn drained<T: Ord>(heap: collections.Heap<T>) -> List<T> {
+  var h = heap
+  var out: List<T> = []
+  while let Some(x) = h.pop() {
+    out.push(x)
+  }
+  return out
+}
+
+// Pushes and pops of jobs whose ranks repeat: the times a walk and a drain
+// give other items, and the number of items walked.
+fn heap_differs(ranks: Positive; steps: Int) -> (Int, Int) {
+  var h: collections.Heap<Job> = collections.Heap.empty()
+  var bad = 0
+  var walked = 0
+  var x = 12345
+  for n in 0..<steps {
+    x = (x * 1103 + 12289) % 1000003
+    if x / 7 % 4 == 0 {
+      let _ = h.pop()
+    } else {
+      h.push(Job(rank: x % ranks, name: f"{n}"))
+    }
+    if n % 16 == 0 {
+      let items = h.seq().to_list()
+      walked = walked + items.len()
+      if items != drained(h) {
+        bad = bad + 1
+      }
+    }
+  }
+  return (bad, walked)
+}
+
+// The entries of a full `Lru` in the order new keys drop them.
+fn leaving(cache: collections.Lru<Int, Int>) -> List<(Int, Int)> {
+  var c = cache
+  var out: List<(Int, Int)> = []
+  for n in 0..<c.len() {
+    match c.insert(-1 - n, n) {
+      Some(entry) => out.push(entry),
+      None => {},
+    }
+  }
+  return out
+}
+
+// Uses, removals and inserts, so that the order of use is not the order of
+// the storage: the times a walk differs from what then leaves, and the
+// number of full caches walked.
+fn lru_differs(capacity: Positive; keys: Positive, steps: Int) -> (Int, Int) {
+  var c: collections.Lru<Int, Int> = collections.Lru.sized(capacity)
+  var bad = 0
+  var full = 0
+  var x = 12345
+  for n in 0..<steps {
+    x = (x * 1103 + 12289) % 1000003
+    let key = x % keys
+    let what = x / 7 % 8
+    if what < 5 {
+      let _ = c.insert(key, n)
+    } else if what < 7 {
+      let _ = c.get(key)
+    } else {
+      let _ = c.remove(key)
+    }
+    let entries = c.seq().to_list()
+    if entries.len() != c.len() {
+      bad = bad + 1
+    }
+    if c.len() == capacity {
+      full = full + 1
+      if entries != leaving(c) {
+        bad = bad + 1
+      }
+    }
+  }
+  return (bad, full)
+}
+
+// Used last to first: a, c, d. `d` is where `b` was.
+fn filled() -> collections.Lru<String, Int> {
+  var c: collections.Lru<String, Int> = collections.Lru.sized(3)
+  let _ = c.insert("a", 1)
+  let _ = c.insert("b", 2)
+  let _ = c.insert("c", 3)
+  let _ = c.remove("b")
+  let _ = c.insert("d", 4)
+  let _ = c.get("c")
+  let _ = c.get("a")
+  return c
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let console = io.console
+  console.print(string.debug((in_order, start.len())))?
+
+  // Equal ranks leave as pushed, and the heap still has every item.
+  var h: collections.Heap<Job> = collections.Heap.empty()
+  console.print(string.debug(h.seq().to_list()))?
+  for (i, name) in ["a", "b", "c", "d", "e"].enumerate() {
+    h.push(Job(rank: 5 - i % 3, name: name))
+  }
+  for job in h.seq() {
+    console.print(f"{job.rank} {job.name}")?
+  }
+  console.print(string.debug((h.len(), h.seq().first() == h.peek())))?
+
+  // A `Seq` walks the heap as it was at the call, and can be walked again.
+  let before = h.seq()
+    .map(fn(j) { j.name })
+  let gone = h.pop()
+  console.print(string.debug(gone.map(fn(j) { j.name })))?
+  console.print(string.join(before.to_list(), separator: ""))?
+  console.print(string.join(before.to_list(), separator: ""))?
+  console.print(
+    string.join(
+      h.seq()
+        .map(fn(j) { j.name })
+        .to_list(),
+      separator: "",
+    ),
+  )?
+
+  // A loop walks the heap as it was when the loop began, whatever its body
+  // changes.
+  var numbers = collections.Heap.from([3, 1, 2])
+  var seen: List<Int> = []
+  for x in numbers.seq() {
+    let _ = numbers.pop()
+    numbers.push(x + 10)
+    seen.push(x)
+  }
+  console.print(string.debug((seen, numbers.seq().to_list())))?
+  console.print(string.debug((heap_differs(4, steps: 2000), heap_differs(1000, steps: 2000))))?
+
+  let none: collections.Lru<Int, Int> = collections.Lru.sized(2)
+  console.print(string.debug(none.seq().to_list()))?
+
+  // Whole or left early, a walk is no use: the cache equals one that was not
+  // walked, and drops the entry used longest ago next.
+  var c = filled()
+  for (key, value) in c.seq() {
+    console.print(f"{key} {value}")?
+  }
+  for (key, _) in c.seq() {
+    if key == "c" {
+      break
+    }
+  }
+  let last = c.seq().last()
+  console.print(string.debug((last, c == filled())))?
+  let entries = c.seq()
+  let dropped = c.insert("e", 5)
+  console.print(string.debug((dropped, entries.first())))?
+  console.print(string.debug(entries.to_list()))?
+  console.print(string.debug(c.seq().to_list()))?
+
+  // The same for a cache whose entries are used and removed in the loop.
+  var uses = filled()
+  var keys = ""
+  for (key, _) in uses.seq() {
+    let _ = uses.get("d")
+    let _ = uses.remove(key)
+    let _ = uses.insert(f"{key}{key}", 0)
+    keys = f"{keys}{key}"
+  }
+  console.print(string.debug((keys, uses.seq().to_list())))?
+
+  // Inserted again in the order of the walk, the order of use is the same.
+  var again: collections.Lru<String, Int> = collections.Lru.sized(3)
+  for (key, value) in c.seq() {
+    let _ = again.insert(key, value)
+  }
+  console.print(f"{again == c}")?
+  console.print(string.debug(lru_differs(5, keys: 9, steps: 2000)))?
+  console.print(string.debug(lru_differs(1, keys: 3, steps: 500)))?
+  return Ok(())
+}

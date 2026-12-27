@@ -1,7 +1,5 @@
 module app
 
-import std.collections
-
 type Point = { x: Int, y: Int }
 
 // A newtype has only its own methods, so not its base's `seq`.
@@ -9,22 +7,8 @@ type Row = new List<Int>
 
 // A type with no method that walks it: the message says so, and there is no
 // fix.
-fn none(
-  heap: collections.Heap<Int>,
-  cache: collections.Lru<Int, Int>,
-  point: Point,
-  row: Row,
-  maybe: Option<Int>,
-)
-  -> Int
-{
+fn none(point: Point, row: Row, maybe: Option<Int>) -> Int {
   var n = 0
-  for _ in heap {
-    n = n + 1
-  }
-  for _ in cache {
-    n = n + 1
-  }
   for _ in point {
     n = n + 1
   }

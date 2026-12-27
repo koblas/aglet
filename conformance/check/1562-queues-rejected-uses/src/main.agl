@@ -62,10 +62,6 @@ fn put(h: mut collections.Heap<Int>) {
   h.push(3)
 }
 
-fn walk(h: collections.Heap<Int>) -> List<Int> {
-  h.seq().to_list()
-}
-
 fn forge() -> collections.Deque<Int> {
   collections.Deque(ring: [], head: 0, len: 0)
 }

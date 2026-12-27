@@ -162,6 +162,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   jobs.push(Job(due: 2, name: "backup"))
   jobs.push(Job(due: 5, name: "email"))
   jobs.push(Job(due: 1, name: "wake"))
+  // `seq` gives the items in the order `pop` would, and takes none out.
+  for job in jobs.seq().limit(2) {
+    io.console.print(f"next: {job.name}")?
+  }
   // `report` and `email` are equal under `cmp`, so they leave as pushed.
   while let Some(job) = jobs.pop() {
     io.console.print(f"{job.due} {job.name}")?
@@ -173,6 +177,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 ```text title="agl run"
 17
 Deque.from(["a", "b", "c"])
+next: wake
+next: backup
 1 wake
 2 backup
 5 report
@@ -221,6 +227,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // A key already there gets the new value, and nothing is dropped.
   io.console.print(string.debug(cache.insert(a, 0)))?
   io.console.print(string.debug(cache))?
+
+  // `seq` walks from the entry used longest ago. It is not a use either.
+  for (p, n) in cache.seq() {
+    io.console.print(f"{p.x},{p.y}: {n}")?
+  }
   return Ok(())
 }
 ```
@@ -234,6 +245,8 @@ true false 2
 Some(2)
 None
 Lru(capacity: 2, entries: [(Point(x: 3, y: 3), 6), (Point(x: 1, y: 1), 0)])
+3,3: 6
+1,1: 0
 ```
 
 ## Sorted maps and sets
@@ -343,10 +356,11 @@ run to run: a program that needs an order states it by using a sorted type.
   are equal when they give equal items in the same order.
 - `Heap` needs an item type with `Ord`, and gives the smallest first. For the
   largest first, wrap the item in a type whose `cmp` compares the other way.
-  `Heap` has no `seq`: `pop` on a copy walks it in order.
 - `Lru` needs a key type with `==`, and never asks for an order. Two `Lru`s are
   equal when they have the same capacity and hold equal entries in the same
-  order of use. It has no `seq`.
+  order of use.
+- `for` takes none of these types itself: call `seq()`, which copies nothing.
+  Neither `Heap` nor `Lru` has a `to_list`: write `heap.seq().to_list()`.
 - `SortedMap` and `SortedSet` take a time that grows with the logarithm of
   their length to read, insert and remove an entry. The first change to one
   that shares its storage with a copy copies only the path to that entry.

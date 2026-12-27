@@ -1,0 +1,115 @@
+module app
+
+import std.collections
+import std.string
+
+// A built program frees every item that a walk of a `Heap` or an `Lru` hands
+// out, and the walk itself: read to its end, left early, split, kept past a
+// change or past its collection, and not walked at all.
+type Chore = { rank: Int, notes: List<String> }
+
+fn Chore.cmp(self, other: Chore) -> Ordering {
+  self.rank.cmp(other.rank)
+}
+
+impl Ord for Chore
+
+type Node = { name: String, below: Option<collections.Heap<Chore>> }
+
+fn tasks(count: Int) -> collections.Heap<Chore> {
+  var h: collections.Heap<Chore> = collections.Heap.empty()
+  for n in 0..<count {
+    h.push(Chore(rank: n * 7 % 5, notes: [f"t{n}", f"u{n}"]))
+  }
+  return h
+}
+
+fn nodes(count: Int) -> collections.Lru<List<String>, Node> {
+  var c: collections.Lru<List<String>, Node> = collections.Lru.sized(4)
+  for n in 0..<count {
+    let below = if n % 2 == 0 { Some(tasks(n)) } else { None }
+    let _ = c.insert([f"k{n}"], Node(name: f"n{n}", below: below))
+    let _ = c.get([f"k{n - 2}"])
+  }
+  return c
+}
+
+fn notes(items: Seq<Chore>) -> String {
+  string.join(
+    items.flat_map(fn(t) { t.notes.seq() })
+      .to_list(),
+    separator: " ",
+  )
+}
+
+fn names(entries: Seq<(List<String>, Node)>) -> String {
+  let each = entries.map(fn((key, node)) { string.debug((key, node.name)) })
+  return string.join(each.to_list(), separator: " ")
+}
+
+fn first_from(h: collections.Heap<Chore>; rank: Int) -> Option<Chore> {
+  for task in h.seq() {
+    if task.rank >= rank {
+      return Some(task)
+    }
+  }
+  return None
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let console = io.console
+  var h = tasks(8)
+  console.print(notes(h.seq()))?
+  console.print(string.debug(first_from(h, rank: 2)))?
+  console.print(string.debug(first_from(h, rank: 9)))?
+  let kept = h.seq()
+  let gone = h.pop()
+  h.push(Chore(rank: 0, notes: ["late"]))
+  console.print(string.debug(gone))?
+  console.print(notes(kept.limit(2)))?
+  console.print(notes(h.seq().limit(3)))?
+  match tasks(4).seq().split_first() {
+    Some((first, rest)) => console.print(f"{first.rank} {notes(rest)}, {notes(rest)}")?,
+    None => {},
+  }
+
+  var c = nodes(9)
+  console.print(names(c.seq()))?
+  let old = c.seq()
+  let dropped = c.insert(["new"], Node(name: "new", below: Some(tasks(2))))
+  console.print(names(old))?
+  console.print(names(c.seq()))?
+  console.print(string.debug(dropped.map(fn((key, _)) { key })))?
+  for (key, node) in c.seq() {
+    guard let Some(below) = node.below else {
+      continue
+    }
+    console.print(f"{string.debug(key)} {below.len()} {notes(below.seq().skip(1).limit(1))}")?
+    if below.len() > 5 {
+      break
+    }
+  }
+  match nodes(3).seq().split_first() {
+    Some((_, rest)) => console.print(names(rest))?,
+    None => {},
+  }
+
+  // Changed by the body of a loop over its own walk, which goes on over the
+  // collection as it was.
+  var i = 0
+  for task in h.seq() {
+    let _ = h.pop()
+    h.push(Chore(rank: 9, notes: [f"again{i}"]))
+    i = i + 1
+    console.print(string.join(task.notes, separator: " "))?
+  }
+  console.print(notes(h.seq()))?
+  for (key, node) in c.seq() {
+    let _ = c.get(["new"])
+    let _ = c.remove(key)
+    let _ = c.insert([f"{node.name}!"], Node(name: node.name, below: node.below))
+    console.print(string.debug((key, node.below.map(fn(b) { b.len() }))))?
+  }
+  console.print(names(c.seq()))?
+  return Ok(())
+}

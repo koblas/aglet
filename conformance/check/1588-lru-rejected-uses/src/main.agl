@@ -84,10 +84,6 @@ fn none(c: collections.Lru<Int, Int>) -> Bool {
   c.is_empty()
 }
 
-fn walk(c: collections.Lru<Int, Int>) -> Seq<(Int, Int)> {
-  c.seq()
-}
-
 // A type written with a bad key and the call that makes it are two sites, each
 // with its report (decision SB-3).
 fn made_by_file() {

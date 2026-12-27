@@ -1,0 +1,31 @@
+module app
+
+import std.collections
+
+// A walk of a `Heap` or an `Lru` copies nothing, whether the collection has
+// one owner or two, and one that is over leaves nothing for a later change to
+// copy. The exact number of allocations also shows that neither walk first
+// gathers the items into a list.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var h: collections.Heap<Int> = collections.Heap.empty()
+  var c: collections.Lru<Int, Int> = collections.Lru.sized(50)
+  var total = 0
+  for n in 0..<100 {
+    h.push(n * 37 % 101)
+    let _ = c.insert(n * 37 % 101, n)
+    for x in h.seq() {
+      total = total + x
+    }
+    for (k, v) in c.seq() {
+      total = total + k * v
+    }
+    total = total +
+      h.seq().first().or(0) +
+      c.seq()
+        .fold(0, fn(sum, (_, v)) { sum + v })
+  }
+  let (other_heap, other_cache) = (h, c)
+  io.console.print(f"{total} {h.seq().count()} {c.seq().count()}")?
+  io.console.print(f"{other_heap.seq().count()} {other_cache.seq().count()}")?
+  return Ok(())
+}
