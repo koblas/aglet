@@ -145,9 +145,10 @@ the limit.
   `let _ = xs.replace(i, changed)`. For a `Map`, write each value back with
   `m.insert(key, changed)`. To change a `Set`, build a new one.
 - A `String` is not a collection: `for c in "text"` is
-  `type-value-not-iterable`. `for c in "text".scalars()` gives each scalar
-  value as an `Int`. Each collection of `std.collections`, such as a `Deque`
-  or a `Heap`, is walked with `seq()`.
+  `type-value-not-iterable`. `for c in "text".chars()` gives each character as
+  a `Char`, and `for (i, c) in "text".chars().enumerate()` its position too:
+  [Strings](strings.md#walking-text) says when each form fits. Each collection
+  of `std.collections`, such as a `Deque` or a `Heap`, is walked with `seq()`.
 - There is no C-style `for (i = 0; i < n; i++)`. It is `foreign-c-for-loop`,
   and the form is `for i in 0..<n`.
 - The loop with no condition has one spelling. `while true { }` is

@@ -161,7 +161,7 @@ None
 
 | Form | From | To | When the value does not fit |
 | --- | --- | --- | --- |
-| `T(value)` | A numeric type whose every value is a value of `T` | `T` | Cannot happen |
+| `T(value)` | A numeric type whose every value is a value of `T`, or a `Char` | `T` | Cannot happen |
 | `value.to_int()` | Any integer type | `Int`; `Option<Int>` from `UInt64` | `None`, from `UInt64` only |
 | `T.of(n)` | `Int` | `Option<T>` | `None` |
 | `T.truncate(n)` | `Int` | `T` | Keeps the low bits |
@@ -178,6 +178,11 @@ others:
 | A signed integer | A wider signed integer |
 | An unsigned integer | A wider unsigned integer, or a signed integer that is strictly wider |
 | `Float32` | `Float` |
+| `Char` | `Int`, `UInt32`, `Int32` or `UInt64`: its code point |
+
+Nothing converts to `Char` this way. `Char.of(n)` gives the character with
+code point `n` as an `Option<Char>`: [Strings](strings.md#one-character-char)
+covers it.
 
 This is not a cast. A cast uses one notation for a conversion that keeps the
 value and one that changes it. `T(value)` exists for the first kind only, and

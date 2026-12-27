@@ -80,12 +80,13 @@ forgotten `f`: see `name-plain-placeholder-forbidden` below.
 `{expr}` inserts the value of `expr`. The rules for a placeholder are narrow
 on purpose: a reader sees the whole expression at a glance.
 
-- The type of `expr` implements `Show`. `Int`, `Float`, `Bool` and `String`
-  do. A `List`, an `Option` or a type declared in the program does not: embed
+- The type of `expr` implements `Show`. `Int`, `Float`, `Bool`, `Char` and
+  `String` do. A `List`, an `Option` or a type declared in the program does not: embed
   `string.debug(value)` from `std.string`, or write a `show` method and an
   `impl Show` line, as [Interfaces and generics](interfaces.md) describes.
-- A placeholder is one expression on one line, with no string literal and no
-  brace inside it. Anything larger is bound to a name first.
+- A placeholder is one expression on one line, with no string literal, no
+  character literal and no brace inside it. Anything larger is bound to a name
+  first.
 - A placeholder has no format options. `{count:>5}` is
   `lex-placeholder-invalid`: formatting is a method call on the value.
 - `f` touches the opening quote, and it is the only prefix. AGL has no raw
@@ -114,7 +115,7 @@ block, as in the program above.
 
 ### Escapes
 
-The escapes are the same in every form.
+The escapes are the same in every form of string.
 
 | Escape | Character |
 | --- | --- |
@@ -128,13 +129,13 @@ The escapes are the same in every form.
 
 Any other escape is `lex-escape-invalid`. With no raw form, a Windows path or
 a regular expression doubles each backslash: `"\\d+"`. That is the cost of
-having one string form.
+having one string form. A [character literal](#one-character-char) takes
+`\n`, `\t`, `\r`, `\\`, `\'` and `\u{HEX}`.
 
 ## Working with a `String`
 
-A `String` is immutable Unicode text. It has no `+`, no indexing and no
-character type: text is built with an `f` literal or `std.string`, and taken
-apart with methods.
+A `String` is immutable Unicode text. It has no `+` and no indexing: text is
+built with an `f` literal or `std.string`, and taken apart with methods.
 
 ```rust title="AGL"
 module app
@@ -185,13 +186,137 @@ into text.
 | `split(separator)`, `lines()` | `List<String>` |
 | `trim()`, `upper()`, `lower()` | `String` |
 | `replace(from: a, to: b)` | `String` |
-| `scalars()` | `List<Int>`: the scalar values as numbers |
+| `chars()` | `List<Char>`: the characters |
+| `scalars()` | `List<Int>`: the code points, for arithmetic |
 | `to_bytes()` | `Bytes`: the UTF-8 encoding |
 | `string.join(parts, separator: s)`, `string.concat(parts)` | `String`, from `std.string` |
+| `string.from_chars(chars)` | `String` from a `List<Char>`, from `std.string` |
 | `string.debug(value)` | `String`: the value in literal syntax, from `std.string` |
 | `Int.parse(text)`, `Float.parse(text)` | `Option<Int>`, `Option<Float>` |
 
 `==` compares two strings by their content, and `<` orders them.
+
+## One character: `Char`
+
+A `Char` is one Unicode scalar value, written between single quotes: `'a'`,
+`'"'`, `'\n'`, `'\u{E9}'`. It is a type of its own, not a number and not a
+short string.
+
+```rust title="AGL"
+module app
+
+import std.string
+
+fn kind(c: Char) -> String {
+  match c {
+    'a'..='z' => "letter",
+    '0'..='9' => "digit",
+    ' ' => "space",
+    _ => "other",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for c in ['g', '7', ' ', '\u{E9}'] {
+    io.console.print(f"{c} {Int(c)} {kind(c)} {c.is_alphabetic()} {c.upper()}")?
+  }
+  io.console.print(string.debug(Char.of(233)))?
+  io.console.print(string.debug(Char.of(0xD800)))?
+  io.console.print(string.debug('7'.to_digit(radix: 10)))?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+g 103 letter true G
+7 55 digit false 7
+  32 space false  
+é 233 other true É
+Some('é')
+None
+Some(7)
+```
+
+| Form | Result |
+| --- | --- |
+| `==`, `<`, `'a'..='z'` in a pattern | Compared by code point. There is no arithmetic |
+| `Int(c)` | The code point |
+| `Char.of(n)` | `Option<Char>`: `None` for a surrogate or a number out of range |
+| `is_alphabetic()`, `is_numeric()`, `is_alphanumeric()`, `is_whitespace()`, `is_uppercase()`, `is_lowercase()` | `Bool`, by the Unicode classes |
+| `is_ascii_digit()`, `is_ascii_alphabetic()`, `is_ascii_alphanumeric()` | `Bool`, true for ASCII only |
+| `to_digit(radix: 10)` | `Option<Natural>`: the value of a digit. `None` also for a radix outside 2 to 36 |
+| `upper()`, `lower()` | `String`, because one character can become several |
+
+## Walking text
+
+`for c in text.chars()` visits each character. The other forms fit other
+questions:
+
+| Form | Gives | Fits |
+| --- | --- | --- |
+| `text.chars()` | Each `Char` | Comparing, classifying or matching characters |
+| `text.chars().enumerate()` | Each position with its `Char` | The same, where the position is needed for `slice` |
+| `text.scalars()` | Each code point, an `Int` | Arithmetic: a hash, a checksum, a cipher |
+| `text.slice(from: a, to: b)` | A `String` | A piece whose two positions are known |
+
+```rust title="AGL"
+module app
+
+import std.string
+
+// The first letter of each word.
+fn initials(name: String) -> String {
+  var found: List<Char> = []
+  var starts = true
+  for c in name.chars() {
+    if starts && c.is_alphabetic() {
+      found.push(c)
+    }
+    starts = c.is_whitespace()
+  }
+  return string.from_chars(found)
+}
+
+// The text before the first digit.
+fn before_digit(text: String) -> String {
+  for (i, c) in text.chars().enumerate() {
+    if c.is_ascii_digit() {
+      return text.slice(from: 0, to: i)
+    }
+  }
+  return text
+}
+
+// A rolling hash: arithmetic on code points.
+fn checksum(text: String) -> Int {
+  var sum = 0
+  for code in text.scalars() {
+    sum = (sum * 31 + code) % 1_000_003
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let name = "Ada Élodie Lovelace"
+  io.console.print(initials(name))?
+  io.console.print(before_digit("café42"))?
+  io.console.print(f"{checksum(name)}")?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+AÉL
+café
+939529
+```
+
+In a program compiled by [`agl build`](../toolchain/build.md),
+`for c in text.chars()` and `for (i, c) in text.chars().enumerate()` make no
+list: the loop decodes the text as it goes. That holds only for the call
+written directly in the `for`. Bound to a name first, as in
+`let all = text.chars()`, the call makes the whole list. `@noalloc` refuses
+`chars()` in both places, with `contract-allocation-forbidden`.
 
 ## What the compiler rejects
 
@@ -270,6 +395,46 @@ src/main.agl:4:13-4:14: error[foreign-string-plus] `String` has no `+`: embed va
 Write `f"hello, {name}"`. To join a list of strings, call `string.concat` or
 `string.join`.
 
+### A character compared with a number
+
+```rust title="AGL, rejected"
+module app
+
+pub fn is_open(c: Char) -> Bool {
+  c == 40
+}
+```
+
+```text title="agl check"
+src/main.agl:4:8-4:10: error[type-value-mismatch] expected `Char`, found an integer literal
+  fix (review): convert the character with `Int(…)`
+    4:3-4:3 -> "Int("
+    4:4-4:4 -> ")"
+  docs: agl explain type-value-mismatch
+```
+
+Write the character, `c == '('`. The `review` fix keeps the number and
+compares it with the code point.
+
+### Single quotes around text
+
+```rust title="AGL, rejected"
+module app
+
+pub fn greeting() -> String {
+  'hello'
+}
+```
+
+```text title="agl check"
+src/main.agl:4:3-4:10: error[lex-single-quote-forbidden] single quotes hold exactly one character; text is a string, written with `"`
+  fix (safe): write `"hello"`
+    4:3-4:10 -> "\"hello\""
+  docs: agl explain lex-single-quote-forbidden
+```
+
+`agl fix` writes the double quotes.
+
 ### A closing delimiter on its own line
 
 ```rust title="AGL, rejected"
@@ -304,10 +469,13 @@ in a line break writes `\n` there instead.
 | Bytes | `text.to_bytes()` | `[]byte("abc")` | `b"abc"` | `b"abc"` |
 | Join | `f"{a}{b}"`, `string.concat` | `a + b` | `a + &b` | `a + b` |
 | Length | `len()`: scalar values | `len(s)`: bytes | `s.len()`: bytes | `len(s)`: code points |
-| One character | `text.slice(from: i, to: i + 1)` | `s[i]`: a byte | `s.chars().nth(i)` | `s[i]` |
+| One character | `'a'`: a `Char` | `'a'`: a `rune`, an integer | `'a'`: a `char` | `'a'`: a string of length 1 |
+| Each character | `for c in s.chars()` | `for _, c := range s` | `for c in s.chars()` | `for c in s` |
+| Each with its position | `s.chars().enumerate()`: counts characters | `for i, c := range s`: a byte offset | `s.char_indices()`: a byte offset | `enumerate(s)` |
+| Code point | `Int(c)` | The `rune` itself | `c as u32` | `ord(c)` |
+| The character at a position | `text.slice(from: i, to: i + 1)`: a `String` | `s[i]`: a byte | `s.chars().nth(i)` | `s[i]` |
 
-Single quotes hold one character, a `Char`: `'a'`, `'\n'`. Around text of any
-other length they are `lex-single-quote-forbidden`. Backtick strings, `${x}`,
+Backtick strings, `${x}`,
 `format!(…)` and `"%d" % n` are `foreign-interpolation-syntax`, and each
 diagnostic names the `f` literal. The other borrowed forms are listed in
 [Deliberate omissions](omissions.md).

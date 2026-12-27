@@ -1,9 +1,9 @@
 # Values
 
 `let` binds a name to a value once. `var` binds a name that you can assign
-again. The four basic types are `Int` (a 64-bit integer), `Float`, `Bool` and
-`String`, and the checker works out the type from the value, so an annotation
-such as `born: Int` is optional here.
+again. The basic types are `Int` (a 64-bit integer), `Float`, `Bool`, `Char`
+(one character) and `String`, and the checker works out the type from the
+value, so an annotation such as `born: Int` is optional here.
 
 A string that starts with `f` is an f-string: each `{expression}` in it is
 replaced by the value. AGL has no `+` for strings and no `+=`: you build text

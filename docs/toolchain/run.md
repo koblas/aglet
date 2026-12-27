@@ -179,7 +179,7 @@ streaming calls are not built there either.
 ## See also
 
 - [`agl test`](test.md) runs code against a simulated `Io`.
-- [`agl build`](build.md) compiles a package; not built yet.
+- [`agl build`](build.md) compiles a package to a program.
 - [Errors and traps](../language/errors.md): `Result`, `?` and the trap kinds.
 - [Capabilities](../language/capabilities.md): `Io` and what it holds.
 - [The specification, sections 3 and 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76).

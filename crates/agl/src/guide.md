@@ -129,8 +129,8 @@ fn test_summary_counts_and_joins(t: Test) {
 - `main` is always `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, where `E` has
   `Show`. `Cancelled` is the error of every operation that can block, printing included.
 - Types in a `pub fn` signature, `main`'s `E` too, must be `pub`.
-- `io` is the only way to reach the world. `io.console.print(text)` returns a `Result`, so it is
-  followed by `?` or returned.
+- `io` is the only way to reach the world. `io.console.print(text)` writes a line and returns a
+  `Result`, so it is followed by `?` or returned.
 - `?` on a `Result` gives the `Ok` value or returns the `Err` from the function.
 
 <!--
@@ -186,7 +186,7 @@ fn next_id(id: OrderId) -> OrderId {
   OrderId(id.value + 1)
 }
 
-// Literal and range patterns: `Int`, `String`, `Bool`.
+// Literal patterns: `Int`, `Char`, `String`, `Bool`.
 fn opposite(side: String) -> String {
   match side {
     "left" => "right",
@@ -205,19 +205,22 @@ fn opposite(side: String) -> String {
 - A type annotation is needed only where nothing else gives the type: `var xs: List<Int> = []`.
 - `if`, `match` and blocks are expressions. An `if` used as a value needs `else`. A `match` must
   cover every case, with no guards; `_` matches anything. Literals (`"left"`, `3`, `true`)
-  and `Int` ranges (`1..=9`) are patterns.
+  and ranges of integers or characters (`1..=9`, `'a'..='z'`) are patterns.
 - Integers are `Int` (64-bit) unless written otherwise; overflow traps. `Float` is separate and
   nothing converts implicitly: `n.to_float()`. Strings are `"…"`; `f"{expr}"` interpolates,
-  and `\{` is a literal brace there. A placeholder holds no string literal and no brace
-  (`lex-placeholder-invalid`): bind the value to a name first. In a plain string braces are
+  and `\{` is a literal brace there. A placeholder holds no string or character literal and
+  no brace (`lex-placeholder-invalid`): bind the value to a name first. In a plain string braces are
   ordinary (`"[0-9]{3}"`), except that `{x}` where `x` is a binding in scope is
   `name-plain-placeholder-forbidden`: add `f`, or write `\{`.
+- `'a'` is a `Char`: one character, not a number. `for c in s.chars()` walks a `String`. `Int(c)`
+  is its code point and `Char.of(n)` an `Option<Char>`; `s.scalars()` gives code points, for
+  arithmetic.
 - A one-field constructor takes its value without a label: `OrderId(7)`. A variant is named
   alone, never through its type: `Shape.Circle(2)` is `name-member-unknown`.
-- With two or more fields, every call is labelled: `Rect(width: 2, height: 3)`, never
-  `Rect(2, 3)` (`call-arguments-mismatch`; `agl fix` adds the labels). In a pattern a bare
-  name is the field's own name, as in `Rect(width, height)`; to bind other names, write
-  `Rect(width: w, height: h)`.
+- With two or more fields, every call has every label, in declaration order:
+  `Rect(width: 2, height: 3)`, never `Rect(2, 3)` (`call-arguments-mismatch`; `agl fix` adds the
+  labels). In a pattern a bare name is the field's own name, as in `Rect(width, height)`; to bind
+  other names, write `Rect(width: w, height: h)`.
 
 ```agl file=src/more.agl
 module app
@@ -838,8 +841,6 @@ fn per_item(total: Int; count: Int) -> Int {
   either (`name-prelude-redefinition-forbidden`).
 - A lambda parameter is a name, never `_` alone; an unused one keeps its name. Inside a tuple
   parameter an unused element is `_`: `fn((_, n)) { n }`.
-- A variant or record with two or more fields is built with every label, in declaration
-  order: `Rect(width: 2, height: 3)`.
 
 <!--
 ```agl reject=syntax-token-unexpected unformatted
@@ -1497,8 +1498,8 @@ fn f() -> Int {
 
 ## Standard library at a glance
 
-The prelude needs no import: `Int`, `Float`, `Bool`, `String`, `List`, `Map`, `Set`, `Option`,
-`Result`, `Seq`, `Natural`, `Positive`, `Io`, `Test`. Modules such as `std.string` are imported.
+The prelude needs no import: `Int`, `Float`, `Bool`, `Char`, `String`, `List`, `Map`, `Set`,
+`Option`, `Result`, `Seq`, `Natural`, `Positive`, `Io`, `Test`.
 Every line below is a passing test; read `t.equal(expr, want: v)` as "`expr` is `v`".
 
 ```agl
@@ -1512,7 +1513,6 @@ fn tally(words: List<String>) -> Map<String, Int> {
   return counts
 }
 
-// `List.get` takes any `Int` and answers `None` outside the list.
 fn gaps(xs: List<Int>) -> List<Int> {
   var out: List<Int> = []
   for (i, x) in xs.enumerate() {
@@ -1524,7 +1524,6 @@ fn gaps(xs: List<Int>) -> List<Int> {
   return out
 }
 
-// Tuples have no `Ord`: to sort on two keys, give the type an `Ord` and use `sort`.
 type Booking = { day: Int, room: String }
 
 // By day, then by room.
@@ -1571,7 +1570,11 @@ fn test_strings(t: Test) {
   t.equal(Int.parse("-4"), want: Some(-4))
   t.equal(Int.parse("+4"), want: None)
   t.equal("héllo".slice(from: 1, to: 2), want: "é")
+  t.equal("hé".chars(), want: ['h', 'é'])
+  t.equal(string.from_chars(['h', 'i']), want: "hi")
   t.equal("AZ".scalars(), want: [65, 90])
+  t.equal('7'.to_digit(radix: 10), want: Some(7))
+  t.check(that: '7'.is_ascii_digit(), reason: "digit")
   t.equal("a\nb".lines(), want: ["a", "b"])
   t.equal(7.checked_div(0), want: None)
   t.equal(Natural.of(-1), want: None)
@@ -1671,7 +1674,6 @@ fn test_two_keys(t: Test) {
 }
 ```
 
-`io.console.print(text)` writes a line and returns `Result<(), Cancelled>`.
 `io.console.read_line()` reads a line of standard input and returns
 `Result<Option<String>, stream.Error | Cancelled>`, `None` at the end; loop over it with `while let`.
 A line that is not UTF-8, or a failed read, is `Err(stream.Failed(reason))`.
@@ -1691,8 +1693,7 @@ copy it whole.
 `sort` and `sort_by` are stable. Tuples have no `Ord`, so to sort on several keys implement `Ord`
 for the item type and call `sort`, as `schedule` does. The variable of `for i in a..<b` runs from
 `a` to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
-`Natural` with no conversion. A start that may be negative proves nothing. A counter kept by hand is
-`var i: Natural = 0`: a guard narrows a `var` only until the next assignment or `mut` call.
+`Natural` with no conversion. A start that may be negative proves nothing.
 
 An index or a position is a plain `Int` where the function answers one out of range: `get`,
 `replace`, `update` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative or
@@ -1759,7 +1760,7 @@ fn count(a: UInt8, b: Int32) -> Int {
 `io.clock` (`Clock`), `io.log` (`Log`). Pass a function the narrowest one it needs. Their calls, and
 channel `send` and `recv`, return `Result<_, … | Cancelled>`; `io.group`, `join` and
 `task.each` return their function's result as it is, and `io.within` returns `Timed<T>`. In tests all of them run on the simulated
-`t.io`; under `agl run`, `Fs` is not built yet.
+`t.io`; `agl run` uses the real ones.
 
 ```agl
 module app
@@ -2075,9 +2076,9 @@ for any result, `--in <module>` narrows) and the closest ones when none fits; `d
 
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or
 internal error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on
-stderr) or the package fails to check, 101 on a trap, and 2 for a usage or internal error. Under
-`agl run`, `Fs`, `Net`, `Proc` and `Rand` are not built yet and stop with exit 2. `agl test` is what judges a program: write a test for what `main` should do and
-use `agl run` only to try it.
+stderr) or the package fails to check, 101 on a trap, and 2 for a usage or internal
+error, or a call that is not built yet, such as `http.fetch`. `agl test` is what judges a program:
+write a test for what `main` should do and use `agl run` only to try it.
 
 `--json`, before or after the command, prints one JSON object per line instead:
 

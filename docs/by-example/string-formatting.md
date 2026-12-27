@@ -22,8 +22,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let name = "Ada"
   let scores = [90, 72]
 
-  // An `f` literal embeds the value of each `{…}`. `Int`, `Float`, `Bool`
-  // and `String` have `Show`.
+  // An `f` literal embeds the value of each `{…}`. `Int`, `Float`, `Bool`,
+  // `Char` and `String` have `Show`.
   io.console.print(f"{name} {42} {3.5} {2.0} {true}")?
 
   // A placeholder holds one expression, such as a call or a sum.
@@ -83,8 +83,8 @@ src/main.agl:5:31-5:37: error[type-bound-not-satisfied] `List<Int>` does not imp
 - A placeholder has no format options. `{pi:.2}` and `{count:>5}` are
   `lex-placeholder-invalid`. `String`, `Int` and `Float` have no method
   for width, padding or a fixed number of decimal places.
-- A placeholder holds no string literal and no brace. A larger
-  expression is bound to a name first.
+- A placeholder holds no string or character literal and no brace. A
+  larger expression is bound to a name first.
 - An `f` literal with no placeholder is `lex-placeholder-missing`, and a
   plain literal with `{name}` around a name in scope is
   `name-plain-placeholder-forbidden`.
