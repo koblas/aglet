@@ -1537,7 +1537,7 @@ struct Fn<'m, 'p> {
     /// its value is emitted: what `task.channel` makes.
     chan_msg: Option<ValTy>,
     /// Where `let` slots are moved or released early (BK-18).
-    last: crate::own::LastUses,
+    last: agl_ir::own::LastUses,
     /// Under [`Options::naive_counts`], the places holding the place
     /// reads retained during the current statement.
     naive: Vec<String>,
@@ -1594,7 +1594,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         );
         if !me.m.opts.naive_counts {
             me.last =
-                crate::own::last_uses(&f.body, &me.m.prog.lambdas, &types.slots, &me.m.prog.types);
+                agl_ir::own::last_uses(&f.body, &me.m.prog.lambdas, &types.slots, &me.m.prog.types);
         }
         Ok(me)
     }
@@ -1630,7 +1630,7 @@ impl<'m, 'p> Fn<'m, 'p> {
             konst: None,
             mutable: HashSet::new(),
             chan_msg: None,
-            last: crate::own::LastUses::default(),
+            last: agl_ir::own::LastUses::default(),
             naive: Vec::new(),
             naive_slots: HashSet::new(),
             pads: HashMap::new(),
@@ -2042,7 +2042,7 @@ impl<'m, 'p> Fn<'m, 'p> {
     /// `p`: the whole, or, when the program can see its release, the named
     /// parts alone, since the rest goes at once (SH-3).
     fn own_matched(&mut self, pat: &Pat, p: String, t: &ValTy) -> R<()> {
-        if crate::own::releases_at_last_use(t, &self.m.prog.types) && !self.m.release_observable(t)
+        if agl_ir::own::releases_at_last_use(t, &self.m.prog.types) && !self.m.release_observable(t)
         {
             self.own_place(p, t.clone());
             return Ok(());
@@ -4130,7 +4130,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     (Pat::Bind(s), _) => self.own_slot(*s),
                     (Pat::Tuple(ps), ValTy::Tuple(ts))
                         if ps.iter().all(|p| matches!(p, Pat::Bind(_) | Pat::Wild))
-                            && !crate::own::releases_at_last_use(&v.ty, &self.m.prog.types) =>
+                            && !agl_ir::own::releases_at_last_use(&v.ty, &self.m.prog.types) =>
                     {
                         let l = self.lty(&v.ty)?;
                         for (i, (part, t)) in ps.iter().zip(ts).enumerate() {
@@ -4195,6 +4195,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 body,
                 loc,
                 release,
+                ..
             } => {
                 if let Some((text, counted)) = self.m.char_walk(items) {
                     return self.for_chars(pat, text, counted, body);
@@ -4243,7 +4244,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                     self.for_list(pat, &v, count, *release, body)?;
                 }
             }
-            Stmt::While { cond, body } => {
+            Stmt::While { cond, body, .. } => {
                 let (head, inner, end) =
                     (self.label("while"), self.label("body"), self.label("wend"));
                 let pass = self.loop_open(Some(cond), body, Passes::Any)?;
@@ -4268,7 +4269,9 @@ impl<'m, 'p> Fn<'m, 'p> {
             // `loop { match value { Some(pat) => body, _ => break } }`
             // (design 711): each pass owns the `Option` it made, and the
             // bindings borrow from it until the pass ends.
-            Stmt::WhileSome { pat, value, body } => {
+            Stmt::WhileSome {
+                pat, value, body, ..
+            } => {
                 let (head, inner, end) = (
                     self.label("wlet"),
                     self.label("wlbody"),
@@ -4336,6 +4339,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 high,
                 inclusive,
                 body,
+                ..
             } => {
                 let want = match pat {
                     Pat::Bind(s) => Some(self.slot_ty(*s)),

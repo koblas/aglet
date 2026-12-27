@@ -278,7 +278,7 @@ impl<'p> Walk<'p> {
             Stmt::Let(_, e) | Stmt::Assign(_, e) | Stmt::Defer(e) | Stmt::Expr(e) => {
                 self.stack.push(e);
             }
-            Stmt::While { cond, body } => {
+            Stmt::While { cond, body, .. } => {
                 self.stack.push(cond);
                 self.stack.push(body);
             }

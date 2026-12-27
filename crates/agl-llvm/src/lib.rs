@@ -9,7 +9,6 @@
 //! crate neither writes files nor runs clang; the `agl` binary does.
 
 mod emit;
-mod own;
 
 use agl_ir::{Loc, Program};
 

@@ -10,6 +10,7 @@
 //! value. Whatever the lowering does not handle yet is an
 //! [`Expr::Unsupported`] node, which fails the test that reaches it.
 
+pub mod own;
 pub mod pattern;
 pub mod query;
 pub mod spell;
@@ -374,9 +375,20 @@ pub struct Func {
 pub struct FuncTypes {
     /// One per slot, [`Func::slots`] long.
     pub slots: Vec<ValTy>,
+    /// What the source calls each slot, as [`FuncTypes::slots`] numbers
+    /// them; `None` for one the lowering made or a closure captured.
+    pub names: Vec<Option<SlotName>>,
     pub ret: ValTy,
     /// The types of each lambda this instance's body makes (design 713).
     pub lambdas: Vec<LambdaTypes>,
+}
+
+/// The name a slot has in the source, `self` for a receiver, and where it
+/// is bound.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlotName {
+    pub name: String,
+    pub loc: Loc,
 }
 
 /// The concrete types of one lambda in one function instance (design
@@ -1045,6 +1057,7 @@ pub enum ItemRelease {
     WithPassAlone,
 }
 
+/// A loop's `at` is where its statement starts.
 #[derive(Clone, Debug)]
 pub enum Stmt {
     /// `let p = e` and `var x = e`.
@@ -1053,12 +1066,14 @@ pub enum Stmt {
     While {
         cond: Expr,
         body: Expr,
+        at: Loc,
     },
     /// `while let Some(p) = e`.
     WhileSome {
         pat: Pat,
         value: Expr,
         body: Expr,
+        at: Loc,
     },
     /// `for p in low..<high` or `low..=high`, over an integer type.
     ForRange {
@@ -1067,6 +1082,7 @@ pub enum Stmt {
         high: Expr,
         inclusive: bool,
         body: Expr,
+        at: Loc,
     },
     /// `for p in list`. `loc` is the iterable's: where a `Seq`'s steps
     /// run when the body has no location of its own (BK-17).
@@ -1076,6 +1092,7 @@ pub enum Stmt {
         body: Expr,
         loc: Loc,
         release: ItemRelease,
+        at: Loc,
     },
     /// `guard let Some(p) = e else { }` or `guard let Ok(p) = e else x { }`.
     Guard {

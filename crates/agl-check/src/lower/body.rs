@@ -53,6 +53,8 @@ struct Open {
     captures: Vec<(u32, u32)>,
     /// The type of each slot a binding or capture fills (design 713).
     slot_tys: HashMap<u32, Ty>,
+    /// What the source calls each slot it binds.
+    names: HashMap<u32, ir::SlotName>,
 }
 
 /// The state of one body: its frames' slots.
@@ -84,6 +86,8 @@ struct Body<'c, 'a> {
     /// The type of each slot of the function's own frame that a binding
     /// or the receiver fills, in this instance (design 707).
     slot_tys: HashMap<u32, Ty>,
+    /// What the source calls each slot of that frame that it binds.
+    names: HashMap<u32, ir::SlotName>,
     /// The types of the lambdas lowered so far (design 713).
     lambda_tys: Vec<ir::LambdaTypes>,
     /// The fields captured by the `update` bodies open around the node
@@ -171,6 +175,7 @@ pub(super) fn function(cx: &Cx<'_>, f: u32, name: String, map: Vec<(ParamId, Ty)
             let slot = if cx.ast.has_keyword(p, Keyword::SelfValue) {
                 let s = b.fresh();
                 b.self_slot = Some(s);
+                b.name_slot(s, p);
                 if let Some((_, t)) = &sig.receiver {
                     let t = b.ty(t);
                     b.slot_tys.insert(s, t);
@@ -342,6 +347,7 @@ impl<'c, 'a> Body<'c, 'a> {
             in_old: false,
             err_arm: None,
             slot_tys: HashMap::new(),
+            names: HashMap::new(),
             lambda_tys: Vec::new(),
             captured: Vec::new(),
         }
@@ -356,6 +362,9 @@ impl<'c, 'a> Body<'c, 'a> {
         };
         Box::new(ir::FuncTypes {
             slots: (0..self.next).map(|s| one(self.slot_tys.get(&s))).collect(),
+            names: (0..self.next)
+                .map(|s| self.names.get(&s).cloned())
+                .collect(),
             ret: one(Some(&self.ty(ret))),
             lambdas: self.lambda_tys.clone(),
         })
@@ -384,6 +393,9 @@ impl<'c, 'a> Body<'c, 'a> {
             params,
             frame: ir::FuncTypes {
                 slots,
+                names: (0..open.next)
+                    .map(|s| open.names.get(&s).cloned())
+                    .collect(),
                 ret,
                 lambdas: Vec::new(),
             },
@@ -872,10 +884,39 @@ impl<'c, 'a> Body<'c, 'a> {
         s
     }
 
+    /// Names slot `s` of the innermost frame as its binding node `n` does:
+    /// `self` for a receiver.
+    fn name_slot(&mut self, s: u32, n: u32) {
+        let ast = self.ast();
+        let token = ast.lower(n).or_else(|| {
+            let mut all = ast.tokens(n);
+            all.find(|&t| {
+                ast.token(t)
+                    .is_some_and(|k| k.kind == TokenKind::Keyword(Keyword::SelfValue))
+            })
+        });
+        let Some(t) = token else { return };
+        let Some(span) = ast.token(t).map(|k| k.span) else {
+            return;
+        };
+        let name = ir::SlotName {
+            name: ast.text(t).to_string(),
+            loc: self.loc_at(span),
+        };
+        match self.open.last_mut() {
+            Some(o) => o.names.insert(s, name),
+            None => self.names.insert(s, name),
+        };
+    }
+
     /// The slot of binding node `n` (a `BindPat`, `VarStmt`, `Param`, …).
     fn binding(&mut self, n: u32) -> u32 {
         match self.cx.res.and_then(|r| r.binds.get(&n)).copied() {
-            Some(id) => self.bind_id(id),
+            Some(id) => {
+                let s = self.bind_id(id);
+                self.name_slot(s, n);
+                s
+            }
             // A binding the walk did not record: the body cannot run.
             None => {
                 self.lost = true;
@@ -2424,6 +2465,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 Stmt::While {
                     cond: self.expr(c),
                     body: self.expr(b),
+                    at: self.loc(n),
                 }
             }
             SyntaxKind::WhileLetStmt => {
@@ -2437,6 +2479,7 @@ impl<'c, 'a> Body<'c, 'a> {
                     pat: self.pattern(p),
                     value,
                     body: self.expr(b),
+                    at: self.loc(n),
                 }
             }
             SyntaxKind::ForStmt => self.for_stmt(n),
@@ -2448,6 +2491,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 Stmt::While {
                     cond: Expr::Bool(true),
                     body: self.expr(b),
+                    at: self.loc(n),
                 }
             }
             SyntaxKind::GuardStmt => self.guard(n),
@@ -2513,6 +2557,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 high,
                 inclusive: op.range_is_inclusive(),
                 body: self.expr(b),
+                at: self.loc(n),
             };
         }
         let (Some(&it), Some(&b)) = (kids.first(), kids.get(1)) else {
@@ -2534,6 +2579,7 @@ impl<'c, 'a> Body<'c, 'a> {
             items,
             body,
             loc: self.loc(it),
+            at: self.loc(n),
         }
     }
 
@@ -3095,6 +3141,86 @@ fn both(; xs: mut List<Int>, fs: mut Fs) {
             }
         }
         assert_eq!(loops, 14, "twelve loops and two of `walk`");
+    }
+
+    /// Each slot the source binds has its name and place there, the ones
+    /// the lowering makes have none, and each loop knows where it starts.
+    #[test]
+    fn slots_are_named_and_loops_are_placed() {
+        let src = "module app
+
+pub type P = { n: Int }
+
+pub fn P.walk(mut self, xs: mut List<Int>; more: List<Int>) {
+  let (a, _) = (1, 2)
+  while self.n < a {
+    self.n = self.n + 1
+  }
+  while let Some(x) = xs.pop() {
+    self.n = x
+  }
+  for i in 0..<3 {
+    self.n = i
+  }
+  out: for x in more {
+    self.n = x
+    for {
+      break out
+    }
+  }
+}
+";
+        let pkg = PackageSource {
+            manifest: b"[package]\nname = \"app\"\n".to_vec(),
+            files: vec![("src/main.agl".into(), src.into())],
+        };
+        let run = move || lower_package(pkg);
+        let lowered = std::thread::Builder::new()
+            .stack_size(256 << 20)
+            .spawn(run)
+            .expect("a thread");
+        let (report, prog) = lowered.join().expect("no panic");
+        let prog = prog.unwrap_or_else(|| panic!("{report:?}"));
+        let f = prog
+            .funcs
+            .iter()
+            .find(|f| f.name.ends_with("walk"))
+            .expect("`walk`");
+        let types = f.types.as_ref().expect("its types");
+        assert_eq!(types.names.len(), types.slots.len());
+        let named: Vec<(&str, u32, u32)> = (types.names.iter().flatten())
+            .map(|n| (n.name.as_str(), n.loc.line, n.loc.col))
+            .collect();
+        assert_eq!(
+            named,
+            [
+                ("self", 5, 19),
+                ("xs", 5, 25),
+                ("more", 5, 44),
+                ("a", 6, 8),
+                ("x", 10, 18),
+                ("i", 13, 7),
+                ("x", 16, 12),
+            ]
+        );
+        let mut loops = Vec::new();
+        let mut todo = vec![&f.body];
+        while let Some(e) = todo.pop() {
+            if let Expr::Block { stmts, .. } = e {
+                for s in stmts {
+                    if let Stmt::While { at, .. }
+                    | Stmt::WhileSome { at, .. }
+                    | Stmt::ForRange { at, .. }
+                    | Stmt::ForEach { at, .. } = s
+                    {
+                        loops.push((at.line, at.col));
+                    }
+                }
+            }
+            agl_ir::walk::children(e, &mut todo);
+        }
+        loops.sort_unstable();
+        assert_eq!(loops, [(7, 3), (10, 3), (13, 3), (16, 3), (18, 5)]);
     }
 
     /// A lambda's frame holds its captures, parameters and own bindings,
