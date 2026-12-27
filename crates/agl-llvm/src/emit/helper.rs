@@ -547,6 +547,7 @@ fn inline(t: &ValTy) -> bool {
             | ValTy::Never
             | ValTy::Int(_)
             | ValTy::Bool
+            | ValTy::Char
             | ValTy::Instant
             | ValTy::Duration
             | ValTy::Seeded
@@ -690,7 +691,12 @@ impl Fn<'_, '_> {
         };
         Ok(match &t {
             ValTy::Unit | ValTy::Never => "true".into(),
-            ValTy::Int(_) | ValTy::Bool | ValTy::Instant | ValTy::Duration | ValTy::Seeded => {
+            ValTy::Int(_)
+            | ValTy::Bool
+            | ValTy::Char
+            | ValTy::Instant
+            | ValTy::Duration
+            | ValTy::Seeded => {
                 let (x, y) = load2(self);
                 let r = self.t();
                 self.line(&format!("{r} = icmp eq {l} {x}, {y}"));
@@ -832,10 +838,10 @@ impl Fn<'_, '_> {
                 self.widen64(&x, *i)?
             }
             ValTy::Instant | ValTy::Duration | ValTy::Seeded => self.load(t.clone(), a)?.op,
-            ValTy::Bool => {
+            ValTy::Bool | ValTy::Char => {
                 let x = self.load(t.clone(), a)?;
                 let r = self.t();
-                self.line(&format!("{r} = zext i1 {} to i64", x.op));
+                self.line(&format!("{r} = zext {l} {} to i64", x.op));
                 r
             }
             ValTy::Float(f) => {
@@ -1051,12 +1057,13 @@ impl Fn<'_, '_> {
         }
         let (lt, gt) = match t {
             // `Instant` and `Duration` are nanoseconds in an `Int`.
-            ValTy::Int(_) | ValTy::Instant | ValTy::Duration => {
+            ValTy::Int(_) | ValTy::Char | ValTy::Instant | ValTy::Duration => {
                 let (x, y) = (self.t(), self.t());
                 self.line(&format!("{x} = load {l}, ptr %a"));
                 self.line(&format!("{y} = load {l}, ptr %b"));
                 let signed = match t {
                     ValTy::Int(i) => super::signed(*i),
+                    ValTy::Char => false,
                     _ => true,
                 };
                 let s = if signed { "s" } else { "u" };

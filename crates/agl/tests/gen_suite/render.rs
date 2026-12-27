@@ -736,6 +736,15 @@ impl<'p> Render<'p> {
             },
             ("Natural", _) => k.to_string(),
             ("Bool", _) => self.condition(),
+            ("Char", _) => match self.rng.below(4) {
+                0 => format!("Char.of(n + {k}).or('?')"),
+                // Of 1 to 4 bytes.
+                1 => format!("Char.of(0x7E + n * {k} * 0x700).or('𝄞')"),
+                _ => format!(
+                    "'{}'",
+                    ["a", "b", "\\n", "é", "日", "𝄞"].get(k).expect("six")
+                ),
+            },
             ("String", _) => self.string(k),
             ("Bytes", _) => match self.rng.below(5) {
                 0 => format!("Bytes.zeroed({k})"),
@@ -911,6 +920,7 @@ fn prefix(ty: &Ty) -> &'static str {
     match ty.head {
         "Int" | "Natural" => "i",
         "String" => "s",
+        "Char" => "c",
         "List" => "xs",
         "()" => "pair",
         "Option" => "maybe",

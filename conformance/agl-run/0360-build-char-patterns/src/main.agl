@@ -1,0 +1,120 @@
+module app
+
+import std.string
+
+// Patterns on a `Char` in a built program (DOC-SPEC 7): literals, both kinds
+// of range, arms that cover every character with no `_`, a gap that ends in
+// `_`, and characters inside other patterns.
+pub type Tok = { at: Int, first: Char }
+
+pub type Sign =
+  | Plus(sign: Char)
+  | Pair(a: Char, b: Char)
+  | Nothing
+
+fn kind(c: Char) -> String {
+  match c {
+    'a'..='z' => "small",
+    'A'..='Z' => "capital",
+    '0'..<':' => "digit",
+    ' ' => "space",
+    '\n' => "line",
+    '\'' => "quote",
+    '"' => "double",
+    '\\' => "backslash",
+    '\u{E9}' => "e acute",
+    '\u{4E00}'..='\u{9FFF}' => "han",
+    '\u{1D100}'..='\u{1D1FF}' => "music",
+    _ => "other",
+  }
+}
+
+fn width(c: Char) -> Int {
+  match c {
+    '\u{0}'..='\u{7F}' => 1,
+    '\u{80}'..='\u{7FF}' => 2,
+    '\u{800}'..='\u{D7FF}' => 3,
+    '\u{E000}'..='\u{FFFF}' => 3,
+    '\u{10000}'..='\u{10FFFF}' => 4,
+  }
+}
+
+fn half(c: Char) -> Bool {
+  match c {
+    '\u{0}'..<'\u{E000}' => false,
+    '\u{E000}'..='\u{10FFFF}' => true,
+  }
+}
+
+fn in_tok(t: Tok) -> String {
+  match t {
+    Tok(at: 0, first: 'x') => "x at the start",
+    Tok(at: _, first: '0'..='9') => "a digit",
+    Tok(at: n, first: c) => f"{c} at {n}",
+  }
+}
+
+fn in_sum(s: Sign) -> String {
+  match s {
+    Plus('+') => "plus",
+    Plus(c) => f"plus {c}",
+    Pair(a: '<', b: '>') => "compare",
+    Pair(a, b: 'a'..='f') => f"{a} and hex",
+    Pair(a, b) => f"{b}{a}",
+    Nothing => "nothing",
+  }
+}
+
+fn in_option(o: Option<Char>, p: (Char, Bool)) -> Int {
+  let a = match o {
+    Some('x') => 1,
+    Some('0'..='9') => 2,
+    Some(_) => 3,
+    None => 4,
+  }
+  let b = match p {
+    ('y', true) => 10,
+    (_, false) => 20,
+    (_, _) => 30,
+  }
+  return a + b
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let edges = "azAZ`{@[09/: \n\t'\"\\éèê一鿿龥𝄀𝇿𝄞\u{0}\u{7F}\u{80}\u{7FF}\u{800}\u{D7FF}\u{E000}\u{FFFF}\u{10000}\u{10FFFF}"
+  for c in edges.chars() {
+    io.console.print(f"{string.debug(c)} {kind(c)} {width(c)} {half(c)}")?
+  }
+  let toks = [Tok(at: 0, first: 'x'), Tok(at: 1, first: 'x'), Tok(at: 0, first: '7')]
+  for t in toks {
+    io.console.print(in_tok(t))?
+  }
+  let signs = [
+    Plus('+'),
+    Plus('é'),
+    Pair(a: '<', b: '>'),
+    Pair(a: '<', b: 'f'),
+    Pair(a: '<', b: 'g'),
+    Nothing,
+  ]
+  for s in signs {
+    io.console.print(in_sum(s))?
+  }
+  let first = "xyz".chars().get(args.len())
+  let sums = [
+    in_option(first, ('y', true)),
+    in_option(Some('5'), ('y', false)),
+    in_option(Some('é'), ('z', true)),
+    in_option("".chars().first(), ('z', false)),
+  ]
+  io.console.print(string.debug(sums))?
+  var left = [first, Some('0'), first]
+  while let Some(c) = left.pop() {
+    let note = match c {
+      Some('x'..='z') => "in range",
+      _ => "not in range",
+    }
+    io.console.print(f"{note}, {left.len()} left")?
+  }
+  return Ok(())
+}

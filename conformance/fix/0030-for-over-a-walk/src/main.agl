@@ -8,7 +8,7 @@ fn total(q: collections.Deque<Int>, text: String) -> Int {
     n = n + x
   }
   for c in text {
-    n = n + c
+    n = n + Int(c)
   }
   return n
 }

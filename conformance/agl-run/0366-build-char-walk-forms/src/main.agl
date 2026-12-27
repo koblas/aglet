@@ -1,0 +1,82 @@
+module app
+
+import std.list
+import std.string
+
+// CH-8: a `for` that walks `s.chars()` or `s.chars().enumerate()` makes no
+// list, however the text it is asked of is written. Bound to a name first,
+// the list is made: `named` alone adds to `allocs`, one for each of its
+// 1,000 calls.
+type Word = String len 1..=8
+
+pub type Label = new String
+
+fn parenthesised(s: String) -> Int {
+  var n = 0
+  for c in s.chars() {
+    n = n + Int(c)
+  }
+  for (i, c) in s.chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}
+
+fn refined(w: Word) -> Int {
+  var n = 0
+  for c in w.chars() {
+    n = n + Int(c)
+  }
+  for (i, c) in w.chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}
+
+fn wrapped(label: Label) -> Int {
+  var n = 0
+  for c in label.value.chars() {
+    n = n + Int(c)
+  }
+  for (i, c) in label.value.chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}
+
+fn sliced(s: String) -> Int {
+  var n = 0
+  for c in s.slice(from: 1, to: 4).chars() {
+    n = n + Int(c)
+  }
+  for (i, c) in s.slice(from: 1, to: 4).chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}
+
+fn named(s: String) -> Int {
+  let cs = s.chars()
+  var n = 0
+  for c in cs {
+    n = n + Int(c)
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = string.concat(list.repeat("aé日𝄞7", count: 1 + args.len()))
+  let word: Word = match Word.of(s) {
+    Some(w) => w,
+    None => "none",
+  }
+  let label = Label(s)
+  var direct = 0
+  var bound = 0
+  for _ in 0..<1000 {
+    direct = direct + parenthesised(s) + refined(word) + wrapped(label) + sliced(s)
+    bound = bound + named(s)
+  }
+  io.console.print(f"{direct} {bound}")?
+  return Ok(())
+}

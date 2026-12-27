@@ -152,7 +152,7 @@ Each member of a union is a type declared with `type`. A built-in or structural 
 
 `for` over a value that is not a collection
 
-A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type is not walked by itself, but its type may have a method that walks it: `seq()` on each collection of `std.collections`, such as a `Deque` or a `Heap`, and `scalars()` on a `String`, which gives each scalar value as an `Int`. A number has none.
+A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type is not walked by itself, but its type may have a method that walks it: `seq()` on each collection of `std.collections`, such as a `Deque` or a `Heap`, and `chars()` on a `String`, which gives each character as a `Char`. A number has none.
 
 **Example.** `for x in q { … }` where `q: collections.Deque<Int>`, `for c in "text" { … }`, or `for x in 5 { … }`.
 

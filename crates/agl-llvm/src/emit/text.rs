@@ -123,11 +123,12 @@ impl Fn<'_, '_> {
                 &format!("ptr {a}, ptr {from}, ptr {to}"),
                 ty,
             ),
-            ("String", "split" | "lines" | "scalars", b, _) => {
+            ("String", "split" | "lines" | "scalars" | "chars", b, _) => {
                 let (e, args) = match (name, b) {
                     ("split", Some(b)) => (ValTy::Str, format!("ptr {a}, ptr {b}")),
                     ("lines", _) => (ValTy::Str, format!("ptr {a}")),
                     ("scalars", _) => (INT, format!("ptr {a}")),
+                    ("chars", _) => (ValTy::Char, format!("ptr {a}")),
                     _ => return refuse(),
                 };
                 let r = self.t();
@@ -176,6 +177,9 @@ impl Fn<'_, '_> {
                 self.br(&done);
                 self.start(&done);
                 self.option(ValTy::Str, &ok, &s)
+            }
+            ("string", "from_chars", ..) => {
+                self.text_call("agl_rt_from_chars", &format!("ptr {a}"), ValTy::Str)
             }
             ("string", "concat", ..) => {
                 self.text_call("agl_rt_str_join", &format!("ptr {a}, ptr null"), ValTy::Str)
