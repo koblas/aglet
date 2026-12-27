@@ -1,0 +1,4 @@
+ok    app.test_a_code_point_reads_back
+ok    app.test_text_and_json_read_back
+
+2 tests: 2 passed, 0 failed

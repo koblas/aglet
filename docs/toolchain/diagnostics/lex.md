@@ -2,7 +2,7 @@
 
 # `lex` diagnostics
 
-The `lex` area covers tokens: strings, numbers, identifiers, whitespace, encoding. It has 21 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `lex` area covers tokens: strings, numbers, identifiers, whitespace, encoding. It has 22 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `lex-whitespace-forbidden` { #lex-whitespace-forbidden }
 
@@ -40,9 +40,9 @@ A number literal ends at its last digit. A letter glued to it is not a unit or a
 
 ## `lex-escape-invalid` { #lex-escape-invalid }
 
-unknown or malformed escape in a string literal
+unknown or malformed escape in a string or character literal
 
-Escapes are the same in every string form: `\n \t \r \\ \" \{ \} \u{HEX}`. A backslash followed by any other character is an error, and so is a `\u` that is not `\u{HEX}` with one to six hex digits naming a Unicode scalar value.
+Escapes are the same in every string form: `\n \t \r \\ \" \{ \} \u{HEX}`. A character literal takes `\n \t \r \\ \' \u{HEX}`: `"`, `{` and `}` are written as themselves there. A backslash followed by any other character is an error, and so is a `\u` that is not `\u{HEX}` with one to six hex digits naming a Unicode scalar value.
 
 **Example.** `"\q"`, `"\u12"`, or `"\u{D800}"`.
 
@@ -90,7 +90,7 @@ Only an `f` literal embeds values, and one that embeds none has a plain spelling
 
 placeholder is not a simple expression
 
-A placeholder `{expr}` holds one expression on one line, with no string literal, no brace and no comment inside. It is not empty, and it is not more than one expression. There are no format options.
+A placeholder `{expr}` holds one expression on one line, with no string or character literal, no brace and no comment inside. It is not empty, and it is not more than one expression. There are no format options.
 
 **Example.** `f"{m.get("k")}"`, `f"{}"`, `f"{if a { b } else { c }}"`.
 
@@ -138,11 +138,11 @@ A source file holds at most 4 GiB (2^32 - 1 bytes), so that positions fit in 32 
 
 unknown string literal prefix
 
-`f` is the only literal prefix, and it must touch the opening quote. There are no raw, byte or other prefixed strings.
+`f` is the only literal prefix, and it must touch the opening quote. There are no raw, byte or other prefixed strings, and no prefixed characters.
 
-**Example.** `r"\d+"` or `b"abc"`.
+**Example.** `r"\d+"`, `b"abc"` or `b'a'`.
 
-**Fix.** write a plain literal and escape what needs escaping (`"\\d+"`), or use `Bytes` functions for bytes.
+**Fix.** write a plain literal and escape what needs escaping (`"\\d+"`), or use `Bytes` functions for bytes. The code point of a character is `Int('a')`.
 
 **Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
 
@@ -230,17 +230,27 @@ A source file is UTF-8 without a byte order mark.
 
 ## `lex-single-quote-forbidden` { #lex-single-quote-forbidden }
 
-single quotes used as string delimiters
+single quotes around no character or several
 
-Strings use double quotes. Single quotes do not delimit a string.
+Single quotes hold exactly one character, a `Char`: `'a'`, `'\n'` or `'\u{E9}'`. Text of any other length is a string, and strings use double quotes.
 
-**Example.** `x = 'a'` is written `x = "a"`.
+**Example.** `x = 'ab'` is written `x = "ab"`, and `''` is written `""`.
 
-**Fix.** write the text between double quotes. The fix is a review fix, since a `\` inside the text makes where it ends a guess.
-
-**Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
+**Fix.** write the text between double quotes. The fix does so, unless the text has an escape that AGL does not have. It is a safe fix, or a review fix when a quote before it on the line is not closed. The character `'` itself is written `'\''`.
 
 **Look it up.** `agl explain lex-single-quote-forbidden`
+
+## `lex-char-not-closed` { #lex-char-not-closed }
+
+character literal is not closed
+
+A `'` starts a character literal: one character or one escape, and then a closing `'` on the same line. The diagnostic points at the opening quote.
+
+**Example.** `let c = 'a`, or `['a, 'b']`, whose second quote starts a literal of its own.
+
+**Fix.** close the literal after its character, as in `'a'`, or write text between double quotes.
+
+**Look it up.** `agl explain lex-char-not-closed`
 
 ## `lex-number-invalid` { #lex-number-invalid }
 

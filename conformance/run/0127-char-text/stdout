@@ -1,0 +1,28 @@
+h 104 letter
+é 233 other
+, 44 other
+  32 other
+𝄞 119070 high
+! 33 other
+2 hé
+['\'', '"', '\\', '{', '\n', '\t', '\r', '\u{0}', '\u{7F}', 'é', '𝄞']
+"'\""
+Tok(at: 1, first: '"')
+'"\{
+!𝄞 ,éh
+[] 0
+113: alphabetic alphanumeric lowercase ascii_alphabetic ascii_alphanumeric
+81: alphabetic alphanumeric uppercase ascii_alphabetic ascii_alphanumeric
+233: alphabetic alphanumeric lowercase
+55: numeric alphanumeric ascii_digit ascii_alphanumeric
+1635: numeric alphanumeric
+189: numeric alphanumeric
+160: whitespace
+95: 
+[Some(7), Some(15), Some(35), None, None, None, None, None, None]
+("SS", "é", "7", "i̇")
+[Some(233), Some(0), Some(55295), None, None, Some(57344), Some(1114111), None, None, None]
+(97, 1114111, 233)
+Map.from([('a', 2), ('b', 2), ('c', 1), ('{', 1)])
+['a', 'a', 'a', 'b', 'n', 'n'] Some('n')
+(true, false, true, true, false)

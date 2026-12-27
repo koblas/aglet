@@ -8,6 +8,7 @@
 //! may change `args[0]` when the member takes `mut self`: the caller
 //! writes it back. Nothing here panics on a program.
 
+mod chars;
 mod coll;
 pub(crate) mod collections;
 mod fs;
@@ -65,6 +66,7 @@ const ORDERED: &[&[Entry]] = &[
 const TABLES: &[&[Entry]] = &[
     num::ENTRIES,
     text::ENTRIES,
+    chars::ENTRIES,
     coll::ENTRIES,
     coll::ORDERED,
     collections::ENTRIES,

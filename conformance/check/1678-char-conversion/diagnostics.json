@@ -1,0 +1,437 @@
+[
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Int` to `Char` can fail, as not every number is a character: write `Char.of(n)`, which returns an `Option<Char>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Byte`, an `Int`, to `Char` can fail, as not every number is a character: write `Char.of(n)`, which returns an `Option<Char>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`UInt32` to `Char` can fail, as not every number is a character: write `Char.of(n)`, which returns an `Option<Char>`; it takes an `Int`, so convert with `n.to_int()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Code`, an `Int`, to `Char` can fail, as not every number is a character: write `Char.of(n)`, which returns an `Option<Char>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Int` to `Char` can fail, as not every number is a character: write `Char.of(n)`, which returns an `Option<Char>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 48,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 40,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "`Char.of(n)` makes a character of a code point, and this is `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Char` to `UInt8` can lose information: write `UInt8.of(Int(c))`, which returns an `Option`, or `UInt8.truncate(Int(c))`, which keeps the low bits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Char` to `Int16` can lose information: write `Int16.of(Int(c))`, which returns an `Option`, or `Int16.truncate(Int(c))`, which keeps the low bits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Char` to `UInt16` can lose information: write `UInt16.of(Int(c))`, which returns an `Option`, or `UInt16.truncate(Int(c))`, which keeps the low bits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Char` to `Int8` can lose information: write `Int8.of(Int(c))`, which returns an `Option`, or `Int8.truncate(Int(c))`, which keeps the low bits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 35,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "type-conversion-lossy",
+    "docs": "agl explain type-conversion-lossy",
+    "fixes": [],
+    "message": "`Char` to `Float` can lose information: go through its code point, `Int(c)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 54,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 12
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`Int(c)` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Byte.of(Int(c))",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "check it with `Byte.of`, which returns an `Option<Byte>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(c).clamp(low: 0, high: 255)",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Byte`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "Int(c)",
+        "range": "0..=1114111"
+      }
+    ],
+    "message": "`Int(c)` may be more than 255",
+    "needed": {
+      "for": "`Byte`",
+      "range": "0..=255"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 17
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`Int('\\u{100}')` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Byte.of(Int('\\u{100}'))",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "check it with `Byte.of`, which returns an `Option<Byte>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int('\\u{100}').clamp(low: 0, high: 255)",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Byte`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "Int('\\u{100}')",
+        "range": "256..=256"
+      }
+    ],
+    "message": "`Int('\\u{100}')` is 256",
+    "needed": {
+      "for": "`Byte`",
+      "range": "0..=255"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "format-conversion-redundant",
+    "docs": "agl explain format-conversion-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 26
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "remove the conversion to `Char`"
+      }
+    ],
+    "message": "this value is already `Char`, so `Char(…)` converts nothing",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  }
+]

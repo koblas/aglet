@@ -1,0 +1,19 @@
+module m
+
+// Each line is one error: where the quoted text ends is found with nothing
+// after it lost, a bracket, a string or a comment.
+fn f(s: String, c: Char) {
+  let a = s.split(', ')
+  let b = g('->')
+  let d = s == 'don\'t'
+  let e = g('a\'b')
+  if c == 'a { // don't
+    g(c)
+  }
+  let h = ['a, "it's"]
+  let i = g('a) // it's fine
+  let j = g('say "hi"')
+  let k = g('\u00e9')
+  let l = g('\x41')
+  let m = g(b'a) // it's fine
+}

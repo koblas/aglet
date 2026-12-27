@@ -1,2 +1,4 @@
 # Cases `agl build` refuses, one `name reason` a line (design 715, as agl-run/build-skip).
 1005-sim-foreign-not-built foreign code (#435)
+0127-char-text `Char` (#1005)
+0128-char-json `Char` (#1005)

@@ -125,7 +125,7 @@ goes on.
 module app
 
 fn initial() -> String {
-  'a'
+  'ab'
 }
 ```
 
@@ -143,14 +143,14 @@ fn initial() -> String {
    3:17 upper        "String"
    3:24 punct        "{"
    3:25 newline      "\n"
-    4:3 error        "'a'"
-    4:6 newline      "\n"
+    4:3 error        "'ab'"
+    4:7 newline      "\n"
     5:1 punct        "}"
     5:2 newline      "\n"
     6:1 eof          ""
-src/quote.agl:4:3-4:6: error[lex-single-quote-forbidden] single quotes do not delimit strings; string literals use `"`
-  fix (review): write `"a"`
-    4:3-4:6 -> "\"a\""
+src/quote.agl:4:3-4:7: error[lex-single-quote-forbidden] single quotes hold exactly one character; text is a string, written with `"`
+  fix (safe): write `"ab"`
+    4:3-4:7 -> "\"ab\""
   docs: agl explain lex-single-quote-forbidden
 ```
 

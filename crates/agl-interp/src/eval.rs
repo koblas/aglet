@@ -1396,6 +1396,7 @@ impl<'p> Interp<'p> {
         match e {
             Expr::Unit => Ok(Value::Unit),
             Expr::Bool(b) => Ok(Value::Bool(*b)),
+            Expr::Char(c) => Ok(Value::Char(*c)),
             Expr::Int(n, ty) => Ok(Value::Int(*n, *ty)),
             Expr::Float(f, ty) => Ok(Value::Float(*f, *ty)),
             Expr::Str(s) => Ok(Value::string(s)),
@@ -1484,6 +1485,8 @@ impl<'p> Interp<'p> {
                 (Value::Int(n, _), Num::Int(t)) if t.range().0 <= n && n <= t.range().1 => {
                     Ok(Value::Int(n, *t))
                 }
+                // Every type the checker admits holds every code point.
+                (Value::Char(c), Num::Int(t)) => Ok(Value::Int(i128::from(u32::from(c)), *t)),
                 // The checker admits only `Float32` to `Float`, which is
                 // exact, so nothing is rounded.
                 (Value::Float(x, _), Num::Float(t)) => Ok(Value::Float(x, *t)),
@@ -1834,7 +1837,9 @@ impl<'p> Interp<'p> {
     /// the tail), `return`, `break` or `continue`. A `?` exit or a failure
     /// runs none. A deferred call that itself leaves ends the walk, and
     /// its flow replaces the block's: so a deferred `finish()?` that gives
-    /// `Err` is the function's result.
+    /// `Err` is the function's result. Out of line, so an expression that is
+    /// no block does not pay for its native frame.
+    #[inline(never)]
     fn block(&mut self, stmts: &[Stmt], tail: Option<&Expr>) -> Eval<Value> {
         let out = self.block_deferring(stmts, tail);
         let released = self.release_lets(stmts);
@@ -2127,6 +2132,14 @@ impl<'p> Interp<'p> {
                 Value::Int(n, _) => n >= low && (n < high || (*inclusive && n == high)),
                 _ => false,
             }),
+            Pat::Chars {
+                low,
+                high,
+                inclusive,
+            } => Ok(match v {
+                Value::Char(c) => c >= low && (c < high || (*inclusive && c == high)),
+                _ => false,
+            }),
             Pat::Tuple(ps) => {
                 let Value::Tuple(vs) = v else {
                     return Ok(false);
@@ -2182,7 +2195,9 @@ impl<'p> Interp<'p> {
     /// receiver taken out of its place so the native updates it in place
     /// when it is its only owner (DOC-SPEC 15), and put back after. A
     /// proved `abs` (design 437), the one member that can be, builds its
-    /// receiver's magnitude with no range check.
+    /// receiver's magnitude with no range check. Out of line, as
+    /// [`Interp::block`] is.
+    #[inline(never)]
     fn std_call(&mut self, op: u32, args: &[Arg], loc: Loc, overflow: Overflow) -> Eval<Value> {
         if overflow == Overflow::Proved
             && let [Arg::Value(x)] = args
@@ -3183,6 +3198,7 @@ fn bound_slots(p: &Pat, out: &mut Vec<u32>) {
         | Pat::Str(_)
         | Pat::Bool(_)
         | Pat::Range { .. }
+        | Pat::Chars { .. }
         | Pat::Unit
         | Pat::Unsupported { .. } => {}
     }
@@ -3228,7 +3244,10 @@ fn names_all(prog: &Program, p: &Pat, v: &Value) -> bool {
 /// hold nothing to release.
 fn unnamed(prog: &Program, p: &Pat, v: &Value, out: &mut Vec<Value>) {
     match (p, v) {
-        (Pat::Wild, Value::Unit | Value::Bool(_) | Value::Int(..) | Value::Float(..)) => {}
+        (
+            Pat::Wild,
+            Value::Unit | Value::Bool(_) | Value::Char(_) | Value::Int(..) | Value::Float(..),
+        ) => {}
         (Pat::Wild, _) => out.push(v.clone()),
         (Pat::Tuple(ps), Value::Tuple(vs)) => {
             for (p, v) in ps.iter().zip(vs.iter()) {
@@ -3267,6 +3286,7 @@ fn clear_bound(p: &Pat, frame: &mut [Value]) {
         | Pat::Str(_)
         | Pat::Bool(_)
         | Pat::Range { .. }
+        | Pat::Chars { .. }
         | Pat::Unit
         | Pat::Unsupported { .. } => {}
     }

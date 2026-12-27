@@ -1,0 +1,16 @@
+module app
+
+import std.json
+import std.string
+
+// The test generator makes a `Char` (DOC-SPEC 8, `forall`).
+fn test_a_code_point_reads_back(t: Test) {
+  t.forall<Char>(fn(each, c) { each.equal(Char.of(Int(c)), want: Some(c)) })
+}
+
+fn test_text_and_json_read_back(t: Test) {
+  t.forall<List<Char>>(fn(each, cs) {
+    each.equal(string.from_chars(cs).chars(), want: cs)
+    each.equal(json.decode<List<Char>>(json.encode(cs)), want: Ok(cs))
+  })
+}

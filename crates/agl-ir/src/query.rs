@@ -132,6 +132,7 @@ impl<'p> Walk<'p> {
         match e {
             Expr::Unit
             | Expr::Bool(_)
+            | Expr::Char(_)
             | Expr::Int(..)
             | Expr::Float(..)
             | Expr::Str(_)

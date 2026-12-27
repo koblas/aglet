@@ -1,0 +1,765 @@
+[
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\", \"",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 13,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "write `\", \"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 13,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"->\"",
+            "span": {
+              "end": {
+                "col": 9,
+                "line": 2
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 2
+              }
+            }
+          }
+        ],
+        "title": "write `\"->\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"say \\\"hi\\\"\"",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `\"say \\\"hi\\\"\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"say \\\"hi\\\"\"",
+            "span": {
+              "end": {
+                "col": 30,
+                "line": 3
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 18,
+                "line": 3
+              }
+            }
+          }
+        ],
+        "title": "write `\"say \\\"hi\\\"\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"don't\"",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 4
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "write `\"don't\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"a'b\\n\\\\\\u{E9}{n}\"",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `\"a'b\\n\\\\\\u{E9}{n}\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
+    "fixes": [],
+    "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
+    "fixes": [],
+    "message": "unknown escape `\\x`; the escapes of a character literal are \\n \\t \\r \\\\ \\' \\u{HEX}",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 17,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
+    "fixes": [],
+    "message": "unknown escape `\\0`; the escapes of a character literal are \\n \\t \\r \\\\ \\' \\u{HEX}",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 26,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
+    "fixes": [],
+    "message": "unknown escape `\\U`; the escapes of a character literal are \\n \\t \\r \\\\ \\' \\u{HEX}",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 35,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-escape-invalid",
+    "docs": "agl explain lex-escape-invalid",
+    "fixes": [],
+    "message": "a Unicode escape is `\\u{HEX}` with one to six hex digits",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 55,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 50,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"ab\"",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "write `\"ab\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 12,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 12
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 13
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
+    "fixes": [],
+    "message": "`b'` starts no literal: `f` is the only literal prefix, for a string, and there are no byte characters; a code point is `Int('a')`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
+    "fixes": [],
+    "message": "`r'` starts no literal: `f` is the only literal prefix, for a string, and there are no byte characters; a code point is `Int('a')`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 14
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 15,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "lex-literal-prefix-invalid",
+    "docs": "agl explain lex-literal-prefix-invalid",
+    "fixes": [],
+    "message": "`r'` starts no literal: `f` is the only literal prefix, for a string, and there are no byte characters; a code point is `Int('a')`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"a\\tb\"",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 16
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "write `\"a\\tb\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 16
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"on its own\"",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 17
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "write `\"on its own\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "lex-char-not-closed",
+    "docs": "agl explain lex-char-not-closed",
+    "fixes": [],
+    "message": "character literal is not closed: a `'` closes it after its one character, as in `'a'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "\"s here\"",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 18
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 8,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "write `\"s here\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 18
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "lex-single-quote-forbidden",
+    "docs": "agl explain lex-single-quote-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\"the next line\"",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 19
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 5,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "write `\"the next line\"`"
+      }
+    ],
+    "message": "single quotes hold exactly one character; text is a string, written with `\"`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 19
+      }
+    }
+  }
+]

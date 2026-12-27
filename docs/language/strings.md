@@ -306,7 +306,8 @@ in a line break writes `\n` there instead.
 | Length | `len()`: scalar values | `len(s)`: bytes | `s.len()`: bytes | `len(s)`: code points |
 | One character | `text.slice(from: i, to: i + 1)` | `s[i]`: a byte | `s.chars().nth(i)` | `s[i]` |
 
-Single quotes are `lex-single-quote-forbidden`. Backtick strings, `${x}`,
+Single quotes hold one character, a `Char`: `'a'`, `'\n'`. Around text of any
+other length they are `lex-single-quote-forbidden`. Backtick strings, `${x}`,
 `format!(…)` and `"%d" % n` are `foreign-interpolation-syntax`, and each
 diagnostic names the `f` literal. The other borrowed forms are listed in
 [Deliberate omissions](omissions.md).
@@ -318,6 +319,7 @@ diagnostic names the `f` literal. The other borrowed forms are listed in
   [`lex-placeholder-invalid`](../toolchain/diagnostics/lex.md#lex-placeholder-invalid), [`lex-placeholder-not-closed`](../toolchain/diagnostics/lex.md#lex-placeholder-not-closed),
   [`lex-brace-not-escaped`](../toolchain/diagnostics/lex.md#lex-brace-not-escaped), [`lex-escape-invalid`](../toolchain/diagnostics/lex.md#lex-escape-invalid), [`lex-string-not-closed`](../toolchain/diagnostics/lex.md#lex-string-not-closed),
   [`lex-literal-prefix-invalid`](../toolchain/diagnostics/lex.md#lex-literal-prefix-invalid), [`lex-single-quote-forbidden`](../toolchain/diagnostics/lex.md#lex-single-quote-forbidden),
+  [`lex-char-not-closed`](../toolchain/diagnostics/lex.md#lex-char-not-closed),
   [`syntax-string-prefix-detached`](../toolchain/diagnostics/syntax.md#syntax-string-prefix-detached), [`syntax-literal-not-plain`](../toolchain/diagnostics/syntax.md#syntax-literal-not-plain),
   [`foreign-string-plus`](../toolchain/diagnostics/foreign.md#foreign-string-plus) and [`foreign-interpolation-syntax`](../toolchain/diagnostics/foreign.md#foreign-interpolation-syntax).
 - For blocks: [`lex-closing-delimiter-misplaced`](../toolchain/diagnostics/lex.md#lex-closing-delimiter-misplaced),

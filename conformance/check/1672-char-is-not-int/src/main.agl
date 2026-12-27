@@ -1,0 +1,48 @@
+module app
+
+// A character is not a number and not a text (DOC-SPEC 4 and 6): each line
+// is one error, at the operand of the wrong type.
+fn arithmetic(c: Char) -> Bool {
+  let a = c + 1
+  let b = c - 'a'
+  let d = 1 + c
+  return a == 98 && b == 0 && d == 98
+}
+
+fn more_arithmetic(c: Char, n: Int) -> (Bool, Bool) {
+  let a = c - 1
+  let b = c * 2
+  let d = c / 2
+  let e = c % 'a'
+  let f = n - c
+  return (a == b, d == e && f == 0)
+}
+
+fn compared(c: Char, n: Int) -> Bool {
+  let a = c == 97
+  let b = c < n
+  let d = 97 == c
+  let e = c == "a"
+  let f = "'" != c
+  let g = c == "\""
+  let h = c == "ab"
+  return a || b || d || e || f || g || h
+}
+
+fn negated(c: Char) -> Bool {
+  !(-c == 1)
+}
+
+fn takes(c: Char, n: Int) -> Int {
+  n + Int(c)
+}
+
+fn passed(c: Char) -> (Int, Int, Int) {
+  (takes(97, 1), takes("a", 1), takes('a', c))
+}
+
+fn returned() -> Char { "é" }
+
+fn member(c: Char) -> Int {
+  c.len()
+}

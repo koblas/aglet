@@ -16,7 +16,7 @@
         "keyword let",
         ["BindPat", "lower c"],
         "punct =",
-        ["ErrorExpr", "error 'a'"]
+        ["ErrorExpr", "error 'ab'"]
       ],
       "newline \n",
       "punct }"

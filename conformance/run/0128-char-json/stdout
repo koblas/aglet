@@ -1,0 +1,15 @@
+{"open":"\"","close":"\\","rest":["\n","é","𝄞","\u0000","/"]}
+true
+[["a",1],["é",0]]
+true
+"x"
+"a" 'a'
+"\u00e9" 'é'
+"\ud834\udd1e" '𝄞'
+"\"" '"'
+"" : expected a string of one character
+"ab" : expected a string of one character
+"é" : expected a string of one character
+97 : expected a string of one character, found a number
+null : expected a string of one character, found null
+/rest/1: expected a string of one character

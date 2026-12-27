@@ -1,0 +1,113 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower xs",
+        "punct :",
+        ["PathType",
+          "upper List",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Char"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower a"],
+        "punct =",
+        ["ErrorExpr", "error 'abc"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower b"],
+        "punct =",
+        ["ListExpr",
+          "punct [",
+          ["ErrorExpr", "error 'a"],
+          "punct ,",
+          ["Literal", "char 'b'"],
+          "punct ]"
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["ErrorExpr", "error 'outer"]
+      ],
+      ["Error", "punct :", "keyword for", "lower x", "keyword in", "lower xs", "punct {", "newline \n", "lower g", "punct (", "lower x", "punct )", "newline \n", "punct }"],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower c"],
+        "punct =",
+        ["ErrorExpr", "error b'a'"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower d"],
+        "punct =",
+        ["ErrorExpr", "error 'hello, world'"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower e"],
+        "punct =",
+        ["ErrorExpr", "error '{\"a\": 1}'"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower h"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "lower g"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["ErrorExpr", "error '''"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower i"],
+        "punct =",
+        ["ErrorExpr", "error '"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower j"],
+        "punct =",
+        ["ErrorExpr",
+          ["NameExpr", "lower f"],
+          "error 'total: {n}'"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

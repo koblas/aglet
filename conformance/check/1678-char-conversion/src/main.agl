@@ -1,0 +1,27 @@
+module app
+
+pub type Code = Int in 0..=127
+
+// Nothing converts to `Char` by `Char(x)`, and a `Char` converts only to a
+// type that holds every code point (DOC-SPEC 4).
+fn to_char(n: Int, b: Byte, u: UInt32, k: Code, s: String) -> List<Char> {
+  [Char(n), Char(b), Char(u), Char(k), Char(97), Char(s)]
+}
+
+fn from_char(c: Char) -> (UInt8, Int16, UInt16, Int8, Float) {
+  (UInt8(c), Int16(c), UInt16(c), Int8('a'), Float(c))
+}
+
+// Not every code point is a `Byte`.
+fn byte(c: Char) -> Byte {
+  Int(c)
+}
+
+fn far() -> Byte {
+  Int('\u{100}')
+}
+
+// To its own type: the call does nothing.
+fn same(first: Char; other: Char) -> List<Char> {
+  [first, Char(other)]
+}

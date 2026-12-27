@@ -1,0 +1,159 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower f",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower c",
+        "punct :",
+        ["PathType", "upper Char"]
+      ],
+      "punct ,",
+      ["Param",
+        "lower o",
+        "punct :",
+        ["PathType",
+          "upper Option",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Char"],
+            "punct >"
+          ]
+        ]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower quote"],
+        "punct =",
+        ["Literal", "char '\"'"]
+      ],
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower at"],
+        "punct =",
+        ["CallExpr",
+          ["NameExpr", "upper Int"],
+          ["ArgList",
+            "punct (",
+            ["Arg",
+              ["Literal", "char 'a'"]
+            ],
+            "punct )"
+          ]
+        ]
+      ],
+      "newline \n",
+      ["ExprStmt",
+        ["MatchExpr",
+          "keyword match",
+          ["NameExpr", "lower c"],
+          "punct {",
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat", "char 'a'"],
+            "punct =>",
+            ["Literal", "int 1"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["RangePat", "char 'b'", "punct ..=", "char 'z'"],
+            "punct =>",
+            ["Literal", "int 2"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["RangePat", "char '0'", "punct ..<", "char '9'"],
+            "punct =>",
+            ["Literal", "int 3"],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["LiteralPat", "char '\\''"],
+            "punct =>",
+            ["IfExpr",
+              "keyword if",
+              ["BinExpr",
+                ["NameExpr", "lower c"],
+                "punct ==",
+                ["NameExpr", "lower quote"]
+              ],
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["NameExpr", "lower at"]
+                ],
+                "punct }"
+              ],
+              "keyword else",
+              ["Block",
+                "punct {",
+                ["ExprStmt",
+                  ["Literal", "int 0"]
+                ],
+                "punct }"
+              ]
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          ["MatchArm",
+            ["WildcardPat", "wildcard _"],
+            "punct =>",
+            ["MatchExpr",
+              "keyword match",
+              ["NameExpr", "lower o"],
+              "punct {",
+              "newline \n",
+              ["MatchArm",
+                ["CtorPat",
+                  "upper Some",
+                  ["SubPatList",
+                    "punct (",
+                    ["LiteralPat", "char 'x'"],
+                    "punct )"
+                  ]
+                ],
+                "punct =>",
+                ["Literal", "int 4"],
+                "punct ,"
+              ],
+              "newline \n",
+              ["MatchArm",
+                ["WildcardPat", "wildcard _"],
+                "punct =>",
+                ["Literal", "int 5"],
+                "punct ,"
+              ],
+              "newline \n",
+              "punct }"
+            ],
+            "punct ,"
+          ],
+          "newline \n",
+          "punct }"
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

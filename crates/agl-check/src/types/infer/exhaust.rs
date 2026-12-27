@@ -11,9 +11,9 @@
 
 use super::Walk;
 use crate::std_lib::PRELUDE_CTORS;
-use crate::types::StdShape;
 use crate::types::env::{Ctor, prelude_ctor};
 use crate::types::ty::{Def, MAX_DEPTH, ParamId, Ty, subst};
+use crate::types::{Prim, StdShape};
 use agl_syntax::diag::{Edit, Related};
 use agl_syntax::{Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
@@ -39,8 +39,41 @@ enum Key {
     Str(Rc<str>),
     /// One member of an error type, as `e is T` matches it.
     Member(Ty),
-    /// An inclusive interval of an integer type.
-    Int(i128, i128),
+    /// An inclusive interval of an integer type, or of `Char` by the
+    /// [`rank`] of its values.
+    Range(Of, i128, i128),
+}
+
+/// What the values of an interval are.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Of {
+    Int,
+    Char,
+}
+
+/// The surrogates: code points no character has.
+const SURROGATES: std::ops::Range<u32> = 0xD800..0xE000;
+
+/// The place of `c` among the characters, which have no gap for the
+/// surrogates: a `match` never asks for one.
+fn rank(c: char) -> i128 {
+    let cp = u32::from(c);
+    i128::from(if cp < SURROGATES.end {
+        cp
+    } else {
+        cp - (SURROGATES.end - SURROGATES.start)
+    })
+}
+
+/// The character at place `n`, the inverse of [`rank`].
+fn at_rank(n: i128) -> char {
+    let n = u32::try_from(n).unwrap_or_default();
+    let cp = if n < SURROGATES.start {
+        n
+    } else {
+        n.saturating_add(SURROGATES.end - SURROGATES.start)
+    };
+    char::from_u32(cp).unwrap_or(char::MAX)
 }
 
 #[derive(Clone, Debug)]
@@ -199,8 +232,8 @@ impl Walk<'_, '_> {
                 Pat::Ctor(Key::Tuple(kids.len()), kids)
             }
             Some(SyntaxKind::LiteralPat) => self.literal_space(p, ex),
-            Some(SyntaxKind::RangePat) => match self.range_bounds(p) {
-                Some((lo, hi)) if lo <= hi => Pat::Ctor(Key::Int(lo, hi), Vec::new()),
+            Some(SyntaxKind::RangePat) => match self.pattern_range(p) {
+                Some((of, lo, hi)) if lo <= hi => Pat::Ctor(Key::Range(of, lo, hi), Vec::new()),
                 // An empty range matches nothing.
                 Some(_) => Pat::Empty,
                 None => {
@@ -301,8 +334,11 @@ impl Walk<'_, '_> {
         if self.ast.has_keyword(p, Keyword::False) {
             return Pat::Ctor(Key::Bool(false), Vec::new());
         }
+        if let [c] = self.ast.chars_of(p).as_slice() {
+            return Pat::Ctor(Key::Range(Of::Char, rank(*c), rank(*c)), Vec::new());
+        }
         match self.int_values(p).as_slice() {
-            [v] => Pat::Ctor(Key::Int(*v, *v), Vec::new()),
+            [v] => Pat::Ctor(Key::Range(Of::Int, *v, *v), Vec::new()),
             _ => {
                 ex.unknown = true;
                 Pat::Opaque
@@ -336,18 +372,31 @@ impl Walk<'_, '_> {
         out
     }
 
-    /// The inclusive bounds of a range pattern.
+    /// The inclusive bounds of a range pattern of integers.
     pub(super) fn range_bounds(&self, p: u32) -> Option<(i128, i128)> {
+        match self.pattern_range(p)? {
+            (Of::Int, lo, hi) => Some((lo, hi)),
+            (Of::Char, ..) => None,
+        }
+    }
+
+    /// The inclusive bounds of a range pattern, characters by [`rank`].
+    fn pattern_range(&self, p: u32) -> Option<(Of, i128, i128)> {
         let exclusive = self.ast.tokens(p).any(|t| {
             matches!(
                 self.ast.token(t).map(|k| k.kind),
                 Some(TokenKind::Punct(op)) if op.is_range_op() && !op.range_is_inclusive()
             )
         });
-        match self.int_values(p).as_slice() {
-            [lo, hi] => Some((*lo, if exclusive { *hi - 1 } else { *hi })),
-            _ => None,
-        }
+        let (of, lo, hi) = match (
+            self.int_values(p).as_slice(),
+            self.ast.chars_of(p).as_slice(),
+        ) {
+            ([lo, hi], []) => (Of::Int, *lo, *hi),
+            ([], [lo, hi]) => (Of::Char, rank(*lo), rank(*hi)),
+            _ => return None,
+        };
+        Some((of, lo, if exclusive { hi - 1 } else { hi }))
     }
 
     // ---- the algorithm ----
@@ -360,7 +409,7 @@ impl Walk<'_, '_> {
         let known = !matches!(t, Ty::Unknown | Ty::Var(_) | Ty::Param(_));
         let range = if known && self.env.refinement_base(&t).is_some() {
             match self.refined_range(&t, 0) {
-                Some(r) => Some(r),
+                Some((lo, hi)) => Some((Of::Int, lo, hi)),
                 None => {
                     if !keys.is_empty() {
                         ex.unknown = true;
@@ -370,20 +419,21 @@ impl Walk<'_, '_> {
             }
         } else {
             match &t {
-                Ty::Prim(p) if p.is_int() => p.int_range(),
+                Ty::Prim(Prim::Char) => Some((Of::Char, rank('\0'), rank(char::MAX))),
+                Ty::Prim(p) => p.int_range().map(|(lo, hi)| (Of::Int, lo, hi)),
                 _ => None,
             }
         };
-        if let Some((lo, hi)) = range {
+        if let Some((of, lo, hi)) = range {
             return Some(
                 split(lo, hi, &keys)
                     .into_iter()
-                    .map(|(a, b)| (Key::Int(a, b), Vec::new()))
+                    .map(|(a, b)| (Key::Range(of, a, b), Vec::new()))
                     .collect(),
             );
         }
         match &t {
-            Ty::Prim(crate::types::Prim::Bool) => return self.checked(ex, bools(), &keys),
+            Ty::Prim(Prim::Bool) => return self.checked(ex, bools(), &keys),
             Ty::Tuple(ts) => {
                 let cs = vec![(Key::Tuple(ts.len()), ts.clone())];
                 return self.checked(ex, cs, &keys);
@@ -423,7 +473,7 @@ impl Walk<'_, '_> {
             }
             Key::Member(_) if known => Some(vec![(Key::Member(t.clone()), vec![t.clone()])]),
             Key::Str(_) => None,
-            Key::Member(_) | Key::Int(..) => {
+            Key::Member(_) | Key::Range(..) => {
                 ex.unknown = true;
                 None
             }
@@ -555,19 +605,19 @@ impl Walk<'_, '_> {
         match head {
             Pat::Opaque => true,
             Pat::Empty => false,
-            Pat::Ctor(Key::Int(a, b), _) => {
+            Pat::Ctor(Key::Range(of, a, b), _) => {
                 // Only the values of the column's type count: `7` in a
                 // column of `Int in -3..=3` matches none.
                 let (mut a, mut b) = (*a, *b);
                 if let Some(cs) = self.sig(ex, &t, &[])
-                    && is_int_sig(&cs)
+                    && is_range_sig(&cs)
                 {
                     let lo = cs.iter().filter_map(|(k, _)| match k {
-                        Key::Int(x, _) => Some(*x),
+                        Key::Range(_, x, _) => Some(*x),
                         _ => None,
                     });
                     let hi = cs.iter().filter_map(|(k, _)| match k {
-                        Key::Int(_, y) => Some(*y),
+                        Key::Range(_, _, y) => Some(*y),
                         _ => None,
                     });
                     a = a.max(lo.min().unwrap_or(a));
@@ -578,7 +628,7 @@ impl Walk<'_, '_> {
                 }
                 let heads: Vec<&Pat> = rows.iter().filter_map(|r| r.first()).collect();
                 split(a, b, &keys(&heads)).into_iter().any(|(lo, hi)| {
-                    let key = Key::Int(lo, hi);
+                    let key = Key::Range(*of, lo, hi);
                     let sub = specialize(rows, &key, 0);
                     self.useful(ex, &sub, rest, trest)
                 })
@@ -665,7 +715,7 @@ impl Walk<'_, '_> {
             // A column no pattern splits is missing `_` when it has one
             // constructor or is an integer; a sum lists its constructors one
             // level deep, fields `_`, which stays finite for a recursive one.
-            Some(cs) if !split_by && cs.len() > 1 && !is_int_sig(&cs) => {
+            Some(cs) if !split_by && cs.len() > 1 && !is_range_sig(&cs) => {
                 for w in self.witnesses(ex, &default(rows), trest) {
                     for (key, fields) in &cs {
                         let mut v = vec![Witness::Ctor(
@@ -925,7 +975,7 @@ impl Walk<'_, '_> {
                 [inner @ Witness::Ctor(..)] => sub(inner)?,
                 _ => "_".to_string(),
             },
-            Key::Str(_) | Key::Int(..) => "_".to_string(),
+            Key::Str(_) | Key::Range(..) => "_".to_string(),
         };
         Some(out)
     }
@@ -1062,7 +1112,7 @@ impl Walk<'_, '_> {
                     [inner @ Witness::Ctor(..)] => self.show_witness(inner, depth + 1),
                     _ => format!("e is {}", self.env.show_ty(self.unit, t)),
                 },
-                Key::Int(a, b) => show_interval(*a, *b),
+                Key::Range(of, a, b) => show_interval(*of, *a, *b),
             },
         }
     }
@@ -1072,7 +1122,7 @@ impl Walk<'_, '_> {
 /// member is spelled only through a variant of it.
 fn lossy(w: &Witness, depth: usize) -> Pat {
     match w {
-        Witness::Ctor(Key::Int(..) | Key::Str(_), _) | Witness::Wild => Pat::Wild,
+        Witness::Ctor(Key::Range(..) | Key::Str(_), _) | Witness::Wild => Pat::Wild,
         _ if depth > 8 => Pat::Wild,
         Witness::Ctor(Key::Member(_), args) if !matches!(args.as_slice(), [Witness::Ctor(..)]) => {
             Pat::Wild
@@ -1084,17 +1134,27 @@ fn lossy(w: &Witness, depth: usize) -> Pat {
     }
 }
 
-fn is_int_sig(cs: &[(Key, Vec<Ty>)]) -> bool {
-    cs.iter().all(|(k, _)| matches!(k, Key::Int(..)))
+fn is_range_sig(cs: &[(Key, Vec<Ty>)]) -> bool {
+    cs.iter().all(|(k, _)| matches!(k, Key::Range(..)))
 }
 
 /// An interval for a message, closed at both ends so that it reads as a
 /// pattern.
-fn show_interval(a: i128, b: i128) -> String {
+fn show_interval(of: Of, a: i128, b: i128) -> String {
+    let show = |n: i128| match of {
+        Of::Int => n.to_string(),
+        Of::Char => match at_rank(n) {
+            // A code point with no glyph of its own shows by its number.
+            c if !c.is_ascii() && c.escape_debug().len() > 1 => {
+                format!("'\\u{{{:X}}}'", u32::from(c))
+            }
+            c => agl_ir::spell::char_literal(c),
+        },
+    };
     if a == b {
-        a.to_string()
+        show(a)
     } else {
-        format!("{a}..={b}")
+        format!("{}..={}", show(a), show(b))
     }
 }
 
@@ -1139,7 +1199,7 @@ fn inhabited(cs: Vec<(Key, Vec<Ty>)>) -> Vec<(Key, Vec<Ty>)> {
 /// Whether a pattern with head `k` matches every value of constructor `c`.
 fn covers(k: &Key, c: &Key) -> bool {
     match (k, c) {
-        (Key::Int(a, b), Key::Int(lo, hi)) => a <= lo && hi <= b,
+        (Key::Range(_, a, b), Key::Range(_, lo, hi)) => a <= lo && hi <= b,
         _ => k == c,
     }
 }
@@ -1162,8 +1222,8 @@ fn specialize(rows: &[Vec<Pat>], key: &Key, arity: usize) -> Vec<Vec<Pat>> {
         };
         let mut row = match head {
             Pat::Wild => vec![Pat::Wild; arity],
-            Pat::Ctor(Key::Int(a, b), _) => match key {
-                Key::Int(lo, hi) if a <= lo && hi <= b => Vec::new(),
+            Pat::Ctor(Key::Range(_, a, b), _) => match key {
+                Key::Range(_, lo, hi) if a <= lo && hi <= b => Vec::new(),
                 _ => continue,
             },
             Pat::Ctor(k, args) if k == key && args.len() == arity => args.clone(),
@@ -1185,12 +1245,12 @@ fn default(rows: &[Vec<Pat>]) -> Vec<Vec<Pat>> {
         .collect()
 }
 
-/// `lo..=hi` cut at the bounds of the integer keys, so each piece is
+/// `lo..=hi` cut at the bounds of the interval keys, so each piece is
 /// inside or outside every key's interval.
 fn split(lo: i128, hi: i128, keys: &[&Key]) -> Vec<(i128, i128)> {
     let mut cuts = vec![lo, hi.saturating_add(1)];
     for k in keys {
-        if let Key::Int(a, b) = k {
+        if let Key::Range(_, a, b) = k {
             for c in [*a, b.saturating_add(1)] {
                 if c > lo && c <= hi {
                     cuts.push(c);

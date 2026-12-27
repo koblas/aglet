@@ -1,0 +1,11 @@
+module app
+
+// `agl build` does not compile `Char` yet.
+fn first(s: String) -> Char {
+  s.chars().get(0).or('?')
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let c = first("agl")
+  return io.console.print(f"{c} {args.len()}")
+}

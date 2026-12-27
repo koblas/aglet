@@ -326,6 +326,7 @@ pub(crate) fn starts_expr(k: TokenKind) -> bool {
     match k {
         TokenKind::Int
         | TokenKind::Float
+        | TokenKind::Char
         | TokenKind::StrStart(_)
         | TokenKind::Lower
         | TokenKind::Upper => true,
@@ -360,7 +361,7 @@ fn primary(p: &mut Parser<'_>) -> Option<Completed> {
         super::attrs::attribute(p);
     }
     match p.current() {
-        TokenKind::Int | TokenKind::Float => leaf(p, SyntaxKind::Literal),
+        TokenKind::Int | TokenKind::Float | TokenKind::Char => leaf(p, SyntaxKind::Literal),
         TokenKind::Keyword(Keyword::True | Keyword::False) => leaf(p, SyntaxKind::Literal),
         TokenKind::Lower | TokenKind::Upper | TokenKind::Keyword(Keyword::SelfValue) => {
             leaf(p, SyntaxKind::NameExpr)

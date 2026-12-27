@@ -52,8 +52,8 @@ codes! {
         "letter directly after a number",
         "A number literal ends at its last digit. A letter glued to it is not a unit or a type marker: there are no unit suffixes, and a duration is a library value. The letters of a number's own spelling (`0x`, `0b`, hex digits, the exponent `e`) are not affected.\n\nExample: `800ms` is written `time.ms(800)`; `5kg` needs a type of its own.\n\nFix: for a time unit, call the `std.time` constructor (`time.ns`, `time.us`, `time.ms`, `time.seconds`, `time.minutes`, `time.hours`).";
     "lex-escape-invalid", false,
-        "unknown or malformed escape in a string literal",
-        "Escapes are the same in every string form: `\\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}`. A backslash followed by any other character is an error, and so is a `\\u` that is not `\\u{HEX}` with one to six hex digits naming a Unicode scalar value.\n\nExample: `\"\\q\"`, `\"\\u12\"`, or `\"\\u{D800}\"`.\n\nFix: write one of the listed escapes, or `\\\\` for a literal backslash.";
+        "unknown or malformed escape in a string or character literal",
+        "Escapes are the same in every string form: `\\n \\t \\r \\\\ \\\" \\{ \\} \\u{HEX}`. A character literal takes `\\n \\t \\r \\\\ \\' \\u{HEX}`: `\"`, `{` and `}` are written as themselves there. A backslash followed by any other character is an error, and so is a `\\u` that is not `\\u{HEX}` with one to six hex digits naming a Unicode scalar value.\n\nExample: `\"\\q\"`, `\"\\u12\"`, or `\"\\u{D800}\"`.\n\nFix: write one of the listed escapes, or `\\\\` for a literal backslash.";
     "lex-brace-not-escaped", false,
         "bare `}` in an `f` literal",
         "In an `f` literal `{` opens a placeholder, so a literal brace is written `\\{` or `\\}`. A `}` that closes no placeholder is an error.\n\nExample: `f\"set: }\"`.\n\nFix: escape the brace, `f\"set: \\}\"`. The safe fix does so.";
@@ -65,7 +65,7 @@ codes! {
         "Only an `f` literal embeds values, and one that embeds none has a plain spelling. Each string has one valid spelling.\n\nExample: `f\"total\"` is written `\"total\"`.\n\nFix: remove the `f` (safe).";
     "lex-placeholder-invalid", false,
         "placeholder is not a simple expression",
-        "A placeholder `{expr}` holds one expression on one line, with no string literal, no brace and no comment inside. It is not empty, and it is not more than one expression. There are no format options.\n\nExample: `f\"{m.get(\"k\")}\"`, `f\"{}\"`, `f\"{if a { b } else { c }}\"`.\n\nFix: bind the value to a name first, then embed the name: `let v = m.get(\"k\")` and `f\"{v}\"`.";
+        "A placeholder `{expr}` holds one expression on one line, with no string or character literal, no brace and no comment inside. It is not empty, and it is not more than one expression. There are no format options.\n\nExample: `f\"{m.get(\"k\")}\"`, `f\"{}\"`, `f\"{if a { b } else { c }}\"`.\n\nFix: bind the value to a name first, then embed the name: `let v = m.get(\"k\")` and `f\"{v}\"`.";
     "lex-placeholder-not-closed", false,
         "placeholder is not closed on its line",
         "A placeholder `{expr}` opens and closes on the same line. In a block string it may not run on across more than a few lines either.\n\nExample: `f\"total: {n\"`.\n\nFix: close the placeholder with `}`, or bind the value to a name first and embed the name.";
@@ -81,7 +81,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A source file holds at most 4 GiB (2^32 - 1 bytes), so that positions fit in 32 bits.\n\nFix: split the module across several files.";
     "lex-literal-prefix-invalid", true,
         "unknown string literal prefix",
-        "`f` is the only literal prefix, and it must touch the opening quote. There are no raw, byte or other prefixed strings.\n\nExample: `r\"\\d+\"` or `b\"abc\"`.\n\nFix: write a plain literal and escape what needs escaping (`\"\\\\d+\"`), or use `Bytes` functions for bytes.";
+        "`f` is the only literal prefix, and it must touch the opening quote. There are no raw, byte or other prefixed strings, and no prefixed characters.\n\nExample: `r\"\\d+\"`, `b\"abc\"` or `b'a'`.\n\nFix: write a plain literal and escape what needs escaping (`\"\\\\d+\"`), or use `Bytes` functions for bytes. The code point of a character is `Int('a')`.";
     "lex-block-not-closed", true,
         "block string is not closed",
         "A `\"\"\"` block runs until the next `\"\"\"`. The input ended first, so the rest of the file was read as the block.\n\nFix: add the closing `\"\"\"` on its own line after the last content line.";
@@ -100,9 +100,12 @@ Fix: join the delimiter onto the last content line (safe).";
     "lex-bom-forbidden", true,
         "byte order mark at the start of the source",
         "A source file is UTF-8 without a byte order mark.\n\nExample: a file whose first character is U+FEFF.\n\nFix: remove the mark. The safe fix removes it.";
-    "lex-single-quote-forbidden", true,
-        "single quotes used as string delimiters",
-        "Strings use double quotes. Single quotes do not delimit a string.\n\nExample: `x = 'a'` is written `x = \"a\"`.\n\nFix: write the text between double quotes. The fix is a review fix, since a `\\` inside the text makes where it ends a guess.";
+    "lex-single-quote-forbidden", false,
+        "single quotes around no character or several",
+        "Single quotes hold exactly one character, a `Char`: `'a'`, `'\\n'` or `'\\u{E9}'`. Text of any other length is a string, and strings use double quotes.\n\nExample: `x = 'ab'` is written `x = \"ab\"`, and `''` is written `\"\"`.\n\nFix: write the text between double quotes. The fix does so, unless the text has an escape that AGL does not have. It is a safe fix, or a review fix when a quote before it on the line is not closed. The character `'` itself is written `'\\''`.";
+    "lex-char-not-closed", false,
+        "character literal is not closed",
+        "A `'` starts a character literal: one character or one escape, and then a closing `'` on the same line. The diagnostic points at the opening quote.\n\nExample: `let c = 'a`, or `['a, 'b']`, whose second quote starts a literal of its own.\n\nFix: close the literal after its character, as in `'a'`, or write text between double quotes.";
     "lex-number-invalid", true,
         "malformed number literal",
         "Int literals have no octal form, and the only radix prefixes are `0x` and `0b`. A prefix is followed by digits of its radix, and a binary literal has only `0` and `1`. Float literals need digits on both sides of the dot, so an exponent follows a fraction.\n\nExample: `0x`, `0b12`, or `1e9`.\n\nFix: write digits of the radix after the prefix. `1e9` is written `1.0e9`; the safe fix does so.";
@@ -524,8 +527,8 @@ Fix: join the delimiter onto the last content line (safe).";
         "`for` over a value that is not a collection",
         "A `for` loop runs over a `List`, a `Set`, a `Seq` or a `Map`. A value of any other type is not walked by itself, but its type may have a method that walks it: `seq()` on each collection of `std.collections`, such as a `Deque` or a `Heap`, and `scalars()` on a `String`, which gives each scalar value as an `Int`. A number has none.\n\nExample: `for x in q { … }` where `q: collections.Deque<Int>`, `for c in \"text\" { … }`, or `for x in 5 { … }`.\n\nFix: call the method that walks the value, `for x in q.seq() { … }`, which the safe fix does where the type has one. Otherwise loop over a collection or a range.";
     "type-range-bounds-mismatch", false,
-        "`for` range bounds of two integer types",
-        "The two bounds of a range in a `for` header have one integer type, and the loop name has that type. A refinement is read at its base type, so a `Byte` bound and an `Int` bound agree. A literal bound takes the type of the other bound.\n\nExample: `for i in a..<b { … }` with `a: UInt8` and `b: Int32`.\n\nFix: convert one bound to the other's type, as in `Int32(a)..<b`. The fix (review) does so when the narrower bound converts without loss; `Int` and `UInt64` have no such direction, so there is no fix for them.";
+        "range bounds of two types",
+        "The two bounds of a range in a `for` header have one integer type, and the loop name has that type. A refinement is read at its base type, so a `Byte` bound and an `Int` bound agree. A literal bound takes the type of the other bound. The two bounds of a range pattern are both integers or both characters: `'a'..=122` is this error.\n\nExample: `for i in a..<b { … }` with `a: UInt8` and `b: Int32`.\n\nFix: convert one bound to the other's type, as in `Int32(a)..<b`. The fix (review) does so when the narrower bound converts without loss; `Int` and `UInt64` have no such direction, so there is no fix for them.";
     "type-literal-unrepresentable", false,
         "literal outside the range of its type",
         "A number literal takes its type from context, and its value must fit that type. A `-` written directly on the literal counts; `0xFF` is 255 whatever the type. The bounds of a refinement are held to the same rule: each lies within its base type, and a bound too large for any integer type is rejected.\n\nExample: `let b: Int8 = 128`, `let u: UInt8 = -1`, or `type Small = Int8 in 0..=200`.\n\nFix: use a wider type, or a value in range.";
@@ -534,7 +537,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A refinement's range must contain at least one value of its base. A range whose low end is past its high end, or whose open ends meet, leaves a type nothing can have.\n\nExample: `type Never = Int in 5..=1`.\n\nFix: correct the bounds so that the range holds a value.";
     "type-conversion-lossy", false,
         "conversion by type name that can lose information",
-        "`T(value)` converts a number to the type `T` only when every value of its type is also a value of `T`: a signed integer to a wider signed one, an unsigned integer to a wider unsigned one or a strictly wider signed one, `Float32` to `Float`, and a literal to any numeric type it fits. It cannot fail. Every other conversion is named, so the code says what happens to a value that does not fit.\n\nExample: `Int8(n)` with `n: Int`, `UInt8(b)` with `b: Int8`, `Float(n)` with `n: Int`.\n\nFix: `Int8.of(n)` returns an `Option`, `None` when the value does not fit; `Int8.truncate(n)` keeps the low bits; `n.to_float()` gives the nearest float; `Float32.nearest(x)` narrows a float.";
+        "`T(value)` converts a number to the type `T` only when every value of its type is also a value of `T`: a signed integer to a wider signed one, an unsigned integer to a wider unsigned one or a strictly wider signed one, `Float32` to `Float`, a `Char` to `Int`, `UInt32`, `Int32` or `UInt64` by its code point, and a literal to any numeric type it fits. It cannot fail. Nothing converts to `Char` this way: `Char.of(n)` returns an `Option<Char>`. Every other conversion is named, so the code says what happens to a value that does not fit.\n\nExample: `Int8(n)` with `n: Int`, `UInt8(b)` with `b: Int8`, `Float(n)` with `n: Int`.\n\nFix: `Int8.of(n)` returns an `Option`, `None` when the value does not fit; `Int8.truncate(n)` keeps the low bits; `n.to_float()` gives the nearest float; `Float32.nearest(x)` narrows a float.";
     "call-type-argument-missing", false,
         "type argument of a call cannot be inferred",
         "A type argument is inferred from the call's arguments and the type its result is used at. When neither decides it, as for a generic function whose type parameter appears in no argument, or `t.forall`, the call must write it.\n\nExample: `let v = make()` where `make<T>() -> List<T>` and nothing says what `T` is.\n\nFix: write the type argument, as in `make<Int>()`, or give the result an annotation.";

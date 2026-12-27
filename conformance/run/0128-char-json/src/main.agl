@@ -1,0 +1,50 @@
+module app
+
+import std.json
+import std.string
+
+// `Char` in JSON (DOC-SPEC 13): a string of one character, whatever escape
+// spells it. No character, two, or a value of another type is a decode
+// error. A `Map` keyed by `Char` is an array of pairs.
+pub type Rule = { open: Char, close: Option<Char>, rest: List<Char> }
+
+pub type Letter = new Char
+
+fn read(text: String) -> String {
+  match json.decode<Char>(text) {
+    Ok(c) => string.debug(c),
+    Err(e) => f"{e.path}: {e.message}",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let rule = Rule(open: '"', close: Some('\\'), rest: ['\n', 'é', '𝄞', '\u{0}', '/'])
+  let text = json.encode(rule)
+  io.console.print(text)?
+  io.console.print(string.debug(json.decode<Rule>(text) == Ok(rule)))?
+  let counts: Map<Char, Int> = Map.from([('a', 1), ('é', args.len())])
+  let pairs = json.encode(counts)
+  io.console.print(pairs)?
+  io.console.print(string.debug(json.decode<Map<Char, Int>>(pairs) == Ok(counts)))?
+  io.console.print(json.encode(Letter('x')))?
+  let texts = [
+    "\"a\"",
+    "\"\\u00e9\"",
+    "\"\\ud834\\udd1e\"",
+    "\"\\\"\"",
+    "\"\"",
+    "\"ab\"",
+    "\"e\u{301}\"",
+    "97",
+    "null",
+  ]
+  for t in texts {
+    io.console.print(f"{t} {read(t)}")?
+  }
+  let bad = json.decode<Rule>("{ \"open\": \"a\", \"close\": null, \"rest\": [\"b\", \"cd\"] }")
+  match bad {
+    Ok(_) => io.console.print("read")?,
+    Err(e) => io.console.print(f"{e.path}: {e.message}")?,
+  }
+  return Ok(())
+}
