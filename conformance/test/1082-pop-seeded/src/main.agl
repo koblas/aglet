@@ -1,0 +1,7 @@
+module app
+
+// Wrong: which item `pop` takes is not specified.
+pub fn newest(items: mut Set<Int>) -> Int {
+  items.insert(2)
+  return items.pop().or(0)
+}

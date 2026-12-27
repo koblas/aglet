@@ -1,0 +1,388 @@
+[
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`s` cannot be changed by `pop`, which takes `mut self`: `s` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`s` is bound here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 12
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 12
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Option<Int>` expression is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "remove",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "use `remove`"
+      }
+    ],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "remove",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "use `remove`"
+      }
+    ],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "remove",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "use `remove`"
+      }
+    ],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `pop()`; `remove` takes out the one you name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "pop",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 42
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 5,
+                "line": 42
+              }
+            }
+          }
+        ],
+        "title": "use `pop`"
+      }
+    ],
+    "message": "type `Map<String, Int>` has no field or method `popitem`; the closest member is `pop`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedMap<String, Int>` has no field or method `pop`: `first` gives the smallest and `last` the largest, and `remove` takes it out",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.SortedSet<Int>` has no field or method `pop`: `first` gives the smallest and `last` the largest, and `remove` takes it out",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Option<Int>`, found `Option<(String, Int)>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `pop()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `pop()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 69
+      }
+    }
+  }
+]

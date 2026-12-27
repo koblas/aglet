@@ -40,6 +40,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     io.console.print(f"{fruit}: {stock.get(fruit).or(0)}")?
   }
 
+  // `pop` takes out any one entry, so this loop empties the map.
+  var left = 0
+  while let Some((_, count)) = stock.pop() {
+    left = left + count
+  }
+  io.console.print(f"{left} taken out, {stock.len()} keys left")?
+
   // An empty map states its types. Counting is `get`, `or` and `insert`.
   var seen: Map<String, Int> = Map.from([])
   for word in ["to", "be", "or", "not", "to", "be"] {
@@ -60,6 +67,7 @@ Some(2)
 total: 21
 apples: 13
 pears: 8
+21 taken out, 0 keys left
 Map.from([("be", 2), ("not", 1), ("or", 1), ("to", 2)])
 ```
 
@@ -72,6 +80,9 @@ Map.from([("be", 2), ("not", 1), ("or", 1), ("to", 2)])
 - `keys`, `values`, `entries` and a `for` loop agree with each other on the
   order. `string.debug` and `json.encode` sort by the text of the keys, so
   their output is the same on every run. As text, `10` comes before `9`.
+- `pop` returns `None` when the map is empty. Which entry it takes is not
+  specified. It takes no key: `stock.pop("pears")` is
+  `call-arguments-mismatch`, and `remove` is the method for one key.
 - A key is any type that is `Data`: it needs no `Ord`.
 - A program that reads entries in key order uses a `collections.SortedMap`:
   see [Linked structures](linked-structures.md#sorted-maps-and-sets).

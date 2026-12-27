@@ -1,0 +1,54 @@
+module app
+
+// What `pop` copies: nothing while the collection has one owner, though the
+// table grows and shrinks, and the whole table once when it is shared. A
+// `pop` of an empty one copies nothing.
+fn filled(n: Int) -> Map<Int, String> {
+  var m: Map<Int, String> = Map.from([])
+  for k in 0..<n {
+    m.insert(k, f"v{k}")
+  }
+  return m
+}
+
+fn drain(m: mut Map<Int, String>) -> Int {
+  var sum = 0
+  while let Some((k, v)) = m.pop() {
+    sum = sum + k + v.len()
+  }
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  // One owner: no copy.
+  var m = filled(1000)
+  let all = drain(mut m)
+  io.console.print(f"{all} {m.len()}")?
+  // Empty and shared: none.
+  let empty = m
+  let nothing = m.pop().is_none()
+  io.console.print(f"{nothing} {empty == m}")?
+  // Two owners: one copy, the first pop's, however many follow.
+  m = filled(1000)
+  let kept = m
+  let seven = kept.get(7).or("none")
+  let sum = drain(mut m)
+  io.console.print(f"{sum} {m.len()} {kept.len()} {seven}")?
+  // Two owners of a table that this pop moves to a smaller one: one copy.
+  var few = filled(1000)
+  while few.len() > 127 {
+    let _ = few.pop()
+  }
+  let same = few
+  let _ = few.pop()
+  let _ = few.pop()
+  io.console.print(f"{few.len()} {same.len()}")?
+  // A set in a loop that holds it.
+  var s = Set.from([1, 2, 3])
+  var both = 0
+  for x in s {
+    both = both + x + s.pop().or(100)
+  }
+  io.console.print(f"{both} {s.len()}")?
+  return Ok(())
+}

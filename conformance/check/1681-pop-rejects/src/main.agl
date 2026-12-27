@@ -1,0 +1,79 @@
+module app
+
+import std.collections
+
+// `Map.pop` and `Set.pop` take any one entry, so no key (DOC-SPEC 13): the
+// error names `remove`, on a `List` too. The sorted collections have none.
+pub fn fixed(s: Set<Int>) -> Option<Int> {
+  s.pop()
+}
+
+pub fn dropped(s: mut Set<Int>) {
+  s.pop()
+}
+
+pub fn by_key(m: mut Map<String, Int>) -> Option<Int> {
+  m.pop("a")
+}
+
+pub fn by_item(s: mut Set<Int>) {
+  s.pop(1)
+}
+
+// `remove` takes no `mut` argument either: nothing to rewrite to.
+pub fn by_place(s: mut Set<Int>, n: mut Int) {
+  n = n + 1
+  s.pop(mut n)
+}
+
+pub fn by_index(rows: mut List<Int>) -> Option<Int> {
+  rows.pop(0)
+}
+
+pub fn with_default(m: mut Map<String, Int>) -> Int {
+  m.pop("a", 0)
+}
+
+pub fn by_label(m: mut Map<String, Int>) -> Option<Int> {
+  m.pop(key: "a")
+}
+
+pub fn python(m: mut Map<String, Int>) -> Option<(String, Int)> {
+  m.popitem()
+}
+
+pub fn smallest(m: mut collections.SortedMap<String, Int>) -> Option<(String, Int)> {
+  m.pop()
+}
+
+pub fn least(s: mut collections.SortedSet<Int>) -> Option<Int> {
+  s.pop()
+}
+
+pub fn wrong_type(m: mut Map<String, Int>) -> Option<Int> {
+  m.pop()
+}
+
+// No `remove` to name.
+pub type Stack = { items: List<Int> }
+
+pub fn Stack.pop(mut self) -> Option<Int> {
+  self.items.pop()
+}
+
+pub fn own(s: mut Stack) -> Option<Int> {
+  s.pop(1)
+}
+
+pub fn queued(h: mut collections.Heap<Int>) -> Option<Int> {
+  h.pop(1)
+}
+
+pub fn accepted(m: mut Map<String, Int>, s: mut Set<Int>) -> Int {
+  var sum = 0
+  while let Some((_, n)) = m.pop() {
+    sum = sum + n
+  }
+  let _ = s.pop()
+  return sum + s.pop().or(0)
+}

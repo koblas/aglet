@@ -1,0 +1,62 @@
+module app
+
+// Which entry `pop` takes comes from the seed and from what was done to this
+// value, never from another owner of it (DOC-SPEC 13, "Order in `Map` and
+// `Set`", rule 8): here under the seed that this process drew.
+let fixed: Set<Int> = Seq.range(from: 0, to: 24).to_set()
+
+fn upto(n: Int) -> Set<Int> {
+  Seq.range(from: 0, to: n).to_set()
+}
+
+// Pops `n` items. Of each `every` pops, the first finds another owner; with
+// 0 none does. Then whether each such owner still has all that it had.
+fn taken(s: mut Set<Int>, n: Int; every: Int) -> (List<Int>, Bool) {
+  var got: List<Int> = []
+  var kept: List<(Int, Set<Int>)> = []
+  for i in 0..<n {
+    if every != 0 && i % every == 0 {
+      kept.push((i, s))
+    }
+    got.push(s.pop().or(-1))
+  }
+  let left = s
+  let whole = kept.all(fn((i, k)) {
+    let since = got.slice(from: i, to: n)
+    return k.len() == left.len() + since.len() && since.all(fn(x) { k.has(x) })
+  })
+  return (got, whole)
+}
+
+fn alike(of: Set<Int>; n: Int) -> Bool {
+  var alone = of
+  let (want, _) = taken(mut alone, n, every: 0)
+  return [1, 7, n].all(fn(every) {
+    var s = of
+    let (got, whole) = taken(mut s, n, every: every)
+    return got == want && whole && s.to_list() == alone.to_list()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  // 128 slots, and at the end 64, 32 and 8.
+  for n in [1, 3, 12, 90, 1000] {
+    out.print(f"{n} {alike(upto(n), n: n)}")?
+  }
+  out.print(f"{alike(fixed, n: 24)} {alike(fixed, n: 10)}")?
+
+  // An insert that makes the copy leaves the next pop as it was.
+  var a = upto(40)
+  let _ = taken(mut a, 5, every: 0)
+  var b = a
+  b.insert(100)
+  var c = upto(40)
+  let _ = taken(mut c, 5, every: 0)
+  let first = c.pop()
+  var d = upto(40)
+  let _ = taken(mut d, 5, every: 0)
+  d.insert(100)
+  out.print(f"{b.pop() == d.pop()} {a.pop() == first}")?
+  return Ok(())
+}

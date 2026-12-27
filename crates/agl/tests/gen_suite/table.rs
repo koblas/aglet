@@ -141,6 +141,7 @@ pub const CALLS: &[Call] = &[
         "Option<Natural>",
     ),
     call("{mut Map<D, T>}.remove({D})", "Option<T>"),
+    call("{mut Map<D, T>}.pop()", "Option<(D, T)>"),
     call("{var Map<D, T>}.get({D})", "Option<T>"),
     call("{var Map<D, T>}.has({D})", "Bool"),
     call("{var Map<D, T>}.len()", "Natural"),
@@ -150,6 +151,7 @@ pub const CALLS: &[Call] = &[
     call("{var Map<D, T>}.seq()", "Seq<(D, T)>"),
     call("{mut Set<D>}.insert({D})", "()"),
     call("{mut Set<D>}.remove({D})", "()"),
+    call("{mut Set<D>}.pop()", "Option<D>"),
     call("{var Set<D>}.has({D})", "Bool"),
     call("{var Set<D>}.union({var Set<D>})", "Set<D>"),
     call("{var Set<D>}.intersect({var Set<D>})", "Set<D>"),
@@ -368,6 +370,13 @@ pub const REUSES: &[Reuse] = &[
         before: "let _ = $p.insert($1, $v)\nlet _ = $p.insert($2, $v)\nlet _ = $p.remove($1)",
         after: ["let _ = $p.insert($3, $v)", "let _ = $q.insert($4, $v)"],
     },
+    // The next pop of each goes on from the first one.
+    Reuse {
+        tag: "Set.popped",
+        ty: "Set<O>",
+        before: "$p.insert($1)\n$p.insert($2)\n$p.insert($3)\nlet _ = $p.pop()",
+        after: ["let _ = $p.pop()", "let _ = $q.pop()"],
+    },
     // A read that writes: `$1` is not the one used last.
     Reuse {
         tag: "Lru.touched",
@@ -384,6 +393,8 @@ pub const GROWS: &[(&str, &str, &str)] = &[
     ("List<T>", "$p.push($v)", "let _ = $p.pop()"),
     ("Map<O, T>", "$p.insert($k, $v)", "let _ = $p.remove($k)"),
     ("Set<O>", "$p.insert($k)", "$p.remove($k)"),
+    ("Map<O, T>", "$p.insert($k, $v)", "let _ = $p.pop()"),
+    ("Set<O>", "$p.insert($k)", "let _ = $p.pop()"),
     (
         "SortedMap<O, T>",
         "$p.insert($k, $v)",
@@ -415,14 +426,18 @@ pub const LOOPS: &[Walked] = &[
         "",
         "$a",
         &["D"],
-        &["$p.remove($a)", "$p.insert($a)"],
+        &["$p.remove($a)", "$p.insert($a)", "let _ = $p.pop()"],
     ),
     (
         "Map<D, T>",
         "",
         "($a, $b)",
         &["D", "T"],
-        &["let _ = $p.remove($a)", "$p.insert($a, $b)"],
+        &[
+            "let _ = $p.remove($a)",
+            "$p.insert($a, $b)",
+            "let _ = $p.pop()",
+        ],
     ),
     ("Seq<T>", "", "$a", &["T"], &["$p = $p.skip(1)"]),
     (

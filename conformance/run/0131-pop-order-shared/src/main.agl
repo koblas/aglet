@@ -1,0 +1,99 @@
+module app
+
+import std.string
+
+// Which entry `pop` takes comes from the seed and from what was done to this
+// value, never from another owner of it (DOC-SPEC 13, "Order in `Map` and
+// `Set`", rule 8). So with one seed `agl run` and a built program take the
+// same ones, in a table that shrinks and in one made from a constant too.
+let fixed: Set<Int> = Seq.range(from: 0, to: 24).to_set()
+
+fn upto(n: Int) -> Set<Int> {
+  Seq.range(from: 0, to: n).to_set()
+}
+
+// Pops `n` items. Of each `every` pops, the first finds another owner; with
+// 0 none does. Then whether each such owner still has all that it had.
+fn taken(s: mut Set<Int>, n: Int; every: Int) -> (List<Int>, Bool) {
+  var got: List<Int> = []
+  var kept: List<(Int, Set<Int>)> = []
+  for i in 0..<n {
+    if every != 0 && i % every == 0 {
+      kept.push((i, s))
+    }
+    got.push(s.pop().or(-1))
+  }
+  let left = s
+  let whole = kept.all(fn((i, k)) {
+    let since = got.slice(from: i, to: n)
+    return k.len() == left.len() + since.len() && since.all(fn(x) { k.has(x) })
+  })
+  return (got, whole)
+}
+
+fn alike(of: Set<Int>; n: Int) -> Bool {
+  var alone = of
+  let (want, _) = taken(mut alone, n, every: 0)
+  return [1, 7, n].all(fn(every) {
+    var s = of
+    let (got, whole) = taken(mut s, n, every: every)
+    return got == want && whole && s.to_list() == alone.to_list()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  var few = upto(12)
+  out.print(string.debug(taken(mut few, 12, every: 0)))?
+  // 128 slots, and from the 76th pop on 64, 32 and 8.
+  var many = upto(90)
+  let (start, _) = taken(mut many, 76, every: 0)
+  let (end, _) = taken(mut many, 14, every: 0)
+  out.print(string.debug(start))?
+  out.print(string.debug(end))?
+  var made = fixed
+  out.print(string.debug(taken(mut made, 24, every: 0)))?
+  out.print(f"{alike(upto(12), n: 12)} {alike(upto(90), n: 90)} {alike(fixed, n: 24)}")?
+
+  // The owner that keeps the table goes on from where it was, and an insert
+  // or a removal that makes the copy leaves the other's next pop alone.
+  var a = upto(40)
+  let _ = taken(mut a, 5, every: 0)
+  var b = a
+  var c = a
+  b.insert(100)
+  c.remove(100)
+  let _ = c.remove(b.to_list().first().or(0))
+  let (x, y, z) = (a.pop(), b.pop(), c.pop())
+  out.print(string.debug((x, y, z)))?
+  // As when each is the only owner.
+  var d = upto(40)
+  let _ = taken(mut d, 5, every: 0)
+  var e = upto(40)
+  let _ = taken(mut e, 5, every: 0)
+  e.insert(100)
+  out.print(f"{d.pop() == x} {e.pop() == y}")?
+
+  // A `Map` of text, with inserts between.
+  var m: Map<String, Int> = Map.from([])
+  var order: List<String> = []
+  for n in 0..<30 {
+    m.insert(f"k{n}", n)
+    m.insert(f"j{n}", n)
+    order.push(
+      m.pop()
+        .map(fn(e) { string.debug(e) })
+        .or("none"),
+    )
+  }
+  out.print(string.join(order, separator: " "))?
+
+  // A set made from one that was popped.
+  var f = upto(40)
+  let _ = taken(mut f, 5, every: 0)
+  var joined = f.union(upto(3))
+  var common = f.intersect(upto(30))
+  var less = f.minus(upto(10))
+  out.print(string.debug((joined.pop(), common.pop(), less.pop())))?
+  return Ok(())
+}

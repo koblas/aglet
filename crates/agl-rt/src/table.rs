@@ -1,15 +1,16 @@
 //! `Map` and `Set` (DOC-SPEC 15 lowering table, "Map, Set"; design 962):
 //! one flat hash table. A `Map` or `Set` value points to
-//! `{ i64 count, i64 len, i64 log2, u64 seed }`, then 2^`log2` slots, none
-//! when `log2` is 0, of `{ u64 hash, entry }`. An entry is a `Map`'s `(key,
-//! value)` or a `Set`'s item, `esize` bytes with the key first; the value
-//! starts at `voff` (`esize` for a `Set`). [`crate::hash`] says what a slot
-//! holds and where an entry goes; only this file knows the table's shape.
+//! `{ i64 count, i64 len, u32 log2, u32 looks, u64 seed }`, then 2^`log2`
+//! slots, none when `log2` is 0, of `{ u64 hash, entry }`. An entry is a
+//! `Map`'s `(key, value)` or a `Set`'s item, `esize` bytes with the key
+//! first; the value starts at `voff` (`esize` for a `Set`). [`crate::hash`]
+//! says what a slot holds, where an entry goes and which a `pop` takes; only
+//! this file knows the table's shape.
 //!
 //! The calls are type-erased behind a descriptor the emitted code builds.
-//! A change looks its key up first, so one that changes nothing copies
-//! nothing. A table with one owner is changed in place, or moved to one
-//! twice the size. A shared one is copied once, every entry given an owner
+//! A change looks first for its key, a `pop` for any entry, so one that
+//! changes nothing copies nothing. A table with one owner is changed in
+//! place, or moved to a larger one, or by a `pop` to a smaller. A shared one is copied once, every entry given an owner
 //! more, and the copy replaces the caller's reference. Whoever owns it, a
 //! table made under another seed than the current one is rebuilt by its
 //! first change, so a walk never tells how many owners there were.
@@ -50,7 +51,11 @@ pub struct Desc {
 struct Head {
     count: i64,
     len: i64,
-    log2: i64,
+    log2: u32,
+    /// How many slots the pops of a table of this shape looked at
+    /// ([`hash::pick`]). It is the value's: a copy has it too, so which
+    /// entry a `pop` takes never tells how many owners there were.
+    looks: u32,
     seed: u64,
 }
 
@@ -81,7 +86,7 @@ impl Slots {
         Slots {
             // SAFETY: a table's slots follow its head.
             first: unsafe { h.add(HEAD) },
-            log2: head(h).log2 as u32,
+            log2: head(h).log2,
             esize: bytes(esize),
         }
     }
@@ -206,7 +211,8 @@ fn new(log2: u32, seed: u64, esize: i64, marked: bool) -> *mut u8 {
     };
     let hh = head(h);
     hh.len = 0;
-    hh.log2 = i64::from(log2);
+    hh.log2 = log2;
+    hh.looks = 0;
     hh.seed = seed;
     let t = Slots::of(h, esize);
     for i in 0..t.count() {
@@ -222,7 +228,7 @@ fn writable(slot: *mut *mut u8, d: &Desc, seed: u64, log2: u32) -> *mut u8 {
     // SAFETY: `slot` is the owner's live slot.
     let h = unsafe { *slot };
     let shared = count::owners(h) > 1;
-    let (as_is, reseeded) = (head(h).log2 == i64::from(log2), head(h).seed != seed);
+    let (as_is, reseeded) = (head(h).log2 == log2, head(h).seed != seed);
     if !shared && as_is && !reseeded {
         return h;
     }
@@ -233,6 +239,7 @@ fn writable(slot: *mut *mut u8, d: &Desc, seed: u64, log2: u32) -> *mut u8 {
         unsafe {
             core::ptr::copy_nonoverlapping(from.first, to.first, from.count() * from.stride());
         }
+        head(c).looks = head(h).looks;
     } else {
         for (x, e) in walk(h, d.esize) {
             let x = if reseeded {
@@ -357,7 +364,7 @@ fn own(slot: *mut *mut u8, d: &Desc, seed: u64, key: *const u8) -> Option<(*mut 
     // SAFETY: `slot` is the owner's live slot.
     let h = unsafe { *slot };
     let i = find(h, d, key)?;
-    let c = writable(slot, d, seed, head(h).log2 as u32);
+    let c = writable(slot, d, seed, head(h).log2);
     if c == h {
         return Some((c, i));
     }
@@ -370,11 +377,32 @@ fn take(slot: *mut *mut u8, d: &Desc, seed: u64, key: *const u8, out: *mut u8) -
     let Some((c, i)) = own(slot, d, seed, key) else {
         return false;
     };
-    let t = Slots::of(c, d.esize);
+    move_out(c, d, i, out);
+    true
+}
+
+/// Moves the entry in slot `i` of table `h`, its owner's alone, to `out`.
+fn move_out(h: *mut u8, d: &Desc, i: usize, out: *mut u8) {
+    let t = Slots::of(h, d.esize);
     // SAFETY: `out` has room for an entry.
     unsafe { core::ptr::copy_nonoverlapping(t.entry(i), out, t.esize) };
     t.close(i);
-    head(c).len -= 1;
+    head(h).len -= 1;
+}
+
+/// Moves the entry [`hash::pick`] names out of the table in `slot` to
+/// `out`; false, and no change, when it has none.
+fn pop(slot: *mut *mut u8, d: &Desc, seed: u64, out: *mut u8) -> bool {
+    // SAFETY: `slot` is the owner's live slot.
+    let h = unsafe { *slot };
+    let len = bytes(head(h).len);
+    if len == 0 {
+        return false;
+    }
+    let c = writable(slot, d, seed, hash::fewer(len, head(h).log2));
+    let t = Slots::of(c, d.esize);
+    let i = hash::pick(t.log2, &mut head(c).looks, |i| t.at(i));
+    move_out(c, d, i, out);
     true
 }
 
@@ -529,6 +557,13 @@ pub extern "C" fn agl_rt_table_remove(
     out: *mut u8,
 ) -> bool {
     take(slot, desc(d), seed(), key, out)
+}
+
+/// `Map.pop` and `Set.pop` on the table in `slot`: one entry moved to
+/// `out`; false when there is none.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_table_pop(slot: *mut *mut u8, d: *const Desc, out: *mut u8) -> bool {
+    pop(slot, desc(d), seed(), out)
 }
 
 /// `Map.from`, `Set.from` and `Seq.to_set`: the entries of list `l` in
@@ -755,6 +790,11 @@ mod tests {
         })
     }
 
+    fn popped(slot: &mut *mut u8, d: &Desc, seed: u64) -> Option<(i64, i64)> {
+        let mut out = [0i64; 2];
+        pop(slot, d, seed, out.as_mut_ptr().cast()).then_some((out[0], out[1]))
+    }
+
     fn pairs(h: *mut u8) -> Vec<(i64, i64)> {
         // SAFETY: as `same_pair`.
         let pair = |e: *mut u8| unsafe { *e.cast::<[i64; 2]>() };
@@ -873,7 +913,7 @@ mod tests {
             let mut two = build(&other);
             assert_eq!(layout(one), layout(two));
             // One more and one less, where that does not grow it.
-            if hash::room(n, head(two).log2 as u32) == head(two).log2 as u32 {
+            if hash::room(n, head(two).log2) == head(two).log2 {
                 insert(&mut two, &d, seed, -1, 0);
                 assert_ne!(layout(one), layout(two));
                 assert_eq!(remove(&mut two, &d, seed, -1), Some(0));
@@ -903,9 +943,143 @@ mod tests {
         for k in 0..13 {
             assert_eq!(remove(&mut h, &d, 1, k), Some(0));
         }
-        // It never shrinks.
+        // A `remove` never shrinks it.
         assert_eq!((Slots::of(h, 16).count(), head(h).len), (32, 0));
         count::release(h, None);
+    }
+
+    /// The slots `n` pops of the table in `slot` visit: those they look at,
+    /// those they read to close the gap, and every slot of a table they
+    /// leave for a smaller one. `between` runs before each.
+    fn visits(slot: &mut *mut u8, n: usize, mut between: impl FnMut(&mut *mut u8)) -> usize {
+        let d = int_map();
+        let mut sum = 0;
+        for _ in 0..n {
+            between(slot);
+            let (was, t) = (*slot, Slots::of(*slot, 16));
+            let (count, had) = (t.count(), head(was).looks);
+            let mut looks = had;
+            let mut i = after(hash::pick(t.log2, &mut looks, |i| t.at(i)), t.log2);
+            let mut closes = 1;
+            while hash::moves_back(i, t.at(i), t.log2) {
+                i = after(i, t.log2);
+                closes += 1;
+            }
+            assert!(popped(slot, &d, 5).is_some());
+            sum += if *slot == was {
+                assert_eq!(head(was).looks, looks);
+                looks.wrapping_sub(had) as usize + closes
+            } else {
+                count + head(*slot).looks as usize
+            };
+        }
+        sum
+    }
+
+    /// A table of the keys below `n`: 3 * 2^k of them fill it to the most it
+    /// may hold.
+    fn keys_below(n: i64) -> *mut u8 {
+        let es: Vec<[i64; 2]> = (0..n).map(|k| [k, k]).collect();
+        from(list_of(&es), &int_map(), 5, |_| ())
+    }
+
+    #[test]
+    fn a_drain_visits_few_slots_for_each_entry_whatever_the_size() {
+        let _g = count::serial();
+        for n in [48, 768, 12_288, 196_608] {
+            let mut h = keys_below(n);
+            let all = visits(&mut h, n as usize, |_| ());
+            assert!(all < n as usize * 10, "{n} entries: {all} slots");
+            assert_eq!(popped(&mut h, &int_map(), 5), None);
+            count::release(h, None);
+        }
+    }
+
+    #[test]
+    fn pops_with_inserts_between_do_not_crowd_the_table() {
+        let _g = count::serial();
+        for (n, pops) in [(12_100, 60_000), (12_100, 240_000)] {
+            let mut h = keys_below(n);
+            let mut next = n;
+            let all = visits(&mut h, pops, |h| {
+                insert(h, &int_map(), 5, next, 0);
+                next += 1;
+            });
+            assert_eq!(Slots::of(h, 16).count(), 1 << 14);
+            assert!(all < pops * 12, "{pops} pops: {all} slots");
+            count::release(h, None);
+        }
+    }
+
+    #[test]
+    fn a_drain_after_removes_in_walk_order_visits_few_slots() {
+        let _g = count::serial();
+        for n in [12_288i64, 98_304] {
+            let mut h = keys_below(n);
+            let half = n as usize / 2;
+            for (k, _) in pairs(h).into_iter().take(half) {
+                remove(&mut h, &int_map(), 5, k);
+            }
+            let all = visits(&mut h, half, |_| ());
+            assert!(all < half * 16, "{half} entries: {all} slots");
+            count::release(h, None);
+        }
+    }
+
+    #[test]
+    fn a_nearly_empty_table_shrinks_once_and_then_pops_soon() {
+        let _g = count::serial();
+        let d = int_map();
+        let mut h = keys_below(4_000);
+        for k in 4..4_000 {
+            remove(&mut h, &d, 5, k);
+        }
+        assert_eq!(Slots::of(h, 16).count(), 8_192);
+        let first = visits(&mut h, 1, |_| ());
+        assert_eq!(Slots::of(h, 16).count(), 16);
+        assert!(first < 8_192 + 16, "{first} slots");
+        let mut next = 4_000;
+        let rest = visits(&mut h, 1_000, |h| {
+            insert(h, &d, 5, next, 0);
+            next += 1;
+        });
+        assert!(rest < 1_000 * 8, "{rest} slots");
+        assert_eq!(head(h).len, 3);
+        count::release(h, None);
+    }
+
+    /// Every state a pop meets, with one owner and with two: the same entry
+    /// goes, and the other owner keeps what it had.
+    #[test]
+    fn a_pop_takes_what_it_would_with_one_owner() {
+        let _g = count::serial();
+        let d = int_map();
+        let mut alone = keys_below(200);
+        let mut shared = keys_below(200);
+        // A pop of a table under another seed, and of one to be made
+        // smaller, among them.
+        for left in (0..200).rev() {
+            let seed = 5 + u64::from(left < 100);
+            let kept = shared;
+            count::retain(kept);
+            let (had, looks) = (layout(kept), head(kept).looks);
+            let got = popped(&mut shared, &d, seed);
+            assert_eq!(got, popped(&mut alone, &d, seed));
+            assert!(got.is_some() && shared != kept);
+            assert_eq!(layout(alone), layout(shared));
+            assert_eq!(head(alone).looks, head(shared).looks);
+            assert_eq!((layout(kept), head(kept).looks), (had, looks));
+            assert_eq!((head(shared).len, count::owners(kept)), (left, 1));
+            count::release(kept, None);
+        }
+        // An empty one is not copied, whatever the seed.
+        let kept = shared;
+        count::retain(kept);
+        assert_eq!(popped(&mut shared, &d, 9), None);
+        assert_eq!((shared, count::owners(shared)), (kept, 2));
+        count::release(shared, None);
+        count::release(shared, None);
+        count::release(alone, None);
     }
 
     #[test]
@@ -1157,6 +1331,14 @@ mod tests {
                     count::release(slots.swap_remove(i), Some(drop_boxes));
                     models.swap_remove(i);
                 }
+                8 => {
+                    let got = popped(&mut slots[i], &d, step / 1_000);
+                    assert_eq!(got.is_some(), !models[i].is_empty());
+                    if let Some((k, b)) = got {
+                        assert_eq!(models[i].remove(&k), Some(b as *mut u8));
+                        count::release(b as *mut u8, None);
+                    }
+                }
                 0..=7 => {
                     let b = boxed();
                     insert(&mut slots[i], &d, step / 1_000, k, b as i64);
@@ -1264,6 +1446,20 @@ mod tests {
         insert(&mut slot, &d, 1, 2, b as i64);
         assert!(slot != kept && count::marked(slot) && count::marked(b));
         assert_eq!((count::owners(slot), count::owners(kept)), (1, 1));
+        // A pop's copy is marked too, one owner's smaller table as well.
+        count::retain(slot);
+        let first = slot;
+        assert!(popped(&mut slot, &d, 1).is_some());
+        assert!(slot != first && count::marked(slot));
+        for k in 0..20 {
+            insert(&mut slot, &d, 1, k, boxed() as i64);
+        }
+        for k in 2..20 {
+            remove(&mut slot, &d, 1, k);
+        }
+        let large = slot;
+        assert!(popped(&mut slot, &d, 1).is_some());
+        assert!(slot != large && count::marked(slot));
     }
 
     #[test]

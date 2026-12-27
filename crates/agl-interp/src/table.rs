@@ -57,6 +57,10 @@ pub(crate) struct HashTable<T> {
     seed: u64,
     log2: u32,
     len: usize,
+    /// How many slots the pops of a table of this shape looked at
+    /// ([`hash::pick`]). A clone has it too, so which entry a `pop` takes
+    /// never tells how many owners there were.
+    looks: u32,
     slots: Vec<Slot<T>>,
 }
 
@@ -78,6 +82,7 @@ impl<T> HashTable<T> {
             seed,
             log2,
             len: 0,
+            looks: 0,
             slots,
         }
     }
@@ -289,6 +294,28 @@ impl Keys {
         t.take_at(at)
     }
 
+    /// `Map.pop` and `Set.pop`: the entry [`hash::pick`] names taken out of
+    /// the table, copied first when it has another owner; `None`, and no
+    /// change, when it has none.
+    pub(crate) fn pop<T: Entry>(self, slot: &mut Counted<HashTable<T>>) -> Option<T>
+    where
+        HashTable<T>: Stored,
+    {
+        if slot.is_empty() {
+            return None;
+        }
+        let log2 = hash::fewer(slot.len, slot.log2);
+        let t = if self.writable(slot, log2) {
+            slot.write()
+        } else {
+            slot.get_mut()?
+        };
+        let mut looks = t.looks;
+        let at = hash::pick(log2, &mut looks, |i| t.hash_at(i));
+        t.looks = looks;
+        t.take_at(at)
+    }
+
     /// The table in `slot` to change, copied first when it has another
     /// owner, and the slot of `key`'s entry in it; `None`, and no copy,
     /// when there is none.
@@ -482,6 +509,14 @@ pub(crate) mod tests {
                         None => models[i].push((k, i128::from(step))),
                     }
                 }
+                12 | 13 => {
+                    let got = keys.pop(&mut maps[i]);
+                    assert_eq!(got.is_some(), !models[i].is_empty());
+                    if let Some((k, v)) = got {
+                        let at = models[i].iter().position(|e| e.0 == num(&k));
+                        assert_eq!(models[i].swap_remove(at.unwrap()).1, num(&v));
+                    }
+                }
                 _ => {
                     let got = keys.remove(&mut maps[i], &int(k)).map(|e| num(&e.1));
                     assert_eq!(got, at.map(|at| models[i].swap_remove(at).1));
@@ -536,6 +571,52 @@ pub(crate) mod tests {
             keys(3).remove(&mut t, &int(k));
         }
         assert_eq!((t.slots.capacity(), t.len()), (32, 0));
+        // A `pop` moves it to the smallest it fills to 3/8 at most.
+        for k in 0..3 {
+            keys(3).insert(&mut t, (int(k), int(0)));
+        }
+        assert!(keys(3).pop(&mut t).is_some());
+        assert_eq!((t.slots.capacity(), t.len()), (8, 2));
+    }
+
+    /// As `agl-rt`'s table, by the same rule: the bounds it holds in a drain
+    /// and with inserts between, and the entry it takes with two owners.
+    #[test]
+    fn a_pop_visits_few_slots_and_takes_what_it_would_with_one_owner() {
+        let table = || Counted::new(keys(5).table((0..768).map(|k| (int(k), int(k)))));
+        let mut visited = 0;
+        let mut pop = |t: &mut Map| {
+            let (log2, looks) = (t.log2, t.looks);
+            let e = keys(5).pop(t);
+            assert!(t.log2 != log2 || t.looks > looks, "each pop goes on");
+            visited += if t.log2 == log2 {
+                (t.looks - looks) as usize
+            } else {
+                hash::slots(log2) + t.looks as usize
+            };
+            e.map(|e| num(&e.0))
+        };
+        let (mut alone, mut shared) = (table(), table());
+        for n in 0..4_000 {
+            for t in [&mut alone, &mut shared] {
+                keys(5).insert(t, (int(1_000 + n), int(n)));
+            }
+            let kept = shared.clone();
+            let had = layout(&kept);
+            assert_eq!(pop(&mut alone), pop(&mut shared));
+            assert_eq!(layout(&kept), had);
+        }
+        for left in (0..768).rev() {
+            let kept = shared.clone();
+            let got = pop(&mut alone);
+            assert!(got.is_some() && got == pop(&mut shared));
+            assert_eq!((shared.len(), kept.len()), (left, left + 1));
+            assert_eq!((shared.log2, shared.looks), (alone.log2, alone.looks));
+        }
+        assert!(visited < 2 * 4_768 * 20, "{visited} slots");
+        // An empty one is not copied, whatever the seed.
+        let kept = shared.clone();
+        assert!(keys(6).pop(&mut shared).is_none() && shared.ptr_eq(&kept));
     }
 
     #[test]

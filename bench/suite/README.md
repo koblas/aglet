@@ -26,6 +26,7 @@ compiler itself: `agl check` and that build of every program. None of this is a 
 | `strings` | Building, splitting, upper-casing and joining 2.8M generated words |
 | `tasks` | A ring of 100 tasks passing a token through channels, then a fan-out and fan-in |
 | `word-count` | Counting generated words in a `Map<String, Int>` |
+| `worklist` | Emptying a set of 2M items with `pop`, and 4M pops of a set that gets a new item after each (#1015) |
 
 `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and `pipeline` each have a `SPEC.md`. Their AGL and Go
 programs were written from that spec and the shared rules in `SPEC-RULES.md`, without sight of each

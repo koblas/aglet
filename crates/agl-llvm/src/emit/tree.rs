@@ -184,7 +184,7 @@ impl Fn<'_, '_> {
             let path = self.mut_path(recv, loc)?;
             return self.update_item(&path, args, loc, ord);
         }
-        if matches!(name, "insert" | "remove") {
+        if matches!(name, "insert" | "remove" | "pop") {
             return self.tree_write(owner, name, args, loc, ord);
         }
         // What each argument is, from the receiver's type or, for
@@ -324,7 +324,8 @@ impl Fn<'_, '_> {
         }
     }
 
-    /// `insert` or `remove` on the tree or table in the receiver's slot.
+    /// `insert`, `remove` or `pop` on the tree or table in the receiver's
+    /// slot.
     fn tree_write(
         &mut self,
         owner: &str,
@@ -388,8 +389,8 @@ impl Fn<'_, '_> {
         r
     }
 
-    /// `insert` or `remove` of `vals` on the tree or table of type `t` in
-    /// `slot`.
+    /// `insert` or `remove` of `vals`, or `pop`, on the tree or table of
+    /// type `t` in `slot`.
     fn tree_put(
         &mut self,
         owner: &str,
@@ -430,6 +431,17 @@ impl Fn<'_, '_> {
                     "call void @agl_rt_{kind}_insert(ptr {slot}, ptr {d}, ptr {p})"
                 ));
                 Ok(V::unit())
+            }
+            // A table's alone: the checker finds none on a sorted type. The
+            // entry moves out of it, with the counts it had.
+            ("pop", []) => {
+                let out = self.alloca(&el);
+                let ok = self.t();
+                self.line(&format!(
+                    "{ok} = call i1 @agl_rt_{kind}_pop(ptr {slot}, ptr {d}, ptr {out})"
+                ));
+                let x = self.load(e.clone(), &out)?;
+                self.option(e, &ok, &x)
             }
             ("remove", [k]) => {
                 let kp = self.spill(k)?;

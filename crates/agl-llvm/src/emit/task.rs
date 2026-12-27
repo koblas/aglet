@@ -212,7 +212,8 @@ fn member_cost(owner: &str, name: &str) -> Cost {
             "get" | "has" | "insert" | "remove",
         )
         | ("Lru", "peek")
-        | ("Heap", "push" | "pop") => Cost::Calls,
+        | ("Map" | "Set" | "Heap", "pop")
+        | ("Heap", "push") => Cost::Calls,
         _ => Cost::Costly,
     }
 }

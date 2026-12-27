@@ -1,0 +1,33 @@
+0 true 0 true
+true
+Some(0) Set.from([])
+1 true 0 true
+true
+Some(1) Set.from([])
+2 true 0 true
+true
+Some(2) Set.from([])
+3 true 0 true
+true
+Some(3) Set.from([])
+4 true 0 true
+true
+Some(4) Set.from([])
+7 true 0 true
+true
+Some(7) Set.from([])
+100 true 0 true
+true
+Some(100) Set.from([])
+1000 true 0 true
+true
+Some(1000) Set.from([])
+None
+301 Map.from([])
+30 1225
+29
+true 0 199
+Some(Some(5)) Some(None) Map.from([("a", Set.from([])), ("b", Set.from([]))])
+[1, 2, 3] Set.from([1, 2, 3]) 0
+Some(Set.from([1, 2])) true
+Some(((), true)) true

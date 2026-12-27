@@ -1385,6 +1385,7 @@ declare ptr @agl_rt_table_get(ptr, ptr, ptr)
 declare ptr @agl_rt_table_at(ptr, ptr, ptr)
 declare void @agl_rt_table_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_table_remove(ptr, ptr, ptr, ptr)
+declare i1 @agl_rt_table_pop(ptr, ptr, ptr)
 declare ptr @agl_rt_table_from(ptr, ptr)
 declare ptr @agl_rt_table_union(ptr, ptr, ptr)
 declare ptr @agl_rt_table_filter(ptr, ptr, ptr, i1 zeroext)
@@ -6324,7 +6325,7 @@ mod tests {
     fn a_loop_whose_passes_call_the_library_asks_as_often_as_the_member_costs() {
         let run = |item: &str| {
             checks(&format!(
-                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  let f2 = fn(mut y: Int) {{ y + n }}\n  var ys = xs\n  var ms = m\n  var os = collections.SortedMap.from([(n, n)])\n  var ts: collections.Slots<Int> = collections.Slots.empty()\n  let id = ts.insert(n)\n  var us: collections.Lru<Int, Int> = collections.Lru.sized(3)\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1) + ys.update(0, f2).or(1) + ms.update(0, f2).or(1) + os.len() + ts.get(id).or(0) + us.len()\n"
+                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  let f2 = fn(mut y: Int) {{ y + n }}\n  var ys = xs\n  var ms = m\n  var os = collections.SortedMap.from([(n, n)])\n  var ts: collections.Slots<Int> = collections.Slots.empty()\n  let id = ts.insert(n)\n  var us: collections.Lru<Int, Int> = collections.Lru.sized(3)\n  var ss = Set.from([n])\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1) + ys.update(0, f2).or(1) + ms.update(0, f2).or(1) + os.len() + ts.get(id).or(0) + us.len() + ss.pop().or(1)\n"
             ))
         };
         for (item, len) in [
@@ -6339,6 +6340,7 @@ mod tests {
             ("os.update(j, f2).or(1)", task::CALL_STRIP),
             ("ts.update(id, f2).or(1)", task::CALL_STRIP),
             ("us.update(j, f2).or(1)", task::CALL_STRIP),
+            ("ss.pop().or(1)", task::CALL_STRIP),
             ("xs.sort().len()", task::COSTLY_STRIP),
             ("xs.map(f).len()", task::COSTLY_STRIP),
             ("Int.parse(\"12\").or(0)", task::COSTLY_STRIP),
@@ -6476,6 +6478,10 @@ mod tests {
         );
         assert_eq!(
             marks("let _ = x.b.m.remove(n)", "@agl_rt_table_remove("),
+            (1, true)
+        );
+        assert_eq!(
+            marks("let _ = x.b.m.pop()", "@agl_rt_table_pop("),
             (1, true)
         );
         // `update` marks the item too, in its buffer: after the call and

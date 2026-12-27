@@ -1,0 +1,63 @@
+module worklist
+
+// Work list: taking any one item out of a set, over and over. First a set of
+// n items is emptied. Then 2n items are taken out of one about 70% full,
+// which gets a new item each time. Then half of its items are removed in the
+// order of a walk, and the rest are taken out. Every item is new, so what is
+// left does not say which were taken: prints how many went, and a sum over
+// them, in each part.
+type Tally = { count: Int, sum: Int }
+
+fn Tally.add(mut self, item: Int) {
+  self.count = self.count + 1
+  self.sum = (self.sum + item % 1000003 * (item % 65521)) % 1000000007
+}
+
+// No value comes twice in 2147483648 steps.
+fn next(x: Int) -> Int {
+  (x * 1103515245 + 12345) % 2147483648
+}
+
+fn drain(items: mut Set<Int>) -> Tally {
+  var t = Tally(count: 0, sum: 0)
+  while let Some(item) = items.pop() {
+    t.add(item)
+  }
+  return t
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = match args.first() {
+    Some(s) => Int.parse(s).or(1000000),
+    None => 1000000,
+  }
+  var x = 42
+  var items: Set<Int> = Set.from([])
+  for _ in 0..<n {
+    x = next(x)
+    items.insert(x)
+  }
+  let all = drain(mut items)
+
+  // For the sizes used, 1,468,000 of 2,097,152 slots.
+  var busy: Set<Int> = Set.from([])
+  for _ in 0..<n * 367 / 500 {
+    x = next(x)
+    busy.insert(x)
+  }
+  var taken = Tally(count: 0, sum: 0)
+  for _ in 0..<2 * n {
+    taken.add(busy.pop().or(0))
+    x = next(x)
+    busy.insert(x)
+  }
+  let half = busy.len() / 2
+  for item in busy.to_list().slice(from: 0, to: half) {
+    busy.remove(item)
+    taken.add(item)
+  }
+  let rest = drain(mut busy)
+  let sum = (taken.sum + rest.sum) % 1000000007
+  io.console.print(f"{all.count} {all.sum} {taken.count} {rest.count} {sum}")?
+  return Ok(())
+}

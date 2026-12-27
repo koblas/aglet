@@ -1,0 +1,106 @@
+module app
+
+import std.string
+
+// `Map.pop` and `Set.pop` (DOC-SPEC 13): a drain gives each entry once, an
+// empty collection gives `None`, and the body of a drain may insert more.
+type Job = { id: Int, after: List<Int> }
+
+type Plan = { ready: Set<Int>, jobs: Map<Int, Job> }
+
+let fixed: Set<Int> = Set.from([1, 2, 3])
+
+fn upto(n: Int) -> Set<Int> {
+  Seq.range(from: 0, to: n).to_set()
+}
+
+fn drain(s: mut Set<Int>) -> List<Int> {
+  var got: List<Int> = []
+  while let Some(x) = s.pop() {
+    got.push(x)
+  }
+  return got.sort()
+}
+
+fn Plan.run(mut self) -> List<Int> {
+  var done: List<Int> = []
+  while let Some(id) = self.ready.pop() {
+    done.push(id)
+    for next in self.jobs.remove(id)
+      .map(fn(job) { job.after })
+      .or([]) {
+      self.ready.insert(next)
+    }
+  }
+  return done.sort()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  for n in [0, 1, 2, 3, 4, 7, 100, 1000] {
+    var s = upto(n)
+    let got = drain(mut s)
+    let whole = got == Seq.range(from: 0, to: n).to_list()
+    out.print(f"{n} {whole} {s.len()} {s.is_empty()}")?
+    out.print(f"{s.pop().is_none()}")?
+    // It is a set like any other after that.
+    s.insert(n)
+    let one = s.pop()
+    out.print(f"{string.debug(one)} {string.debug(s)}")?
+  }
+
+  // A `Map` gives the key with its value, and each goes.
+  var m: Map<String, List<String>> = Map.from([])
+  out.print(string.debug(m.pop()))?
+  for n in 0..<300 {
+    m.insert(f"key {n}", [f"value {n}", "same"])
+  }
+  var right = 0
+  while let Some((k, v)) = m.pop() {
+    if !m.has(k) && v == [k.replace(from: "key", to: "value"), "same"] {
+      right = right + 1
+    }
+    if right == 100 {
+      m.insert("key 1000", ["value 1000", "same"])
+    }
+  }
+  out.print(f"{right} {string.debug(m)}")?
+
+  // The entry goes at once: what is left is what was not taken.
+  var some = upto(50)
+  var sum = 0
+  for _ in 0..<20 {
+    sum = sum + some.pop().or(0)
+  }
+  let rest = some.to_list()
+    .fold(0, fn(a, x) { a + x })
+  out.print(f"{some.len()} {sum + rest}")?
+  let _ = some.pop()
+  out.print(f"{some.len()}")?
+
+  // A work list: each job adds the ones that wait for it.
+  var jobs: Map<Int, Job> = Map.from([])
+  for id in 1..<200 {
+    jobs.insert(id, Job(id: id, after: [2 * id, 2 * id + 1]))
+  }
+  var plan = Plan(ready: Set.from([1]), jobs: jobs)
+  let done = plan.run()
+  out.print(f"{done == Seq.range(from: 1, to: 400).to_list()} {plan.jobs.len()} {jobs.len()}")?
+
+  // A set in a map, one that a constant holds, and items that are
+  // collections.
+  var held = Map.from([("a", Set.from([5])), ("b", Set.from([]))])
+  let five = held.update("a", fn(mut s) { s.pop() })
+  let none = held.update("b", fn(mut s) { s.pop() })
+  out.print(f"{string.debug(five)} {string.debug(none)} {string.debug(held)}")?
+  var mine = fixed
+  let got = drain(mut mine)
+  out.print(f"{string.debug(got)} {string.debug(fixed)} {mine.len()}")?
+  var nested = Set.from([Set.from([1, 2]), Set.from([2, 1])])
+  let last_nested = nested.pop()
+  out.print(f"{string.debug(last_nested)} {nested.is_empty()}")?
+  var units = Map.from([((), true)])
+  let last_units = units.pop()
+  out.print(f"{string.debug(last_units)} {units.is_empty()}")?
+  return Ok(())
+}

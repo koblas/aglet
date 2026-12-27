@@ -134,6 +134,7 @@ fn Map<K, V>.has(self, key: K) -> Bool
 fn Map<K, V>.insert(mut self, key: K, value: V)
 fn Map<K, V>.update<R>(mut self, key: K, body: fn(mut V) -> R) -> Option<R>
 fn Map<K, V>.remove(mut self, key: K) -> Option<V>
+fn Map<K, V>.pop(mut self) -> Option<(K, V)>
 fn Map<K, V>.keys(self) -> List<K>
 fn Map<K, V>.values(self) -> List<V>
 fn Map<K, V>.entries(self) -> List<(K, V)>
@@ -148,6 +149,7 @@ fn Set<T>.is_empty(self) -> Bool
 fn Set<T>.has(self, item: T) -> Bool
 fn Set<T>.insert(mut self, item: T)
 fn Set<T>.remove(mut self, item: T)
+fn Set<T>.pop(mut self) -> Option<T>
 fn Set<T>.union(self, other: Set<T>) -> Set<T>
 fn Set<T>.intersect(self, other: Set<T>) -> Set<T>
 fn Set<T>.minus(self, other: Set<T>) -> Set<T>
