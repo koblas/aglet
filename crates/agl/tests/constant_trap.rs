@@ -69,7 +69,8 @@ fn a_trap_in_an_initializer_gives_its_reader_the_call_count_back() {
     std::thread::Builder::new()
         .stack_size(agl_interp::STACK_SIZE)
         .spawn(move || {
-            let (report, prog) = driver::load(&dir).expect("the program loads");
+            let (report, prog) =
+                driver::load(&dir, driver::Checks::All).expect("the program loads");
             let opts = agl_llvm::Options {
                 calls: 700,
                 ..driver::options(report.limits)

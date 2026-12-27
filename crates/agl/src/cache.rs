@@ -4,9 +4,9 @@
 //! [`agl_check::cache::Cache`]'s. The answer is right without it, so a
 //! file that cannot be read or written is passed over in silence.
 
-use agl_check::Report;
 use agl_check::build::{self, Build};
 use agl_check::cache::Cache;
+use agl_check::{Checks, Report};
 use std::ffi::OsString;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::io::Write as _;
@@ -28,9 +28,14 @@ pub fn check(root: &Path, b: Build) -> Report {
     with(root, b, build::check_build, build::check_build_cached)
 }
 
-/// [`build::lower_build`] of the package at `root`.
-pub fn lower(root: &Path, b: Build) -> (Report, Option<agl_ir::Program>) {
-    with(root, b, build::lower_build, build::lower_build_cached)
+/// [`build::lower_build`] of the package at `root`, with `checks`.
+pub fn lower(root: &Path, b: Build, checks: Checks) -> (Report, Option<agl_ir::Program>) {
+    with(
+        root,
+        b,
+        |b| build::lower_build(b, checks),
+        |b, cache| build::lower_build_cached(b, checks, cache),
+    )
 }
 
 fn with<T>(

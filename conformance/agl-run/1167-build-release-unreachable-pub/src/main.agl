@@ -1,0 +1,17 @@
+module app
+
+import app.inner
+
+// Decision RL-4: `pub` is the word on the declaration. A release keeps the
+// clauses of these though the program has no other package to call them from.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  let made = io.isolate(fn(i) { inner.Span(low: zero + 1, high: zero).high })
+  match made {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(t) => io.console.print(f"{t.location}: {t.message}")?,
+  }
+  io.console.print(f"{inner.half(zero + 4)}")?
+  io.console.print("not reached")?
+  return Ok(())
+}

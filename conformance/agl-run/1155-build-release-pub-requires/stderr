@@ -1,0 +1,4 @@
+src/main.agl:51:23: trap Contract: `requires n > 10` is false; n = 2
+  src/main.agl:51:23
+  src/main.agl:51:23
+  src/main.agl:40:1

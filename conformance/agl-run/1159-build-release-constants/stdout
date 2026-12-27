@@ -1,0 +1,4 @@
+src/main.agl:12:18-12:35: error[type-constant-traps] the initializer of `small` traps with Contract: `requires n > 10` is false; n = 3
+  docs: agl explain type-constant-traps
+src/main.agl:17:20-17:44: error[type-constant-traps] the initializer of `inner` traps with Contract: `ensures n > m` of `Inner` is false; n = 0, m = 0
+  docs: agl explain type-constant-traps

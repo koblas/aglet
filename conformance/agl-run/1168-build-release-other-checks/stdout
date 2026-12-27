@@ -1,0 +1,5 @@
+sum: src/main.agl:34:27: the result does not fit `Int`
+quotient: src/main.agl:15:5: the result does not fit `Int`
+assert: src/main.agl:20:3: by is zero
+std: src/main.agl:39:12: `low <= high` is false; low = 1, high = 0
+false

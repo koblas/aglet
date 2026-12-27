@@ -4,12 +4,13 @@
 //! checker did not prove, and `Span.make`, which stands for the constructor
 //! as a value. So both back ends report a false one as they report a false
 //! `requires`: at the call, with the values. A decode and a generator call
-//! `Span.holds`, whose body is the clause.
+//! `Span.holds`, whose body is the clause. A release leaves out the first two
+//! for a type that is not `pub` ([`Checks::Release`]).
 
 use super::{Body, Cx, place_expr};
 use crate::lower::mono::{self, Role};
 use crate::syntax::Ast;
-use crate::types::invariant::{Invariant, Proof};
+use crate::types::invariant::{Invariant, Proof, Record};
 use crate::types::{Env, ParamId, Prim, Ty};
 use agl_ir::{self as ir, Arg, Expr, Mode, Pat, Place, Stmt};
 use agl_syntax::{SyntaxKind, WalkEvent};
@@ -149,6 +150,17 @@ pub(in crate::lower) fn record_fn(
     }
 }
 
+/// Whether the program checks invariant `inv` where a value is made or changed.
+fn keeps(cx: &Cx<'_>, inv: Invariant) -> bool {
+    let ast = cx.env.ast(inv.unit);
+    ast.is_none_or(|ast| cx.checks.keeps(&ast, inv.decl))
+}
+
+/// Whether record `r` of a site is checked when the site runs.
+fn runs(cx: &Cx<'_>, r: &Record) -> bool {
+    r.proof != Proof::Proved && (cx.env.invariant(&r.ty)).is_none_or(|inv| keeps(cx, inv))
+}
+
 impl Body<'_, '_> {
     /// `value`, what call `n` lowers to, then the check of each record that
     /// `n` makes or changes and whose clause the checker did not prove. The
@@ -189,9 +201,13 @@ impl Body<'_, '_> {
     }
 
     /// The checked constructor of the one-field record that node `n` names
-    /// as a value, when its type has an invariant.
+    /// as a value, when its type has an invariant that is checked.
     pub(super) fn checked_maker(&mut self, n: u32, owner: &Ty) -> Option<Expr> {
-        let inv = self.cx.env.invariant(owner)?;
+        let inv = self
+            .cx
+            .env
+            .invariant(owner)
+            .filter(|&i| keeps(self.cx, i))?;
         let pairs = self
             .facts()
             .and_then(|f| f.targs.get(&n))
@@ -209,16 +225,17 @@ impl Body<'_, '_> {
     fn checks_at(&self, n: u32) -> bool {
         self.facts()
             .and_then(|f| f.invariants.get(&n))
-            .is_some_and(|c| c.records.iter().any(|r| r.proof != Proof::Proved))
+            .is_some_and(|c| c.records.iter().any(|r| runs(self.cx, r)))
     }
 
     /// The checks site `n` runs, in order, the value it made in slot `made`.
     fn checks(&mut self, n: u32, made: Option<u32>) -> Vec<Stmt> {
+        let cx = self.cx;
         let Some(checks) = self.facts().and_then(|f| f.invariants.get(&n)) else {
             return Vec::new();
         };
         (checks.records.iter())
-            .filter(|r| r.proof != Proof::Proved)
+            .filter(|r| runs(cx, r))
             .map(|r| {
                 let place = match r.place {
                     Some(p) => self.place(p),

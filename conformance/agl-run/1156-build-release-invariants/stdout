@@ -1,0 +1,7 @@
+constructor: src/main.agl:32:35: `ensures low <= high` of `Span` is false; low = 1, high = 0
+update: src/main.agl:33:30: `ensures low <= high` of `Span` is false; low = 1, high = -4
+field store: src/main.agl:36:5: `ensures low <= high` of `Span` is false; low = 1001, high = 2
+mut return: src/main.agl:41:5: `ensures low <= high` of `Span` is false; low = 1001, high = 2
+library method: src/main.agl:46:5: `ensures items.len() <= cap` of `Bag` is false; items = ["a", "b"], cap = 1
+maker as a value: src/main.agl:49:40: `ensures n > 0` of `Inner` is false; n = 0
+record in a record: src/main.agl:52:5: `ensures span.high <= limit` of `Outer` is false; span = Span(low: 1, high: 100), limit = 2

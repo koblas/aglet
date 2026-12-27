@@ -1,0 +1,14 @@
+requires: 1
+ensures: 2
+ensures of a pub function: 2
+old: 3
+mut parameter: 2
+method: 3
+ensures of a pub method: 1
+pub method of a private type: src/main.agl:99:52: `requires self.n > 10` is false; self = Counter(2)
+private method of a pub type: 1
+function value: 1
+both: 2
+both, the kept one: src/main.agl:106:42: `requires n < 100` is false; n = 100
+1
+the end

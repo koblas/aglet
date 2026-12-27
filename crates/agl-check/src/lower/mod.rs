@@ -22,9 +22,31 @@ use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::{Def, Env, Facts, Prim, Ty};
 use agl_ir::{self as ir, FuncId, Program, Shape, TypeId, TypeInfo};
-use agl_syntax::{Child, Punct, Span, SyntaxKind, TokenKind};
+use agl_syntax::{Child, Keyword, Punct, Span, SyntaxKind, TokenKind};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+
+/// Which run-time checks lowering puts in the program (DOC-SPEC 12; design
+/// 956). One that [`Checks::Release`] leaves out is one no proof rests on: the
+/// checker takes no fact from a clause or from an invariant. A rule that comes
+/// to read a clause as a fact must keep that clause's check here.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Checks {
+    /// Every one: `agl run`, `agl test` and a plain `agl build`.
+    All,
+    /// `agl build --release`: of the clauses, only `requires` of a `pub`
+    /// function and the invariant of a `pub` type; a decode checks each type.
+    Release,
+}
+
+impl Checks {
+    /// Whether the clause of `decl`, `requires` of a function or the invariant
+    /// of a type, is checked. The word on the declaration decides, in every
+    /// package (decisions RL-1, RL-4).
+    fn keeps(self, ast: &Ast<'_>, decl: u32) -> bool {
+        self == Checks::All || ast.has_keyword(decl, Keyword::Pub)
+    }
+}
 
 /// What lowering reads, per package.
 pub(crate) struct Input<'a> {
@@ -35,6 +57,7 @@ pub(crate) struct Input<'a> {
     pub(crate) env: &'a Env<'a>,
     /// Lower the package for its test run: its law tests too (LT-7).
     pub(crate) tests: bool,
+    pub(crate) checks: Checks,
 }
 
 /// The ids lowering gives the package's items.
@@ -181,6 +204,7 @@ fn lower(input: &Input<'_>, shipped_only: bool) -> (Program, Vec<ConstDecl>, Vec
             lambdas: &lambdas,
             env: input.env,
             mono: &mono,
+            checks: input.checks,
         })
     };
     for d in &decls {

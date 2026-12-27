@@ -1,0 +1,33 @@
+module app
+
+// DOC-SPEC 12: what a clause says is not a fact for the checker, neither its
+// own function's `requires` in the body nor a callee's `ensures` after the
+// call, so nothing is proved by a clause that `agl build --release` drops. A
+// rule that reads one as a fact has to keep that clause's check in a release
+// (`Checks` in `lower/mod.rs`).
+fn tenth(d: Int) -> Int
+  requires d > 0
+{
+  10 / d
+}
+
+fn positive(d: Int) -> Positive
+  requires d > 0
+{
+  let p: Positive = d
+  return p
+}
+
+fn raised(n: Int) -> Int
+  ensures result > 0
+{
+  n.abs() + 1
+}
+
+pub fn share(n: Int) -> Int {
+  10 / raised(n)
+}
+
+pub fn use_all(n: Int) -> Int {
+  tenth(n) + positive(n)
+}

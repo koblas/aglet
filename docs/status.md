@@ -27,8 +27,8 @@ Phase 2 is the LLVM backend behind `agl build`. Its first part is built:
 sums, collections, closures, resources and `defer`, with the console, the
 environment, the clock and the log, to a native executable that prints, traps
 and exits as `agl run` does. A trap unwinds and releases what each frame holds.
-Tasks, channels, files, HTTP and randomness compile too, and `--release`
-optimises further. `agl build` refuses a program that uses something it does
+Tasks, channels, files, HTTP and randomness compile too. `--release` optimises
+further and leaves out the checks of private clauses. `agl build` refuses a program that uses something it does
 not compile yet, with exit status 2. See [`agl build`](toolchain/build.md),
 which lists it.
 

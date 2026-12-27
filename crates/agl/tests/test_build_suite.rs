@@ -253,7 +253,7 @@ fn check(
         // A limit the build does not enforce: neither built nor run.
         return Vec::new();
     }
-    let loaded = driver::load(dir);
+    let loaded = driver::load(dir, driver::Checks::All);
     if let Some(wrong) = judge_load(name, loaded.is_ok(), unchecked) {
         return vec![wrong];
     }

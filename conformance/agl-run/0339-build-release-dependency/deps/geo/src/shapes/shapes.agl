@@ -1,0 +1,32 @@
+module geo.shapes
+
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+type Step = { by: Int }
+  ensures by > 0
+
+pub fn half(n: Int) -> Int
+  requires n > 10
+{
+  n / 2
+}
+
+fn third(n: Int) -> Int
+  requires n > 10
+{
+  n / 3
+}
+
+// Its own clause is none, so what traps in a plain build is `third`'s.
+pub fn sixth(n: Int) -> Int {
+  third(n) / 2
+}
+
+pub fn same(n: Int) -> Int
+  ensures result > n
+{ n }
+
+pub fn step(n: Int) -> Int {
+  Step(n).by
+}

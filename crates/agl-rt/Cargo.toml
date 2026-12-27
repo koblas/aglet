@@ -15,11 +15,12 @@ doctest = false
 
 # The workspace forbids `unsafe`; the runtime is the C boundary, so it
 # allows it and keeps every other workspace lint.
-# `agl_audit` is set by that build script in a debug build.
+# `agl_counts` is set by that build script for the runtime of a plain `agl
+# build`, and `agl_audit` in a debug build of `agl`.
 # The `agl_sanitize` ones are set by `.claude/scripts/sanitize.sh` alone.
 [lints.rust]
 unsafe_code = "allow"
-unexpected_cfgs = { level = "warn", check-cfg = ['cfg(agl_audit)', 'cfg(agl_sanitize)', 'cfg(agl_sanitize_bug)', 'cfg(agl_sanitize_thread)'] }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(agl_audit)', 'cfg(agl_counts)', 'cfg(agl_sanitize)', 'cfg(agl_sanitize_bug)', 'cfg(agl_sanitize_thread)'] }
 
 [lints.clippy]
 all = { level = "warn", priority = -1 }

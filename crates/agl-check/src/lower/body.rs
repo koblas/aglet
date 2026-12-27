@@ -1,9 +1,9 @@
 //! Lowering one function or constant body (design note 028).
 
-use super::Ids;
 use super::codec;
 use super::mono::{self, Builtin, Mono, Target};
 use super::valty;
+use super::{Checks, Ids};
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
@@ -38,6 +38,7 @@ pub(super) struct Cx<'a> {
     pub(super) env: &'a Env<'a>,
     /// The instances made so far (design 034).
     pub(super) mono: &'a RefCell<Mono>,
+    pub(super) checks: Checks,
 }
 
 /// A lambda being lowered: a frame of its own, numbered densely from 0
@@ -672,13 +673,23 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The `requires` and `ensures` clauses of function `f`, whose
-    /// parameters are `params`; `None` when it has none (DOC-SPEC 12).
+    /// parameters are `params`, that the program checks; `None` when there are
+    /// none (DOC-SPEC 12).
     fn contract(&mut self, f: u32, params: Vec<(String, u32)>) -> Option<Box<ir::Contract>> {
+        let checks = self.cx.checks;
+        let requires = checks.keeps(self.ast(), f);
         let clauses: Vec<u32> = self
             .ast()
             .nodes(f)
             .filter(|&c| {
                 self.ast().kind(c) == Some(SyntaxKind::Clause) && is_contract(self.ast(), c)
+            })
+            .filter(|&c| {
+                if self.ast().has_keyword(c, Keyword::Ensures) {
+                    checks == Checks::All
+                } else {
+                    requires
+                }
             })
             .collect();
         if clauses.is_empty() {
