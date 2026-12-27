@@ -1,0 +1,3 @@
+fixed src/main.agl
+src/main.agl:7:11-7:18: error[name-change-unused] `q` is a copy of `xs`, and nothing reads `q` after this change: `xs` is not changed
+  docs: agl explain name-change-unused

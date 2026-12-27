@@ -4,6 +4,15 @@ module app
 // run before a read in a later one, so the guards still narrow it.
 fn need(n: Natural) -> Natural { n }
 
+// Reads a changed `var` where nothing narrows it.
+fn seen(n: Int) -> Natural {
+  if n > 0 {
+    1
+  } else {
+    0
+  }
+}
+
 fn chain(k: Int) -> Natural {
   var s = k
   if s < 0 {
@@ -13,7 +22,7 @@ fn chain(k: Int) -> Natural {
   } else {
     return need(s)
   }
-  return 0
+  return seen(s)
 }
 
 fn main() {

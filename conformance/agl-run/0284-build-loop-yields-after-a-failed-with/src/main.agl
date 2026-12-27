@@ -21,6 +21,7 @@ fn during(io: Io, name: String) -> Result<(), Cancelled> {
       x = math.sin(x + 1.0)
       left = left - 1
     }
+    assert x <= 1.0, "a sine"
     g.io.console.print(f"{name}: {flag.read(g.io)?}")?
     return waker.join()
   })

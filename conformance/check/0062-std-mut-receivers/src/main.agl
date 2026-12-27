@@ -18,5 +18,6 @@ fn main() {
   var b = Bag([])
   b.add(1)
   var m: Map<String, Int> = Map.from([])
-  m.insert("k", ys.len())
+  m.insert("k", ys.len() + b.items.len())
+  let _ = m.len()
 }

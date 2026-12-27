@@ -58,6 +58,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let _ = c.insert(f"a{n}", f"b{n}")
   io.console.print(missing(io, n))?
   io.console.print(unnamed(io, n))?
+  assert c.len() == 1, "one entry"
   let _ = c.remove(stop(n))
   io.console.print("not reached")?
   return Ok(())

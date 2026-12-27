@@ -24,7 +24,7 @@ fn bound() -> Int {
   let c = Int8(-128)
   var b = Float32(2.5)
   b = b + b
-  let _ = b
+  let _ = b.to_float()
   return a.to_int() + c.to_int()
 }
 

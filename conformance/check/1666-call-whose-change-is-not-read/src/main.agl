@@ -1,0 +1,121 @@
+module app
+
+type U = { n: Int }
+
+type Held = { tx: Option<Sender<Int>>, count: Int }
+
+type Slot = { v: Option<Int> }
+
+fn U.zero(mut self) {
+  self.n = 0
+}
+
+fn dropped_result(xs: List<Int>) {
+  var q = xs
+  let _ = q.pop()
+}
+
+fn fill(buf: mut List<Int>) {
+  buf.push(1)
+}
+
+fn filled() {
+  var buf: List<Int> = []
+  fill(mut buf)
+}
+
+fn part(a: mut U; k: Int) {
+  a.n = k
+}
+
+fn parted() {
+  var a = U(1)
+  part(mut a, k: 2)
+}
+
+fn copied(u: U) -> Int {
+  var c = u
+  c.zero()
+  return u.n
+}
+
+// The same shapes as a `List<Sender<Int>>` and a field that holds a
+// `Sender`, with nothing to release.
+fn keep(n: Int) {
+  var kept: List<Int> = []
+  kept.push(n)
+}
+
+fn emptied() {
+  var h = Slot(Some(1))
+  h.v = None
+}
+
+// `count` is `Data`, whatever the rest of the record holds.
+fn beside(tx: Sender<Int>) {
+  var h = Held(tx: Some(tx), count: 0)
+  h.count = 4
+}
+
+fn generic<T: Data>(x: T) {
+  var xs: List<T> = []
+  xs.push(x)
+}
+
+fn twice(n: Int) -> Int {
+  n * 2
+}
+
+// A pure operand does nothing but give the new value.
+fn doubled(xs: List<Int>) {
+  var n = 1
+  for _ in xs {
+    n = twice(n)
+  }
+}
+
+fn own_length() {
+  var xs: List<Natural> = []
+  xs.push(xs.len())
+}
+
+// `let _ =` with no call reads nothing.
+fn silenced(xs: List<Int>) {
+  var ys = xs
+  ys.push(1)
+  let _ = ys
+}
+
+fn silenced_field() {
+  var u = U(1)
+  u.n = 2
+  let _ = u.n
+}
+
+fn in_an_arm(x: Option<Int>) {
+  var xs = [1]
+  match x {
+    Some(n) => xs.push(n),
+    None => (),
+  }
+}
+
+// A `return` in a function literal is not a jump of the operand it is in.
+fn doubled_all(xs: List<Int>) {
+  var ys = xs
+  for _ in xs {
+    ys = ys.map(fn(y) {
+      if y > 9 {
+        return y
+      }
+      return y * 2
+    })
+  }
+}
+
+// A list is no call, whatever it holds.
+fn silenced_in_a_list(xs: List<Int>) {
+  var ys = xs
+  ys.push(1)
+  let _ = [ys]
+}

@@ -1,0 +1,48 @@
+module app
+
+type U = { n: Int }
+
+type Held = { tx: Option<Sender<Int>>, count: Int }
+
+resource type Cell = { n: Int }
+
+fn Cell.bump(mut self) {
+  self.n = self.n + 1
+}
+
+// A `mut` parameter and `self` are the caller's.
+fn reset(u: mut U) {
+  u.n = 0
+}
+
+fn U.zero(mut self) {
+  self.n = 0
+}
+
+// Clearing a value that holds a handle can close a channel (DOC-SPEC 10),
+// which a program can see.
+fn keep(tx: Sender<Int>) {
+  var kept: List<Sender<Int>> = []
+  kept.push(tx)
+}
+
+fn dropped(tx: Sender<Int>) {
+  var h = Held(tx: Some(tx), count: 0)
+  h.tx = None
+}
+
+fn walked(xs: List<Int>) {
+  var s = xs.seq()
+  s = s.filter(fn(x) { x > 1 })
+}
+
+// `T` may hold a handle: nothing says that it is `Data`.
+fn generic<T>(x: T) {
+  var xs: List<T> = []
+  xs.push(x)
+}
+
+fn owned(c: take Cell) {
+  let d = c
+  d.bump()
+}

@@ -24,5 +24,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let ring = io.isolate(fn(inner) { shapes.Ring(inner: one, outer: one) })
   io.console.print(string.debug(ring.is_err()))?
   raise(mut s.low, by: 100)
+  io.console.print(string.debug(s))?
   return Ok(())
 }

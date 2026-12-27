@@ -29,6 +29,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match l.head {
     Some(m) => {
       l.head = None
+      assert l.head.is_none(), "head is cleared"
       io.console.print(f"unboxed {depth(m)} {m.value}")?
     },
     None => {},

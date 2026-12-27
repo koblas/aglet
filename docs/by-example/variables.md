@@ -68,7 +68,8 @@ The binding becomes `var total = 0`.
 
 - A block binds each name once. A second `let width` in the same block is
   `name-shadowing-forbidden`. A nested block may reuse the name.
-- A local binding that is never read is `name-binding-unused`.
+- A local binding that is never read is `name-binding-unused`. A change to a
+  `var` that nothing reads afterwards is `name-change-unused`.
 - `=` is the only assignment. `total += 1` and `total++` are
   `foreign-compound-assignment`: write `total = total + 1`.
 - `let` covers the whole value. A list bound with `let` cannot be pushed

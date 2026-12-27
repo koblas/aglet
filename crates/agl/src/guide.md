@@ -197,11 +197,11 @@ fn opposite(side: String) -> String {
 ```
 
 - `let` binds once; `var` can be assigned, and so can its fields: `p.x = 3`. Assigning to a
-  `let` is `name-binding-immutable`. A binding may shadow a name of an enclosing scope until its
-  block ends, but not one bound earlier in the same block, and one pattern or parameter list
-  may not bind a name twice (`name-shadowing-forbidden`),
-  and an unused local is `name-binding-unused`; name it `_` alone (a leading `_`, as in
-  `_total`, does not mark a name unused).
+  `let` is `name-binding-immutable`. A binding may shadow an enclosing scope's name, but not
+  one bound earlier in its block, and no pattern or parameter list binds a name twice
+  (`name-shadowing-forbidden`). An unused local is `name-binding-unused`; name it `_` alone
+  (`_total` is still unused). A change that nothing reads is `name-change-unused`: `var r = row`
+  copies.
 - A type annotation is needed only where nothing else gives the type: `var xs: List<Int> = []`.
 - `if`, `match` and blocks are expressions. An `if` used as a value needs `else`. A `match` must
   cover every case, with no guards; `_` matches anything. Literals (`"left"`, `3`, `true`)
@@ -447,6 +447,17 @@ module app
 fn f(x: Int) -> Int {
   let y = x
   return x
+}
+```
+
+```agl reject=name-change-unused
+module app
+
+fn f(rows: List<List<Int>>) {
+  for row in rows {
+    var r = row
+    r.push(0)
+  }
 }
 ```
 

@@ -127,7 +127,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 12. Writing a range as a value (`let r = 0..<10`). A range appears only in a `for` header, a pattern or a refinement. (`syntax-range-value-forbidden`)
 13. Writing a number with a unit, or a float exponent with no dot. Write `time.ms(800)`, not `800ms`, and `1.0e9`, not `1e9`. (`lex-number-suffix-invalid`, `lex-number-invalid`)
 14. Naming a value in `camelCase` or a type in `snake_case`. Values, functions and modules are `lower_snake`; types and variants are `UpperCamel`. (`lex-identifier-invalid` for a value name, `syntax-token-unexpected` for a type name)
-15. Leaving a binding unused. Remove it. (`name-binding-unused`)
+15. Leaving a binding unused, or changing a `var` that nothing reads afterwards. `var r = row` is a copy: changing `r` does not change `row`, and a closure keeps the value it captured. Change the original, use the changed value, or delete the change. (`name-binding-unused`, `name-change-unused`)
 16. Checking one file. Run `agl check` in the package directory.
 17. Writing `deprecated use f`, a `noalloc` clause or `bench "n" budget(...)`. Write the attribute on the line above: `@deprecated`, `@noalloc`, `@budget(allocs: 0)`. A `@deprecated` function's body is what `agl fix` puts in place of each call. (`syntax-attribute-spelling-stale`)
 18. Writing `async fn` or `await x`. Write a plain `fn` with an `io: Io` parameter and call it. (`foreign-async-await`; `pub async fn` is reported as `syntax-token-unexpected` at `pub`, and `x.await` as `name-member-unknown`)

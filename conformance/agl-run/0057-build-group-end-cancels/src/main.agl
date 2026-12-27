@@ -12,6 +12,7 @@ fn spin(io: Io, name: String) -> String {
   while io.checkpoint().is_ok() {
     n = n + 1
   }
+  assert n >= 0, "passes counted"
   io.log.info(f"{name} cancelled")
   return f"{name} spun"
 }

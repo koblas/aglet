@@ -34,6 +34,7 @@ fn store(r: Result<List<Int>, String>) -> Result<List<List<Int>>, String> {
   all.push(r?)
   var inner = all.get(0).or([])
   inner.push(4)
+  assert inner.len() == 3, "the copy grows"
   return Ok(all)
 }
 

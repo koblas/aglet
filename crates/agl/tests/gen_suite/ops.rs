@@ -445,6 +445,9 @@ fn reuse<'p>(r: &mut Render<'p>, _: &'p Op) {
     r.declare(&q, &p.ty, true);
     for after in of.after {
         write(r, after);
+        if after.contains("$q") {
+            r.changes(&q);
+        }
         r.show(of.tag);
     }
 }
@@ -625,5 +628,6 @@ fn closures<'p>(r: &mut Render<'p>, op: &'p Op) {
         r.line(&format!("for {h} in {fs} {{\n{calls}}}"));
     } else {
         r.line(&format!("for {h} in {fs} {{\n{first} = {h}({arg})\n}}"));
+        r.changes(&first);
     }
 }

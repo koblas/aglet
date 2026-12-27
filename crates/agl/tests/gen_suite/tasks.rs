@@ -185,6 +185,7 @@ fn change(r: &mut Render<'_>, path: &str, ty: &Ty) {
     let Some((_, add, drop)) = r.rng.pick(&ways) else {
         let value = r.fresh_value(ty);
         r.line(&format!("{path} = {value}"));
+        r.changes(path);
         return;
     };
     let write = if r.rng.chance(2, 3) { add } else { drop };
@@ -202,6 +203,7 @@ fn change(r: &mut Render<'_>, path: &str, ty: &Ty) {
             .replace("$k", &key)
             .replace("$v", &value),
     );
+    r.changes(path);
 }
 
 /// Something in scope that a task can be given, most often a table.

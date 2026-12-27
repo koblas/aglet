@@ -153,9 +153,11 @@ fn test_seq_walks_twice_and_keeps_its_snapshot(t: Test) {
   m.insert(-1, 0)
   t.equal(es.to_list(), want: ascending(401).map(fn(k) { (k, k * 2) }))
   t.equal(es.count(), want: 401)
+  t.equal(m.len(), want: 402)
   var s = set_of(scrambled(401))
   let xs = s.seq()
   s.remove(7)
+  t.equal(s.len(), want: 400)
   t.equal(xs.to_list(), want: ascending(401))
   t.equal(xs.to_list(), want: ascending(401))
 }

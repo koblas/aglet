@@ -52,6 +52,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let high = io.isolate(fn(inner) {
     var p = start
     raise(mut p, to: two * 10)
+    return p.by.get(1).or(0)
   })
   let crossed = io.isolate(fn(inner) {
     var spans = [Span(low: 0, high: two)]
@@ -59,7 +60,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     lift(mut spans, to: two + 5)
     return spans.len()
   })
-  for r in [odd, high.map(fn(_u) { 0 }), crossed.map(fn(n) { n.to_int() })] {
+  for r in [odd, high, crossed.map(fn(n) { n.to_int() })] {
     match r {
       Ok(_) => io.console.print("no trap")?,
       Err(trap) => io.console.print(trap.message)?,

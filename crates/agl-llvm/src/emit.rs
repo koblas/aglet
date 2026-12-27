@@ -6475,7 +6475,7 @@ mod tests {
             ));
             counted(&ir.unwrap())
         };
-        let begins = "  while let Some(x) = rx.recv(io)? {\n    i = i + x\n  }\n";
+        let begins = "  while let Some(x) = rx.recv(io)? {\n    i = i + x\n  }\n  io.console.print(f\"{i}\")?\n";
         assert_eq!(checks(begins), []);
         for passed in [
             "  while i < 9 {\n    if i < 0 {\n      io.console.print(\"x\")?\n    }\n    i = i + 1\n  }\n",

@@ -175,6 +175,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   }
   io.console.print(f"chain {chain_len(c)}")?
   c = End
+  assert chain_len(c) == 0, "the chain is gone"
   io.console.print("done")?
   return Ok(())
 }

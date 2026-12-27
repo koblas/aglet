@@ -207,6 +207,7 @@ fn test_a_list_changed_later_does_not_change_its_seq(t: Test) {
   let s = xs.seq()
   xs.push(3)
   t.equal(s.to_list(), want: [1, 2])
+  t.equal(xs, want: [1, 2, 3])
 }
 
 // Chains of chains, nested either way, keep their order (IN-G1).
