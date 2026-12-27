@@ -1,0 +1,68 @@
+module app
+
+// A body for a `Map` takes the key, and `_` is no name for a parameter: the
+// error picks a name that the loop does not use, so the body means the same.
+fn by_parameter(ages: mut Map<Int, Int>, key: Int) {
+  for (_, age) in ages {
+    age = age + key
+  }
+}
+
+fn both_taken(ages: mut Map<Int, Int>, key: Int; k: Int) {
+  for (_, age) in ages {
+    age = age + key + k
+  }
+}
+
+fn in_the_body(ages: mut Map<Int, Int>) {
+  for (_, age) in ages {
+    let key = age + 1
+    age = key
+  }
+}
+
+// `key` is out of scope at the loop.
+fn elsewhere(ages: mut Map<Int, Int>) -> Int {
+  if ages.is_empty() {
+    let key = ages.len()
+    return key
+  }
+  for (_, age) in ages {
+    age = 0
+  }
+  let key = ages.len()
+  return key
+}
+
+fn k2(n: Int) -> Int { n }
+
+fn its_own_name(key: mut Map<Int, Int>) {
+  for (_, k) in key {
+    k = k2(k)
+  }
+}
+
+// A tuple pattern may be a parameter, so its names stay.
+fn parts(cells: mut Map<(Int, Int), Int>) {
+  for ((row, col), cell) in cells {
+    cell = row + col
+  }
+  for ((_, _), cell) in cells {
+    cell = 0
+  }
+}
+
+type Spot = { row: Int, col: Int }
+
+// No other pattern may be one, so a body that uses its names stays a loop.
+fn spots(cells: mut Map<Spot, Int>) {
+  for (Spot(row, col), cell) in cells {
+    cell = row + col
+  }
+}
+
+// What the errors say to write checks.
+fn accepted(ages: mut Map<Int, Int>, key: Int, cells: mut Map<(Int, Int), Int>) {
+  ages.update_all(fn(k, mut age) { age = age + key })
+  cells.update_all(fn((row, col), mut cell) { cell = row + col })
+}

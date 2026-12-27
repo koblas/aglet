@@ -1,0 +1,138 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.update_all`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`quiet` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.update_all`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`quiet_map` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `List.update_all`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`sure` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 15
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 15
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Map.update_all`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`sure_map` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 20
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 20
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  }
+]

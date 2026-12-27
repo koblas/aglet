@@ -1,0 +1,147 @@
+module app
+
+// A `return` or a `?` of a nested literal, and a `break` or `continue` of a
+// nested loop, stay inside the body, so the error still names `update_all`.
+// What leaves a nested loop, or changes a name bound between the two, rules
+// out that loop alone.
+type Table = { rows: List<Int>, width: Int }
+
+fn literals(xs: mut List<Int>, f: fn(Int) -> Option<Int>) {
+  for x in xs {
+    let g = fn(n: Int) -> Option<Int> {
+      if n > 3 {
+        return None
+      }
+      for i in 0..<n {
+        if i > 2 {
+          break
+        }
+      }
+      return Some(f(n)? + 1)
+    }
+    x = g(x).or(0)
+  }
+}
+
+fn loops(xs: mut List<Int>; ys: List<Int>) {
+  for x in xs {
+    var sum = 0
+    for y in ys {
+      if y == 3 {
+        continue
+      }
+      if y > 4 {
+        break
+      }
+      sum = sum + y
+    }
+    for {
+      break
+    }
+    x = sum
+  }
+}
+
+fn inner_only(rows: mut List<List<Int>>) {
+  for row in rows {
+    var cells = row
+    for cell in cells {
+      cell = 0
+      break
+    }
+    for cell in cells {
+      cell = 0
+      row.push(1)
+    }
+    row = cells
+  }
+}
+
+fn outer_too(rows: mut List<List<Int>>, cells: mut List<Int>) {
+  for row in rows {
+    row = []
+    for cell in cells {
+      cell = 0
+      return
+    }
+  }
+}
+
+// The loop is inside the literal that its `return` ends.
+fn in_literal() -> fn(List<Int>) -> List<Int> {
+  fn(given) {
+    var xs = given
+    for x in xs {
+      x = 0
+      return xs
+    }
+    for x in xs {
+      x = 1
+    }
+    return xs
+  }
+}
+
+// Reading a name from outside is no reason.
+fn Table.widen(mut self, by: List<Int>) {
+  var most = 0
+  most = by.len()
+  for row in self.rows {
+    row = row + self.width + most + by.len() + self.rows.len()
+  }
+}
+
+fn measured<T>(v: T, xs: mut List<Int>, size: fn(T) -> Int) {
+  for x in xs {
+    x = size(v)
+  }
+}
+
+// What the errors say to write checks.
+fn accepted(xs: mut List<Int>; ys: List<Int>) {
+  xs.update_all(fn(mut x) {
+    var sum = 0
+    for y in ys {
+      if y == 3 {
+        continue
+      }
+      if y > 4 {
+        break
+      }
+      sum = sum + y
+    }
+    x = sum
+  })
+}
+
+fn accepted_any<T>(v: T, xs: mut List<Int>, size: fn(T) -> Int) {
+  xs.update_all(fn(mut x) { x = size(v) })
+}
+
+fn Table.accepted(mut self, by: List<Int>) {
+  self.rows.update_all(fn(mut row) { row = row + self.width + by.len() + self.rows.len() })
+}
+
+// Changing the element of an inner loop changes what that loop walks. The
+// loop around it may do so only where that is its own element.
+fn inner_elements(rows: mut List<List<Int>>; cols: mut List<Int>) {
+  for row in rows {
+    row.push(1)
+    for c in cols {
+      c = c + 1
+    }
+  }
+  for row in rows {
+    for c in row {
+      c = c + 1
+    }
+    row.push(1)
+  }
+}
+
+fn accepted_inner(rows: mut List<List<Int>>) {
+  rows.update_all(fn(mut row) {
+    row.update_all(fn(mut c) { c = c + 1 })
+    row.push(1)
+  })
+}

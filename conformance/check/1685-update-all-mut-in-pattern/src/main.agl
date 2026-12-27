@@ -1,0 +1,7 @@
+module app
+
+// The body for a `Map` has two parameters, the key and the value: `mut`
+// stands before a parameter, not in a pattern.
+pub fn a_pair(m: mut Map<String, Int>) {
+  m.update_all(fn((k, mut v)) { v = k.len() })
+}

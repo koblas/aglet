@@ -1,0 +1,4 @@
+true [["a", "for c"], ["b", "for c"], ["left 4"], ["d"]]
+true [["left 4"], ["b", "for c"], ["left 4"], ["d"]]
+true ((true, true), (true, false))
+[["left 4", "task", "task"], ["b", "for c", "task", "task"], ["left 4", "task", "task"], ["d", "task", "task"]]

@@ -1,0 +1,4 @@
+4
+`ensures even(rows) && by.get(1).or(0) < 10` of `Even` is false; rows = [[0], [0], [0, 0, 0]], by = Map.from([(1, 0), (2, 0)])
+`ensures even(rows) && by.get(1).or(0) < 10` of `Even` is false; rows = [], by = Map.from([(1, 21)])
+`ensures low <= high` of `Span` is false; low = 5, high = -3

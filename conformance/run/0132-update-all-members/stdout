@@ -1,0 +1,15 @@
+[11, 12, 13]
+[22, 24, 26]
+[0, 24, 0]
+[]
+["aa", "bb"]
+2
+[Some([2]), Some([])]
+[6, 100, 100]
+Map.from([("ann", 13), ("bob", 23), ("cy", 32)])
+Map.from([("ann", 7), ("bob", 7), ("cy", 7)])
+Map.from([("x", Leaf(name: "x:one", tags: []))])
+Map.from([])
+501 375252
+[[4, 6], [6]] Map.from([("a", Leaf(name: "l", tags: ["a3"])), ("skip", Leaf(name: "l", tags: []))])
+Some([2, 4])

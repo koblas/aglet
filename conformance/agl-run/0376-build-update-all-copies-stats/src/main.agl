@@ -1,0 +1,71 @@
+module app
+
+// What `update_all` copies while the collection and its items have one
+// owner: nothing, also when the body names fields of the record that holds
+// the collection. Of an empty collection it copies nothing whoever else
+// owns it, or the box it is in (DOC-SPEC 5 and 10).
+type Table = { rows: List<List<Int>>, by: Map<Int, List<Int>>, width: Int, k: List<Int> }
+
+type Tree = { rows: List<List<Int>>, by: Map<Int, List<Int>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+// Made by the compiler, under a seed that is not the run's.
+let nothing: Map<Int, List<Int>> = Map.from([])
+
+fn Table.grow(mut self) {
+  self.rows.update_all(fn(mut r) { r.push(self.width + self.k.len()) })
+  self.by.update_all(fn(key, mut v) { v.push(key + self.width) })
+  self.k.push(0)
+}
+
+fn empty() -> Tree {
+  Tree(rows: [], by: Map.from([]), next: None)
+}
+
+fn grow(t: mut Tree) {
+  t.rows.update_all(fn(mut r) { r.push(1) })
+  t.by.update_all(fn(k, mut v) { v.push(k) })
+}
+
+fn grow_boxed(b: mut Boxed) {
+  b.tree.rows.update_all(fn(mut r) { r.push(1) })
+  b.tree.by.update_all(fn(k, mut v) { v.push(k) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let width = args.len() + 1
+  var t = Table(rows: [], by: Map.from([]), width: width, k: [])
+  for i in 0..<10 {
+    t.rows.push([])
+    t.by.insert(i, [])
+  }
+  for _ in 0..<100 {
+    t.grow()
+  }
+  var deep = [[[width], [width]], [[width]]]
+  for i in 0..<100 {
+    deep.update_all(fn(mut a) {
+      a.update_all(fn(mut b) { b.push(i) })
+    })
+  }
+
+  var e = empty()
+  var b = Boxed(empty())
+  // Taken out until none is left: the buffer has room, and no items.
+  var drained = [[width]]
+  let last = drained.pop()
+  let (kept, held, old) = (e, b, drained)
+  grow(mut e)
+  grow_boxed(mut b)
+  drained.update_all(fn(mut r) { r.push(1) })
+
+  let sizes = t.rows.get(9).or([]).len() + t.by.get(9).or([]).len()
+  let nested = deep.get(0).or([]).get(1).or([]).len()
+  io.console.print(f"{sizes} {nested} {last.is_some()}")?
+  let left = kept.rows.len() + held.tree.by.len() + old.len() + e.rows.len() + b.tree.rows.len()
+  var made = nothing
+  made.update_all(fn(k, mut v) { v.push(k) })
+  io.console.print(f"{left} {drained.len()} {made.len()}")?
+  return Ok(())
+}

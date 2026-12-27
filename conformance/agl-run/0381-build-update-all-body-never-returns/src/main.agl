@@ -1,0 +1,43 @@
+module app
+
+import std.string
+
+// A body that never returns runs for the first item alone, and not at all
+// for an empty collection (DOC-SPEC 13).
+fn in_list(xs: mut List<String>, trap: Trap) {
+  xs.update_all(fn(mut x) {
+    x = f"{x}!"
+    trap.raise()
+  })
+}
+
+fn in_map(m: mut Map<String, Int>, trap: Trap) {
+  m.update_all(fn(_k, mut x) {
+    x = 1
+    trap.raise()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let made = Trap(kind: Todo, message: "made", location: "", trace: [])
+  let name = f"a{args.len()}"
+  var none: List<String> = []
+  var nothing: Map<String, Int> = Map.from([])
+  in_list(mut none, made)
+  in_map(mut nothing, made)
+  io.console.print(f"{none.len()} {nothing.len()}")?
+  let xs = [name, name]
+  let m = Map.from([(name, 0)])
+  let first = io.isolate(fn(_u) {
+    var ys = xs
+    in_list(mut ys, made)
+    return ys
+  })
+  let second = io.isolate(fn(_u) {
+    var n = m
+    in_map(mut n, made)
+    return n
+  })
+  io.console.print(f"{first.is_err()} {second.is_err()} {string.debug(xs)}")?
+  return Ok(())
+}

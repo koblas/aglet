@@ -583,7 +583,7 @@ impl Fn<'_, '_> {
         if owner == "List"
             && matches!(
                 name,
-                "push" | "pop" | "replace" | "update" | "remove" | "append"
+                "push" | "pop" | "replace" | "update" | "update_all" | "remove" | "append"
             )
         {
             let Some(recv) = args.first() else {
@@ -596,6 +596,9 @@ impl Fn<'_, '_> {
             let e = (**e).clone();
             if name == "update" {
                 return self.update_item(&path, args, loc, None);
+            }
+            if name == "update_all" {
+                return self.update_all(&path, args, loc);
             }
             return self.list_write(name, &path, &e, args, loc);
         }

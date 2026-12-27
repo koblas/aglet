@@ -1,0 +1,59 @@
+module app
+
+// What `update_all` copies when more than one owner has the collection or
+// an item: the collection's buffer once, and each item's at its first
+// change (DOC-SPEC 10, Copies).
+type Tree = { rows: List<List<Int>>, by: Map<Int, List<Int>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+fn made(n: Int) -> Tree {
+  Tree(rows: [[n], [n + 1], [n + 2]], by: Map.from([(1, [n]), (2, [n + 1])]), next: None)
+}
+
+fn total(rows: List<List<Int>>) -> Int {
+  rows.fold(0, fn(sum, r) { sum + r.len() })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n: Int = args.len()
+
+  // 4 for the list and its three items, 3 for the map and its two; the
+  // second pass finds one owner.
+  var t = made(n)
+  let kept = t
+  for i in 0..<2 {
+    t.rows.update_all(fn(mut r) { r.push(i) })
+    t.by.update_all(fn(k, mut v) { v.push(k) })
+  }
+  io.console.print(f"{total(t.rows)} {total(t.by.values())}")?
+  io.console.print(f"{total(kept.rows)} {total(kept.by.values())}")?
+
+  // 2: an item that the body leaves as it is stays shared.
+  var some = made(n).rows
+  let all = some
+  some.update_all(fn(mut r) {
+    if r.get(0).or(0) == n {
+      r.push(0)
+    }
+  })
+  io.console.print(f"{total(some)} {total(all)}")?
+
+  // 4: the body that names the collection is its second owner.
+  var named = made(n).rows
+  named.update_all(fn(mut r) { r.push(named.len()) })
+  io.console.print(f"{total(named)}")?
+
+  // 2: the list has one owner, and its items have another.
+  let item = [n]
+  var twice = [item, item]
+  twice.update_all(fn(mut r) { r.push(1) })
+  io.console.print(f"{total(twice)} {item.len()}")?
+
+  // 5: the box the list is in, the list and its three items.
+  var b = Boxed(made(n))
+  let held = b
+  b.tree.rows.update_all(fn(mut r) { r.push(1) })
+  io.console.print(f"{total(b.tree.rows)} {total(held.tree.rows)}")?
+  return Ok(())
+}

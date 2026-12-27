@@ -707,7 +707,7 @@ impl Walk<'_, '_> {
     }
 
     /// Whether a function literal may capture the value of place `n`.
-    fn may_capture(&self, n: u32) -> bool {
+    pub(super) fn may_capture(&self, n: u32) -> bool {
         let t = (self.lin.place_tys.get(&n))
             .map(|t| self.tab.settle(t))
             .or_else(|| self.type_at(n));

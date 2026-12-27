@@ -476,7 +476,7 @@ impl Interp<'_> {
             return internal("an unknown cell");
         };
         let value = std::mem::take(&mut rec.value);
-        let (out, value) = self.call_mut(body, value, loc);
+        let (out, value) = self.call_mut(body, vec![value], loc);
         if let Some(rec) = self.world.sched.cells.get_mut(c as usize) {
             rec.value = value;
         }

@@ -111,6 +111,11 @@ impl<T> HashTable<T> {
         self.slots.iter().filter_map(|s| s.entry.as_ref())
     }
 
+    /// The entries in walk order, whose keys may not change.
+    pub(crate) fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
+        self.slots.iter_mut().filter_map(|s| s.entry.as_mut())
+    }
+
     /// The entries in walk order.
     pub(crate) fn into_items(self) -> impl Iterator<Item = T> {
         self.slots.into_iter().filter_map(|s| s.entry)
@@ -335,6 +340,26 @@ impl Keys {
         let t = slot.get_mut()?;
         let at = t.find(key, self.linked).1.ok()?;
         Some((t, at))
+    }
+
+    /// The table in `slot`, to change each of its values, copied first when
+    /// it has another owner; `None`, and no copy, when it has no entry.
+    pub(crate) fn change_all<T: Entry>(
+        self,
+        slot: &mut Counted<HashTable<T>>,
+    ) -> Option<&mut HashTable<T>>
+    where
+        HashTable<T>: Stored,
+    {
+        if slot.is_empty() {
+            return None;
+        }
+        let log2 = slot.log2;
+        if self.writable(slot, log2) {
+            Some(slot.write())
+        } else {
+            slot.get_mut()
+        }
     }
 
     /// Gets the table in `slot` ready for a change to one of `log2` under

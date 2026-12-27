@@ -1,0 +1,546 @@
+[
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 27
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 27
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`cell` cannot be assigned: `cell` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `cells`, walk `cells.enumerate()` and write each changed element back with `let _ = cells.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`cell` is bound here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 48
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`cell` cannot be assigned: `cell` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `cells`, walk `cells.enumerate()` and write each changed element back with `let _ = cells.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`cell` is bound here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 52
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 52
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `rows`, use `rows.update_all(fn(mut row) { ... })`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `rows`, use `rows.update_all(fn(mut row) { ... })`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 61
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 61
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`cell` cannot be assigned: `cell` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `cells`, walk `cells.enumerate()` and write each changed element back with `let _ = cells.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`cell` is bound here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `xs`, walk `xs.enumerate()` and write each changed element back with `let _ = xs.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 75
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 75
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 78
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 78
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be assigned: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `self.rows`, use `self.rows.update_all(fn(mut row) { ... })`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 89
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 89
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`x` cannot be assigned: `x` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `xs`, use `xs.update_all(fn(mut x) { ... })`",
+    "related": [
+      {
+        "message": "`x` is bound here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 95
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 95
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change `rows`, walk `rows.enumerate()` and write each changed element back with `let _ = rows.replace(i, changed)`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 128
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 128
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`c` cannot be assigned: `c` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `cols`, use `cols.update_all(fn(mut c) { ... })`",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 130
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 130
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 131
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 131
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`c` cannot be assigned: `c` is a copy taken from the `for` loop's element, so a change to it would be lost",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 135
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 135
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 136
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 136
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`row` cannot be changed by `push`, which takes `mut self`: `row` is a copy taken from the `for` loop's element, so a change to it would be lost; to change every item of `rows`, use `rows.update_all(fn(mut row) { ... })`",
+    "related": [
+      {
+        "message": "`row` is bound here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 134
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 134
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 138
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 138
+      }
+    }
+  }
+]

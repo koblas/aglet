@@ -30,6 +30,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(string.debug(queue.pop()))?
   io.console.print(string.debug(queue))?
 
+  // `update_all` changes every item where it is.
+  queue.update_all(fn(mut item) { item = f"{item}!" })
+  io.console.print(string.debug(queue))?
+
   // `slice` takes `from` up to, not including, `to`.
   let numbers = [1, 2, 3, 4, 5]
   io.console.print(string.debug(numbers.slice(from: 1, to: 3)))?
@@ -58,6 +62,7 @@ nothing
 Some("d")
 Some("f")
 ["z", "e"]
+["z!", "e!"]
 [2, 3]
 5 and 6
 true
@@ -72,6 +77,9 @@ true
   `name-binding-immutable`.
 - `let empty = []` is `type-annotation-missing`: nothing says what the list
   holds.
+- The name in `for item in queue` is a copy, so changing it is
+  `name-binding-immutable`. `update_all` changes every item, and
+  `queue.update(i, fn(mut item) { ... })` changes one.
 - A list has no `Show`, so an f-string does not embed one. `string.debug`
   from `std.string` prints it.
 - In Go `s = append(s, "d")` may or may not share storage with the old

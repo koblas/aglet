@@ -1,0 +1,38 @@
+module app
+
+import std.string
+import std.task
+
+// `update_all` changes a `Map` in walk order (decision UP-12): when the body
+// traps, the entries that the walk gives first are changed, the one it
+// trapped on keeps what the body left, and the rest are as they were.
+fn change(io: Io, cell: task.Locked<Map<Int, Int>>, at: Int, trap: Trap) -> Result<(), Cancelled> {
+  cell.with(io, fn(mut m) {
+    m.update_all(fn(k, mut v) {
+      v = 1
+      if k == at {
+        v = 2
+        trap.raise()
+      }
+    })
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let trap = Trap(kind: Todo, message: "stop", location: "", trace: [])
+  let first = args.len()
+  let keys = Seq.range(from: first, to: first + 12)
+    .map(fn(k) { (k, 0) })
+  let start = Map.from(keys.to_list())
+  let walk = start.keys()
+  io.console.print(string.debug(walk))?
+  for i in [0, 5, 11] {
+    let at = walk.get(i).or(0)
+    let cell = task.locked(io, start)
+    let done = io.isolate(fn(inner) { change(inner, cell, at, trap) })
+    let now = cell.read(io)?
+    let left = walk.map(fn(k) { now.get(k).or(9) })
+    io.console.print(f"{done.is_err()} {string.debug(left)}")?
+  }
+  return Ok(())
+}

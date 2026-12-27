@@ -406,6 +406,8 @@ impl Walk<'_, '_> {
                 continue;
             }
             if let Some((message, fix)) = self.lin.held_why.remove(&r) {
+                // Says how to change it itself.
+                self.copied.remove(&d.span);
                 d.message = message;
                 d.fixes.extend(fix);
             }

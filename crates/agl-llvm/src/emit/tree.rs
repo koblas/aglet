@@ -177,11 +177,14 @@ impl Fn<'_, '_> {
         held: &mut Vec<Option<super::Held>>,
     ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
-        if name == "update" {
+        if matches!(name, "update" | "update_all") {
             let Some(recv) = args.first() else {
                 return refuse();
             };
             let path = self.mut_path(recv, loc)?;
+            if name == "update_all" {
+                return self.update_all(&path, args, loc);
+            }
             return self.update_item(&path, args, loc, ord);
         }
         if matches!(name, "insert" | "remove" | "pop") {

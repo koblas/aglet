@@ -1260,8 +1260,9 @@ impl Walk<'_, '_> {
                 ),
             );
             if let Some(r) = f.related {
-                let advice = f.copied.and_then(|stmt| self.open_loop_advice(stmt, r));
-                d.message.push_str(&advice.unwrap_or_default());
+                if let Some(stmt) = f.copied {
+                    self.copied.insert(d.span, (stmt, r));
+                }
                 d.related.push(Related {
                     span: r,
                     message: format!("`{}` is bound here", f.name),

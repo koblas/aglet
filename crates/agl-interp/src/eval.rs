@@ -2374,16 +2374,18 @@ impl<'p> Interp<'p> {
         self.copy_out(v, &back, finals)
     }
 
-    /// Calls function value `f`, whose one parameter is `mut`, with
-    /// `arg`: how it ended, and the parameter's final value, after a stop
+    /// Calls function value `f`, whose last parameter alone is `mut`, with
+    /// `args`: how it ended, and that parameter's final value, after a stop
     /// too (`Locked.with`).
-    pub(crate) fn call_mut(&mut self, f: &Value, arg: Value, loc: Loc) -> (Eval<Value>, Value) {
-        let (v, mut finals) = self.call_value_kept(f, vec![arg], &[0], loc);
-        let last = finals
-            .first_mut()
-            .and_then(Option::take)
-            .unwrap_or_default();
-        (v, last)
+    pub(crate) fn call_mut(
+        &mut self,
+        f: &Value,
+        args: Vec<Value>,
+        loc: Loc,
+    ) -> (Eval<Value>, Value) {
+        let last = args.len().saturating_sub(1);
+        let (v, mut finals) = self.call_value_kept(f, args, &[last], loc);
+        (v, finals.pop().flatten().unwrap_or_default())
     }
 
     /// Calls function value `f` with `args`, of which those at `mut_at`

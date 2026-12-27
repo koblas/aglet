@@ -40,6 +40,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     io.console.print(f"{fruit}: {stock.get(fruit).or(0)}")?
   }
 
+  // `update_all` changes every value where it is. The body gets the key too.
+  stock.update_all(fn(fruit, mut count) {
+    if fruit == "pears" {
+      count = count * 2
+    }
+  })
+  io.console.print(string.debug(stock))?
+
   // `pop` takes out any one entry, so this loop empties the map.
   var left = 0
   while let Some((_, count)) = stock.pop() {
@@ -67,7 +75,8 @@ Some(2)
 total: 21
 apples: 13
 pears: 8
-21 taken out, 0 keys left
+Map.from([("apples", 13), ("pears", 16)])
+29 taken out, 0 keys left
 Map.from([("be", 2), ("not", 1), ("or", 1), ("to", 2)])
 ```
 

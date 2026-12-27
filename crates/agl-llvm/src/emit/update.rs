@@ -1,5 +1,6 @@
-//! `update` on the collections that have it (DOC-SPEC 13, "Changing an item
-//! in place"; design 999). The body, whose one parameter is `mut`, gets the
+//! `update` and `update_all` on the collections that have them (DOC-SPEC 13,
+//! "Changing an item in place" and "Changing every item in place"; designs
+//! 999 and 1019). The body, whose last parameter alone is `mut`, gets the
 //! address of the item where the collection stores it, in memory that is
 //! this owner's alone by then (DOC-SPEC 10 rule 3): nothing moves, so a trap
 //! leaves the item as the body left it. The address stays good for the whole
@@ -9,6 +10,7 @@
 use super::helper::NODE_ENTRY;
 use super::list::{PlacePath, Written};
 use super::slots::int;
+use super::task::CALL_STRIP;
 use super::{Fn, R, V, lru, no, slots, table};
 use agl_ir::{Arg, IntTy, Loc, OrdBy, ValTy};
 
@@ -114,6 +116,104 @@ impl Fn<'_, '_> {
         self.unhold_all(held, true)?;
         let r = self.load(ret.clone(), &out)?;
         self.option(ret, &ok, &r)
+    }
+
+    /// `update_all` on the `List` or `Map` at `path`: the body run on each
+    /// item, first to last, or on each key and value in walk order. An empty
+    /// collection copies nothing, nor the boxes on the way to it.
+    ///
+    /// The items stay in their storage and each is marked as its call ends,
+    /// so a trap in the body, or a raise at the loop's preemption check,
+    /// leaves nothing to put back: all that is held is a body made for the
+    /// call, which a landing pad knows of.
+    pub(super) fn update_all(&mut self, path: &PlacePath, args: &[Arg], loc: Loc) -> R<V> {
+        let [_, Arg::Value(body)] = args else {
+            return no("`update_all` with these arguments", Some(loc));
+        };
+        let f = self.eval(body, None)?;
+        if matches!(f.ty, ValTy::Never) {
+            return Ok(V::never());
+        }
+        let held = match self.made(body, &f) {
+            true => self.hold(&f)?,
+            false => None,
+        };
+
+        let read = self.place_read(path);
+        let (c, some) = (self.t(), self.t());
+        self.line(&format!("{c} = load ptr, ptr {read}"));
+        let n = match &path.ty {
+            ValTy::List(_) => self.list_len(&c),
+            _ => {
+                let n = self.t();
+                self.line(&format!("{n} = call i64 @agl_rt_table_len(ptr {c})"));
+                n
+            }
+        };
+        self.line(&format!("{some} = icmp sgt i64 {n}, 0"));
+        let (all, done) = (self.label("updateall"), self.label("allupdated"));
+        self.line(&format!("br i1 {some}, label %{all}, label %{done}"));
+        self.start(&all);
+        let (slot, last) = self.place_at(path);
+        let site = self.site(loc);
+        match &path.ty {
+            ValTy::List(e) => {
+                let l = self.unique(&slot, e, None)?;
+                self.mark_place(last.as_deref(), &slot, &path.ty);
+                let strip = self.strip_open(CALL_STRIP);
+                self.each(&l, e, None, |me, _, i, _| {
+                    me.strip_pass(&strip)?;
+                    let item = V {
+                        op: me.elem_ptr_of(&l, e, i)?,
+                        ty: (**e).clone(),
+                    };
+                    me.change(&f, &[item], &l, &site, loc)
+                })?;
+            }
+            t @ ValTy::Map(k, v) => {
+                let d = (self.table_desc(t)).map_err(|e| super::located(e, loc))?;
+                let h = self.t();
+                self.line(&format!(
+                    "{h} = call ptr @agl_rt_table_unique(ptr {slot}, ptr {d})"
+                ));
+                self.mark_place(last.as_deref(), &slot, t);
+                let strip = self.strip_open(CALL_STRIP);
+                let entry = ValTy::Tuple(vec![(**k).clone(), (**v).clone()]);
+                let end = self.label("tend");
+                let (next, e) = self.table_step(&h, &entry, &end)?;
+                self.strip_pass(&strip)?;
+                // The body borrows the key from the table, which keeps it.
+                let key = self.load((**k).clone(), &e)?;
+                let value = V {
+                    op: self.value_in(&e, t)?,
+                    ty: (**v).clone(),
+                };
+                self.change(&f, &[key, value], &h, &site, loc)?;
+                self.br(&next);
+                self.start(&end);
+            }
+            _ => return no("`update_all` of this collection", Some(loc)),
+        }
+        self.br(&done);
+        self.start(&done);
+        self.unhold(held, true)?;
+        Ok(V::unit())
+    }
+
+    /// Calls `f`, a body of `update_all`, on `args`, the last of them the
+    /// address of an item in the counted object `holder`, which is this
+    /// owner's alone. What the body stored is marked if `holder` is (GT-7).
+    fn change(&mut self, f: &V, args: &[V], holder: &str, site: &str, loc: Loc) -> R<()> {
+        let written: Vec<Written> = (args.last().into_iter())
+            .map(|item| Written {
+                at: item.op.clone(),
+                last: Some(holder.to_string()),
+                ty: item.ty.clone(),
+            })
+            .collect();
+        let r = self.apply_given(f, args, &[], &written, site, Some(loc))?;
+        self.mark_places(&written, !matches!(r.ty, ValTy::Never));
+        Ok(())
     }
 
     /// How a collection of type `t` stores its items, and the types of what

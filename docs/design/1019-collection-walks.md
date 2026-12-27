@@ -48,7 +48,7 @@ Python's way fails because entries pile up ahead of it. Scanning on fails when `
 
 **How.** `agl build` makes the collection unique once, then passes each item's address, as `update` does, with a preemption check per item. A `Map` is first made writable under the current seed. The marking (GT-7) reuses #999's code. `agl run` moves each item out, calls the body, and puts it back on `Ok` and `Err`.
 
-**The error on a loop variable** (`name-binding-immutable`) gains: "`row` is a copy of an item of `rows`; to change every item, use `rows.update_all(fn(mut row) { ... })`". `infer/member.rs` knows the type and says it when the type has `update_all`. `scope.rs` (assignment, `mut` arguments) knows no types and says only that `row` is a copy. There is no fix.
+**The error on a loop variable** (`name-binding-immutable`) gains: "`row` is a copy of an item of `rows`; to change every item, use `rows.update_all(fn(mut row) { ... })`". `infer/walks.rs` says it for a method, an assignment and a `mut` argument alike, when the type has `update_all` and the loop's body would mean the same there (`infer/loop_body.rs`, UP-14). Any other loop keeps the advice to write each item back. There is no fix.
 
 **Still silent:** the issue's `var r = row` then `r.push(0)`. A check for "a `var` changed and never read" would catch it. That is its own issue.
 
@@ -167,3 +167,7 @@ Cut 305:
 - rust-reviewer (review of `seq`, bc7a7e56): ship. 1 MINOR fixed: `agl-run/0347` now pins its allocations, so a walk that first gathers a list goes red.
 - spec-reviewer (review of `pop`, 74976eb7): ship. 1 MINOR fixed: `run/0131` pops from what `union`, `intersect` and `minus` give.
 - rust-reviewer (review of `pop`, 74976eb7): ship. 3 MINOR, all tests that a fault would pass, fixed: how often a loop that pops asks, that each pop goes on from the last one's slot, and that `s.pop(mut n)` offers no fix.
+- spec-reviewer (review, 2e42a820): fix-then-ship. 2 MAJOR and 2 MINOR fixed
+- rust-reviewer (review, 2e42a820): fix-then-ship. 1 MAJOR (a missing test) fixed
+- spec-reviewer (review, d981d53e, round 2): fix-then-ship. 2 MAJOR fixed: advice that lost a proof made by a test, and nested loops that both named `update_all`
+- rust-reviewer (review, d981d53e, round 2): ship

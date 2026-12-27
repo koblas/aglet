@@ -1,0 +1,132 @@
+module app
+
+import std.collections
+import std.string
+
+// `update_all` runs its body once on each item of a `List`, first to last,
+// and on each value of a `Map` (DOC-SPEC 13, "Changing every item in place").
+type Percent = Int in 0..=100
+
+type Leaf = { name: String, tags: List<String> }
+
+type Grid = { rows: List<List<Int>>, by: Map<String, Leaf>, width: Int }
+
+fn double(n: mut Int) {
+  n = n * 2
+}
+
+fn label(key: String, leaf: mut Leaf) {
+  leaf.name = f"{key}:{leaf.name}"
+}
+
+// Each field path the body names is captured by itself, in a literal inside
+// it too, so it reads `width` as the call began.
+fn Grid.widen(mut self) {
+  self.rows
+    .update_all(fn(mut row) {
+      row.push(self.width)
+      row.update_all(fn(mut n) { n = n + self.width })
+    })
+  self.by
+    .update_all(fn(key, mut leaf) {
+      if key == "skip" {
+        return
+      }
+      leaf.tags.push(f"{key}{self.width}")
+    })
+}
+
+fn lists() -> List<String> {
+  var out: List<String> = []
+  var ns = [1, 2, 3]
+  ns.update_all(fn(mut n) { n = n + 10 })
+  out.push(string.debug(ns))
+  ns.update_all(double)
+  out.push(string.debug(ns))
+
+  // `return` ends the body for that item alone.
+  ns.update_all(fn(mut n) {
+    if n == 24 {
+      return
+    }
+    n = 0
+  })
+  out.push(string.debug(ns))
+
+  var none: List<List<Int>> = []
+  none.update_all(fn(mut r) { r.push(1) })
+  out.push(string.debug(none))
+
+  var names = ["a", "b"]
+  names.update_all(fn(mut s) { s = f"{s}{s}" })
+  out.push(string.debug(names))
+
+  var units = [(), ()]
+  units.update_all(fn(mut u) { u = () })
+  out.push(f"{units.len()}")
+
+  var maybe = [Some([1]), None]
+  maybe.update_all(fn(mut m) {
+    m = match m {
+      Some(xs) => Some(xs.map(fn(x) { x + 1 })),
+      None => Some([]),
+    }
+  })
+  out.push(string.debug(maybe))
+
+  var ps: List<Percent> = [5, 99, 100]
+  ps.update_all(fn(mut p) { p = (p + 1).min(100) })
+  out.push(string.debug(ps))
+  return out
+}
+
+fn maps() -> List<String> {
+  var out: List<String> = []
+  var ages = Map.from([("ann", 1), ("bob", 2), ("cy", 3)])
+  ages.update_all(fn(name, mut age) { age = age * 10 + name.len() })
+  out.push(string.debug(ages))
+  ages.update_all(fn(_name, mut age) { age = 7 })
+  out.push(string.debug(ages))
+
+  var leaves = Map.from([("x", Leaf(name: "one", tags: []))])
+  leaves.update_all(label)
+  out.push(string.debug(leaves))
+
+  var none: Map<Int, String> = Map.from([])
+  none.update_all(fn(k, mut v) { v = f"{k}" })
+  out.push(string.debug(none))
+
+  // A key that was there is found again, and a new one goes in.
+  var big = Map.from(
+    Seq.range(from: 0, to: 500)
+      .map(fn(n) { (n, [n]) })
+      .to_list(),
+  )
+  big.update_all(fn(k, mut v) { v.push(k * 2) })
+  big.insert(500, [0, 0])
+  var sum = 0
+  for (k, v) in big {
+    sum = sum + v.fold(0, fn(a, b) { a + b }) + big.get(k).or([]).len()
+  }
+  out.push(f"{big.len()} {sum}")
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  for line in lists() {
+    io.console.print(line)?
+  }
+  for line in maps() {
+    io.console.print(line)?
+  }
+  let leaf = Leaf(name: "l", tags: [])
+  var g = Grid(rows: [[1], []], by: Map.from([("a", leaf), ("skip", leaf)]), width: args.len() + 3)
+  g.widen()
+  io.console.print(f"{string.debug(g.rows)} {string.debug(g.by)}")?
+
+  // A collection held in one of another type.
+  var held = collections.SortedMap.from([(1, [1, 2]), (2, [])])
+  let _ = held.update(1, fn(mut xs) { xs.update_all(double) })
+  io.console.print(string.debug(held.get(1)))?
+  return Ok(())
+}

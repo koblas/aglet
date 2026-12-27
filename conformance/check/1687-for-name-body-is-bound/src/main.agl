@@ -1,0 +1,188 @@
+module app
+
+// A body that leaves its loop, changes a name from outside it or uses what a
+// function literal may not capture does not mean the same in `update_all`, so
+// the error names the loop that writes back instead. Each loop has one reason.
+resource type Conn = { id: Int }
+
+type Table = { rows: List<Int>, sum: Int, width: Int }
+
+fn leaves(xs: mut List<Int>, ages: mut Map<Int, Int>) {
+  for x in xs {
+    if x == 3 {
+      x = 4
+      return
+    }
+  }
+  for (key, age) in ages {
+    if key == 3 {
+      age = 4
+      return
+    }
+  }
+}
+
+fn stops(xs: mut List<Int>; ys: List<Int>) {
+  for x in xs {
+    x = 4
+    break
+  }
+  for x in xs {
+    if x == 3 {
+      continue
+    }
+    x = 4
+  }
+  scan: for _ in ys {
+    for x in xs {
+      x = 4
+      break scan
+    }
+  }
+}
+
+fn fails(xs: mut List<Int>, f: fn(Int) -> Option<Int>) -> Option<Int> {
+  for x in xs {
+    x = f(x)?
+  }
+  return Some(0)
+}
+
+fn uses(io: Io, conn: Conn, xs: mut List<Int>) {
+  for x in xs {
+    if io.console.print(f"{x}").is_err() {
+      x = 0
+    }
+  }
+  for x in xs {
+    x = x + conn.id
+  }
+}
+
+fn bump(n: mut Int) {
+  n = n + 1
+}
+
+fn changes(xs: mut List<Int>, ages: mut Map<String, Int>; seen: mut List<Int>) -> Int {
+  for x in xs {
+    x = x + 1
+    seen.push(x)
+  }
+  var total = 0
+  for x in xs {
+    total = total + x
+    x = 0
+  }
+  for x in xs {
+    x = 0
+    bump(mut total)
+  }
+  for x in xs {
+    x = 0
+    xs.push(1)
+  }
+  for (name, age) in ages {
+    name = "a"
+    age = name.len()
+  }
+  return total
+}
+
+// A receiver is judged once its whole loop is, what follows it included.
+fn receivers(rows: mut List<List<Int>>, seen: mut List<Int>) {
+  for row in rows {
+    row.push(0)
+    seen.push(row.len())
+  }
+}
+
+// Reading a field is no reason, and changing one is.
+fn Table.change(mut self) {
+  for row in self.rows {
+    row = row + self.width
+  }
+  for row in self.rows {
+    self.sum = self.sum + row
+    row = 0
+  }
+}
+
+// What the errors say to write checks.
+fn accepted(xs: mut List<Int>, ages: mut Map<Int, Int>) {
+  for (i, x) in xs.enumerate() {
+    if x == 3 {
+      let _ = xs.replace(i, 4)
+      return
+    }
+  }
+  for (key, _) in ages.seq() {
+    if key == 3 {
+      ages.insert(key, 4)
+      return
+    }
+  }
+}
+
+type Percent = Int in 0..=100
+
+// A test proves something of the loop's name, and would not of a `mut`
+// parameter: the old advice.
+fn proved_by_test(ps: mut List<Percent>, xs: mut List<Int>, ages: mut Map<String, Percent>) {
+  for p in ps {
+    if p < 100 {
+      p = p + 1
+    }
+  }
+  for p in ps {
+    p = match p {
+      100 => 0,
+      _ => p + 1,
+    }
+  }
+  for x in xs {
+    if x != 0 {
+      x = 100 / x
+    }
+  }
+  for (_, age) in ages {
+    if age > 0 {
+      age = age - 1
+    }
+  }
+}
+
+// Nothing to prove, a proof that rests on no test, or a proof of no name.
+fn proved_without(ps: mut List<Percent>, xs: mut List<Int>, by: Percent) {
+  for x in xs {
+    if x > 3 {
+      x = x / 2
+    }
+  }
+  for p in ps {
+    p = by
+  }
+  for p in ps {
+    if p > 50 {
+      p = 50
+    }
+  }
+}
+
+fn accepted_proofs(ps: mut List<Percent>, xs: mut List<Int>, by: Percent) {
+  for (i, p) in ps.enumerate() {
+    if p < 100 {
+      let _ = ps.replace(i, p + 1)
+    }
+  }
+  xs.update_all(fn(mut x) {
+    if x > 3 {
+      x = x / 2
+    }
+  })
+  ps.update_all(fn(mut p) { p = by })
+  ps.update_all(fn(mut p) {
+    if p > 50 {
+      p = 50
+    }
+  })
+}

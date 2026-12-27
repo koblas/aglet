@@ -346,7 +346,8 @@ fn countdown(from: Int) -> List<Int> {
 ```
 
 `for x in xs` walks a `List`, `Set`, `Seq` or `Map` (as `(key, value)`) as it was when the loop
-began; use `while` to see changes. `x` is a copy: change an item with
+began; use `while` to see changes. `x` is a copy: change every item in place with
+`xs.update_all(fn(mut x) { … })`, on a `Map` `fn(k, mut v)`, and one with
 `xs.update(i, fn(mut x) { … })`. `for i in a..<b` counts with `b` excluded, `a..=b` included. A bare
 `a..b` is `syntax-range-end-ambiguous`; `..` alone is for a refinement with no upper bound (`0..`).
 The bounds share one integer type (a refinement counts as its base, a literal takes the other
@@ -1622,6 +1623,8 @@ fn test_lists(t: Test) {
   t.equal(ys.update(0, fn(mut y) { y = y + 1 }), want: Some(()))
   t.equal(ys.remove(1), want: Some(1))
   t.equal(ys, want: [10, 2, 4, 5])
+  ys.update_all(fn(mut y) { y = y * 2 })
+  t.equal(ys, want: [20, 4, 8, 10])
 }
 
 fn test_maps(t: Test) {
@@ -1688,8 +1691,7 @@ fn test_two_keys(t: Test) {
 `Result<Option<String>, stream.Error | Cancelled>`, `None` at the end; loop over it with `while let`.
 A line that is not UTF-8, or a failed read, is `Err(stream.Failed(reason))`.
 
-A `Seq` is lazy and may be endless: `map`, `filter`, `limit` and `skip` build a new one, and `to_list`, `fold`,
-`first` and a `for` loop run it.
+A `Seq` is lazy and may be endless; `to_list`, `fold`, `first` and a `for` loop run it.
 
 `Map` and `Set` are in no order, and the next run may give another. Sort what you show, or use
 `collections.SortedMap` and `collections.SortedSet`, which keep their keys in order. `s.pop()` and
@@ -1704,11 +1706,9 @@ for the item type and call `sort`, as `schedule` does. The variable of `for i in
 `a` to the last value it takes, and the checker knows it: in `for i in 0..<xs.len()`, `i` is a
 `Natural` with no conversion. A start that may be negative proves nothing.
 
-An index or a position is a plain `Int` where the function answers one out of range: `get`,
-`replace`, `update` and `remove` on `List`, and `get` on `Bytes`, return `None` for a negative or
-past-the-end index, and `slice` on `String`, `Bytes` and `List` clamps both bounds. A count or a
-size (`limit`, `skip`, `repeat`, `pow`) is `Natural` or `Positive`. `len`, `count` and `find` return
-a `Natural`.
+An index is a plain `Int`: `get`, `replace`, `update` and `remove` return `None` when it is negative
+or past the end, and `slice` clamps both bounds. A count or a size (`limit`, `skip`, `repeat`,
+`pow`) is `Natural` or `Positive`. `len`, `count` and `find` return a `Natural`.
 
 <!--
 ```agl reject=type-bound-not-satisfied
