@@ -8,8 +8,10 @@ name: bench
 # - Push to main that touches the compiler or the suite: records main.
 # - Pull requests that touch the runtime, the code generator or the suite:
 #   the merge base and the head built side by side on one runner, round by
-#   round, then bench/compare.py fails the check on a regression. Not a
-#   required check, so the path filter cannot block a PR.
+#   round, then bench/compare.py fails the check on a regression. `suite` is
+#   a required check, and one that never reports would block the PR, so there
+#   is no path filter on the event: `changes` looks at the paths, and `suite`
+#   is skipped where none is touched, which GitHub counts as passed.
 # - Weekly, and by hand: main a week ago (or the `base` input) against main
 #   now. A regression opens an issue labelled perf, or comments on the open
 #   one.
@@ -23,13 +25,6 @@ on:
       - "Cargo.lock"
       - ".github/workflows/bench.yml"
   pull_request:
-    paths:
-      - "crates/agl-rt/**"
-      - "crates/agl-llvm/**"
-      - "crates/agl-ir/**"
-      - "bench/**"
-      - "Cargo.lock"
-      - ".github/workflows/bench.yml"
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -49,7 +44,32 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Whether there is anything to measure. HEAD is a pull request merged into
+  # main, and its first parent is that main.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      measure: ${{ steps.paths.outputs.measure }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          measure=true
+          if [ "$EVENT" = pull_request ] && git rev-parse -q --verify "HEAD^2" >/dev/null; then
+            if git diff --quiet "HEAD^1" HEAD -- crates/agl-rt crates/agl-llvm crates/agl-ir \
+              bench Cargo.lock .github/workflows/bench.yml; then measure=false; fi
+          fi
+          echo "measure=$measure" | tee -a "$GITHUB_OUTPUT"
+
+  # Skipped only when `changes` said so: if that job failed, this one runs.
   suite:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.measure != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

@@ -117,7 +117,8 @@ Every run also times how `agl check` grows, on the head commit alone, and keeps 
 
 - **Push to `main`** that touches `crates/` or `bench/`: records `main`.
 - **Pull requests** that touch `agl-rt`, `agl-llvm`, `agl-ir` or `bench/`: the merge base against the
-  head, and `compare.py` fails the check on a regression. Not a required check.
+  head, and `compare.py` fails the check on a regression. The check is required,
+  and is skipped, which counts as passed, when nothing it measures changed.
 - **Weekly** (Monday) and **by hand** from the Actions tab: `main` a week ago, or a `base` commit you
   give, against `main` now. A regression opens an issue labelled `perf`, or comments on the open one.
 
