@@ -8,7 +8,7 @@ use std::fs::{self, DirBuilder, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{ErrorKind, Write as _};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 /// The clang `agl build` runs: `$AGL_CLANG`, else `clang`.
 fn clang() -> String {
@@ -27,11 +27,20 @@ pub enum Level {
 }
 
 impl Level {
-    /// clang's flags for the level (BK-118, BK-140).
-    fn flags(self) -> &'static [&'static str] {
+    /// clang's flag for the level (BK-118, BK-140).
+    fn flag(self) -> &'static str {
         match self {
-            Level::Plain => &["-O1"],
-            Level::Release => &["-O2", "-mllvm", NO_JUMP_THREADING],
+            Level::Plain => "-O1",
+            Level::Release => "-O2",
+        }
+    }
+
+    /// The options of LLVM's own that clang passes on for the level. A clang
+    /// need not know them.
+    fn llvm_options(self) -> &'static [&'static str] {
+        match self {
+            Level::Plain => &[],
+            Level::Release => &[NO_JUMP_THREADING, ALIGN_FUNCTIONS],
         }
     }
 
@@ -46,8 +55,15 @@ impl Level {
 
 /// Turns jump threading off, which copies code to skip a branch it has
 /// decided already. On x86-64 it made `nbody` 19% slower and `strings` 10%
-/// (BK-140). An option of LLVM's own, which a clang need not know.
+/// (BK-140).
 const NO_JUMP_THREADING: &str = "-jump-threading-threshold=0";
+
+/// Starts each function at a multiple of 2^6 bytes, a cache line, as those of
+/// a release's runtime do (`agl-llvm/runtime.rs`). Where a loop or a call lies
+/// in its line then depends on its own function alone. Without it, two more
+/// functions in the runtime moved a program that calls neither, and `fib` ran
+/// 19% slower on x86-64 (BK-143).
+const ALIGN_FUNCTIONS: &str = "-align-all-functions=6";
 
 /// Links LLVM module `ll` with the runtime of `level` into the executable
 /// `out`, optimised as it says. Nothing is written at `out`, nor its directory made,
@@ -64,9 +80,10 @@ fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String>
     write_new(&ll_path, ll.as_bytes())?;
     write_new(&rt_path, level.runtime())?;
     let cc = clang();
-    let run = |flags: &[&str]| {
+    let run = |options: &[&str]| {
         Command::new(&cc)
-            .args(flags)
+            .arg(level.flag())
+            .args(options.iter().flat_map(|o| ["-mllvm", o]))
             .arg("-w")
             .arg(&ll_path)
             .arg(&rt_path)
@@ -77,15 +94,20 @@ fn link_in(dir: &Path, ll: &str, out: &Path, level: Level) -> Result<(), String>
             .output()
             .map_err(|e| format!("cannot run `{cc}`: {e}"))
     };
-    let mut output = run(level.flags())?;
-    // A clang that does not know LLVM's option names it when it refuses. Only
-    // a release passes one.
-    let refused = |o: &Output| {
-        !o.status.success() && String::from_utf8_lossy(&o.stderr).contains("jump-threading")
+    // A clang that does not know an option names it when it refuses. It is run
+    // again without those it named, and keeps the others.
+    let mut options = level.llvm_options().to_vec();
+    let output = loop {
+        let output = run(&options)?;
+        let passed = options.len();
+        if !output.status.success() {
+            let said = String::from_utf8_lossy(&output.stderr);
+            options.retain(|o| !said.contains(o));
+        }
+        if options.len() == passed {
+            break output;
+        }
     };
-    if refused(&output) {
-        output = run(&["-O2"])?;
-    }
     if !output.status.success() {
         return Err(format!(
             "clang failed:\n{}",

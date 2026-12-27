@@ -1311,8 +1311,9 @@ fn build_seen(root: &Path, out: &Path, flags: &[&str]) {
 }
 
 /// A plain `agl build` optimises with clang's `-O1` (BK-118), and one with
-/// `--release` with `-O2` less jump threading (BK-140). Both give clang the
-/// same module for this program, which has no clause to leave out.
+/// `--release` with `-O2` less jump threading (BK-140) and its functions
+/// aligned (BK-143). Both give clang the same module for this program, which
+/// has no clause to leave out.
 #[cfg(unix)]
 #[test]
 fn build_compiles_the_program_with_optimisation() {
@@ -1323,8 +1324,10 @@ fn build_compiles_the_program_with_optimisation() {
         let args = read(&d.join("args"));
         let levels: Vec<&str> = args.lines().filter(|a| a.starts_with("-O")).collect();
         assert_eq!(levels, [level], "{args}");
-        let threads = !args.contains("-mllvm\n-jump-threading-threshold=0\n");
-        assert_eq!(threads, level == "-O1", "{args}");
+        for option in ["-jump-threading-threshold=0", "-align-all-functions=6"] {
+            let passed = args.contains(&format!("-mllvm\n{option}\n"));
+            assert_eq!(passed, level == "-O2", "{args}");
+        }
         modules.push(read(&d.join("prog.ll")));
     }
     assert!(modules[0] == modules[1], "the modules differ");
@@ -1362,8 +1365,43 @@ fn a_call_with_room_tests_the_limit_once() {
     assert_eq!(count(" = select "), 0, "{fib}");
 }
 
-/// BK-140: a clang without LLVM's jump-threading option builds a release at
-/// plain `-O2`, and one that fails for another reason is not run again.
+/// BK-143: each function of a release, the program's and the runtime's, starts
+/// at a multiple of 64 bytes, so that code added elsewhere does not move it
+/// within its cache lines.
+#[cfg(unix)]
+#[test]
+fn build_release_starts_each_function_on_a_cache_line() {
+    let main = "module app\n\nfn fib(n: Int) -> Int {\n  if n < 2 {\n    return n\n  }\n  return fib(n - 1) + fib(n - 2)\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{fib(args.len())}\")?\n  return Ok(())\n}\n";
+    let d = package("build-aligned", &[("src/main.agl", main)]);
+    build_seen(&d, &d, &["--release"]);
+    let o = Command::new("nm")
+        .arg(d.join("prog"))
+        .output()
+        .expect("run nm");
+    assert!(o.status.success(), "{o:?}");
+    let symbols = String::from_utf8(o.stdout).unwrap();
+    // `<address> T <name>`; Mach-O puts a `_` before each name.
+    let functions: Vec<(&str, u64)> = (symbols.lines())
+        .filter_map(|l| {
+            let [at, kind, name] = l.split_whitespace().collect::<Vec<_>>()[..] else {
+                return None;
+            };
+            let name = name.trim_start_matches('_');
+            let ours = name == "f0" || name.starts_with("agl_rt_");
+            (kind.eq_ignore_ascii_case("t") && ours)
+                .then(|| (name, u64::from_str_radix(at, 16).unwrap()))
+        })
+        .collect();
+    for name in ["f0", "agl_rt_push", "agl_rt_alloc"] {
+        assert!(functions.iter().any(|f| f.0 == name), "{name}: {symbols}");
+    }
+    let off: Vec<_> = functions.iter().filter(|f| f.1 % 64 != 0).collect();
+    assert!(off.is_empty(), "{off:x?}");
+}
+
+/// BK-140, BK-143: a clang without one of LLVM's options builds a release
+/// without that one and keeps the other, and one that fails for another reason
+/// is not run again.
 #[cfg(unix)]
 #[test]
 fn build_release_does_without_an_option_clang_refuses() {
@@ -1371,11 +1409,13 @@ fn build_release_does_without_an_option_clang_refuses() {
     let d = package("build-refused-option", &[("src/main.agl", BUILD_MAIN)]);
     let cc = d.join("cc");
     let real = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
-    let build = |why: &str| {
+    // The status, and the options of each run of a clang that says what LLVM
+    // does of each option it was given that `unknown`, a shell pattern, matches.
+    let build = |unknown: &str, broken: &str| {
         std::fs::write(
             &cc,
             format!(
-                "#!/bin/sh\necho \"$1 $2\" >>\"$SEEN\"\ncase \"$*\" in *-mllvm*) echo \"{why}\" >&2; exit 1 ;; esac\nexec \"$REAL_CLANG\" \"$@\"\n"
+                "#!/bin/sh\nall= bad=\nfor a; do case $a in -mllvm) ;; -w) break ;; *) all=\"$all $a\" ;; esac\ncase $a in {unknown}) bad=1; echo \"clang (LLVM option parsing): Unknown command line argument '$a'.\" >&2 ;; esac; done\necho \"$all\" >>\"$SEEN\"\n[ -z \"$bad\" ] || exit 1\n{broken}\nexec \"$REAL_CLANG\" \"$@\"\n"
             ),
         )
         .unwrap();
@@ -1392,11 +1432,14 @@ fn build_release_does_without_an_option_clang_refuses() {
             .expect("run agl");
         (code(&o), read(&seen))
     };
-    let unknown = "Unknown command line argument '-jump-threading-threshold=0'.";
-    assert_eq!(build(unknown), (0, "-O2 -mllvm\n-O2 -w\n".into()));
-    let (status, runs) = build("no space left on device");
+    let (jump, align) = ("-jump-threading-threshold=0", "-align-all-functions=6");
+    let first = format!(" -O2 {jump} {align}\n");
+    assert_eq!(build("-jump*", ""), (0, format!("{first} -O2 {align}\n")));
+    assert_eq!(build("-align*", ""), (0, format!("{first} -O2 {jump}\n")));
+    assert_eq!(build("-jump*|-align*", ""), (0, format!("{first} -O2\n")));
+    let (status, runs) = build("none", "echo 'no space left on device' >&2; exit 1");
     assert_ne!(status, 0);
-    assert_eq!(runs, "-O2 -mllvm\n");
+    assert_eq!(runs, first);
 }
 
 /// BK-119: every call to the C library's math is one clang must leave alone.
