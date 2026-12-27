@@ -1347,8 +1347,6 @@ fn a_call_with_room_tests_the_limit_once() {
     let clang = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
     let o = Command::new(clang)
         .args(level)
-        // Apple's clang moves each `cold` call into a function of its own.
-        .args(["-mllvm", "-hot-cold-split=false"])
         .args(["-w", "-S", "-emit-llvm", "-o", "-"])
         .arg(d.join("prog.ll"))
         .output()
@@ -1361,7 +1359,9 @@ fn a_call_with_room_tests_the_limit_once() {
         .collect();
     let count = |what: &str| fib.iter().filter(|l| l.contains(what)).count();
     let fib = fib.join("\n");
-    assert_eq!(count("call i1 @agl_rt_push("), 2, "{fib}");
+    // Apple's clang moves each `cold` call into a function of its own.
+    let slow = count("call i1 @agl_rt_push(") + count("call void @f0.cold.");
+    assert_eq!(slow, 2, "{fib}");
     // `n < 2`, and the room for each of the two calls.
     assert_eq!(count(" = icmp "), 3, "{fib}");
     assert_eq!(count(" = select "), 0, "{fib}");
