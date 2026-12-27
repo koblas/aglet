@@ -7,6 +7,7 @@
 //! handed out is retained (BK-15).
 
 use super::helper::Helper;
+use super::seq::{Node, nth};
 use super::slots::int;
 use super::{Fn, Held, Module, R, V, no};
 use agl_ir::{Arg, IntTy, Loc, TypeArgs, ValTy};
@@ -465,6 +466,47 @@ impl Fn<'_, '_> {
         let next = self.load(INT, &p)?;
         self.line(&format!("store i64 {}, ptr {at}", next.op));
         Ok(())
+    }
+
+    /// `seq()` of `Lru` `c`: its entries from the one used longest ago. The
+    /// `Seq` owns the value, so a cursor holds no count, and nothing is
+    /// copied.
+    pub(super) fn over_lru(&mut self, c: V, ts: Types) -> R<V> {
+        let pair = ts.pair();
+        self.node_by(
+            None,
+            Node {
+                kind: "lru",
+                tys: vec![pair.clone()],
+                item: pair,
+                env: vec![c],
+                // The entries, and the slot of the next one.
+                state: vec!["ptr".into(), "i64".into()],
+                subs: Vec::new(),
+                owned: Vec::new(),
+            },
+            |me, env| {
+                let c = nth(env, 0)?;
+                Ok(vec![me.part(&c, ENTRIES)?, me.part(&c, FIRST)?])
+            },
+            move |me, s| {
+                let (lp, at) = (nth(s, 0)?, nth(s, 1)?);
+                let (l, slot, end) = (me.t(), me.t(), me.t());
+                me.line(&format!("{l} = load ptr, ptr {lp}"));
+                me.line(&format!("{slot} = load i64, ptr {at}"));
+                me.line(&format!("{end} = icmp slt i64 {slot}, 0"));
+                me.stop_if(&end);
+                let p = me.used_part(&l, &ts, &slot, ITEM)?;
+                let item = me.load(ts.option.clone(), &p)?;
+                let x = me.payload(&item, 0)?;
+                me.retain(&x)?;
+                let xl = me.lty(&x.ty)?;
+                me.line(&format!("store {xl} {}, ptr %out", x.op));
+                me.follow(&l, &ts, &slot, &at)?;
+                me.line("ret i1 1");
+                Ok(())
+            },
+        )
     }
 
     /// The body of the `==` helper of an `Lru`: `%a` and `%b` have one

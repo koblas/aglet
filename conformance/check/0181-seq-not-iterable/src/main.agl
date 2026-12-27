@@ -1,0 +1,61 @@
+module app
+
+import std.collections
+
+// DOC-SPEC 13: every type of `std.collections` has `seq`, and `for` walks what
+// it gives. That of a `Heap` or an `Lru` reads it, so a parameter that is not
+// `mut` will do.
+fn over_each(
+  heap: collections.Heap<Int>,
+  cache: collections.Lru<String, Int>,
+  queue: collections.Deque<Int>,
+  table: collections.Slots<Int>,
+  map: collections.SortedMap<String, Int>,
+  set: collections.SortedSet<Int>,
+)
+  -> Int
+{
+  var n = 0
+  for x in heap.seq() {
+    n = n + x
+  }
+  for (key, x) in cache.seq() {
+    n = n + key.len() + x
+  }
+  for x in queue.seq() {
+    n = n + x
+  }
+  for (_, x) in table.seq() {
+    n = n + x
+  }
+  for (_, x) in map.seq() {
+    n = n + x
+  }
+  for x in set.seq() {
+    n = n + x
+  }
+  return n
+}
+
+fn smallest<T: Ord>(heap: collections.Heap<T>; count: Natural) -> List<T> {
+  heap.seq().limit(count).to_list()
+}
+
+fn entries<K: Data, V>(cache: collections.Lru<K, V>) -> Seq<(K, V)> {
+  cache.seq()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let heap = collections.Heap.from([3, 1, 2])
+  let cache: collections.Lru<String, Int> = collections.Lru.sized(2)
+  let n = over_each(
+    heap,
+    cache,
+    collections.Deque.empty(),
+    collections.Slots.empty(),
+    collections.SortedMap.from([]),
+    collections.SortedSet.from([]),
+  )
+  io.console.print(f"{n} {smallest(heap, count: 2).len()} {entries(cache).first().is_none()}")?
+  return Ok(())
+}

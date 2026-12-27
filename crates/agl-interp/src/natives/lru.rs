@@ -204,6 +204,18 @@ impl<'a> Cache<'a> {
         self.capacity
     }
 
+    /// The slot of the entry used longest ago, where a walk starts.
+    pub(crate) fn first(&self) -> i128 {
+        self.first
+    }
+
+    /// The key and the value of the live entry of `slot`, and the slot of
+    /// the one used next after it; `None` past the last.
+    pub(crate) fn used(&self, slot: i128) -> Option<((&'a Value, &'a Value), i128)> {
+        let e = self.entry(slot)?;
+        Some((e.item()?, e.next))
+    }
+
     fn entry(&self, slot: i128) -> Option<Used<'a>> {
         let Value::Tuple(e) = self.entries.get(usize::try_from(slot).ok()?)? else {
             return None;

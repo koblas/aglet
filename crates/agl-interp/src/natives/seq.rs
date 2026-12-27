@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(
-        &["List", "Map", "Set", "Slots", "Deque"],
+        &["List", "Map", "Set", "Slots", "Deque", "Lru"],
         "seq",
         |_, _, a, _| Ok(seq(SeqNode::Items(arg(a, 0)?.clone()))),
     ),

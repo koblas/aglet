@@ -16,6 +16,7 @@ use super::{Entry, arg, list, receiver};
 use crate::counted::Counted;
 use crate::eval::{Eval, Interp, internal};
 use crate::ordered::Ordered;
+use crate::seq::{SeqNode, seq};
 use crate::value::{Data, Value};
 use agl_ir::Loc;
 
@@ -67,6 +68,9 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Heap"], "len", |_, _, a, _| Ok(size(heap(a)?.len()))),
     Entry(&["Heap"], "is_empty", |_, _, a, _| {
         Ok(Value::Bool(heap(a)?.is_empty()))
+    }),
+    Entry(&["Heap"], "seq", |_, _, a, _| {
+        Ok(seq(SeqNode::Items(tree(a)?.clone())))
     }),
 ];
 
@@ -304,14 +308,22 @@ fn new_heap(i: &Interp<'_>, items: Ordered<Value>) -> Eval<Value> {
     Ok(Value::built(ty, i.made_targs(), None, fields))
 }
 
-/// The items of `Heap` `a[0]`, to read.
-fn heap(a: &[Value]) -> Eval<&Ordered<Value>> {
+/// The tree of `Heap` `a[0]`, to read.
+fn tree(a: &[Value]) -> Eval<&Value> {
     if let Value::Data(d) = arg(a, 0)?
-        && let Some(Value::TreeSet(items)) = d.fields.first()
+        && let Some(tree) = d.fields.first()
     {
-        return Ok(items);
+        return Ok(tree);
     }
     internal("a `Heap` member of a value that is no `Heap`")
+}
+
+/// The items of `Heap` `a[0]`, to read.
+fn heap(a: &[Value]) -> Eval<&Ordered<Value>> {
+    match tree(a)? {
+        Value::TreeSet(items) => Ok(items),
+        _ => internal("a `Heap` whose field is no tree of items"),
+    }
 }
 
 /// The items of `Heap` `a[0]`, to change: copied first when shared.

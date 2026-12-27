@@ -608,25 +608,6 @@
     }
   },
   {
-    "code": "name-member-unknown",
-    "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `collections.Lru<Int, Int>` has no field or method `seq`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 8,
-        "line": 88
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 5,
-        "line": 88
-      }
-    }
-  },
-  {
     "code": "resource-storage-forbidden",
     "docs": "agl explain resource-storage-forbidden",
     "fixes": [],
@@ -636,12 +617,12 @@
     "span": {
       "end": {
         "col": 39,
-        "line": 94
+        "line": 90
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 94
+        "line": 90
       }
     }
   },
@@ -655,12 +636,12 @@
     "span": {
       "end": {
         "col": 63,
-        "line": 94
+        "line": 90
       },
       "file": "src/main.agl",
       "start": {
         "col": 42,
-        "line": 94
+        "line": 90
       }
     }
   },
@@ -674,12 +655,12 @@
     "span": {
       "end": {
         "col": 37,
-        "line": 99
+        "line": 95
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 99
+        "line": 95
       }
     }
   },
@@ -693,12 +674,12 @@
     "span": {
       "end": {
         "col": 67,
-        "line": 99
+        "line": 95
       },
       "file": "src/main.agl",
       "start": {
         "col": 46,
-        "line": 99
+        "line": 95
       }
     }
   },
@@ -712,12 +693,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 105
+        "line": 101
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 105
+        "line": 101
       }
     }
   }

@@ -1,0 +1,534 @@
+[
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 18
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 18
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Heap<Int>`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 21
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 21
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Lru<String, Int>`: call `seq()` on it, which gives a `Seq<(String, Int)>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Deque<Int>`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 22,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Slots<Int>`: call `seq()` on it, which gives a `Seq<(collections.Id<Int>, Int)>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 30
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 30
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedMap<String, Int>`: call `seq()` on it, which gives a `Seq<(String, Int)>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 33
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 33
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.SortedSet<Int>`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Heap<T>`: call `seq()` on it, which gives a `Seq<T>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "type-value-not-iterable",
+    "docs": "agl explain type-value-not-iterable",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".seq()",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 49
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 49
+              }
+            }
+          }
+        ],
+        "title": "walk it with `.seq()`"
+      }
+    ],
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Heap<Int>`: call `seq()` on it, which gives a `Seq<Int>` to loop over",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Heap<Int>` has no field or method `to_list`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `collections.Lru<String, Int>` has no field or method `to_list`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Seq<String>`, found `Seq<Int>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Seq<String>`, found `Seq<(String, Int)>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Heap.seq`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Seq.first`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Lru.seq`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 76
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Seq.first`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walked` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 74
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 74
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 76
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 47,
+        "line": 76
+      }
+    }
+  }
+]

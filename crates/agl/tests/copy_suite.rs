@@ -30,6 +30,7 @@ fn copy_suite() {
     // Before anything loads: a load may evaluate constants.
     agl_interp::always_copy();
     each_write_copies();
+    no_step_of_a_walk_copies();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../conformance/run");
     let mut cases: Vec<PathBuf> = std::fs::read_dir(root)
         .unwrap()
@@ -97,6 +98,34 @@ fn each_write_copies() {
         };
         let per_pass = (copies(110) - copies(10)) / 100;
         assert_eq!(per_pass, want, "copies a pass makes to write {what}");
+    }
+}
+
+/// A walk reads one storage from its first item to its last: the mode
+/// copies it for each name the walk is given, and a step copies nothing.
+fn no_step_of_a_walk_copies() {
+    let walks = [
+        (
+            "a `Heap`",
+            "  let c = collections.Heap.from(Seq.range(from: 0, to: 200).to_list())\n",
+        ),
+        (
+            "an `Lru`",
+            "  var c: collections.Lru<Int, Int> = collections.Lru.sized(200)\n  for i in 0..<200 {\n    let _ = c.insert(i, i)\n  }\n",
+        ),
+    ];
+    for (what, made) in walks {
+        let copies = |steps: usize| {
+            let test = format!(
+                "module app\n\nimport std.collections\n\nfn test_walk(t: Test) {{\n{made}  t.equal(c.seq().limit({steps}).count(), want: {steps})\n}}\n"
+            );
+            copies_of(&test)
+        };
+        assert_eq!(
+            copies(110),
+            copies(10),
+            "copies made to walk 110 items of {what}, and 10"
+        );
     }
 }
 

@@ -65,11 +65,12 @@ fn Heap<T>.peek(self) -> Option<T>
 fn Heap<T>.len(self) -> Natural
 @noalloc
 fn Heap<T>.is_empty(self) -> Bool
+fn Heap<T>.seq(self) -> Seq<T>
 
 Lru<K: Data, V>.sized(capacity: Positive) -> Lru<K, V>
 
 // As for `Heap`, the type's own bound covers the methods. `get` counts as a
-// use, so it changes the value; `peek` and `has` do not.
+// use, so it changes the value; `peek`, `has` and `seq` do not.
 fn Lru<K, V>.get(mut self, key: K) -> Option<V>
 @noalloc
 fn Lru<K, V>.peek(self, key: K) -> Option<V>
@@ -79,6 +80,7 @@ fn Lru<K, V>.remove(mut self, key: K) -> Option<V>
 fn Lru<K, V>.has(self, key: K) -> Bool
 @noalloc
 fn Lru<K, V>.len(self) -> Natural
+fn Lru<K, V>.seq(self) -> Seq<(K, V)>
 
 SortedMap<K: Ord, V>.empty() -> SortedMap<K, V>
 SortedMap<K: Ord, V>.from(pairs: List<(K, V)>) -> SortedMap<K, V>

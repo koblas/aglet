@@ -296,25 +296,6 @@
     }
   },
   {
-    "code": "name-member-unknown",
-    "docs": "agl explain name-member-unknown",
-    "fixes": [],
-    "message": "type `collections.Heap<Int>` has no field or method `seq`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 8,
-        "line": 66
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 5,
-        "line": 66
-      }
-    }
-  },
-  {
     "code": "name-constructor-private",
     "docs": "agl explain name-constructor-private",
     "fixes": [],
@@ -324,12 +305,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 70
+        "line": 66
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 70
+        "line": 66
       }
     }
   },
@@ -343,12 +324,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 74
+        "line": 70
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 74
+        "line": 70
       }
     }
   },
@@ -362,12 +343,12 @@
     "span": {
       "end": {
         "col": 61,
-        "line": 77
+        "line": 73
       },
       "file": "src/main.agl",
       "start": {
         "col": 40,
-        "line": 77
+        "line": 73
       }
     }
   },
@@ -381,12 +362,12 @@
     "span": {
       "end": {
         "col": 56,
-        "line": 81
+        "line": 77
       },
       "file": "src/main.agl",
       "start": {
         "col": 55,
-        "line": 81
+        "line": 77
       }
     }
   }

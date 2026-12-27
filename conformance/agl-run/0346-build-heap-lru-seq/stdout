@@ -1,0 +1,27 @@
+t0 u0 t5 u5 t3 u3 t1 u1 t6 u6 t4 u4 t2 u2 t7 u7
+Some(Chore(rank: 2, notes: ["t1", "u1"]))
+None
+Some(Chore(rank: 0, notes: ["t0", "u0"]))
+t0 u0 t5 u5
+t5 u5 late t3 u3
+0 t3 u3 t1 u1 t2 u2, t3 u3 t1 u1 t2 u2
+(["k4"], "n4") (["k7"], "n7") (["k8"], "n8") (["k6"], "n6")
+(["k4"], "n4") (["k7"], "n7") (["k8"], "n8") (["k6"], "n6")
+(["k7"], "n7") (["k8"], "n8") (["k6"], "n6") (["new"], "new")
+Some(["k4"])
+["k8"] 8 t5 u5
+(["k2"], "n2") (["k0"], "n0")
+t5 u5
+late
+t3 u3
+t1 u1
+t6 u6
+t4 u4
+t2 u2
+t7 u7
+again0 again1 again2 again3 again4 again5 again6 again7
+(["k7"], None)
+(["k8"], Some(8))
+(["k6"], Some(6))
+(["new"], Some(2))
+(["n7!"], "n7") (["n8!"], "n8") (["n6!"], "n6") (["new!"], "new")

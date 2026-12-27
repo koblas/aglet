@@ -3,56 +3,18 @@
     "code": "type-value-not-iterable",
     "docs": "agl explain type-value-not-iterable",
     "fixes": [],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Heap<Int>`, which has no method that walks it",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 16,
-        "line": 22
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 12,
-        "line": 22
-      }
-    }
-  },
-  {
-    "code": "type-value-not-iterable",
-    "docs": "agl explain type-value-not-iterable",
-    "fixes": [],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `collections.Lru<Int, Int>`, which has no method that walks it",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 17,
-        "line": 25
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 12,
-        "line": 25
-      }
-    }
-  },
-  {
-    "code": "type-value-not-iterable",
-    "docs": "agl explain type-value-not-iterable",
-    "fixes": [],
     "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Point`, which has no method that walks it",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 17,
-        "line": 28
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 28
+        "line": 12
       }
     }
   },
@@ -66,12 +28,12 @@
     "span": {
       "end": {
         "col": 15,
-        "line": 31
+        "line": 15
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 31
+        "line": 15
       }
     }
   },
@@ -85,12 +47,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 34
+        "line": 18
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 34
+        "line": 18
       }
     }
   },
@@ -104,12 +66,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 37
+        "line": 21
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 37
+        "line": 21
       }
     }
   },
@@ -123,12 +85,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 45
+        "line": 29
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 45
+        "line": 29
       }
     }
   }
