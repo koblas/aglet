@@ -1,7 +1,10 @@
 //! Writes a generated program as AGL source: the variables in scope, and
 //! the expressions and statements made from them. Whatever operations are
 //! given, the text must check: a variable is only read where it is in scope,
-//! only written where it is the block's own, and used at least once.
+//! only written where it is the block's own, and used at least once. What a
+//! block changes and does not read is read at its end: a change that nothing
+//! reads is an error (DOC-SPEC 7). This does not ask the checker what those
+//! are, so a program that it refuses fails the suite.
 
 use crate::ops::{Op, Program};
 use crate::rng::Rng;
@@ -54,6 +57,15 @@ pub struct Place {
     mutable: bool,
 }
 
+/// The variables that a block changed, by index.
+#[derive(Default)]
+struct Changed {
+    /// By the operation being written: its own operands do not read them.
+    now: Vec<usize>,
+    /// Before that, and not read since.
+    unread: Vec<usize>,
+}
+
 /// A function of the program, as its callers see it.
 #[derive(Clone)]
 pub struct Sig {
@@ -80,6 +92,10 @@ pub struct Render<'p> {
     /// The roots the call being written passes as `mut`, and by read.
     written: Vec<usize>,
     read: Vec<usize>,
+    /// For each open block, the innermost last.
+    changed: Vec<Changed>,
+    /// How many reads were added for a change.
+    reads: usize,
     /// The operations for the next closure built.
     pub body: Option<&'p [Op]>,
     /// How often the statement being written runs, and what all did so far.
@@ -98,6 +114,8 @@ pub fn source(program: &Program) -> String {
         names: 0,
         written: Vec::new(),
         read: Vec::new(),
+        changed: Vec::new(),
+        reads: 0,
         body: None,
         times: 1,
         cost: 0,
@@ -154,6 +172,7 @@ impl<'p> Render<'p> {
         let calls = (take(&mut self.written), take(&mut self.read));
         self.cost += self.times;
         (op.kind.render)(self, op);
+        self.written_out();
         (self.written, self.read) = calls;
         self.rng = rng;
     }
@@ -192,8 +211,10 @@ impl<'p> Render<'p> {
         let out = take(&mut self.out);
         let calls = (take(&mut self.written), take(&mut self.read));
         let scope = self.vars.len();
+        self.changed.push(Changed::default());
         body(self);
         self.settle(scope);
+        self.changed.pop();
         self.vars.truncate(scope);
         (self.written, self.read) = calls;
         replace(&mut self.out, out)
@@ -337,14 +358,59 @@ impl<'p> Render<'p> {
         take(&mut self.cost)
     }
 
-    /// Uses each variable from `scope` on that nothing used yet.
+    /// Uses each variable from `scope` on that nothing used yet, and reads
+    /// what this block changed and did not read: every other one on one path
+    /// only, so that the changed value ends unread on the other.
     fn settle(&mut self, scope: usize) {
         let mut lines = String::new();
         for v in self.vars.iter_mut().skip(scope).filter(|v| !v.used) {
             v.used = true;
             lines.push_str(&format!("let _ = {}\n", v.name));
         }
+        self.written_out();
+        let unread = self.changed.last_mut().map(|c| take(&mut c.unread));
+        for at in unread.into_iter().flatten() {
+            let v = self.vars.get(at).expect("in scope while its block is open");
+            let read = format!("let _ = reads({})", v.name);
+            self.reads += 1;
+            lines.push_str(&match self.reads % 2 {
+                0 => format!("if n == 2 {{\n{read}\n}}\n"),
+                _ => format!("{read}\n"),
+            });
+        }
         self.out.push_str(&lines);
+    }
+
+    /// The statements that change what this block has changed so far are
+    /// written: what comes next may read it.
+    fn written_out(&mut self) {
+        if let Some(c) = self.changed.last_mut() {
+            c.unread.append(&mut c.now);
+            c.unread.sort_unstable();
+            c.unread.dedup();
+        }
+    }
+
+    /// The text reads variable `v`, on some path from all that is written
+    /// before it.
+    fn reads(&mut self, v: usize) {
+        for c in &mut self.changed {
+            c.unread.retain(|&k| k != v);
+        }
+    }
+
+    /// The last line written changes the variable that `path` starts from.
+    pub fn changes(&mut self, path: &str) {
+        let name = path.split('.').next();
+        let mut named = self.vars.iter_mut().enumerate().rev();
+        let (at, v) = named
+            .find(|(_, v)| Some(&*v.name) == name)
+            .expect("a variable in scope");
+        v.used = true;
+        if let Some(c) = self.changed.last_mut() {
+            c.now.push(at);
+        }
+        self.written_out();
     }
 
     /// Ends a function's or a closure's body with its result.
@@ -391,7 +457,8 @@ impl<'p> Render<'p> {
         let Some(io) = self.io() else { return };
         let here = self.frames.len().checked_sub(1);
         let mut text = String::new();
-        for v in &mut self.vars {
+        let mut shown = Vec::new();
+        for (at, v) in self.vars.iter_mut().enumerate() {
             if !v.live || v.frame != here {
                 continue;
             }
@@ -399,6 +466,7 @@ impl<'p> Render<'p> {
                 if let Some(part) = table::partly(&v.ty, &v.name) {
                     text.push_str(&format!(" {}~{{string.debug({part})}}", v.name));
                     v.used = true;
+                    shown.push(at);
                 }
                 continue;
             }
@@ -409,7 +477,14 @@ impl<'p> Render<'p> {
             if let Some(walk) = walk {
                 text.push_str(&format!(" {}{{string.debug({}{walk})}}", v.name, v.name));
             }
-            v.used |= whole || walk.is_some();
+            if whole || walk.is_some() {
+                v.used = true;
+                shown.push(at);
+            }
+        }
+        self.written_out();
+        for v in shown {
+            self.reads(v);
         }
         self.print(&io, &format!("#{tag}{text}"));
     }
@@ -475,13 +550,19 @@ impl<'p> Render<'p> {
         } else {
             self.read.push(place.root);
         }
-        self.uses(&place);
+        self.uses(&place, write);
         Some(place)
     }
 
-    fn uses(&mut self, place: &Place) {
+    /// The operation being written changes `place`, or else reads it.
+    fn uses(&mut self, place: &Place, write: bool) {
         if let Some(v) = self.vars.get_mut(place.root) {
             v.used = true;
+        }
+        if !write {
+            self.reads(place.root);
+        } else if let Some(c) = self.changed.last_mut() {
+            c.now.push(place.root);
         }
     }
 
@@ -515,7 +596,7 @@ impl<'p> Render<'p> {
             root,
             mutable: write,
         };
-        self.uses(&place);
+        self.uses(&place, write);
         place
     }
 

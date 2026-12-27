@@ -72,4 +72,5 @@ fn test_bounds_once(t: Test) {
     n = n + 1
   }
   t.equal(n, want: 3)
+  t.equal(end, want: 6)
 }

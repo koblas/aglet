@@ -1,0 +1,13 @@
+module app
+
+// The safe fix for `y` keeps the call, whose change then reads as what it
+// is: one that nothing reads.
+fn first(xs: List<Int>) -> Natural {
+  var q = xs
+  let y = q.pop()
+  return xs.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{first([1])}")
+}

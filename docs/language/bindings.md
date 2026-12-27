@@ -265,6 +265,49 @@ expression and drops the name. The fix is `safe` when the value can be
 discarded, and `review` or absent when it is, or may be, a `Result`, a
 resource or a task.
 
+### A change that nothing reads
+
+```rust title="AGL, rejected"
+module app
+
+fn padded(rows: List<List<Int>>) -> List<List<Int>> {
+  for row in rows {
+    var r = row
+    r.push(0)
+  }
+  return rows
+}
+```
+
+```text title="agl check"
+src/main.agl:6:5-6:14: error[name-change-unused] `r` is a copy of `row`, and nothing reads `r` after this change: `row` is not changed
+  docs: agl explain name-change-unused
+```
+
+`var r = row` makes a copy, so `rows` keeps its values and the change is lost.
+A change is an error when no path from it reaches a read of the variable:
+
+- A change is an assignment to the variable or to a field of it. It is also a
+  call that changes that variable and no other place, when the callee is pure
+  and its result is `()` or is dropped with `let _ =`.
+- The next pass of a loop is a path. A `var` declared in the loop's body is a
+  new variable on each pass.
+- A closure reads what it captures where the closure is made. A later change
+  does not reach its copy. A deferred call reads where it runs.
+- A change does not read its own variable: `n = n + 1` in a loop that never
+  uses `n` is reported.
+- `let _ = r` reads nothing. `let _ =` with a call in it reads what the call is
+  given.
+
+The rule is about the variable, not each value it holds: an initial value, or a
+value overwritten before it is read, is not an error. A change to a place whose
+type is not `Data` is not an error either, since it can close a channel. The
+cost is that a dead change to a list of functions is missed.
+
+There is no fix, since each repair is a guess at the intent. Change the original
+value, use the changed one, or delete the change. When its operand calls
+something that acts, keep that call under `let _ =`.
+
 ### `let mut`
 
 ```rust title="AGL, rejected"
@@ -297,6 +340,7 @@ Write `var n = 0`.
 | Rebind in the same block | `name-shadowing-forbidden` | A compile error with `:=` when no name on the left is new | Allowed | A `SyntaxError` with `let` |
 | Shadow in an inner block | Allowed | Allowed | Allowed | Allowed |
 | Unused local | `name-binding-unused` | A compile error | A warning | Nothing |
+| Change that nothing reads | `name-change-unused` | Nothing | A warning for an assignment, nothing for a method call | Nothing |
 | Declare without a value | None | `var n int`, the zero value | `let n;`, assigned once later | `let n`, `undefined` |
 | Global variable | None | `var count int` at package level | `static mut`, in `unsafe` | `let` at module level |
 
@@ -305,6 +349,7 @@ Write `var n = 0`.
 - `agl explain` prints each rule with an example and its fix:
   [`name-binding-immutable`](../toolchain/diagnostics/name.md#name-binding-immutable), [`name-temporary-immutable`](../toolchain/diagnostics/name.md#name-temporary-immutable),
   [`name-shadowing-forbidden`](../toolchain/diagnostics/name.md#name-shadowing-forbidden), [`name-binding-unused`](../toolchain/diagnostics/name.md#name-binding-unused),
+  [`name-change-unused`](../toolchain/diagnostics/name.md#name-change-unused),
   [`type-annotation-missing`](../toolchain/diagnostics/type.md#type-annotation-missing), [`syntax-assignment-target-invalid`](../toolchain/diagnostics/syntax.md#syntax-assignment-target-invalid),
   [`match-binding-pattern-refutable`](../toolchain/diagnostics/match.md#match-binding-pattern-refutable), [`call-discard-forbidden`](../toolchain/diagnostics/call.md#call-discard-forbidden),
   [`foreign-let-mut`](../toolchain/diagnostics/foreign.md#foreign-let-mut) and [`foreign-compound-assignment`](../toolchain/diagnostics/foreign.md#foreign-compound-assignment).

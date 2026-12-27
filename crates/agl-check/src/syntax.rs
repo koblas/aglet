@@ -45,6 +45,32 @@ pub(crate) fn arm_parts(ast: &Ast<'_>, arm: u32) -> ArmParts {
     p
 }
 
+/// The arms of `select` `e`, its `else` included.
+pub(crate) fn select_arms(ast: &Ast<'_>, e: u32) -> Vec<ArmParts> {
+    ast.nodes(e)
+        .filter(|&a| {
+            matches!(
+                ast.kind(a),
+                Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse)
+            )
+        })
+        .map(|a| arm_parts(ast, a))
+        .collect()
+}
+
+/// Whether `n` is `a && b` or `a || b`, whose right side may not run.
+pub(crate) fn is_short_circuit(ast: &Ast<'_>, n: u32) -> bool {
+    ast.kind(n) == Some(SyntaxKind::BinExpr)
+        && ast.tokens(n).any(|t| {
+            ast.token(t).is_some_and(|k| {
+                matches!(
+                    k.kind,
+                    TokenKind::Punct(Punct::AndAnd) | TokenKind::Punct(Punct::OrOr)
+                )
+            })
+        })
+}
+
 #[cfg(test)]
 thread_local! {
     /// The children [`Ast::nodes`] and [`Ast::tokens`] have read on this

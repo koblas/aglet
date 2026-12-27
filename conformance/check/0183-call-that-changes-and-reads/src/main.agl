@@ -1,0 +1,144 @@
+module app
+
+import std.stream
+
+type C = { n: Int }
+
+fn C.add(mut self, k: Int) {
+  self.n = self.n + k
+}
+
+fn C.draw(mut self, k: Int) -> Result<(), String> {
+  if k > self.n {
+    return Err("too much")
+  }
+  self.n = self.n - k
+  return Ok(())
+}
+
+// The result was wanted.
+fn drained(xs: List<Int>) -> Option<Int> {
+  var q = xs
+  return q.pop()
+}
+
+fn drain_all(xs: List<Int>) -> Int {
+  var q = xs
+  var n = 0
+  while let Some(x) = q.pop() {
+    n = n + x
+  }
+  return n
+}
+
+fn tried(c: C) -> Result<(), String> {
+  var d = c
+  d.draw(1)?
+  return Ok(())
+}
+
+// A call that does more than change one local: it reads a stream.
+fn chunked(io: Io, r: stream.Reader<stream.Memory>) -> Result<Int, stream.Error | Cancelled> {
+  var buf = Bytes.empty()
+  let n = r.read_into(mut buf, max: 10)?
+  return Ok(n.or(1))
+}
+
+fn fill(io: Io, n: mut Int) {
+  if io.checkpoint().is_ok() {
+    n = n + 1
+  }
+}
+
+fn filled(io: Io) {
+  var n = 0
+  fill(io, mut n)
+}
+
+fn part(a: mut C; b: mut Int) {
+  a.n = b
+  b = 0
+}
+
+// One of the two is read, and nothing says which of them the call was for.
+fn two(n: Int) -> Int {
+  var a = C(1)
+  var b = n
+  part(mut a, b: mut b)
+  return a.n
+}
+
+// The operand acts: another variable, a trap, or the world.
+fn put(buf: mut List<Int>; at: Int) -> Int {
+  buf.push(at)
+  return at + 1
+}
+
+fn encode(xs: List<Int>) -> List<Int> {
+  var buf: List<Int> = []
+  var pos = 0
+  for _ in xs {
+    pos = put(mut buf, at: pos)
+  }
+  return buf
+}
+
+fn bounded(n: Int) -> Int {
+  var left = 3
+  for _ in 0..<n {
+    left = if left > 0 { left - 1 } else { assert false, "too many passes" }
+  }
+  return 7
+}
+
+fn next(io: Io, n: Int) -> Result<Int, Cancelled> {
+  io.checkpoint()?
+  return Ok(n + 1)
+}
+
+fn effect(io: Io, xs: List<Int>) -> Result<(), Cancelled> {
+  var n = 0
+  for _ in xs {
+    n = next(io, n)?
+  }
+  return Ok(())
+}
+
+// `let _ =` with a call in it reads what the call is given.
+fn discarded(xs: List<Int>) {
+  var ys = xs
+  ys.push(1)
+  let _ = ys.len()
+}
+
+fn discarded_try(r: Result<Int, String>) -> Result<Int, String> {
+  var s = r
+  s = Ok(2)
+  let _ = s?
+  return Ok(1)
+}
+
+fn add(c: C) -> Int {
+  var d = c
+  d.add(1)
+  return d.n
+}
+
+// An `assert` in a function literal may be why the operand is there.
+fn checked(xs: List<Int>) -> Natural {
+  var ys = xs
+  for _ in xs {
+    ys = ys.map(fn(y) {
+      assert y > 0, "positive"
+      return y
+    })
+  }
+  return xs.len()
+}
+
+// A constructor call is a call, so this reads `ys` (decision UC-6).
+fn discarded_constructor(xs: List<Int>) {
+  var ys = xs
+  ys.push(1)
+  let _ = Some(ys)
+}

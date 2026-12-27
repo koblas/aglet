@@ -311,6 +311,7 @@ matches the `format-` prefix.
 | E0160 | import path names an item, not a module | `import-item-forbidden` | `agl-check/src/imports.rs:resolve` | yes |
 | E0160 | name rebound in the same block, name bound twice in one pattern or parameter list, type parameter reusing a type or prelude name | `name-shadowing-forbidden` | `agl-check/src/scope.rs:activate`, `agl-check/src/scope.rs:signature_repeats`, `agl-check/src/scope.rs:type_param_clash` | yes |
 | E0161 | binding never used | `name-binding-unused` | `agl-check/src/scope.rs:pop_scope` | yes |
+| — | change to a `var` that nothing reads | `name-change-unused` | `agl-check/src/types/infer/unread.rs:report_unread` | yes |
 | E0162 | import never used | `import-name-unused` | `agl-check/src/imports.rs:finish` | yes |
 | E0163 | `{name}` in a plain string literal | `name-plain-placeholder-forbidden` | `agl-check/src/scope.rs:plain_literal` | yes |
 | E0170 | use of a deprecated function or method | `name-function-deprecated` | `agl-check/src/scope.rs:deprecated_use`, `agl-check/src/types/infer/member.rs:deprecated_method` | yes |

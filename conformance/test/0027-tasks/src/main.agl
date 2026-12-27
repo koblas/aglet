@@ -31,6 +31,7 @@ pub fn spin(io: Io) {
   while io.checkpoint().is_ok() {
     n = n + 1
   }
+  assert n >= 0, "passes counted"
   io.log.info("spin: cancelled")
 }
 

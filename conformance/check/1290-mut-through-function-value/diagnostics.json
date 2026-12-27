@@ -63,12 +63,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 34
+            "line": 35
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 34
+            "line": 35
           }
         }
       }
@@ -77,12 +77,12 @@
     "span": {
       "end": {
         "col": 20,
-        "line": 34
+        "line": 35
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 34
+        "line": 35
       }
     }
   }

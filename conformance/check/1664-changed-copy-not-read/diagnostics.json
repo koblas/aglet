@@ -1,0 +1,146 @@
+[
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`r` is a copy of `row`, and nothing reads `r` after this change: `row` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`cells` is a copy of `g.first.cells`, and nothing reads `cells` after this change: `g.first.cells` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`r` is a copy of `row`, and nothing reads `r` after this change: `row` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`r` is a copy of `self`, and nothing reads `r` after this change: `self` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `seen` after this change",
+    "related": [
+      {
+        "message": "this closure holds its own copy of `seen`",
+        "span": {
+          "end": {
+            "col": 35,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `ys` after this change",
+    "related": [
+      {
+        "message": "the loop walks the value `ys` had when it began",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 55
+      }
+    }
+  }
+]

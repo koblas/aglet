@@ -109,6 +109,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // A method that only reads it, and its own `mut self` method, are fine.
   let _ = f.len()
   f.drop_all()
+  let _ = f.len()
   let _ = score.make(1)
   return Ok(())
 }

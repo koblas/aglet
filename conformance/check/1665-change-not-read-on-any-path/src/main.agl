@@ -1,0 +1,109 @@
+module app
+
+type D = { n: Int, xs: List<Int> }
+
+fn assigned() -> Int {
+  var x = 0
+  x = 1
+  return 2
+}
+
+fn field() -> Int {
+  var d = D(n: 1, xs: [])
+  d.n = 4
+  return 2
+}
+
+fn then_return(xs: List<Int>) -> Int {
+  var found = 0
+  for x in xs {
+    if x > 3 {
+      found = x
+      return x
+    }
+  }
+  return found
+}
+
+// `n` is read before the change, and no deferred call reads it after.
+fn not_deferred(io: Io, n: Int) -> Result<Int, Cancelled> {
+  var m = n + 1
+  io.console.print(f"{m}")?
+  if n > 3 {
+    m = 2
+  }
+  return Ok(n)
+}
+
+// A trap reads nothing.
+fn then_trap(n: Int) -> Int {
+  var xs = [n]
+  if n > xs.len() {
+    xs.push(1)
+    assert false, "too many"
+  }
+  return xs.len()
+}
+
+fn waiting(io: Io) {
+  var n = 0
+  while io.checkpoint().is_ok() {
+    n = n + 1
+  }
+}
+
+fn counted(xs: List<Int>) -> Int {
+  var last = 0
+  for x in xs {
+    if x > 3 {
+      last = x
+      break
+    }
+  }
+  return 7
+}
+
+// The next pass has a new `r`, so it does not read this one's.
+fn new_each_pass(rows: List<List<Int>>) -> Int {
+  var sum = 0
+  for row in rows {
+    var r = row
+    sum = sum + r.len()
+    r.push(0)
+  }
+  return sum
+}
+
+fn in_one_arm(n: Int) -> Int {
+  var x = n
+  if n > 3 {
+    x = 1
+  } else {
+    return x
+  }
+  return 7
+}
+
+fn in_a_literal(xs: List<Int>) -> List<Int> {
+  xs.map(fn(x) {
+    var y = x
+    y = y + 1
+    return x
+  })
+}
+
+// A `?` runs no deferred call (DOC-SPEC 10), and nor does a trap.
+fn show(io: Io, n: Int) -> Result<(), Cancelled> {
+  io.console.print(f"{n}")
+}
+
+fn failure_exits(io: Io, n: Int) -> Result<Int, Cancelled> {
+  var m = 1
+  defer show(io, m)?
+  if n > 3 {
+    m = 2
+    io.checkpoint()?
+    assert false, "too many"
+  }
+  return Ok(n)
+}

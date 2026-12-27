@@ -166,6 +166,9 @@ pub(crate) struct Resolved {
     /// `StringLit`: a literal typed `sql.Statement` loses the add-`f` fix,
     /// which would give E0910 (design 014).
     pub(crate) plain_fixes: Vec<(usize, u32)>,
+    /// The locals that each plain literal with that error names, each with
+    /// the outermost closure that would capture it.
+    pub(crate) plain_names: HashMap<u32, Vec<(usize, Option<u32>)>>,
     /// E0400 diagnostics on a name that a `for` pattern binds to a copy of
     /// the element, by index into the file's diagnostics, with the
     /// `ForStmt` and the name's span there: the type pass adds how to change
@@ -2643,7 +2646,7 @@ impl Walk<'_, '_> {
         let mut matched = HashSet::new();
         for (i, b) in braces.iter().enumerate() {
             let Some(name) = &b.name else { continue };
-            if self.names_binding(name) {
+            if self.names_binding(n, name) {
                 first.get_or_insert(i);
                 matched.insert(i);
             }
@@ -2994,10 +2997,16 @@ impl Walk<'_, '_> {
 
     /// Whether `name` is a binding in scope: a local, a parameter or a
     /// module constant (decision N-9). Marks a local used.
-    fn names_binding(&mut self, name: &str) -> bool {
+    fn names_binding(&mut self, n: u32, name: &str) -> bool {
         if let Some(&id) = self.visible.get(name).and_then(|v| v.last()) {
             if let Some(b) = self.bindings.get_mut(id) {
                 b.used = true;
+                let closure = self.lambda_nodes.get(b.depth).copied();
+                self.res
+                    .plain_names
+                    .entry(n)
+                    .or_default()
+                    .push((id, closure));
             }
             return true;
         }

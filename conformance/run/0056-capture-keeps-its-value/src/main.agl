@@ -37,6 +37,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     })
   }
   ys.push(99)
+  assert ys.len() == 4, "the last push is the parent's"
   for f in fs {
     io.console.print(string.debug(f(7)))?
   }

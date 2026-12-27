@@ -2,7 +2,7 @@
 
 # `name` diagnostics
 
-The `name` area covers modules, items, visibility, shadowing, unused bindings, deprecation. It has 27 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `name` area covers modules, items, visibility, shadowing, unused bindings, deprecation. It has 28 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `name-module-line-mismatch` { #name-module-line-mismatch }
 
@@ -87,6 +87,20 @@ A local binding that is never used is an error. Write `_` where a value is match
 **Fix.** `let (a, _) = pair`. A field written in shorthand becomes `b: _`.
 
 **Look it up.** `agl explain name-binding-unused`
+
+## `name-change-unused` { #name-change-unused }
+
+change to a local that nothing reads
+
+A change to a `var` is an error when no path from it reaches a read of that variable. The program does the work and drops the result. A change is an assignment to the variable or to a field of it, or a call that changes it and nothing else, when the callee is pure and its result is `()` or is dropped with `let _ =`. The next pass of a loop is a path, but a `var` declared in the loop's body is a new variable on each pass. A closure reads what it captures where it is made, and a deferred call where it runs. A change does not read its own variable, so `n = n + 1` in a loop that never uses `n` is an error; it is a read when the operand has a `?`, a jump, an `assert`, a call that is not pure or a change to another variable. `let _ =` with no call in it reads nothing.
+
+The rule is about the variable, not each value: an initial value, or one overwritten before it is read, is not an error. Nor is a change to a place whose type is not `Data`, such as a list of `Sender`s, which can close a channel, or a change in a `bench`.
+
+**Example.** `for row in rows { var r = row` then `r.push(0) }`, where `r` is a copy and `rows` keeps its values.
+
+**Fix.** there is no automatic one. Change the original value; or use the changed one; or delete the change; or, when its operand calls something that acts, keep that call under `let _ =`.
+
+**Look it up.** `agl explain name-change-unused`
 
 ## `name-plain-placeholder-forbidden` { #name-plain-placeholder-forbidden }
 

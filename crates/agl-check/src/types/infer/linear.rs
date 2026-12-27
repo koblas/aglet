@@ -2374,16 +2374,7 @@ impl Flow<'_, '_, '_> {
     /// expression.
     fn branch_select(&mut self, e: u32, st: &mut State, how: Use) {
         let ast = self.w.ast;
-        let arms: Vec<super::select::ArmParts> = ast
-            .nodes(e)
-            .filter(|&a| {
-                matches!(
-                    ast.kind(a),
-                    Some(SyntaxKind::SelectArm | SyntaxKind::SelectElse)
-                )
-            })
-            .map(|a| super::select::arm_parts(&ast, a))
-            .collect();
+        let arms = crate::syntax::select_arms(&ast, e);
         if arms.is_empty() {
             return;
         }

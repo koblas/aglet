@@ -31,7 +31,7 @@ fn count(pairs: List<(Int, Int)>) -> Int {
   }
   let total = pairs.map(fn((k, v)) { k + v })
     .len()
-  return total + b + n
+  return total + b + n + last
 }
 
 fn size(r: Result<Int, Code | Note>) -> Int {

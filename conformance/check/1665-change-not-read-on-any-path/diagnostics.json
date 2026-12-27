@@ -1,0 +1,211 @@
+[
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `x` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `d` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `found` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `m` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `xs` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `n` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `last` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`r` is a copy of `row`, and nothing reads `r` after this change: `row` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 72
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 72
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`x` is a copy of `n`, and nothing reads `x` after this change: `n` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "`y` is a copy of `x`, and nothing reads `y` after this change: `x` is not changed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 90
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 90
+      }
+    }
+  },
+  {
+    "code": "name-change-unused",
+    "docs": "agl explain name-change-unused",
+    "fixes": [],
+    "message": "nothing reads `m` after this change",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 104
+      }
+    }
+  }
+]
