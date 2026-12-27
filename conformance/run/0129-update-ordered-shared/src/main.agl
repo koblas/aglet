@@ -1,0 +1,125 @@
+module app
+
+import std.collections
+import std.string
+
+// DOC-SPEC 10 rule 1 and 13: `update` on a `SortedMap`, a `Slots` or an `Lru`
+// changes the item for its own collection alone, whoever else holds the
+// collection or the item. A `Node` reaches an `Option`, so a built program
+// keeps each one in a box, which a `get` shares.
+type Node = { name: String, parent: Option<collections.Id<Node>>, kids: List<Int> }
+
+type Pair = { left: Int, more: Option<Pair> }
+
+fn show(m: collections.SortedMap<Int, List<Int>>) -> String {
+  string.debug(m.entries())
+}
+
+fn nodes(t: collections.Slots<Node>) -> String {
+  let each = t.seq()
+    .map(fn((_, n)) { f"{n.name}{string.debug(n.kids)}" })
+  return string.join(each.to_list(), separator: " ")
+}
+
+fn used(c: collections.Lru<String, Node>) -> String {
+  let each = c.seq()
+    .map(fn((k, n)) { f"{k}:{n.name}{string.debug(n.kids)}" })
+  return string.join(each.to_list(), separator: " ")
+}
+
+fn sorted(io: Io, zero: Int) -> Result<(), Cancelled> {
+  // Enough entries that a change shares most of the tree.
+  let keys = Seq.range(from: 0, to: 9).to_list()
+  var m = collections.SortedMap.from(keys.map(fn(k) { (k, [zero + k]) }))
+  let kept = m
+  for k in keys {
+    let _ = m.update(k, fn(mut g) { g.push(k * 10) })
+  }
+  let item = m.get(4).or([])
+  let _ = m.update(4, fn(mut g) { g.push(5) })
+  io.console.print(show(m))?
+  io.console.print(f"{show(kept)} {string.debug(item)}")?
+  // The map as it was, item included.
+  let n = m.update(8, fn(mut g) {
+    g.append(m.get(8).or([]))
+    return m.len()
+  })
+  return io.console.print(f"{show(m)} {n.or(0)}")
+}
+
+fn slots(io: Io, zero: Int) -> Result<(), Cancelled> {
+  var t: collections.Slots<Node> = collections.Slots.empty()
+  let a = t.insert(Node(name: "a", parent: None, kids: [zero]))
+  let b = t.insert(Node(name: "b", parent: Some(a), kids: []))
+  // Only the item has another owner.
+  let kept = t.get(a)
+  let _ = t.update(a, fn(mut n) { n.name = "A" })
+  let _ = t.update(a, fn(mut n) { n.kids.push(1) })
+  let of_kept = kept.map(fn(n) { f"{n.name}{string.debug(n.kids)}" })
+    .or("none")
+  io.console.print(f"{nodes(t)} kept {of_kept}")?
+  // The table has, and then its items through it.
+  let before = t
+  let r = t.update(b, fn(mut n) {
+    n.name = f"{n.name}{t.len()}"
+    n.kids.push(2)
+    return n
+  })
+  let _ = t.update(b, fn(mut n) { n.kids.push(3) })
+  let _ = t.update(a, fn(mut n) { n.parent = Some(b) })
+  let given = r.map(fn(n) { n.kids })
+  io.console.print(f"{nodes(t)} before {nodes(before)} given {string.debug(given)}")?
+  let up = before.get(a)
+    .and_then(fn(n) { n.parent })
+  let now = t.get(a)
+    .and_then(fn(n) { n.parent })
+  io.console.print(f"{up.is_none()} {now == Some(b)}")?
+
+  // An item that is itself an `Option`.
+  var opts: collections.Slots<Option<List<Int>>> = collections.Slots.empty()
+  let x = opts.insert(Some([zero]))
+  let old = opts.get(x)
+  let _ = opts.update(x, fn(mut o) {
+    o = o.map(fn(l) { [l.len(), 7] })
+  })
+  return io.console.print(f"{string.debug(opts.get(x))} {string.debug(old)}")
+}
+
+fn lru(io: Io, zero: Int) -> Result<(), Cancelled> {
+  var c: collections.Lru<String, Node> = collections.Lru.sized(3)
+  let _ = c.insert("x", Node(name: "x", parent: None, kids: [zero]))
+  let _ = c.insert("y", Node(name: "y", parent: None, kids: []))
+  let kept = c.peek("x")
+  let _ = c.update("x", fn(mut n) { n.name = "X" })
+  let _ = c.update("x", fn(mut n) { n.kids.push(1) })
+  let of_kept = kept.map(fn(n) { f"{n.name}{string.debug(n.kids)}" })
+    .or("none")
+  io.console.print(f"{used(c)} kept {of_kept}")?
+  let before = c
+  // The cache as it was: the order of use too.
+  let seen = c.update("y", fn(mut n) {
+      n.kids.push(2)
+      return used(c)
+    })
+    .or("none")
+  let _ = c.update("y", fn(mut n) { n.kids.push(3) })
+  io.console.print(f"{used(c)} before {used(before)} seen {seen}")?
+
+  // A key that holds a count, and a value that is a recursive record.
+  var pairs: collections.Lru<List<String>, Pair> = collections.Lru.sized(2)
+  let key = [f"k{zero}"]
+  let _ = pairs.insert(key, Pair(left: 1, more: Some(Pair(left: 2, more: None))))
+  let whole = pairs
+  let _ = pairs.update(key, fn(mut p) {
+    p.left = 5
+    p.more = p.more.map(fn(q) { Pair(left: q.left * 10, more: Some(q)) })
+  })
+  return io.console.print(f"{string.debug(pairs)} {string.debug(whole)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  sorted(io, zero)?
+  slots(io, zero)?
+  return lru(io, zero)
+}

@@ -10,7 +10,7 @@
 
 use super::coll::{
     by_key, itself, map_from, map_get, map_keys, map_pairs, map_put, map_values, owned, pair,
-    set_from, set_items,
+    set_from, set_items, update_item,
 };
 use super::order::search;
 use super::{Entry, arg, list, receiver};
@@ -89,6 +89,14 @@ pub(super) const ORDERED: &[Entry] = &[
         let found = search(i, map(a)?, by_key, &k, loc)?;
         map_put(map_mut(a)?, found, k, v);
         Ok(Value::Unit)
+    }),
+    Entry(&["SortedMap"], "update", |i, _, a, loc| {
+        let (k, body) = (arg(a, 1)?.clone(), arg(a, 2)?.clone());
+        let value = match search(i, map(a)?, by_key, &k, loc)? {
+            Ok(at) => map_mut(a)?.get_mut(at).map(|e| &mut e.1),
+            Err(_) => None,
+        };
+        update_item(i, value, &body, loc)
     }),
     Entry(&["SortedSet"], "insert", |i, _, a, loc| {
         let x = arg(a, 1)?.clone();

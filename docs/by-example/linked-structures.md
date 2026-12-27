@@ -32,18 +32,13 @@ fn path(tree: collections.Slots<Node>, start: collections.Id<Node>) -> List<Stri
   return names.reverse()
 }
 
-// `insert` returns the id of the new item. An item changes by `get` and
-// `replace`, which keeps its id.
+// `insert` returns the id of the new item. `update` changes an item where it
+// is, under the same id. A dead id gives `None`, and nothing changes.
 fn add(tree: mut collections.Slots<Node>, name: String, parent: collections.Id<Node>)
   -> collections.Id<Node>
 {
   let id = tree.insert(Node(name: name, parent: Some(parent), children: []))
-  guard let Some(up) = tree.get(parent) else {
-    return id
-  }
-  var changed = up
-  changed.children.push(id)
-  let _ = tree.replace(parent, changed)
+  let _ = tree.update(parent, fn(mut up) { up.children.push(id) })
   return id
 }
 
@@ -224,6 +219,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"{cache.has(a)} {cache.has(b)} {cache.len()}")?
   io.console.print(string.debug(cache.peek(a)))?
 
+  // `update` changes a value where it is, and counts as a use of its key.
+  let twice = cache.update(a, fn(mut n) {
+    n = n * 2
+    return n
+  })
+  io.console.print(string.debug(twice))?
+
   // A key already there gets the new value, and nothing is dropped.
   io.console.print(string.debug(cache.insert(a, 0)))?
   io.console.print(string.debug(cache))?
@@ -243,6 +245,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 Some((Point(x: 2, y: 2), 4))
 true false 2
 Some(2)
+Some(4)
 None
 Lru(capacity: 2, entries: [(Point(x: 3, y: 3), 6), (Point(x: 1, y: 1), 0)])
 3,3: 6
@@ -282,6 +285,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let before = log
   log.insert(15, 5)
   let _ = log.remove(30)
+  // `update` changes the value of one key. The body gives no key to change.
+  let _ = log.update(20, fn(mut reading) { reading = reading + 1 })
   io.console.print(string.debug(log.last()))?
   io.console.print(f"{log.len()} {before.len()}")?
 
@@ -298,7 +303,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 SortedMap.from([(10, 4), (20, 9), (30, 7)])
 13
 Some((10, 4))
-Some((20, 9))
+Some((20, 10))
 3 3
 ant
 bee
@@ -340,12 +345,15 @@ run to run: a program that needs an order states it by using a sorted type.
 
 ## Notes
 
-- `get`, `replace` and `remove` return `None` for the id of a removed item,
-  and `replace` then stores nothing.
+- `get`, `replace`, `update` and `remove` return `None` for the id of a removed
+  item. `replace` then stores nothing, and the body of `update` does not run.
+- `update` changes an item of a `Slots`, or a value of an `Lru` or a
+  `SortedMap`, without copying it, unless another owner shares it. `Deque`,
+  `Heap` and `SortedSet` have no `update`.
 - An id used with another table of the same item type is not detected: it
   gives `None`, or that table's item.
-- `get`, `has`, `insert`, `replace` and `remove` take the same time whatever
-  the size of the table. The first change to a table that shares its storage
+- `get`, `has`, `insert`, `replace`, `update` and `remove` take the same time
+  whatever the size of the table. The first change to a table that shares its storage
   with a copy copies the table.
 - `Id` has `==` and no order, so it is not a `Map` key or a `Set` item.
   No type of `std.collections` has a JSON form.

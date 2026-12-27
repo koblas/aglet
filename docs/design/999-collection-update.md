@@ -182,6 +182,8 @@ The spec text goes in first. Then three PRs, each opened after the one before me
 
 - spec-reviewer (review, 811c3329): fix-then-ship, 1 MAJOR fixed.
 - rust-reviewer (review, 811c3329): fix-then-ship, 1 MAJOR fixed.
+- spec-reviewer (PR 2, 98da99c8): ship. 2 MINOR fixed: UP-6 says what the call limit does, and `agl-run/0359` pins the invariant of a record around the three types.
+- rust-reviewer (PR 2, 98da99c8): ship, no findings. It confirmed an older fault in how a copied tree is marked, which gets a fix of its own.
 
 ## Appendix: spec text (applied at rev 934)
 

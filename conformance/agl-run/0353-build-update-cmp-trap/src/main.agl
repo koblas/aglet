@@ -1,0 +1,88 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// A package `cmp` that traps while `SortedMap.update` looks for its key: the
+// body does not run and the map stays as it was, in a cell, in a boxed field
+// that another value shares, and on its own (DOC-SPEC 11 and 13; decision
+// TK-28).
+type Key = { n: Int, name: String }
+
+fn Key.cmp(self, other: Key) -> Ordering {
+  if self.name.starts_with("bad") || other.name.starts_with("bad") {
+    let edge = 9223372036854775807
+    return (edge + self.n + other.n + 1).cmp(0)
+  }
+  return self.n.cmp(other.n)
+}
+
+impl Ord for Key
+
+type Tree = { rows: collections.SortedMap<Key, List<String>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+fn good(n: Int) -> Key {
+  Key(n: n, name: f"good{n}")
+}
+
+fn trapped<T>(r: Result<T, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(trap) => trap.message,
+  }
+}
+
+fn shown(m: collections.SortedMap<Key, List<String>>) -> String {
+  let each = m.seq()
+    .map(fn((k, v)) { f"{k.n}{string.debug(v)}" })
+  return string.join(each.to_list(), separator: " ")
+}
+
+fn change(m: mut collections.SortedMap<Key, List<String>>; to: Key, text: String) -> Bool {
+  m.update(to, fn(mut v) { v.push(text) })
+    .is_some()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let bad = Key(n: args.len(), name: f"bad{args.len()}")
+  let rows = [1, 2, 3].map(fn(n) { (good(n), [f"v{n}"]) })
+  let start = collections.SortedMap.from(rows)
+  let cell = task.locked(io, start)
+  let first = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut m) {
+      let a = m.update(good(2), fn(mut v) { v.push("kept") })
+      let b = m.update(bad, fn(mut v) { v.push(f"lost {args.len()}") })
+      return a.is_some() && b.is_some()
+    })
+  })
+  io.console.print(trapped(first))?
+  io.console.print(shown(cell.read(io)?))?
+
+  let held = task.locked(io, Boxed(Tree(rows: start, next: None)))
+  let before = held.read(io)?
+  let second = io.isolate(fn(inner) {
+    held.with(inner, fn(mut b) {
+      let hit = change(mut b.tree.rows, to: good(3), text: "kept")
+      let miss = b.tree.rows.update(good(7), fn(mut v) { v.push("none") })
+      let lost = b.tree.rows.update(bad, fn(mut v) { v.push(f"lost {hit}") })
+      return miss.is_some() && lost.is_some()
+    })
+  })
+  io.console.print(trapped(second))?
+  io.console.print(shown(held.read(io)?.tree.rows))?
+  io.console.print(shown(before.tree.rows))?
+
+  // The key and the body are made for the call.
+  let third = io.isolate(fn(_inner) {
+    var own = start
+    let found = own.update(Key(n: own.len(), name: f"bad{own.len()}"), fn(mut v) {
+      v.push(f"lost {bad.n}")
+    })
+    return found.is_some() || own.len() > 5
+  })
+  io.console.print(trapped(third))?
+  return io.console.print(shown(start))
+}

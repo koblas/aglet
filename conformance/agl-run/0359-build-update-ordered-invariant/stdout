@@ -1,0 +1,6 @@
+0 7 ok SortedMap.from([(1, 7)]) Slots(items: [(Id(slot: 0, generation: 0), 0)], free: []) Lru(capacity: 2, entries: [(1, 0), (2, 0)])
+0 11 trap SortedMap.from([(1, 11)]) Slots(items: [(Id(slot: 0, generation: 0), 0)], free: []) Lru(capacity: 2, entries: [(1, 0), (2, 0)])
+1 7 ok SortedMap.from([(1, 0)]) Slots(items: [(Id(slot: 0, generation: 0), 7)], free: []) Lru(capacity: 2, entries: [(1, 0), (2, 0)])
+1 11 trap SortedMap.from([(1, 0)]) Slots(items: [(Id(slot: 0, generation: 0), 11)], free: []) Lru(capacity: 2, entries: [(1, 0), (2, 0)])
+2 7 ok SortedMap.from([(1, 0)]) Slots(items: [(Id(slot: 0, generation: 0), 0)], free: []) Lru(capacity: 2, entries: [(2, 0), (1, 7)])
+2 11 trap SortedMap.from([(1, 0)]) Slots(items: [(Id(slot: 0, generation: 0), 0)], free: []) Lru(capacity: 2, entries: [(2, 0), (1, 11)])

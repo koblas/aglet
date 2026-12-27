@@ -344,7 +344,7 @@ fn map_update(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Va
 /// result, or `None` with no item. The item is out of its collection while
 /// the body runs, which cannot see that, and goes back however the body
 /// ends, as the value of a `Locked` cell does.
-fn update_item(
+pub(super) fn update_item(
     i: &mut Interp<'_>,
     item: Option<&mut Value>,
     body: &Value,
@@ -356,6 +356,16 @@ fn update_item(
     let (out, last) = i.call_mut(body, std::mem::take(item), loc);
     *item = last;
     out.map(|v| i.option(Some(v)))
+}
+
+/// The item in `option`, the `Some` a collection stores it in, to change.
+pub(super) fn some_mut(option: &mut Value) -> Eval<&mut Value> {
+    if let Value::Data(d) = option
+        && let Some(item) = d.write().fields.first_mut()
+    {
+        return Ok(item);
+    }
+    internal("an item of a collection that is no `Some`")
 }
 
 /// The removed item, or `None` and no change when the index is negative

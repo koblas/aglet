@@ -7,7 +7,7 @@
 //! chains the free ones, the last freed first. A by-id member looks the id
 //! up before it takes the table to change, so a dead id copies nothing.
 
-use super::coll::owned;
+use super::coll::{owned, some_mut, update_item};
 use super::{Entry, arg, receiver};
 use crate::eval::{Eval, Interp, internal};
 use crate::value::{Data, Value};
@@ -66,6 +66,15 @@ pub(super) const ENTRIES: &[Entry] = &[
         };
         let some = i.option(Some(arg(a, 2)?.clone()));
         chains(a)?.swap(slot, some)
+    }),
+    Entry(&["Slots"], "update", |i, _, a, loc| {
+        let body = arg(a, 2)?.clone();
+        let Some((slot, _)) = live(a)? else {
+            return Ok(i.option(None));
+        };
+        let mut c = chains(a)?;
+        let item = some_mut(c.part(slot, ITEM)?)?;
+        update_item(i, Some(item), &body, loc)
     }),
     Entry(&["Slots"], "remove", remove),
     Entry(&["Slots"], "len", |_, _, a, _| Ok(int(table(a)?.len()))),

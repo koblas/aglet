@@ -30,6 +30,7 @@ fn Slots<T>.get(self, id: Id<T>) -> Option<T>
 @noalloc
 fn Slots<T>.has(self, id: Id<T>) -> Bool
 fn Slots<T>.replace(mut self, id: Id<T>, item: T) -> Option<T>
+fn Slots<T>.update<R>(mut self, id: Id<T>, body: fn(mut T) -> R) -> Option<R>
 fn Slots<T>.remove(mut self, id: Id<T>) -> Option<T>
 @noalloc
 fn Slots<T>.len(self) -> Natural
@@ -69,12 +70,13 @@ fn Heap<T>.seq(self) -> Seq<T>
 
 Lru<K: Data, V>.sized(capacity: Positive) -> Lru<K, V>
 
-// As for `Heap`, the type's own bound covers the methods. `get` counts as a
-// use, so it changes the value; `peek`, `has` and `seq` do not.
+// As for `Heap`, the type's own bound covers the methods. `get` and `update`
+// count as a use of the entry they find; `peek`, `has` and `seq` do not.
 fn Lru<K, V>.get(mut self, key: K) -> Option<V>
 @noalloc
 fn Lru<K, V>.peek(self, key: K) -> Option<V>
 fn Lru<K, V>.insert(mut self, key: K, value: V) -> Option<(K, V)>
+fn Lru<K, V>.update<R>(mut self, key: K, body: fn(mut V) -> R) -> Option<R>
 fn Lru<K, V>.remove(mut self, key: K) -> Option<V>
 @noalloc
 fn Lru<K, V>.has(self, key: K) -> Bool
@@ -95,6 +97,7 @@ fn SortedMap<K, V>.get(self, key: K) -> Option<V>
 @noalloc
 fn SortedMap<K, V>.has(self, key: K) -> Bool
 fn SortedMap<K, V>.insert(mut self, key: K, value: V)
+fn SortedMap<K, V>.update<R>(mut self, key: K, body: fn(mut V) -> R) -> Option<R>
 fn SortedMap<K, V>.remove(mut self, key: K) -> Option<V>
 @noalloc
 fn SortedMap<K, V>.first(self) -> Option<(K, V)>

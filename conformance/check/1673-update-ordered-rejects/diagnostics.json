@@ -1,0 +1,271 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> Int`, found `fn(Int) -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "name-binding-immutable",
+    "docs": "agl explain name-binding-immutable",
+    "fixes": [],
+    "message": "`c` cannot be changed by `update`, which takes `mut self`: `c` is a parameter without `mut`; only a `var` or a `mut` parameter can",
+    "related": [
+      {
+        "message": "`c` is bound here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  },
+  {
+    "because": [
+      {
+        "message": "`p + 1` is computed from its operands",
+        "span": {
+          "end": {
+            "col": 46,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 41,
+            "line": 22
+          }
+        }
+      },
+      {
+        "message": "`p` is a `mut` parameter of type `Percent`",
+        "span": {
+          "end": {
+            "col": 33,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "code": "contract-refinement-not-proved",
+    "docs": "agl explain contract-refinement-not-proved",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Percent.of(p + 1)",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 41,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "check it with `Percent.of`, which returns an `Option<Percent>`"
+      },
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "(p + 1).clamp(low: 0, high: 100)",
+            "span": {
+              "end": {
+                "col": 46,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 41,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "clamp it into `Percent`"
+      }
+    ],
+    "known": [
+      {
+        "expr": "p + 1",
+        "range": "1..=101"
+      }
+    ],
+    "message": "this value may be more than 100",
+    "needed": {
+      "for": "`Percent`",
+      "range": "0..=100"
+    },
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 46,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 41,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 26
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 26
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Option<()>` expression is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` discards this `Option<Result<Int, String>>`; handle it with `?` or `match`, or return it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 62,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `collections.Id<List<Int>>`, found `collections.Id<Edge>`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(mut Int) -> ()`, found `fn(mut Int, mut _) -> ()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 43
+      }
+    }
+  }
+]

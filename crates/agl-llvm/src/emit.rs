@@ -1278,6 +1278,8 @@ declare ptr @agl_rt_tree_new()
 declare i64 @agl_rt_tree_len(ptr)
 declare ptr @agl_rt_tree_nth(ptr, i64)
 declare ptr @agl_rt_tree_get(ptr, ptr, ptr)
+declare i64 @agl_rt_tree_rank(ptr, ptr, ptr)
+declare ptr @agl_rt_tree_at(ptr, ptr, i64)
 declare void @agl_rt_tree_insert(ptr, ptr, ptr)
 declare i1 @agl_rt_tree_remove(ptr, ptr, ptr, ptr)
 declare ptr @agl_rt_tree_list(ptr, i64, i64, ptr)
@@ -6086,8 +6088,13 @@ mod tests {
     /// `slow` of the program.
     fn checks(body: &str) -> Vec<Check> {
         let slow = "fn slow(x: Int) -> Int {\n  return x + 1\n}";
+        let import = if body.contains("collections.") {
+            "import std.collections\n\n"
+        } else {
+            ""
+        };
         let (_, ir) = emit(&format!(
-            "{slow}\n\nfn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"
+            "{import}{slow}\n\nfn run(n: Int) -> Int {{\n{body}}}\n\n{MAIN}"
         ));
         counted(&ir.unwrap())
     }
@@ -6136,7 +6143,7 @@ mod tests {
     fn a_loop_whose_passes_call_the_library_asks_as_often_as_the_member_costs() {
         let run = |item: &str| {
             checks(&format!(
-                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  let f2 = fn(mut y: Int) {{ y + n }}\n  var ys = xs\n  var ms = m\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1) + ys.update(0, f2).or(1) + ms.update(0, f2).or(1)\n"
+                "  var s = n\n  let m = Map.from([(n, n)])\n  let xs = [n, 2]\n  let o = Some(n)\n  let f = slow\n  let f2 = fn(mut y: Int) {{ y + n }}\n  var ys = xs\n  var ms = m\n  var os = collections.SortedMap.from([(n, n)])\n  var ts: collections.Slots<Int> = collections.Slots.empty()\n  let id = ts.insert(n)\n  var us: collections.Lru<Int, Int> = collections.Lru.sized(3)\n  for j in 0..<n {{\n    s = s + j + {item}\n  }}\n  return s + m.len() + xs.len() + o.map(f).or(1) + ys.update(0, f2).or(1) + ms.update(0, f2).or(1) + os.len() + ts.get(id).or(0) + us.len()\n"
             ))
         };
         for (item, len) in [
@@ -6148,6 +6155,9 @@ mod tests {
             ("m.get(j).or(1)", task::CALL_STRIP),
             ("ys.update(j, f2).or(1)", task::CALL_STRIP),
             ("ms.update(j, f2).or(1)", task::CALL_STRIP),
+            ("os.update(j, f2).or(1)", task::CALL_STRIP),
+            ("ts.update(id, f2).or(1)", task::CALL_STRIP),
+            ("us.update(j, f2).or(1)", task::CALL_STRIP),
             ("xs.sort().len()", task::COSTLY_STRIP),
             ("xs.map(f).len()", task::COSTLY_STRIP),
             ("Int.parse(\"12\").or(0)", task::COSTLY_STRIP),
@@ -6334,6 +6344,30 @@ mod tests {
         assert_eq!(marks("String", "f\"{n}\"", "x.s"), 1);
         assert_eq!(marks("Int", "n", "x.b.s"), 1);
         assert_eq!(marks("Int", "n", "x.s"), 0);
+    }
+
+    #[test]
+    fn an_update_marks_its_item_and_the_place_under_a_box() {
+        // The item as the call returns and as a trap unwinds it, and the
+        // collection when its box is.
+        let marks = |c: &str, made: &str, on: &str| {
+            let (_, ir) = emit(&format!(
+                "import std.collections\n\ntype N = {{ l: List<Int>, up: Option<N> }}\n\ntype A = {{ b: B, s: collections.{c} }}\n\ntype B = {{ a: Option<A>, s: collections.{c} }}\n\nfn run(n: Int) -> Int {{\n  let e: collections.{c} = collections.{made}\n  var x = A(b: B(a: None, s: e), s: e)\n  let ids: List<{key}> = []\n  for id in ids {{\n    let _ = {on}.update(id, fn(mut i) {{ i.l.push(n) }})\n  }}\n  return x.b.s.len() + x.s.len()\n}}\n\n{MAIN}",
+                key = match c {
+                    "Slots<N>" => "collections.Id<N>",
+                    _ => "Int",
+                }
+            ));
+            ir.unwrap().matches("call void @agl_rt_mark_into(").count()
+        };
+        for (c, made) in [
+            ("SortedMap<Int, N>", "SortedMap.empty()"),
+            ("Slots<N>", "Slots.empty()"),
+            ("Lru<Int, N>", "Lru.sized(2)"),
+        ] {
+            assert_eq!(marks(c, made, "x.b.s"), 3, "{c}");
+            assert_eq!(marks(c, made, "x.s"), 2, "{c}");
+        }
     }
 
     #[test]

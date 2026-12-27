@@ -177,12 +177,12 @@ impl Fn<'_, '_> {
         held: &mut Vec<Option<super::Held>>,
     ) -> R<V> {
         let refuse = || no(format!("`{owner}.{name}`"), Some(loc));
-        if (owner, name) == ("Map", "update") {
+        if name == "update" {
             let Some(recv) = args.first() else {
                 return refuse();
             };
             let path = self.mut_path(recv, loc)?;
-            return self.update_item(&path, args, loc);
+            return self.update_item(&path, args, loc, ord);
         }
         if matches!(name, "insert" | "remove") {
             return self.tree_write(owner, name, args, loc, ord);

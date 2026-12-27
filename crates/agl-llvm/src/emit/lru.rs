@@ -31,8 +31,8 @@ const ITEM: usize = 4;
 
 /// The types in an `Lru<K, V>`.
 pub(super) struct Types {
-    key: ValTy,
-    value: ValTy,
+    pub(super) key: ValTy,
+    pub(super) value: ValTy,
     /// `Option<(K, V)>`, as an entry holds its item.
     option: ValTy,
     /// `(hash, same, prev, next, item)`.
@@ -87,7 +87,7 @@ impl Fn<'_, '_> {
         match args {
             [Arg::Value(n)] if name == "sized" => self.lru_sized(n, targs, loc),
             [Arg::Value(c), rest @ ..] => self.lru_read(name, c, rest, loc),
-            [recv @ Arg::Mut(_), rest @ ..] => self.lru_write(name, recv, rest, loc),
+            [Arg::Mut(_), ..] => self.lru_write(name, args, loc),
             _ => no(format!("`Lru.{name}`"), Some(loc)),
         }
     }
@@ -181,12 +181,18 @@ impl Fn<'_, '_> {
         Ok(Some(k))
     }
 
-    /// `get`, `insert` or `remove` on the `Lru` at the receiver's place: the
+    /// A member that changes the `Lru` at the receiver's place: the
     /// arguments are evaluated before the place is walked (BK-77), and the
     /// place is marked after the write (GT-7).
-    fn lru_write(&mut self, name: &str, recv: &Arg, rest: &[Arg], loc: Loc) -> R<V> {
+    fn lru_write(&mut self, name: &str, args: &[Arg], loc: Loc) -> R<V> {
         let refuse = || no(format!("`Lru.{name}`"), Some(loc));
+        let Some((recv, rest)) = args.split_first() else {
+            return refuse();
+        };
         let path = self.mut_path(recv, loc)?;
+        if name == "update" {
+            return self.update_item(&path, args, loc, None);
+        }
         let t = path.ty.clone();
         let Some(ts) = self.m.lru(&t) else {
             return refuse();
@@ -311,9 +317,27 @@ impl Fn<'_, '_> {
         })
     }
 
+    /// Makes the entry of `slot` of the `Lru` at `at` the one used last, and
+    /// gives the address of its value and the object that is stored in, both
+    /// this owner's alone.
+    pub(super) fn lru_own(&mut self, at: &str, ts: &Types, slot: &str) -> R<(String, String)> {
+        self.touch(at, ts, slot)?;
+        // The entry used last already is not touched, so not yet copied.
+        let l = self.unique(at, &ts.entry, None)?;
+        let p = self.used_part(&l, ts, slot, ITEM)?;
+        // An item in a box is the pair whole, its key too.
+        let (pair, holder) = self.some_at(&l, &p, &ts.option)?;
+        let pl = self.lty(&ts.pair())?;
+        let v = self.t();
+        self.line(&format!(
+            "{v} = getelementptr {pl}, ptr {pair}, i32 0, i32 1"
+        ));
+        Ok((v, holder))
+    }
+
     /// The slot of the entry of `c` whose key equals `k`, or -1, and the
     /// hash of `k`.
-    fn lru_find(&mut self, c: &V, ts: &Types, k: &V) -> R<(String, String)> {
+    pub(super) fn lru_find(&mut self, c: &V, ts: &Types, k: &V) -> R<(String, String)> {
         let kp = self.spill(k)?;
         let seed = self.part(c, SEED)?;
         let hash = self.hash_at(&kp, &ts.key, &seed)?;
@@ -328,7 +352,7 @@ impl Fn<'_, '_> {
     }
 
     /// Whether `slot` is one of an entry.
-    fn is_slot(&mut self, slot: &str) -> String {
+    pub(super) fn is_slot(&mut self, slot: &str) -> String {
         let ok = self.t();
         self.line(&format!("{ok} = icmp sge i64 {slot}, 0"));
         ok

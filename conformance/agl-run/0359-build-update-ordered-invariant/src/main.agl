@@ -1,0 +1,57 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// The invariant of a record that holds a `SortedMap`, a `Slots` or an `Lru` is
+// judged when `update` returns: a value the body passes through may break it,
+// the one it leaves may not (DOC-SPEC 12, as `0344` for `List` and `Map`).
+type Box = {
+  m: collections.SortedMap<Int, Int>,
+  s: collections.Slots<Int>,
+  id: collections.Id<Int>,
+  u: collections.Lru<Int, Int>,
+}
+  ensures m.get(1).or(0) < 10 && u.peek(1).or(0) < 10 && s.get(id).or(0) < 10
+
+fn change(b: mut Box; kind: Int, to: Int) {
+  let body = fn(mut v: Int) {
+    v = 50
+    v = to
+  }
+  let id = b.id
+  let _ = match kind {
+    0 => b.m.update(1, body),
+    1 => b.s.update(id, body),
+    _ => b.u.update(1, body),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  for kind in 0..<3 {
+    for to in [7, 11] {
+      var s: collections.Slots<Int> = collections.Slots.empty()
+      let id = s.insert(z)
+      var u: collections.Lru<Int, Int> = collections.Lru.sized(2)
+      let _ = u.insert(1, z)
+      let _ = u.insert(2, z)
+      let cell = task.locked(
+        io,
+        Box(m: collections.SortedMap.from([(1, z.to_int())]), s: s, id: id, u: u),
+      )
+      let r = io.isolate(fn(inner) {
+        cell.with(inner, fn(mut b) { change(mut b, kind: kind, to: to) })
+      })
+      let why = match r {
+        Ok(_) => "ok",
+        Err(_) => "trap",
+      }
+      let c = cell.read(io)?
+      io.console
+        .print(f"{kind} {to} {why} {string.debug(c.m)} {string.debug(c.s)} {string.debug(c.u)}")?
+    }
+  }
+  return Ok(())
+}

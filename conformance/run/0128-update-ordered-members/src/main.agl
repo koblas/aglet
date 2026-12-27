@@ -1,0 +1,171 @@
+module app
+
+import std.collections
+import std.string
+
+// `update` on a `SortedMap`, a `Slots` and an `Lru` (DOC-SPEC 13): the body's
+// result, a miss that runs no body, one `update` in another, and a body left
+// by `return` or `?` with the item changed so far. On an `Lru` a hit is a use
+// and a miss is none.
+type Node = { name: String, parent: Option<collections.Id<Node>>, kids: List<Int> }
+
+fn take_last(xs: mut List<Int>) -> Result<Int, String> {
+  xs.pop().ok_or("empty")
+}
+
+fn last(m: mut collections.SortedMap<String, List<Int>>, k: String) -> Result<Int, String> {
+  let n = m.update(k, take_last).ok_or(f"no {k}")??
+  return Ok(n)
+}
+
+fn sorted(io: Io, zero: Int) -> Result<(), Cancelled> {
+  var m = collections.SortedMap.from([("b", [2]), ("a", [zero + 1]), ("c", [])])
+  let len = m.update("a", fn(mut g) {
+    g.push(4)
+    return g.len()
+  })
+  let missed = m.update("z", fn(mut g) {
+    g.push(99)
+    return g.len()
+  })
+  io.console.print(f"{len == Some(2)} {missed.is_none()} {string.debug(m)}")?
+  for k in ["a", "c", "zz"] {
+    match last(mut m, k) {
+      Ok(n) => io.console.print(f"last {n} {string.debug(m)}")?,
+      Err(why) => io.console.print(f"{why} {string.debug(m)}")?,
+    }
+  }
+  let small = m.update("b", fn(mut g) {
+      g.push(6)
+      if g.len() > 1 {
+        return "long"
+      }
+      g.push(7)
+      return "short"
+    })
+    .or("none")
+  let failed = m.update("c", fn(mut g) -> Result<Int, String> {
+    g.push(8)
+    let n = g.get(50).ok_or("past the end")?
+    g.push(n)
+    return Ok(n)
+  })
+  let past = failed == Some(Err("past the end"))
+  io.console.print(f"{small} {past} {string.debug(m)}")?
+
+  // One in another gives an `Option` in an `Option`.
+  var deep = collections.SortedMap.from([(1, collections.SortedMap.from([(2, [3])]))])
+  for (a, b) in [(1, 2), (1, 5), (6, 2)] {
+    let r = deep.update(a, fn(mut inner) {
+      inner.update(b, fn(mut xs) {
+        xs.push(4)
+        return xs.len()
+      })
+    })
+    let word = match r {
+      Some(Some(n)) => f"length {n}",
+      Some(None) => "no inner key",
+      None => "no outer key",
+    }
+    io.console.print(word)?
+  }
+  return io.console.print(string.debug(deep))
+}
+
+fn slots(io: Io, zero: Int) -> Result<(), Cancelled> {
+  // An item that reaches an `Option`, which a built program keeps in a box.
+  var tree: collections.Slots<Node> = collections.Slots.empty()
+  let root = tree.insert(Node(name: "root", parent: None, kids: []))
+  let leaf = tree.insert(Node(name: "leaf", parent: Some(root), kids: [zero]))
+  let kids = tree.update(root, fn(mut n) {
+    n.kids.push(1)
+    n.name = f"{n.name}!"
+    return n.kids.len()
+  })
+  let was = tree.update(leaf, fn(mut n) {
+      let before = n.parent
+      n.parent = None
+      n.kids.push(7)
+      return before
+    })
+    .or(None)
+  let _ = tree.remove(leaf)
+  let dead = tree.update(leaf, fn(mut n) {
+    n.kids.push(99)
+    return n.kids.len()
+  })
+  // The freed slot, under a new id: the old one is still dead.
+  let next = tree.insert(Node(name: "next", parent: was, kids: []))
+  let still = tree.update(leaf, fn(mut n) { n.name = "wrong" })
+  let _ = tree.update(next, fn(mut n) { n.kids.push(3) })
+  io.console.print(f"{kids == Some(1)} {was == Some(root)} {dead.is_none()} {still.is_none()}")?
+  io.console.print(string.debug(tree))?
+
+  // An item with no such field, and one that is a number.
+  var rows: collections.Slots<List<Int>> = collections.Slots.empty()
+  let row = rows.insert([zero])
+  let failed = rows.update(row, fn(mut r) -> Result<Int, String> {
+    r.push(8)
+    let n = r.get(50).ok_or("past the end")?
+    r.push(n)
+    return Ok(n)
+  })
+  var counts: collections.Slots<Int> = collections.Slots.empty()
+  let one = counts.insert(zero)
+  let _ = counts.update(one, fn(mut n) { n = n + 5 })
+  let past = failed == Some(Err("past the end"))
+  return io.console.print(f"{past} {string.debug(rows)} {string.debug(counts)}")
+}
+
+fn lru(io: Io, zero: Int) -> Result<(), Cancelled> {
+  var c: collections.Lru<String, Node> = collections.Lru.sized(3)
+  for name in ["a", "b", "c"] {
+    let _ = c.insert(name, Node(name: name, parent: None, kids: [zero]))
+  }
+  let order = fn(x: collections.Lru<String, Node>) {
+    let each = x.seq()
+      .map(fn((k, n)) { f"{k}={n.name}{string.debug(n.kids)}" })
+    return string.join(each.to_list(), separator: " ")
+  }
+  let len = c.update("a", fn(mut n) {
+    n.kids.push(1)
+    return n.kids.len()
+  })
+  io.console.print(f"{len == Some(2)} {order(c)}")?
+  // The one used last stays, and a miss is no use.
+  let _ = c.update("a", fn(mut n) { n.name = "A" })
+  let missed = c.update("z", fn(mut n) { n.name = "Z" })
+  io.console.print(f"{missed.is_none()} {order(c)}")?
+  let gone = c.insert("d", Node(name: "d", parent: None, kids: []))
+  let dropped = gone.map(fn((k, _)) { k })
+    .or("none")
+  io.console.print(f"{dropped} {order(c)}")?
+  let past = c.update("b", fn(mut n) { n.name = "B" })
+    .is_none()
+
+  // The body leaves early, and the entry has been used.
+  let failed = c.update("c", fn(mut n) -> Result<Int, String> {
+    n.kids.push(8)
+    let k = n.kids.get(50).ok_or("past the end")?
+    n.kids.push(k)
+    return Ok(k)
+  })
+  let short = failed == Some(Err("past the end"))
+  io.console.print(f"{past} {short} {order(c)}")?
+
+  var counts: collections.Lru<Int, Int> = collections.Lru.sized(2)
+  let _ = counts.insert(1, zero)
+  let _ = counts.insert(2, zero)
+  let twice = counts.update(1, fn(mut n) {
+    n = n + 5
+    return n * 2
+  })
+  return io.console.print(f"{twice.or(0)} {string.debug(counts)}")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  sorted(io, zero)?
+  slots(io, zero)?
+  return lru(io, zero)
+}

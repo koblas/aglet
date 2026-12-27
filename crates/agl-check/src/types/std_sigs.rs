@@ -232,6 +232,7 @@ const ORDERS: &[(&str, &str, &str)] = &[
     ("SortedMap", "get", "K"),
     ("SortedMap", "has", "K"),
     ("SortedMap", "insert", "K"),
+    ("SortedMap", "update", "K"),
     ("SortedMap", "remove", "K"),
     ("SortedMap", "between", "K"),
     ("SortedSet", "from", "T"),

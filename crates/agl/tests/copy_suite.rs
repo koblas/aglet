@@ -82,6 +82,26 @@ fn each_write_copies() {
             "let _ = ms.update(0, fn(mut v) { v = i })",
             1,
         ),
+        // The record, whose copy copies the tree in it, then the tree.
+        (
+            "a sorted map's value",
+            "let _ = os.update(0, fn(mut v) { v = i })",
+            3,
+        ),
+        // The id; the record, with its entries, the one entry and its
+        // `Option`; those three again, to change; and the `Option`.
+        (
+            "a slot's item",
+            "let _ = ts.update(id, fn(mut v) { v = i })",
+            9,
+        ),
+        // The record, with its entries, the one entry, its `Option`, the pair
+        // in that and the index; the first four again; and the last two.
+        (
+            "an `Lru`'s value",
+            "let _ = us.update(0, fn(mut v) { v = i })",
+            12,
+        ),
         ("a field", "p.n = i", 1),
         // The outer record holds the inner one, which its copy copies too,
         // before the inner one is written.
@@ -92,7 +112,7 @@ fn each_write_copies() {
     for (what, write, want) in writes {
         let copies = |passes: usize| {
             let test = format!(
-                "module app\n\ntype P = {{ n: Int }}\n\ntype Q = {{ p: P }}\n\nfn test_write(t: Test) {{\n  var xs: List<Int> = []\n  var m: Map<Int, Int> = Map.from([])\n  var s: Set<Int> = Set.from([])\n  var ys = [0]\n  var ms = Map.from([(0, 0)])\n  var p = P(0)\n  var q = Q(P(0))\n  for i in Seq.range(from: 0, to: {passes}) {{\n    {write}\n  }}\n  t.equal(xs.len() + m.len() + s.len() + p.n + q.p.n + ys.len() + ms.len() > 0, want: true)\n}}\n"
+                "module app\n\nimport std.collections\n\ntype P = {{ n: Int }}\n\ntype Q = {{ p: P }}\n\nfn test_write(t: Test) {{\n  var xs: List<Int> = []\n  var m: Map<Int, Int> = Map.from([])\n  var s: Set<Int> = Set.from([])\n  var ys = [0]\n  var ms = Map.from([(0, 0)])\n  var os = collections.SortedMap.from([(0, 0)])\n  var ts: collections.Slots<Int> = collections.Slots.empty()\n  let id = ts.insert(0)\n  var us: collections.Lru<Int, Int> = collections.Lru.sized(1)\n  let _ = us.insert(0, 0)\n  var p = P(0)\n  var q = Q(P(0))\n  for i in Seq.range(from: 0, to: {passes}) {{\n    {write}\n  }}\n  t.equal(xs.len() + m.len() + s.len() + p.n + q.p.n + ys.len() + ms.len() + os.len() + us.len() > 0 && ts.has(id), want: true)\n}}\n"
             );
             copies_of(&test)
         };

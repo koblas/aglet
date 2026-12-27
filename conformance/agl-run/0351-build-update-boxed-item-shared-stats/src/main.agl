@@ -1,0 +1,91 @@
+module app
+
+import std.collections
+
+// What `update` on a `Slots` and an `Lru` copies when the collection and its
+// item have a second owner: 20 buffers in all. A dead id or a missing key
+// copies nothing, and neither does a second change.
+//
+// A `Node` reaches an `Option`, so its item is in a box, and the first change
+// copies the buffer, the box and the list in it: three, so six for `b`.
+// Through a boxed field that is shared that box comes on top, once for both
+// collections: seven for `deep`. A `get` of a `Slots` shares the box, so the
+// next change copies it and the list, two; a `peek` of an `Lru` shares only
+// the list, one. An item with no box costs the buffer and the list: four for
+// `rows` and `last`.
+type Node = { parent: Option<collections.Id<Node>>, kids: List<Int> }
+
+type Both = {
+  nodes: collections.Slots<Node>,
+  used: collections.Lru<Int, Node>,
+  next: Option<Boxed>,
+}
+
+type Boxed = { both: Both }
+
+fn node(n: Int) -> Node {
+  Node(parent: None, kids: [n])
+}
+
+fn push(b: mut Both, id: collections.Id<Node>; key: Int) -> Bool {
+  let a = b.nodes.update(id, fn(mut n) { n.kids.push(key) })
+  let c = b.used.update(key, fn(mut n) { n.kids.push(key) })
+  return a.is_some() || c.is_some()
+}
+
+fn sizes(b: Both, id: collections.Id<Node>) -> String {
+  let a = b.nodes.get(id)
+    .map(fn(n) { n.kids.len() })
+  let c = b.used.peek(1)
+    .map(fn(n) { n.kids.len() })
+  return f"{a.or(0)} {c.or(0)}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  var nodes: collections.Slots<Node> = collections.Slots.empty()
+  let dead = nodes.insert(node(n))
+  let _ = nodes.insert(node(n))
+  let _ = nodes.remove(dead)
+  let id = nodes.insert(node(n))
+  var used: collections.Lru<Int, Node> = collections.Lru.sized(3)
+  let _ = used.insert(1, node(n))
+  let _ = used.insert(2, node(n))
+
+  let start = Both(nodes: nodes, used: used, next: None)
+  var b = start
+  var deep = Boxed(start)
+  let held = deep
+  let miss = push(mut b, dead, key: 7) || push(mut deep.both, dead, key: 7)
+  for _ in 0..<3 {
+    let hit = push(mut b, id, key: 1) && push(mut deep.both, id, key: 1)
+    io.console.print(f"{hit} {miss}")?
+  }
+  io.console.print(f"{sizes(b, id)}, {sizes(deep.both, id)}")?
+  io.console.print(f"{sizes(start, id)}, {sizes(held.both, id)}")?
+
+  let kept = b.nodes.get(id)
+  let seen = b.used.peek(1)
+  for _ in 0..<3 {
+    let _ = push(mut b, id, key: 1)
+  }
+  let sum = [kept, seen].map(fn(o) {
+      o.map(fn(n) { n.kids.len().to_int() })
+        .or(0)
+    })
+    .fold(0, fn(a, n) { a + n })
+  io.console.print(f"{sizes(b, id)}, {sum}")?
+
+  var rows: collections.Slots<List<Int>> = collections.Slots.empty()
+  let row = rows.insert([n])
+  var last: collections.Lru<Int, List<Int>> = collections.Lru.sized(3)
+  let _ = last.insert(1, [n])
+  let (old_rows, old_last) = (rows, last)
+  for i in 0..<3 {
+    let _ = rows.update(row, fn(mut r) { r.push(i) })
+    let _ = last.update(1, fn(mut r) { r.push(i) })
+  }
+  let (r, l) = (rows.get(row).or([]).len(), last.peek(1).or([]).len())
+  let (r0, l0) = (old_rows.get(row).or([]).len(), old_last.peek(1).or([]).len())
+  return io.console.print(f"{r} {l}, {r0} {l0}")
+}

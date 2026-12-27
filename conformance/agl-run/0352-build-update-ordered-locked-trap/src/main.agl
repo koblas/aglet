@@ -1,0 +1,113 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// A body that traps in `update` on a `SortedMap`, a `Slots` or an `Lru`, in
+// the body of `with`, leaves the item as it was at the trap (DOC-SPEC 11 and
+// 13), and what it stored can be read and released by other tasks. An `Lru`
+// entry whose body trapped has been used. A `Node` is kept in a box by a
+// built program.
+type Node = { parent: Option<collections.Id<Node>>, notes: List<String> }
+
+type Cell = {
+  rows: collections.SortedMap<Int, List<String>>,
+  nodes: collections.Slots<Node>,
+  used: collections.Lru<String, Node>,
+}
+
+fn fail(n: Int) -> Int {
+  n * 4
+}
+
+fn change(io: Io, cell: task.Locked<Cell>, id: collections.Id<Node>; n: Int)
+  -> Result<Int, Cancelled>
+{
+  cell.with(io, fn(mut c) {
+    let big = 4611686018427387904 + n
+    let a = c.rows
+      .update(n % 3, fn(mut r) {
+        r.push(f"row {n}")
+        return if n % 3 == 0 { fail(big) } else { r.len() }
+      })
+    let b = c.nodes
+      .update(id, fn(mut node) {
+        node.notes.push(f"node {n}")
+        node.parent = Some(id)
+        return if n % 3 == 1 { fail(big) } else { node.notes.len() }
+      })
+    let d = c.used
+      .update(f"k{(n + 1) % 2}", fn(mut node) {
+        node.notes = [f"used {n}", f"{node.notes.len()}"]
+        return fail(big)
+      })
+    return a.or(0) + b.or(0) + d.or(0)
+  })
+}
+
+fn shown(c: Cell) -> List<String> {
+  var out = c.rows.values()
+    .map(fn(r) { string.debug(r) })
+  for (_, node) in c.nodes.seq() {
+    out.push(f"{node.parent.is_some()} {string.debug(node.notes)}")
+  }
+  for (k, node) in c.used.seq() {
+    out.push(f"{k} {string.debug(node.notes)}")
+  }
+  return out
+}
+
+fn look(io: Io, cell: task.Locked<Cell>, id: collections.Id<Node>; k: Int)
+  -> Result<List<String>, Cancelled>
+{
+  let c = cell.read(io)?
+  cell.with(io, fn(mut own) {
+    let _ = own.rows.update(k, fn(mut r) { r.push(f"task {k}") })
+    let _ = own.nodes.update(id, fn(mut n) { n.notes.push(f"task {k}") })
+    let _ = own.used.update(f"k{k}", fn(mut n) { n.notes.push(f"task {k}") })
+  })?
+  return Ok(
+    c.rows.keys()
+      .map(fn(n) { f"row {n}" }),
+  )
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  var nodes: collections.Slots<Node> = collections.Slots.empty()
+  let id = nodes.insert(Node(parent: None, notes: [f"first {zero}"]))
+  var used: collections.Lru<String, Node> = collections.Lru.sized(2)
+  for n in 0..<2 {
+    let _ = used.insert(f"k{n + zero}", Node(parent: None, notes: []))
+  }
+  let rows = collections.SortedMap.from([(0, [f"a{zero}"]), (1, []), (2, [])])
+  let start = Cell(rows: rows, nodes: nodes, used: used)
+  let cell = task.locked(io, start)
+  for n in 0..<6 {
+    let done = io.isolate(fn(inner) { change(inner, cell, id, n: n) })
+    io.console.print(f"{n} trapped {done.is_err()}")?
+  }
+  for line in shown(cell.read(io)?) {
+    io.console.print(line)?
+  }
+  let seen = io.group(fn(g) {
+    let a = g.spawn(fn(t) { look(t, cell, id, k: 0) })
+    let b = g.spawn(fn(t) { look(t, cell, id, k: 1) })
+    return Ok([a.join()?, b.join()?])
+  })?
+  for s in seen {
+    io.console.print(string.debug(s))?
+  }
+  let end = cell.read(io)?
+  let sizes = end.rows.values()
+    .map(fn(r) { r.len() })
+  let notes = end.nodes.get(id)
+    .map(fn(n) { n.notes.len() })
+  io.console.print(f"{string.debug(sizes)} {notes.or(0)} {end.used.len()}")?
+  // The value the cell started with did not change.
+  for line in shown(start) {
+    io.console.print(line)?
+  }
+  return Ok(())
+}
