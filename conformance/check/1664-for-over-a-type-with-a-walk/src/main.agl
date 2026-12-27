@@ -34,13 +34,13 @@ type Tag = String len 0..=3
 fn text(s: String, tag: Tag) -> Int {
   var n = 0
   for c in s {
-    n = n + c
+    n = n + Int(c)
   }
   for c in tag {
-    n = n + c
+    n = n + Int(c)
   }
   for c in "abc" {
-    n = n + c
+    n = n + Int(c)
   }
   return n
 }

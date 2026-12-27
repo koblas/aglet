@@ -397,6 +397,8 @@ pub enum ValTy {
     Unit,
     Never,
     Bool,
+    /// `Char`: a Unicode scalar value.
+    Char,
     Int(IntTy),
     Float(FloatTy),
     Str,

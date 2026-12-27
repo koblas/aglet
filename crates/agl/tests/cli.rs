@@ -1386,7 +1386,7 @@ fn a_rare_call_is_cold_and_its_function_is_not() {
     };
     for (function, call) in [
         ("agl_push", "call i1 @agl_rt_push(i32 %site)"),
-        ("c0", "call ptr @agl_rt_const_open()"),
+        ("c0", "call ptr @agl_rt_const_open(ptr @cd0)"),
     ] {
         let body = body(&module, function);
         let line = body.lines().find(|l| l.contains(call));

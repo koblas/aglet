@@ -1,0 +1,43 @@
+module app
+
+import std.collections
+
+// A task read `m`, its copy was changed, and `m` is gone: removes that turn the
+// copy's tree, in a task that returns it, leave nothing unreleased.
+fn copy(io: Io, zero: Int) -> Result<collections.SortedMap<Int, String>, Cancelled> {
+  var m: collections.SortedMap<Int, String> = collections.SortedMap.empty()
+  for k in 1..<8 {
+    m.insert(k * 10, f"v{k + zero}")
+  }
+  let n = io.group(fn(g) {
+    let a = g.spawn(fn(t) {
+      let z: Result<Natural, Cancelled> = Ok(m.len())
+      return z
+    })
+    return Ok(a.join()?)
+  })?
+  var t = m
+  t.insert(65, f"x{zero + n}")
+  io.console.print(f"old {m.len()}")?
+  return Ok(t)
+}
+
+fn build(io: Io, zero: Int) -> Result<collections.SortedMap<Int, String>, Cancelled> {
+  var u = copy(io, zero)?
+  for k in [50, 60, 65, 70] {
+    let _ = u.remove(k)
+  }
+  return Ok(u)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  let got = io.group(fn(g) {
+    let a = g.spawn(fn(t) { build(t, zero) })
+    return Ok(a.join()?)
+  })?
+  for (k, v) in got.seq() {
+    io.console.print(f"{k} {v}")?
+  }
+  return Ok(())
+}

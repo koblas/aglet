@@ -15,3 +15,12 @@ fn walk(s: String) -> Int {
   }
   return n
 }
+
+@noalloc
+fn counted(s: String) -> Int {
+  var n = 0
+  for (i, c) in s.chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}

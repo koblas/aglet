@@ -108,9 +108,21 @@ A page belongs to the worker that cut it, named in its header. The owner allocat
 
 **Writing in place stays safe.** Every such write asks `count::owners` (lists, boxes, tables, trees, deques, slots; no emitted code tests a count itself). A marked count of one, read acquiring (MS-8), means the asker holds the only owner, and only an owner can add one. Two owners that both see two both copy, and the last release frees the original. Unmarked storage can be reached from one task alone, so its plain counts stay right; choices 3 (`read`) and 7 (the environment) close the two places where that would fail.
 
+As PR 2 built it, and what PR 3 must do with it (`worker.rs`, `gate.rs`):
+
+- **A worker's record** is static for the first. Another's needs memory that is never freed, since pages, heads and the list of workers name it, and `begin()` on its own thread before it makes or frees an object. A helper kept across jobs keeps its record.
+- **The head's `worker`** is written by whoever resumes a task (`sched.rs`, `resume`). A helper's own stack, on which it looks for work, needs a head with it too. No code may hold a `&Worker` over a switch.
+- **Before a worker sleeps** it calls `pool::waits` on its heap, as `decide` does when idle and `konst.rs` before it awaits a constant, or blocks that others freed stay with it.
+- **Exit** must wait until each worker sleeps before it sums the counts and checks the ledgers. The sums are relaxed loads, ordered by nothing else.
+- **`TASKS`, `VIEWS` and their peaks** are still one number each, changed by a plain load and store: a peak is no sum of the workers' peaks. `par_map` strips make views, so PR 3 has to make these atomic, or keep them per worker and say what the peak then means. `TABLES` is atomic.
+- **The debug check** finds a thread that is no worker only where it asks for its worker. Asking for the head alone (`head()`) is still unchecked.
+- **Each worker keeps a page for each size it has used**, so memory grows with the workers: at most 8 MiB each, beside pages others still hold blocks of.
+- **The thread sanitizer** sees the pool in `agl-rt`'s unit tests only. Compiled programs still leave it out. Threaded tests use `worker::threads::at_once`: `std` is not built with the sanitizer, so what its threads and locks order is not seen.
+
 ### 6. Constants, exceptions, traps
 
 - `@cd<id>` gets a third state, *being made*. A second reader sleeps on it until it is made. No cycle can form, as E0260 refuses cyclic constants. A trap, or a give-up (choice 7), puts it back to *not made*, so the next reader makes it. Computing it twice is ruled out by `agl-run/0283-build-constant-made-once`.
+- As PR 2 built it (`konst.rs`, BK-142), the second reader's whole worker sleeps, on one gate for all constants. So in PR 3 a caller of `par_map` that waits for its job inside an initializer must not run another job's strips meanwhile: one could read the constant that this worker is making, and sleep for ever.
 - An initializer runs on an empty frame stack of its own, so its call depth starts at zero, as under `agl run` (TL-5). Today a build counts from the reader's depth: with `calls = 1000` and a constant 800 calls deep, `[-1, 500, 0].par_map(down)` traps only when built, and with several workers the first reader would decide. PR 0 fixes it.
 - The exception object is in the head, one per task.
 - Of several traps in a group, the first to take `SCHED` in `finish` is the group's failure (TK-7). The others are dropped; DOC-SPEC 11 leaves the order undefined.
@@ -224,6 +236,8 @@ Each passes `verify.sh`, both sanitizers and the fourteen programs, none over 3%
 
 PR 3 comes first so that marking, heaps and stacks meet real threads early. In PRs 3 and 4 the extra threads run `par_map` helpers only, whose strip checks look for a give-up and never read the board or yield. From PR 5 a helper yields like any task.
 
+PR 5 also adds a debug check in `pause` that `held()` is false. `hold` stops `agl_rt_preempt` alone, not `pause` or `yield_now`; what keeps an initializer from switching is that it has no `Io`. For the same reason it cannot park on a `Locked` cell, since every operation on one takes an `io`. So no deadlock can form between a cell and a constant.
+
 ## Open risks
 
 - One lock may be too slow for servers with many cores. `net-pong` in PR 5 decides; a lock per channel is the way out.
@@ -239,3 +253,9 @@ PR 3 comes first so that marking, heaps and stacks meet real threads early. In P
 - concurrency reviewer (design, 2b91b2cd): fix-then-ship; 1 BLOCKER and 3 MAJOR, settled in the commit after it
 - spec-reviewer (review, 11032af1): fix-then-ship
 - rust-reviewer (review, 11032af1): fix-then-ship
+- rust-reviewer (PR 2, 17d664ef): fix-then-ship; 1 MAJOR and 4 MINOR, all settled in PR 2:
+  - MAJOR, `Space::page` ended the cutting of pages without the lock after the host refused one, so another worker could cut a page past the last. It takes the lock now. A unit test sees it in 118 to 267 of 3,000 rounds without the lock, and in none with it.
+  - The missing lock in `Space::put` was seldom reported. `workers_pass_pages_on` reports it in 10 of 10 runs of the thread sanitizer, and the older test in 2.
+  - A page's owner shares no cache line with what the owner writes: `owner` at offset 128, blocks from 256. A page holds at most 0.2% fewer blocks, and peak memory of `binary-trees` and `dijkstra` is the same. The gain is small: a remote free into the page its owner works in takes 2.99 ns, from 3.06, and one scattered over 64 pages 4.39 ns, from 4.41.
+  - `konst.rs` calls `pool::waits` before it sleeps. No test covers it: with one worker nothing sleeps there, and the unit tests' `waits` does nothing.
+  - `konst.rs` credited `sched::hold` with what the missing `Io` ensures. The comment is right now, and PR 5 has the check in `pause`.

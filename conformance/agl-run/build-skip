@@ -10,4 +10,3 @@
 1289-http-fetch-real-io-not-built `http.fetch` under the real `Io` keeps its stop and refusal (AR-62, #217); its refusal is pinned in `build-stderr`
 0169-std-refinement-of a refinement's `.of` taken as a value, package or std (#903)
 1153-build-release-todo-in-dependency-not-built a `todo` that `main` reaches (BK-140); its refusal is pinned in `build-stderr`
-0346-build-char-not-built `Char` (#1005); its refusal is pinned in `build-stderr`
