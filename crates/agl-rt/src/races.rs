@@ -372,15 +372,9 @@ mod on {
         atomic(|| unsafe { __tsan_acquire(p) });
     }
 
-    /// The flag of a module constant at `p` is about to be stored, releasing.
-    /// The wrapper of `sanitize.sh` calls this beside the store, which alone
+    /// The flag of a module constant at `p` was just loaded, acquiring. The
+    /// wrapper of `sanitize.sh` calls this beside the load, which alone
     /// orders nothing here, as a task ignores ordering.
-    #[unsafe(no_mangle)]
-    extern "C" fn agl_rt_race_give(p: *const u8) {
-        give(p);
-    }
-
-    /// As [`agl_rt_race_give`], after an acquiring load of the flag.
     #[unsafe(no_mangle)]
     extern "C" fn agl_rt_race_take(p: *const u8) {
         take(p);

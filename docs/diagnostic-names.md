@@ -213,7 +213,8 @@ matches the `format-` prefix.
 | E0017 | source is not valid UTF-8 | `lex-encoding-invalid` | `agl-syntax/src/lib.rs:load_source` | no |
 | E0018 | characters that begin no token | `lex-character-invalid` | `agl-syntax/src/lexer.rs:lex_unexpected` | no |
 | E0018 | byte order mark at the start of the source | `lex-bom-forbidden` | `agl-syntax/src/lexer.rs:lex_code` | no |
-| E0018 | single quotes used as string delimiters | `lex-single-quote-forbidden` | `agl-syntax/src/lexer.rs:lex_single_quoted` | no |
+| E0018 | single quotes around no character or several | `lex-single-quote-forbidden` | `agl-syntax/src/lexer.rs:quoted_text` | yes |
+| — | character literal not closed after its character | `lex-char-not-closed` | `agl-syntax/src/lexer.rs:lex_single_quoted` | yes |
 | E0019 | malformed number literal (missing digits, digit outside radix) | `lex-number-invalid` | `agl-syntax/src/lexer.rs:lex_number`, `agl-syntax/src/lexer.rs:lex_radix` | no |
 | E0019 | number literal spelled in a non-canonical way | `lex-number-not-canonical` | `agl-syntax/src/lexer.rs:check_canonical` | no |
 | E0010 | file differs from the canonical form `agl fmt` prints | `format-file-not-canonical` | `agl-syntax/src/fmt/check.rs:check_file` | yes |

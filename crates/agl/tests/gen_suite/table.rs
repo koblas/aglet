@@ -97,6 +97,16 @@ pub const CALLS: &[Call] = &[
     call("{var String}.contains({String})", "Bool"),
     call("{var String}.find({String})", "Option<Natural>"),
     call("{var String}.scalars()", "List<Int>"),
+    call("{var String}.chars()", "List<Char>"),
+    call("string.from_chars({var List<Char>})", "String"),
+    // Characters.
+    call("Char.of({i})", "Option<Char>"),
+    call("Int({var Char})", "Int"),
+    call("{var Char}.is_alphabetic()", "Bool"),
+    call("{var Char}.is_uppercase()", "Bool"),
+    call("{var Char}.to_digit(radix: {i})", "Option<Natural>"),
+    call("{var Char}.upper()", "String"),
+    call("{var Char}.lower()", "String"),
     call("{var String}.to_bytes()", "Bytes"),
     call("string.concat({var List<String>})", "String"),
     call(
@@ -392,22 +402,54 @@ pub const GROWS: &[(&str, &str, &str)] = &[
 
 /// What a loop walks, the pattern and the types of what it binds, and how
 /// its body changes the variable it walks. `$a` and `$b` are the names.
-pub const LOOPS: &[(&str, &str, &[&str], &[&str])] = &[
+pub const LOOPS: &[Walked] = &[
     (
         "List<T>",
+        "",
         "$a",
         &["T"],
         &["$p.push($a)", "let _ = $p.pop()"],
     ),
-    ("Set<D>", "$a", &["D"], &["$p.remove($a)", "$p.insert($a)"]),
+    (
+        "Set<D>",
+        "",
+        "$a",
+        &["D"],
+        &["$p.remove($a)", "$p.insert($a)"],
+    ),
     (
         "Map<D, T>",
+        "",
         "($a, $b)",
         &["D", "T"],
         &["let _ = $p.remove($a)", "$p.insert($a, $b)"],
     ),
-    ("Seq<T>", "$a", &["T"], &["$p = $p.skip(1)"]),
+    ("Seq<T>", "", "$a", &["T"], &["$p = $p.skip(1)"]),
+    (
+        "String",
+        ".chars()",
+        "$a",
+        &["Char"],
+        &["$p = f\"{$a}!\"", "$p = $p.slice(from: 1, to: 9)"],
+    ),
+    (
+        "String",
+        ".chars().enumerate()",
+        "($a, $b)",
+        &["Natural", "Char"],
+        &["$p = f\"{$b}{$a}\"", "$p = $p.slice(from: $a, to: 9)"],
+    ),
 ];
+
+/// A type, the member that walks it if the loop calls one, the pattern, the
+/// types it binds and the changes.
+type Walked = (
+    &'static str,
+    &'static str,
+    &'static str,
+    &'static [&'static str],
+    &'static [&'static str],
+);
 
 /// What takes one item from the end of a queue.
 pub const TAKES: &[(&str, &str)] = &[
@@ -575,6 +617,7 @@ pub const CONSTANTS: &[(&str, &str)] = &[
     ("rows", "List<List<Int>>"),
     ("table", "Map<Int, List<String>>"),
     ("outer", "Outer"),
+    ("letters", "List<Char>"),
 ];
 
 /// What else a program may declare. All of it is written out only where it
@@ -584,6 +627,10 @@ const DECLARATIONS: &[(&str, &str)] = &[
     (
         "stored",
         "let stored: List<String> = [f\"stored {base}\", \"literal\"]\n",
+    ),
+    (
+        "letters",
+        "let letters: List<Char> = ['a', 'é', '𝄞', '\\n']\n",
     ),
     ("rows", "let rows: List<List<Int>> = [[base, 1], [], [2]]\n"),
     (

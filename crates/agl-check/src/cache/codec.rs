@@ -389,6 +389,7 @@ tags!(Prim {
     Bool = 10,
     String = 11,
     Bytes = 12,
+    Char = 13,
 });
 tags!(How {
     Checked = 0,

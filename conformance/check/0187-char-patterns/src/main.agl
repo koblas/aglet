@@ -1,0 +1,49 @@
+module app
+
+// Literals and ranges of characters match a `Char`, and arms that name every
+// character need no `_`: the surrogates are not characters (DOC-SPEC 7).
+fn kind(c: Char) -> Int {
+  match c {
+    'a'..='z' => 1,
+    '0'..<':' => 2,
+    '_' => 3,
+    '\'' => 4,
+    '"' => 5,
+    _ => 0,
+  }
+}
+
+fn halves(c: Char) -> Int {
+  match c {
+    '\u{0}'..='\u{D7FF}' => 0,
+    '\u{E000}'..='\u{10FFFF}' => 1,
+  }
+}
+
+fn across(c: Char) -> Int {
+  match c {
+    '\u{0}'..='m' => 0,
+    'n'..='\u{10FFFF}' => 1,
+  }
+}
+
+fn up_to(c: Char) -> Int {
+  match c {
+    '\u{0}'..<'\u{E000}' => 0,
+    '\u{E000}'..='\u{10FFFF}' => 1,
+  }
+}
+
+fn nested(o: Option<Char>, p: (Char, Bool)) -> Int {
+  let a = match o {
+    Some('x') => 1,
+    Some('0'..='9') => 2,
+    Some(_) => 3,
+    None => 4,
+  }
+  let b = match p {
+    ('y', true) => 5,
+    (_, _) => 6,
+  }
+  return a + b
+}

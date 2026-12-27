@@ -49,6 +49,8 @@
 1076-invariant-shrink #895 `t.forall`
 0101-sorted-generated #895 `t.forall`
 1078-sorted-shrunk #895 `t.forall`
+0106-char-forall #895 `t.forall`
+1081-char-forall-fails #895 `t.forall`
 1065-dependency-private-foreign-no-stand-in #435 foreign code
 1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
 

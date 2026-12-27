@@ -11,9 +11,10 @@
 //! retains it (BK-15). Glue, so it pushes no call site.
 //!
 //! Any task may be the first to read one, and others read it with no order
-//! between them. So the value is marked as one that crosses tasks (GT-7)
-//! before the flag `@cd<id>` is stored releasing, and the flag is loaded
-//! acquiring (design 940, PR 4).
+//! between them. So the value is stored and marked as one that crosses
+//! tasks (GT-7) before `agl_rt_const_close` stores 1, for *made*, in the
+//! flag `@cd<id>`, releasing, and the flag is loaded acquiring (design 940,
+//! PR 4). `agl_rt_const_open` says which reader makes it (design 997).
 
 use super::helper::Helper;
 use super::{Fn, Module, R, V, no};
@@ -72,14 +73,16 @@ impl Module<'_> {
         };
         Ok(format!(
             "{init}@cv{id} = internal global {rl} zeroinitializer\n@cd{id} = internal global i8 0\n\
-define private {rl} @c{id}() #0 personality ptr @agl_rt_personality {{\nentry:\n  %f = load atomic i8, ptr @cd{id} acquire, align 1\n  \
-%d = icmp ne i8 %f, 0\n  br i1 %d, label %done, label %init\n\
-init:\n  %s = call ptr @agl_rt_const_open()\n  \
-%v = invoke {rl} @ci{id}() to label %made unwind label %thrown\n\
+define private {rl} @c{id}() #0 personality ptr @agl_rt_personality {{\nentry:\n  br label %look\n\
+look:\n  %f = load atomic i8, ptr @cd{id} acquire, align 1\n  \
+%d = icmp eq i8 %f, 1\n  br i1 %d, label %done, label %open\n\
+open:\n  %s = call ptr @agl_rt_const_open(ptr @cd{id})\n  \
+%n = icmp eq ptr %s, null\n  br i1 %n, label %look, label %init\n\
+init:\n  %v = invoke {rl} @ci{id}() to label %made unwind label %thrown\n\
 thrown:\n  %e = landingpad {{ ptr, i32 }} cleanup\n  \
-call void @agl_rt_const_close(ptr %s)\n  resume {{ ptr, i32 }} %e\n\
-made:\n  call void @agl_rt_const_close(ptr %s)\n  store {rl} %v, ptr @cv{id}\n{mark}  \
-store atomic i8 1, ptr @cd{id} release, align 1\n  br label %done\n\
+call void @agl_rt_const_close(ptr %s, ptr @cd{id}, i1 zeroext false)\n  resume {{ ptr, i32 }} %e\n\
+made:\n  store {rl} %v, ptr @cv{id}\n{mark}  \
+call void @agl_rt_const_close(ptr %s, ptr @cd{id}, i1 zeroext true)\n  br label %done\n\
 done:\n  %r = load {rl}, ptr @cv{id}\n  ret {rl} %r\n}}\n\n"
         ))
     }

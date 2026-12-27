@@ -1,0 +1,4 @@
+module app
+
+// `Char` is a prelude name (DOC-SPEC 3).
+pub type Char = { code: Int }

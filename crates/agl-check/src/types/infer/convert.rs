@@ -176,6 +176,15 @@ impl Walk<'_, '_> {
                 self.late_conversions.push((call, c));
                 return;
             }
+            // No literal is a `Char` but a character's own: a number there
+            // is the number it is anywhere.
+            if c.to == Prim::Char {
+                let int = origin == Origin::IntLit;
+                let own = Ty::Prim(if int { Prim::Int } else { Prim::Float });
+                self.fits(&at, &own);
+                self.judge_typed(call, arg, c.to, &own);
+                return;
+            }
             let before = self.out.len();
             if !self.fits(&at, &to) {
                 let value = self.ast.nodes(arg).last().unwrap_or(arg);
@@ -255,19 +264,21 @@ impl Walk<'_, '_> {
     fn judge_typed(&mut self, call: u32, arg: u32, target: Prim, at: &Ty) {
         let span = self.ast.span(call);
         let from = match self.tab.shallow(&self.env.root(at)) {
-            Ty::Prim(p) if p.is_int() || p.is_float() => p,
+            Ty::Prim(p) if p.is_int() || p.is_float() || p == Prim::Char => p,
             // A literal parameter with no type has its E0210 (DOC-SPEC 5,
             // "Closures"); any other `Unknown` was reported where it arose.
             Ty::Unknown | Ty::Never | Ty::Var(_) => return,
             other => {
                 let shown = self.name_of(&other);
+                let takes = if target == Prim::Char {
+                    "`Char.of(n)` makes a character of a code point".to_string()
+                } else {
+                    format!("`{}(x)` converts a number", target.name())
+                };
                 self.error(
                     "type-value-mismatch",
                     span,
-                    format!(
-                        "`{}(x)` converts a number, and this is `{shown}`",
-                        target.name()
-                    ),
+                    format!("{takes}, and this is `{shown}`"),
                 );
                 return;
             }
@@ -458,7 +469,30 @@ fn delete(start: u32, end: u32) -> Edit {
 /// to a value that does not fit (decision CV-6).
 fn lossy_message(source: &str, from: Prim, to: Prim) -> String {
     let t = to.name();
+    if to == Prim::Char {
+        let first = match from {
+            Prim::Int => "",
+            Prim::UInt64 => "; it takes an `Int`, and `n.to_int()` returns an `Option<Int>`",
+            Prim::Float => "; it takes an `Int`, and `x.round()` returns an `Option<Int>`",
+            Prim::Float32 => "; it takes an `Int`, and `Float(x).round()` returns an `Option<Int>`",
+            _ => "; it takes an `Int`, so convert with `n.to_int()`",
+        };
+        return format!(
+            "{source} to `Char` can fail, as not every number is a character: write \
+             `Char.of(n)`, which returns an `Option<Char>`{first}"
+        );
+    }
     let head = format!("{source} to `{t}` can lose information");
+    if from == Prim::Char {
+        return if to.is_float() {
+            format!("{head}: go through its code point, `Int(c)`")
+        } else {
+            format!(
+                "{head}: write `{t}.of(Int(c))`, which returns an `Option`, or \
+                 `{t}.truncate(Int(c))`, which keeps the low bits"
+            )
+        };
+    }
     if to.is_float() {
         let form = match (from.is_float(), to) {
             (true, _) => format!("`{t}.nearest(x)`, the nearest value"),

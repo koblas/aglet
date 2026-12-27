@@ -1,0 +1,405 @@
+[
+  {
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
+    "fixes": [],
+    "message": "an integer pattern cannot match a value of type `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
+    "fixes": [],
+    "message": "a `String` pattern cannot match a value of type `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
+    "fixes": [],
+    "message": "a `Char` pattern cannot match a value of type `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
+    "fixes": [],
+    "message": "a range of characters cannot match a value of type `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "match-pattern-mismatch",
+    "docs": "agl explain match-pattern-mismatch",
+    "fixes": [],
+    "message": "a `Char` pattern cannot match a value of type `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [],
+    "message": "the bounds of this range have two types, `Char` and `Int`: a range pattern is of integers or of characters",
+    "related": [
+      {
+        "message": "the first bound is `Char`",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-range-bounds-mismatch",
+    "docs": "agl explain type-range-bounds-mismatch",
+    "fixes": [],
+    "message": "the bounds of this range have two types, `Int` and `Char`: a range pattern is of integers or of characters",
+    "related": [
+      {
+        "message": "the first bound is `Int`",
+        "span": {
+          "end": {
+            "col": 7,
+            "line": 30
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 5,
+            "line": 30
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 38
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: its pattern matches no value of the type matched",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 46
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 46
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `'\\u{0}'..='`'` or `'{'..='\\u{10FFFF}'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 53
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 53
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `'\\u{D7FF}'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "    _ => todo,\n",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 60
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 60
+              }
+            }
+          }
+        ],
+        "title": "add arm _ => todo"
+      }
+    ],
+    "message": "match does not cover `'\\''`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 67
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 66
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 66
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 66
+      }
+    }
+  },
+  {
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 70
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 69
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 69
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 69
+      }
+    }
+  }
+]

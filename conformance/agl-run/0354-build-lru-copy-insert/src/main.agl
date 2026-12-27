@@ -1,0 +1,45 @@
+module app
+
+import std.collections
+
+// A task read `m`, its copy was changed, and `m` is gone: inserts into the copy,
+// one to eight of them, in a task that returns it, leave nothing unreleased.
+fn copy(io: Io, zero: Int) -> Result<collections.Lru<Int, String>, Cancelled> {
+  var m: collections.Lru<Int, String> = collections.Lru.sized(12)
+  for k in 1..<8 {
+    let _ = m.insert(k * 10, f"v{k + zero}")
+  }
+  let n = io.group(fn(g) {
+    let a = g.spawn(fn(t) {
+      let z: Result<Natural, Cancelled> = Ok(m.len())
+      return z
+    })
+    return Ok(a.join()?)
+  })?
+  var t = m
+  let _ = t.insert(65, f"x{zero + n}")
+  io.console.print(f"old {m.len()}")?
+  return Ok(t)
+}
+
+fn build(io: Io, zero: Int; count: Int) -> Result<collections.Lru<Int, String>, Cancelled> {
+  var u = copy(io, zero)?
+  for k in 0..<count {
+    let _ = u.insert(k, f"y{k + zero}")
+  }
+  return Ok(u)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let zero = args.len()
+  for count in 1..<9 {
+    let got = io.group(fn(g) {
+      let a = g.spawn(fn(t) { build(t, zero, count: count) })
+      return Ok(a.join()?)
+    })?
+    for (k, v) in got.seq() {
+      io.console.print(f"{k} {v}")?
+    }
+  }
+  return Ok(())
+}

@@ -182,6 +182,9 @@ fn encode(i: &Interp<'_>, c: CodecId, value: &Value, loc: Loc) -> Eval<String> {
             }
             (Codec::Float(_), Value::Float(f, ty)) => write_float(*f, *ty, &mut out),
             (Codec::Str, Value::Str(t)) => jsontext::write_str(t.str(), &mut out),
+            (Codec::Char, Value::Char(c)) => {
+                jsontext::write_str(c.encode_utf8(&mut [0; 4]), &mut out);
+            }
             (Codec::Bytes, Value::Bytes(t)) => jsontext::write_str(&to_base64(t.bytes()), &mut out),
             (Codec::Instant, Value::Instant(n)) => {
                 jsontext::write_str(&world::to_rfc3339(*n), &mut out);
@@ -573,6 +576,18 @@ fn decode(i: &mut Interp<'_>, c: CodecId, json: &Json, loc: Loc) -> Eval<Decoded
         (Codec::Unit, j) => return Ok(expected("an empty array", j)),
         (Codec::Bool, Json::Bool(b)) => Value::Bool(*b),
         (Codec::Bool, j) => return Ok(expected("a boolean", j)),
+        (Codec::Char, Json::Str(s)) => {
+            let mut cs = s.chars();
+            match (cs.next(), cs.next()) {
+                (Some(c), None) => Value::Char(c),
+                _ => {
+                    return Ok(Err(DecodeError::new(
+                        "expected a string of one character".into(),
+                    )));
+                }
+            }
+        }
+        (Codec::Char, j) => return Ok(expected("a string of one character", j)),
         (Codec::Int(ty), Json::Num(t)) => match int_of(t, ty.name(), ty.range()) {
             Ok(n) => Value::Int(n, *ty),
             Err(e) => return Ok(Err(e)),

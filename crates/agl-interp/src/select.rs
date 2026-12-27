@@ -21,6 +21,8 @@ struct Live<'e> {
 }
 
 impl Interp<'_> {
+    /// Out of line, as [`Interp::updated`] is.
+    #[inline(never)]
     pub(crate) fn select(
         &mut self,
         arms: &[SelectArm],

@@ -1,0 +1,95 @@
+module app
+
+import std.string
+
+// The members of `Char` in a built program (DOC-SPEC 13) answer as in `agl
+// run`: every class for every ASCII character and for characters around the
+// edges of others, `to_digit`, `of`, `upper` and `lower`, and members taken
+// as values.
+fn classes(c: Char) -> Int {
+  let flags = [
+    c.is_alphabetic(),
+    c.is_numeric(),
+    c.is_alphanumeric(),
+    c.is_whitespace(),
+    c.is_uppercase(),
+    c.is_lowercase(),
+    c.is_ascii_digit(),
+    c.is_ascii_alphabetic(),
+    c.is_ascii_alphanumeric(),
+  ]
+  var n = 0
+  for f in flags {
+    n = n * 2 + if f { 1 } else { 0 }
+  }
+  return n
+}
+
+fn digits(c: Char) -> List<Int> {
+  let radixes = [2, 10, 11, 16, 36, 1, 0, 37, -10, Int.max_value, Int.min_value]
+  return radixes.seq()
+    .map(fn(r) {
+      c.to_digit(radix: r)
+        .map(fn(d) { d + 0 })
+        .or(-1)
+    })
+    .to_list()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  var row: List<String> = []
+  for n in k..<k + 0x180 {
+    let c = Char.of(n).or('?')
+    row.push(f"{classes(c)}{c.upper()}{c.lower()}")
+    if n % 16 == 15 {
+      io.console.print(string.debug(string.join(row, separator: " ")))?
+      row = []
+    }
+  }
+  for c in "\u{2028}\u{3000}\u{200B}٣½ⅧⓐǅßŉΰﬃİıſKσς日\u{D7FF}\u{E000}𝐀𝄞𞤀\u{10FFFF}".chars() {
+    io.console.print(f"{Int(c)} {classes(c)} {c.upper()} {c.lower()}")?
+  }
+  for c in "/09:@AFGZ[`afgz{٣Ａ\u{130}".chars() {
+    io.console.print(f"{c} {string.debug(digits(c))}")?
+  }
+  let codes = [
+    0,
+    0xD7FF,
+    0xD800,
+    0xDFFF,
+    0xE000,
+    0x10FFFF,
+    0x110000,
+    -1,
+    4294967296,
+    4294967393,
+    Int.max_value,
+    Int.min_value,
+  ]
+  for n in codes {
+    io.console.print(string.debug(Char.of(n + k)))?
+  }
+  let kept = "aZ é1".chars()
+    .seq()
+    .filter(fn(c) { c.is_alphabetic() })
+    .to_list()
+  io.console.print(string.debug((kept, codes.slice(from: 0, to: 4).seq().map(Char.of).to_list())))?
+  io.console
+    .print(
+      string.debug(
+        ["ab", "é"].seq()
+          .map(fn(s) { s.chars() })
+          .to_list(),
+      ),
+    )?
+  io.console
+    .print(
+      string.debug(
+        kept.seq()
+          .map(fn(c) { c.upper() })
+          .to_list(),
+      ),
+    )?
+  return Ok(())
+}

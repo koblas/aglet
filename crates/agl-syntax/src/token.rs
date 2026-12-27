@@ -102,6 +102,9 @@ pub enum TokenKind {
     Keyword(Keyword),
     Int,
     Float,
+    /// `'a'`: a character literal, quotes included; [`Token::value`] holds
+    /// its character.
+    Char,
     /// The opener of a string literal, with its prefix: `"`, `f"`, `"""`
     /// or `f"""`.
     StrStart(StrForm),
@@ -137,6 +140,7 @@ impl TokenKind {
             TokenKind::Keyword(_) => "keyword",
             TokenKind::Int => "int",
             TokenKind::Float => "float",
+            TokenKind::Char => "char",
             TokenKind::StrStart(StrForm::Plain) => "string_start",
             TokenKind::StrStart(StrForm::F) => "fstring_start",
             TokenKind::StrStart(StrForm::Block) => "block_start",
@@ -160,7 +164,7 @@ pub struct Token {
     pub kind: TokenKind,
     pub span: Span,
     /// Cooked value where it differs from the source text: the unescaped
-    /// contents of a `StrPart`, or the digits of an `Int` or `Float` with
+    /// contents of a `StrPart` or `Char`, or the digits of an `Int` or `Float` with
     /// `_` removed (hex and binary keep their prefix).
     pub value: Option<String>,
 }

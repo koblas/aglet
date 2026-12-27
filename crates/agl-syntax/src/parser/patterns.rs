@@ -12,7 +12,7 @@ use crate::token::{Keyword, Punct, TokenKind};
 pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
     match p.current() {
         TokenKind::Wildcard => Some(leaf(p, SyntaxKind::WildcardPat)),
-        TokenKind::Punct(Punct::Minus) | TokenKind::Int => Some(int_pat(p)),
+        TokenKind::Punct(Punct::Minus) | TokenKind::Int | TokenKind::Char => Some(range_pat(p)),
         TokenKind::StrStart(_) => {
             let m = p.start();
             exprs::plain_string(p, "a literal pattern");
@@ -22,7 +22,7 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
             let m = p.start();
             stmts::missing_bound(p, p.cur.current_index(), "before");
             p.bump();
-            int_bound(p);
+            bound(p);
             Some(m.complete(p, SyntaxKind::RangePat))
         }
         TokenKind::Keyword(Keyword::True | Keyword::False) => Some(leaf(p, SyntaxKind::LiteralPat)),
@@ -43,8 +43,8 @@ pub(crate) fn pattern(p: &mut Parser<'_>) -> Option<Completed> {
         }
         TokenKind::Float => {
             p.error(
-                "expected a pattern (literal patterns are Int, String and Bool; compare other \
-                 numbers with a guard in the arm body)",
+                "expected a pattern (literal patterns are Int, Char, String and Bool; compare \
+                 other numbers with a guard in the arm body)",
             );
             None
         }
@@ -61,6 +61,7 @@ pub(crate) fn starts_pattern(k: TokenKind) -> bool {
         k,
         TokenKind::Wildcard
             | TokenKind::Int
+            | TokenKind::Char
             | TokenKind::StrStart(_)
             | TokenKind::Upper
             | TokenKind::Lower
@@ -75,18 +76,16 @@ fn leaf(p: &mut Parser<'_>, kind: SyntaxKind) -> Completed {
     m.complete(p, kind)
 }
 
-/// `[ "-" ] IntLit`, or a range of two of them (`..<` or `..=`).
-fn int_pat(p: &mut Parser<'_>) -> Completed {
+/// `[ "-" ] IntLit | CharLit`, or a range of two of them (`..<` or `..=`).
+/// The checker holds the two bounds to one type.
+fn range_pat(p: &mut Parser<'_>) -> Completed {
     let m = p.start();
-    if p.at_p(Punct::Minus) {
-        p.bump_as(false);
-    }
-    p.expect(TokenKind::Int, "an Int literal");
+    bound(p);
     if stmts::at_range_op(p) {
         let op = p.cur.current_index();
         p.bump();
-        if p.at_p(Punct::Minus) || p.at(TokenKind::Int) {
-            int_bound(p);
+        if p.at_p(Punct::Minus) || p.at(TokenKind::Int) || p.at(TokenKind::Char) {
+            bound(p);
             stmts::end_ambiguous(p, op);
         } else {
             stmts::missing_bound(p, op, "after");
@@ -96,8 +95,12 @@ fn int_pat(p: &mut Parser<'_>) -> Completed {
     m.complete(p, SyntaxKind::LiteralPat)
 }
 
-/// `[ "-" ] IntLit`, the upper bound of a range pattern.
-fn int_bound(p: &mut Parser<'_>) {
+/// `[ "-" ] IntLit | CharLit`, a bound of a range pattern.
+fn bound(p: &mut Parser<'_>) {
+    if p.at(TokenKind::Char) {
+        p.bump();
+        return;
+    }
     if p.at_p(Punct::Minus) {
         p.bump_as(false);
     }

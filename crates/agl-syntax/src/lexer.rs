@@ -39,6 +39,9 @@ pub fn lex(src: &str) -> Lexed {
         tabs: Vec::new(),
         crs: Vec::new(),
         lone_crs: Vec::new(),
+        quote_line_end: 0,
+        next_quote: NextQuote::default(),
+        unclosed_line: 0,
     };
     lx.run();
     Lexed {
@@ -71,6 +74,57 @@ struct Lexer<'a> {
     /// Lone CRs outside strings. Reading one as a line ending is a guess, so
     /// they get their own diagnostic with a `review` fix.
     lone_crs: Vec<Edit>,
+    /// The end of the line of the last `'` met.
+    quote_line_end: usize,
+    next_quote: NextQuote,
+    /// The end of the line of the last `lex-char-not-closed`.
+    unclosed_line: usize,
+}
+
+/// The next `'` of a line that no `\` escapes. One search serves every
+/// quote before it, so a line of quotes takes linear time.
+#[derive(Clone, Copy, Default)]
+struct NextQuote {
+    /// Where the search started. It never moves back.
+    from: usize,
+    line_end: usize,
+    at: Option<usize>,
+    /// The number of `"` between `from` and `at`.
+    doubles: usize,
+}
+
+impl NextQuote {
+    fn find(text: &str, from: usize, line_end: usize) -> Self {
+        let mut doubles = 0;
+        let mut escaped = false;
+        let mut at = None;
+        for (i, c) in text.char_indices() {
+            match c {
+                '\'' if !escaped => {
+                    at = Some(from + i);
+                    break;
+                }
+                '"' => doubles += 1,
+                _ => {}
+            }
+            escaped = c == '\\' && !escaped;
+        }
+        Self {
+            from,
+            line_end,
+            at,
+            doubles,
+        }
+    }
+}
+
+/// What an escape is written in. After an unknown prefix (E0014), in `Raw`
+/// text, escapes are taken as written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum EscapeIn {
+    Text,
+    Raw,
+    Char,
 }
 
 /// What one string literal has seen so far.
@@ -114,6 +168,85 @@ fn is_combining_mark(c: char) -> bool {
         | '\u{1DC0}'..='\u{1DFF}'
         | '\u{20D0}'..='\u{20FF}'
         | '\u{FE20}'..='\u{FE2F}')
+}
+
+/// Whether `word`, glued to a quote, reads as a literal prefix.
+fn is_prefix(word: &str) -> bool {
+    word.len() <= 2
+        && word.chars().all(|c| c.is_ascii_alphabetic())
+        && Keyword::from_word(word).is_none()
+}
+
+/// The length of the character literal at the start of `s`, one with an
+/// escape the language does not have included.
+fn char_literal_len(s: &str) -> Option<usize> {
+    let rest = s.strip_prefix('\'')?;
+    let len = match rest.chars().next()? {
+        '\'' | '\n' => return None,
+        '\\' => escape_len(rest),
+        c => c.len_utf8(),
+    };
+    rest.get(len..)?.starts_with('\'').then_some(len + 2)
+}
+
+/// The length of the escape at the `\` that starts `s`, in the form of any
+/// language: `\n`, `\u{E9}`, `\u00e9`, `\x41`, `\033`. A `\` that ends its
+/// line stands alone.
+fn escape_len(s: &str) -> usize {
+    let rest = s.get(1..).unwrap_or_default();
+    // Hex digits stand for the octal ones too: such an escape is an error.
+    let digits = |from: usize, most: usize| {
+        let tail = rest.get(from..).unwrap_or_default().chars();
+        tail.take(most).take_while(char::is_ascii_hexdigit).count()
+    };
+    1 + match rest.chars().next() {
+        None | Some('\n') => 0,
+        Some('u') if rest.starts_with("u{") => {
+            let inside = rest.get(2..).unwrap_or_default();
+            match inside.find(['}', '\'', '\n']) {
+                Some(i) if inside.get(i..).is_some_and(|t| t.starts_with('}')) => i + 3,
+                _ => 2 + digits(2, 6),
+            }
+        }
+        Some('x') => 1 + digits(1, 2),
+        Some('u') => 1 + digits(1, 4),
+        Some('U') => 1 + digits(1, 8),
+        Some('0'..='9') => digits(0, 3),
+        Some(c) => c.len_utf8(),
+    }
+}
+
+/// The string literal of `text`, which stood between single quotes. Braces
+/// stay as they are: after an `f` they are placeholders. `None` when `text`
+/// has an escape that is none of a string or a character.
+fn string_of(text: &str) -> Option<String> {
+    let mut out = String::from("\"");
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        let len = if c == '\\' {
+            escape_len(rest)
+        } else {
+            c.len_utf8()
+        };
+        let (part, after) = rest.split_at_checked(len)?;
+        match part {
+            "\"" => out.push_str("\\\""),
+            "\t" => out.push_str("\\t"),
+            "\r" => out.push_str("\\r"),
+            "\\'" => out.push('\''),
+            "\\n" | "\\t" | "\\r" | "\\\\" | "\\\"" | "\\{" | "\\}" => out.push_str(part),
+            _ if c == '\\' => {
+                let hex = part.strip_prefix("\\u{")?.strip_suffix('}')?;
+                let valid = hex.len() <= 6 && hex.chars().all(|c| c.is_ascii_hexdigit());
+                char::from_u32(u32::from_str_radix(hex, 16).ok().filter(|_| valid)?)?;
+                out.push_str(part);
+            }
+            _ => out.push_str(part),
+        }
+        rest = after;
+    }
+    out.push('"');
+    Some(out)
 }
 
 /// How many lines the lexer searches for the `}` of a placeholder that a
@@ -382,32 +515,132 @@ impl<'a> Lexer<'a> {
         self.push(TokenKind::Error, start);
     }
 
-    /// `'...'` on one line is one E0018 with a fix to a string literal. A
-    /// lone `'` is part of an unexpected-character run.
+    /// `'…'`: a character literal, which holds one character or escape. Any
+    /// other text up to a `'` that closes it is one
+    /// `lex-single-quote-forbidden`. Else the `'` is one
+    /// `lex-char-not-closed`, which takes in the character after it and any
+    /// letters, digits or `_` right after that, and no later quote.
     fn lex_single_quoted(&mut self) {
         let start = self.pos;
-        let line = self.rest().split('\n').next().unwrap_or_default();
-        let Some(close) = line.get(1..).and_then(|l| l.find('\'')) else {
-            return self.lex_unexpected();
-        };
-        let inner = line.get(1..close + 1).unwrap_or_default();
-        self.pos += close + 2;
-        let mut fixed = String::from("\"");
-        for ch in inner.chars() {
-            if ch == '"' {
-                fixed.push('\\');
-            }
-            fixed.push(ch);
+        let end = self.quote_line(start);
+        let line = self.slice(start, end);
+        if let Some(len) = char_literal_len(line) {
+            self.bump();
+            let value = self.quoted_char();
+            // An escape the language does not have can end after its error.
+            self.pos = start + len;
+            let kind = value.map_or(TokenKind::Error, |_| TokenKind::Char);
+            return self.push_value(kind, start, value.map(String::from));
         }
-        fixed.push('"');
+        if let Some((close, quotes)) = self.quoted_end(start) {
+            self.pos = close;
+            return self.quoted_text(start, self.slice(start + quotes, close - quotes));
+        }
+        if line.starts_with("'''") {
+            return self.quoted_quote();
+        }
+        let after = line.get(1..).unwrap_or_default();
+        self.pos += 1 + match after.chars().next() {
+            Some('\\') => escape_len(after),
+            c => c.map_or(0, char::len_utf8),
+        };
+        self.eat_while(is_ident_continue);
+        self.error(Diagnostic::error(
+            "lex-char-not-closed",
+            Span::new(start, self.pos),
+            "character literal is not closed: a `'` closes it after its one character, as in \
+             `'a'`",
+        ));
+        self.push(TokenKind::Error, start);
+        self.unclosed_line = end;
+    }
+
+    /// The end of the line that holds the `'` at `at`. Quotes are met in
+    /// order, so one search serves all those of a line.
+    fn quote_line(&mut self, at: usize) -> usize {
+        if at >= self.quote_line_end {
+            self.quote_line_end = self.line_end(at);
+        }
+        self.quote_line_end
+    }
+
+    /// Where the text that the `'` at `open` starts ends, after the quote
+    /// that closes it, and the number of quotes on each side: `'''` is closed
+    /// by `'''`. A `'` is closed by the next one that no `\` escapes, when no
+    /// letter, digit or `_` follows that and the text has an even number of
+    /// `"`. Else that quote is an apostrophe, or starts a literal, and there
+    /// is no end.
+    fn quoted_end(&mut self, open: usize) -> Option<(usize, usize)> {
+        let end = self.quote_line(open);
+        if let Some(rest) = self.slice(open, end).strip_prefix("'''") {
+            return rest.find("'''").map(|i| (open + i + 6, 3));
+        }
+        let from = open + 1;
+        let known = self.next_quote;
+        self.next_quote = if known.line_end == end && known.at.is_none_or(|at| from <= at) {
+            let passed = self.slice(known.from, from).matches('"').count();
+            NextQuote {
+                from,
+                doubles: known.doubles.saturating_sub(passed),
+                ..known
+            }
+        } else {
+            NextQuote::find(self.slice(from, end), from, end)
+        };
+        let NextQuote { at, doubles, .. } = self.next_quote;
+        let close = at.filter(|_| doubles.is_multiple_of(2))? + 1;
+        let next = self.slice(close, end).chars().next();
+        (!next.is_some_and(is_ident_continue)).then_some((close, 1))
+    }
+
+    /// The character or escape after a `'`; `None` for an escape it reports.
+    fn quoted_char(&mut self) -> Option<char> {
+        let at = self.pos;
+        let c = self.peek()?;
+        if c == '\\' {
+            return self.lex_escape(EscapeIn::Char);
+        }
+        self.bump();
+        if matches!(c, '\t' | '\r') {
+            // As in a string, the character is kept, as its escape.
+            let fix = if c == '\t' { "\\t" } else { "\\r" };
+            self.format_issue(c == '\t', at, fix);
+        }
+        Some(c)
+    }
+
+    /// `'''`, with no other `'''` on its line.
+    fn quoted_quote(&mut self) {
+        let start = self.pos;
+        self.pos += 3;
+        self.error(
+            Diagnostic::error(
+                "lex-single-quote-forbidden",
+                Span::new(start, self.pos),
+                "single quotes hold exactly one character, and `'` itself is written `'\\''`",
+            )
+            .with_replacement("write `'\\''`", Applicability::Review, "'\\''"),
+        );
+        self.push(TokenKind::Error, start);
+    }
+
+    /// `text`, in single quotes from `start` to `self.pos`: the fix writes
+    /// the string. With an escape AGL does not have, what the text holds is
+    /// a guess, and there is no fix. After an unclosed quote on the line,
+    /// which quotes pair up is a guess, and the fix is for review.
+    fn quoted_text(&mut self, start: usize, text: &str) {
         let mut d = Diagnostic::error(
             "lex-single-quote-forbidden",
             Span::new(start, self.pos),
-            "single quotes do not delimit strings; string literals use `\"`",
+            "single quotes hold exactly one character; text is a string, written with `\"`",
         );
-        // With a `\` inside, where the quoted text ends is itself a guess.
-        if !inner.contains('\\') {
-            d = d.with_replacement(format!("write `{fixed}`"), Applicability::Review, fixed);
+        if let Some(fixed) = string_of(text) {
+            let applicability = if start < self.unclosed_line {
+                Applicability::Review
+            } else {
+                Applicability::Safe
+            };
+            d = d.with_replacement(format!("write `{fixed}`"), applicability, fixed);
         }
         self.error(d);
         self.push(TokenKind::Error, start);
@@ -466,10 +699,7 @@ impl<'a> Lexer<'a> {
                 self.pos += len;
                 return self.lex_string(start, true, false);
             }
-            if word.len() <= 2
-                && word.chars().all(|c| c.is_ascii_alphabetic())
-                && Keyword::from_word(word).is_none()
-            {
+            if is_prefix(word) {
                 self.pos += len;
                 self.error(Diagnostic::error(
                     "lex-literal-prefix-invalid",
@@ -482,6 +712,24 @@ impl<'a> Lexer<'a> {
                 self.push(TokenKind::Error, start);
                 let quote = self.pos;
                 return self.lex_string(quote, false, true);
+            }
+        }
+        if rest.get(len..).is_some_and(|r| r.starts_with('\'')) && word != "f" && is_prefix(word) {
+            let quote = start + len;
+            let end = self.quote_line(quote);
+            let literal = char_literal_len(self.slice(quote, end)).map(|len| quote + len);
+            if let Some(close) = literal.or_else(|| Some(self.quoted_end(quote)?.0)) {
+                self.pos = close;
+                self.error(Diagnostic::error(
+                    "lex-literal-prefix-invalid",
+                    Span::new(start, self.pos),
+                    format!(
+                        "`{word}'` starts no literal: `f` is the only literal prefix, for a \
+                         string, and there are no byte characters; a code point is `Int('a')`"
+                    ),
+                ));
+                self.push(TokenKind::Error, start);
+                return;
             }
         }
         self.lex_ident();
@@ -971,7 +1219,11 @@ impl<'a> Lexer<'a> {
                 part.buf.push('$');
             }
             '\\' => {
-                if let Some(ch) = self.lex_escape(lit.raw) {
+                if let Some(ch) = self.lex_escape(if lit.raw {
+                    EscapeIn::Raw
+                } else {
+                    EscapeIn::Text
+                }) {
                     part.buf.push(ch);
                 }
             }
@@ -1026,8 +1278,12 @@ impl<'a> Lexer<'a> {
         let inside = self.slice(open + 1, close);
         let why = if inside.trim_matches(' ').is_empty() {
             Some("empty placeholder")
-        } else if inside.contains('"') {
-            Some("a placeholder cannot hold a string literal")
+        } else if let Some(quote) = inside.chars().find(|c| matches!(c, '"' | '\'')) {
+            Some(if quote == '"' {
+                "a placeholder cannot hold a string literal"
+            } else {
+                "a placeholder cannot hold a character literal"
+            })
         } else if inside.contains('{') {
             Some("a placeholder cannot hold a brace")
         } else if inside.contains("//") {
@@ -1071,16 +1327,25 @@ impl<'a> Lexer<'a> {
         true
     }
 
-    /// The `}` that balances the `{` at `open`, searching at most `lines`
-    /// lines and never past the limit. Otherwise `Err` with the end of the
-    /// first line (before a CR that ends it).
+    /// The `}` that balances the `{` at `open`, with the braces in character
+    /// literals passed over, searching at most `lines` lines and never past
+    /// the limit. Otherwise `Err` with the end of the first line (before a
+    /// CR that ends it).
     fn balancing(&self, open: usize, lines: usize) -> Result<usize, usize> {
         let mut depth = 0usize;
         let mut seen = 0usize;
         let mut first_end = None;
         let text = self.slice(open, self.limit);
+        let mut quoted_to = 0;
         for (i, ch) in text.char_indices() {
+            if i < quoted_to {
+                continue;
+            }
             match ch {
+                '\'' => {
+                    let len = text.get(i..).and_then(char_literal_len);
+                    quoted_to = i + len.unwrap_or(1);
+                }
                 '{' => depth += 1,
                 '}' => {
                     depth = depth.saturating_sub(1);
@@ -1320,12 +1585,13 @@ impl<'a> Lexer<'a> {
         None
     }
 
-    /// At a `\`. Returns the escaped character, or reports E0004. After an
-    /// unknown prefix (`raw`) the escape is taken as written, unreported.
-    fn lex_escape(&mut self, raw: bool) -> Option<char> {
+    /// At a `\`. Returns the escaped character, or reports E0004. `Raw`
+    /// escapes are taken as written, unreported.
+    fn lex_escape(&mut self, within: EscapeIn) -> Option<char> {
         let start = self.pos;
         self.bump();
-        if raw {
+        let in_char = within == EscapeIn::Char;
+        if within == EscapeIn::Raw {
             if self.peek().is_some_and(|c| c != '\n' && c != '\r') {
                 self.bump();
             }
@@ -1336,9 +1602,8 @@ impl<'a> Lexer<'a> {
             Some('t') => Some('\t'),
             Some('r') => Some('\r'),
             Some('\\') => Some('\\'),
-            Some('"') => Some('"'),
-            Some('{') => Some('{'),
-            Some('}') => Some('}'),
+            Some('\'') if in_char => Some('\''),
+            Some(c @ ('"' | '{' | '}')) if !in_char => Some(c),
             _ => None,
         };
         if let Some(ch) = simple {
@@ -1346,9 +1611,9 @@ impl<'a> Lexer<'a> {
             return Some(ch);
         }
         if self.peek() == Some('u') {
-            return self.lex_unicode_escape(start);
+            return self.lex_unicode_escape(start, in_char);
         }
-        if self.peek() == Some('(') {
+        if self.peek() == Some('(') && !in_char {
             self.bump();
             self.error(Diagnostic::error(
                 "foreign-interpolation-syntax",
@@ -1366,19 +1631,34 @@ impl<'a> Lexer<'a> {
             self.bump();
         }
         let shown = self.slice(start, self.pos);
-        self.error(Diagnostic::error(
-            "lex-escape-invalid",
-            Span::new(start, self.pos),
-            format!(
+        let span = Span::new(start, self.pos);
+        let plain = shown.get(1..).unwrap_or_default();
+        let d = if !in_char {
+            let message = format!(
                 "unknown escape `{shown}`; escapes are \\n \\t \\r \\\\ \\\" \\{{ \\}} \\u{{HEX}}"
-            ),
-        ));
+            );
+            Diagnostic::error("lex-escape-invalid", span, message)
+        } else if matches!(plain, "\"" | "{" | "}") {
+            let message = format!("in a character literal `{plain}` is written as itself");
+            Diagnostic::error("lex-escape-invalid", span, message).with_replacement(
+                format!("write `{plain}`"),
+                Applicability::Safe,
+                plain,
+            )
+        } else {
+            let message = format!(
+                "unknown escape `{shown}`; the escapes of a character literal are \\n \\t \\r \\\\ \\' \
+                 \\u{{HEX}}"
+            );
+            Diagnostic::error("lex-escape-invalid", span, message)
+        };
+        self.error(d);
         None
     }
 
     /// At the `u` of `\u`. A malformed escape is consumed through its `}`
     /// so that brace is not reported a second time.
-    fn lex_unicode_escape(&mut self, start: usize) -> Option<char> {
+    fn lex_unicode_escape(&mut self, start: usize, in_char: bool) -> Option<char> {
         self.bump();
         if self.peek() != Some('{') {
             self.error(Diagnostic::error(
@@ -1393,7 +1673,7 @@ impl<'a> Lexer<'a> {
         self.eat_while(|c| c.is_ascii_hexdigit());
         let hex = self.slice(hex_start, self.pos);
         let well_formed = self.peek() == Some('}') && (1..=6).contains(&hex.len());
-        self.eat_while(|c| !matches!(c, '}' | '{' | '"' | '\n' | '\r'));
+        self.eat_while(|c| !matches!(c, '}' | '{' | '"' | '\n' | '\r') && !(in_char && c == '\''));
         if self.peek() == Some('}') {
             self.bump();
         }
@@ -1757,7 +2037,142 @@ mod tests {
     #[test]
     fn unexpected_runs_report_once() {
         assert_eq!(codes("~~~~ x"), ["lex-character-invalid"]);
-        assert_eq!(codes("x = 'a'"), ["lex-single-quote-forbidden"]);
+        assert_eq!(codes("x = 'ab'"), ["lex-single-quote-forbidden"]);
+    }
+
+    #[test]
+    fn a_quoted_text_is_one_error_token() {
+        // The braces inside it open and close nothing.
+        assert_eq!(kinds(r#"'{"a": 1}'"#), [TokenKind::Error, TokenKind::Eof]);
+        assert_eq!(kinds("b'{'"), [TokenKind::Error, TokenKind::Eof]);
+        assert_eq!(
+            kinds("'a, 'b'"),
+            [
+                TokenKind::Error,
+                TokenKind::Punct(Punct::Comma),
+                TokenKind::Char,
+                TokenKind::Eof
+            ]
+        );
+        assert_eq!(codes("'"), ["lex-char-not-closed"]);
+        assert_eq!(codes("'\\"), ["lex-char-not-closed"]);
+        assert_eq!(codes("'\\u{41"), ["lex-char-not-closed"]);
+        assert_eq!(
+            codes("'\r\n"),
+            ["lex-char-not-closed", "lex-whitespace-forbidden"]
+        );
+    }
+
+    #[test]
+    fn a_quoted_text_ends_at_the_next_quote_that_can_close_it() {
+        // The first token's text, and whether it is one error or a literal.
+        let first = |src: &str| {
+            let lexed = lex(src);
+            let span = lexed.tokens[0].span;
+            (
+                src.get(span.range()).unwrap_or_default().to_string(),
+                lexed.diagnostics.first().map(|d| d.code.to_string()),
+            )
+        };
+        let text = |s: &str| {
+            (
+                s.to_string(),
+                Some("lex-single-quote-forbidden".to_string()),
+            )
+        };
+        let open = |s: &str| (s.to_string(), Some("lex-char-not-closed".to_string()));
+        assert_eq!(first("', ')"), text("', '"));
+        assert_eq!(first("'a // b'"), text("'a // b'"));
+        assert_eq!(first(r"'don\'t'"), text(r"'don\'t'"));
+        assert_eq!(first(r"'a\\' + b"), text(r"'a\\'"));
+        // A letter, a digit or `_` after it: the quote closes nothing.
+        assert_eq!(first("'a, 'b'"), open("'a"));
+        assert_eq!(first("'a, '_'"), open("'a"));
+        assert_eq!(first("''abc"), open("''abc"));
+        // An odd number of `"`: the quote is inside a string.
+        assert_eq!(first(r#"'a, "x'""#), open("'a"));
+        assert_eq!(first(r#"'a "x" y'"#), text(r#"'a "x" y'"#));
+        assert_eq!(first(r"'\'"), open(r"'\'"));
+        assert_eq!(first("'\\"), open("'\\"));
+    }
+
+    #[test]
+    fn a_quoted_text_is_fixed_to_the_string_it_holds() {
+        let fixed = |src: &str| {
+            let d = &lex(src).diagnostics[0];
+            assert_eq!(d.code, "lex-single-quote-forbidden");
+            let fix = d.fixes.first()?;
+            assert_eq!(fix.applicability, Applicability::Safe);
+            let new = fix.edits[0].replace.clone();
+            assert!(codes(&new).is_empty(), "{new}");
+            Some(new)
+        };
+        let some = |s: &str| Some(s.to_string());
+        assert_eq!(fixed(r#"'say "hi"'"#), some(r#""say \"hi\"""#));
+        assert_eq!(fixed(r#"'say \"hi\"'"#), some(r#""say \"hi\"""#));
+        assert_eq!(fixed(r"'don\'t'"), some(r#""don't""#));
+        assert_eq!(fixed(r"'\\n\n\u{E9}'"), some(r#""\\n\n\u{E9}""#));
+        assert_eq!(fixed("'a\tb\rc'"), some(r#""a\tb\rc""#));
+        assert_eq!(fixed("''"), some("\"\""));
+        // Which quotes pair up after an unclosed one, up to the end of its
+        // line, is a guess.
+        let applicability = |src: &str| -> Vec<_> {
+            let found = lex(src).diagnostics;
+            let fixes = found.iter().flat_map(|d| &d.fixes);
+            fixes.map(|f| f.applicability).collect()
+        };
+        let (safe, review) = (Applicability::Safe, Applicability::Review);
+        assert_eq!(applicability("'it's here' + 'ab'"), [review, review]);
+        assert_eq!(applicability("'ab' + 'it's here'"), [safe, review]);
+        assert_eq!(applicability("'it's\n'ab'"), [safe]);
+        assert_eq!(applicability("[b'a, 'b c']\n'ab'"), [review, safe]);
+        // What an escape of another language stands for is a guess.
+        for src in [
+            r"'\d+'",
+            r"'\x41b'",
+            r"'\u{D800}b'",
+            r"'\u{+41}b'",
+            r"'\u{}b'",
+        ] {
+            assert_eq!(fixed(src), None, "{src}");
+        }
+        // After an `f` the braces are placeholders, and stay.
+        let src = "f'total: {n}'";
+        let edit = &lex(src).diagnostics[0].fixes[0].edits[0];
+        assert_eq!((edit.span.start, &*edit.replace), (1, r#""total: {n}""#));
+    }
+
+    #[test]
+    fn an_escape_of_any_form_is_one_character() {
+        for src in [
+            r"'\q'",
+            r"'\x41'",
+            r"'\033'",
+            r"'\u00e9'",
+            r"'\U0001F600'",
+            r"'\u{41'",
+            r"'\u{x y}'",
+            r"'\u{110000}'",
+        ] {
+            assert_eq!(codes(src), ["lex-escape-invalid"], "{src}");
+            assert_eq!(kinds(src), [TokenKind::Error, TokenKind::Eof], "{src}");
+        }
+    }
+
+    #[test]
+    fn a_line_of_quotes_lexes_in_linear_time() {
+        let n = 200_000;
+        assert!(codes(&"'a' ".repeat(n)).is_empty());
+        assert_eq!(codes(&"'a;".repeat(n)).len(), n);
+        assert_eq!(codes(&"'it' ".repeat(n)).len(), n);
+        assert_eq!(codes(&format!("f\"{}\"", "{'}'}".repeat(n))).len(), n);
+        // Every quote but the first is escaped, and each opens one again:
+        // with no end, with one that a letter follows, and with an odd `"`.
+        for tail in ["", "'x", "\"'"] {
+            let src = format!("'{}{tail}", r"\'".repeat(n));
+            assert!(codes(&src).len() >= n / 2);
+        }
+        assert_eq!(codes(&"b'a;".repeat(n)).len(), n);
     }
 
     #[test]
@@ -1766,13 +2181,15 @@ mod tests {
         assert_eq!(codes("x\r\ny\r\n"), ["lex-whitespace-forbidden"]);
         assert_eq!(codes("// a\tb"), ["lex-whitespace-forbidden"]);
         assert!(!kinds("a\rb").contains(&TokenKind::Newline));
+        // Between quotes a raw one is the character, spelled as its escape.
+        let quoted = lex("'\r'");
+        assert_eq!(quoted.tokens[0].kind, TokenKind::Char);
+        assert_eq!(quoted.tokens[0].value.as_deref(), Some("\r"));
+        assert_eq!(quoted.diagnostics.len(), 1);
+        assert_eq!(quoted.diagnostics[0].code, "lex-whitespace-forbidden");
+        assert_eq!(quoted.diagnostics[0].fixes[0].edits[0].replace, "\\r");
         let d = &lex("// x\rlet y = 1").diagnostics[0];
         assert_eq!(d.fixes[0].applicability, Applicability::Review);
-        assert_eq!(
-            codes("'\\''"),
-            ["lex-single-quote-forbidden", "lex-character-invalid"]
-        );
-        assert!(lex("'\\''").diagnostics[0].fixes.is_empty());
         assert_eq!(codes(r#"f"\u{12 {x} y""#), ["lex-escape-invalid"]);
         assert!(kinds(r#"f"\u{12 {x} y""#).contains(&TokenKind::InterpOpen));
     }

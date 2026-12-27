@@ -1,0 +1,70 @@
+module app
+
+import std.list
+import std.string
+
+// An `f` literal that is one `Char` alone is that character's text, with
+// nothing joined: the 1,000 passes of `chars` add nothing to `allocs`, the
+// text of an ASCII `Char` being static (CH-9). One that is a `String` alone
+// is a new buffer (DOC-SPEC 10, Copies): `texts` allocates one for each. The
+// rest pins who owns the text.
+pub type Name = { text: String }
+
+pub fn Name.show(self) -> String {
+  self.text
+}
+
+impl Show for Name
+
+fn chars(c: Char) -> Int {
+  let shown = f"{c}"
+  return shown.len() + f"{c}".len() + c.show().len() + c.upper().len() + c.lower().len()
+}
+
+fn texts(s: String, name: Name, all: List<String>) -> Int {
+  let whole = f"{s}"
+  var n = whole.len() + f"{name.text}".len() + f"{name}".len()
+  for t in all {
+    n = n + f"{t}".len()
+  }
+  return n + f"{s.trim()}".len() + f"{s.slice(from: 1, to: 3)}".len() + f"{whole}".len()
+}
+
+// The text outlives the variable it was made from.
+fn kept(times: Int) -> List<String> {
+  var out: List<String> = []
+  for i in 0..<times {
+    var s = f"{i}é"
+    let copy = f"{s}"
+    s = f"{s}!"
+    out.push(f"{copy}")
+    out.push(f"{s}")
+  }
+  return out
+}
+
+// The text it gives is changed, and the one it came from is not.
+fn changed(s: String) -> String {
+  var t = f"{s}"
+  t = f"{t}+"
+  return f"{t}{s}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let s = string.concat([" aé", string.concat(list.repeat("b", count: args.len())), "日 "])
+  let name = Name(s)
+  let all = [s, s.trim(), "literal"]
+  var total = 0
+  for _ in 0..<1000 {
+    for c in "aZ7 ~".chars() {
+      total = total + chars(c)
+    }
+  }
+  total = total + texts(s, name, all)
+  io.console.print(f"{total}")?
+  io.console.print(string.join(kept(3), separator: ","))?
+  io.console.print(changed(s))?
+  let (c, x, yes) = ('é', 2.5, total > 0)
+  io.console.print(string.join([f"{c}", f"{x}", f"{yes}", f"{c.upper()}"], separator: " "))?
+  return Ok(())
+}

@@ -1,0 +1,16 @@
+module m
+
+fn f(c: Char, o: Option<Char>) -> Int {
+  let quote = '"'
+  let at = Int('a')
+  match c {
+    'a' => 1,
+    'b'..='z' => 2,
+    '0'..<'9' => 3,
+    '\'' => if c == quote { at } else { 0 },
+    _ => match o {
+      Some('x') => 4,
+      _ => 5,
+    },
+  }
+}

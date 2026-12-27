@@ -1,0 +1,961 @@
+[
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 6
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`+` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 7
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`-` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 8
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 8
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 8
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 13
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`-` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 14
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 14
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 14
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`*` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 15
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 15
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 15
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`/` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 16
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 16
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 16
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "`%` is not defined for `Char`: `Int(c)` is its code point",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 15,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 15,
+                "line": 17
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 17
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 17
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 22
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 22
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 22
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Char`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 23
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Char`, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 24
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 24
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 24
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "'a'",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "write a character literal: `'a'`"
+      }
+    ],
+    "message": "expected `Char`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `String`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "'\"'",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 27
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 27
+              }
+            }
+          }
+        ],
+        "title": "write a character literal: `'\"'`"
+      }
+    ],
+    "message": "expected `Char`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Char`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [],
+    "message": "unary `-` is not defined for `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Char`, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "'a'",
+            "span": {
+              "end": {
+                "col": 27,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "write a character literal: `'a'`"
+      }
+    ],
+    "message": "expected `Char`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "Int(",
+            "span": {
+              "end": {
+                "col": 44,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 44,
+                "line": 41
+              }
+            }
+          },
+          {
+            "replace": ")",
+            "span": {
+              "end": {
+                "col": 45,
+                "line": 41
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 45,
+                "line": 41
+              }
+            }
+          }
+        ],
+        "title": "convert the character with `Int(…)`"
+      }
+    ],
+    "message": "expected `Int`, found `Char`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 45,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "'é'",
+            "span": {
+              "end": {
+                "col": 28,
+                "line": 44
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 25,
+                "line": 44
+              }
+            }
+          }
+        ],
+        "title": "write a character literal: `'é'`"
+      }
+    ],
+    "message": "expected `Char`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Char` has no field or method `len`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 47
+      }
+    }
+  }
+]

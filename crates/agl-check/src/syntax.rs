@@ -117,6 +117,16 @@ impl<'a> Ast<'a> {
             .unwrap_or_default()
     }
 
+    /// The characters of the character literals written in `n`, a literal
+    /// or a pattern, in order.
+    pub(crate) fn chars_of(&self, n: u32) -> Vec<char> {
+        self.tokens(n)
+            .filter_map(|t| self.token(t))
+            .filter(|k| k.kind == TokenKind::Char)
+            .filter_map(|k| k.value.as_deref()?.chars().next())
+            .collect()
+    }
+
     pub(crate) fn token_span(&self, t: u32) -> Span {
         self.token(t).map(|tok| tok.span).unwrap_or_default()
     }

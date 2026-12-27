@@ -1,0 +1,7 @@
+module app
+
+// `Char` is a type: it makes no character of a number, and is no function
+// to pass (DOC-SPEC 4).
+fn letters(codes: List<Int>) -> List<Char> {
+  codes.seq().map(Char).to_list()
+}

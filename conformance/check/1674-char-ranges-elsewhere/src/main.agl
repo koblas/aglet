@@ -1,0 +1,28 @@
+module app
+
+// `Char` has range patterns and no other range: a `for` header runs over
+// integers, and a refinement over `Char` proves nothing, as one over a
+// `String` does, so no value fits it.
+pub type Digit = Char in '0'..='9'
+
+fn digit() -> Digit { '5' }
+
+pub type Coded = Char in 48..=57
+
+pub type Named = Int in 'a'..='z'
+
+fn walk() -> Int {
+  var n = 0
+  for c in 'a'..='z' {
+    n = n + Int(c)
+  }
+  return n
+}
+
+fn half(k: Int) -> Int {
+  var n = 0
+  for c in k..='z' {
+    n = n + c
+  }
+  return n
+}

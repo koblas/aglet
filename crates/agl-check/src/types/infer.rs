@@ -34,6 +34,7 @@ pub(in crate::types) mod capture;
 pub(super) use capture::{holds_second_class, second_class};
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
+mod chars;
 mod convert;
 mod deep_chain;
 mod diag_index;
@@ -1361,6 +1362,7 @@ impl Walk<'_, '_> {
         // leaves open, as `xs.map(None)`'s `T` (decision T-9d).
         self.tab.free_vars(found, &mut self.quiet_vars);
         let (e, f) = (self.name_of(expected), self.name_of(found));
+        let fix = self.char_fix(span, expected, found);
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
                 "an integer literal".to_string()
@@ -1370,11 +1372,13 @@ impl Walk<'_, '_> {
             }
             _ => format!("`{f}`"),
         };
-        self.error(
+        let mut d = Diagnostic::error(
             "type-value-mismatch",
             span,
             format!("expected `{e}`, found {found}"),
         );
+        d.fixes.extend(fix);
+        self.out.push(d);
     }
 
     /// E0210 in place of a mismatch when `found` fit two members of the
@@ -3314,6 +3318,7 @@ impl Walk<'_, '_> {
             .is_some_and(|p| p.kind == Some(SyntaxKind::PrefixExpr) && p.op == Some(Punct::Minus));
         match token.kind {
             TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
+            TokenKind::Char => Ty::Prim(Prim::Char),
             TokenKind::Int => {
                 let text = token.value.as_deref().unwrap_or_else(|| self.ast.text(tok));
                 let v = self.tab.literal(Lit {
@@ -5431,10 +5436,11 @@ impl Walk<'_, '_> {
             };
             if !self.fits(&r, &lb) && !matches!(self.tab.walk(&l), Ty::Unknown) {
                 let l = self.env.root(&self.tab.resolve(&l));
-                // A std type with no `+` gets that one report, not a
-                // second one for the other operand.
-                let no_add = matches!(l, Ty::Named(Def::Std(..), _))
-                    && self.env.implements(&l, &Bound::bare(Def::Prelude("Add"))) == Tri::No;
+                // A std type or a `Char` with no `+` gets that one report,
+                // not a second one for the other operand.
+                let no_add = l == Ty::Prim(Prim::Char)
+                    || matches!(l, Ty::Named(Def::Std(..), _))
+                        && self.env.implements(&l, &Bound::bare(Def::Prelude("Add"))) == Tri::No;
                 if !no_add && !self.fits(&r, &l) {
                     self.mismatch(self.ast.span(rn), &l, &r);
                 }
@@ -5558,6 +5564,10 @@ impl Walk<'_, '_> {
                         } else {
                             Ty::Unknown
                         }
+                    }
+                    (Ty::Prim(Prim::Char), _) => {
+                        self.char_arithmetic(n, sym, &[(ln, l), (rn, r)]);
+                        Ty::Unknown
                     }
                     _ => {
                         let tn = self.name_of(&t);
@@ -7133,6 +7143,13 @@ impl Walk<'_, '_> {
                     a
                 }
             }
+            (Bound::Other, Bound::Other)
+                if [&t0, &t1].map(|t| self.tab.resolve(t))
+                    == [Ty::Prim(Prim::Char), Ty::Prim(Prim::Char)] =>
+            {
+                self.char_header(self.ast.span(n0), self.ast.span(n1));
+                Ty::Unknown
+            }
             (k0, k1) => {
                 if matches!(k0, Bound::Other) {
                     self.mismatch(self.ast.span(n0), &want(&k1), &t0);
@@ -7434,6 +7451,7 @@ impl Walk<'_, '_> {
                 return;
             }
             TokenKind::Keyword(Keyword::True | Keyword::False) => Ty::Prim(Prim::Bool),
+            TokenKind::Char => Ty::Prim(Prim::Char),
             _ if self.ast.node_of(p, SyntaxKind::StringLit).is_some() => Ty::Prim(Prim::String),
             _ => return,
         };
@@ -7444,6 +7462,10 @@ impl Walk<'_, '_> {
     }
 
     fn range_pattern(&mut self, p: u32, ty: &Ty) {
+        if !self.ast.chars_of(p).is_empty() {
+            self.char_range_pattern(p, ty);
+            return;
+        }
         let mut lits = Vec::new();
         let mut negative = false;
         for t in self.ast.tokens(p) {

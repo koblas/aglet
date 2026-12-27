@@ -30,7 +30,7 @@ pub(crate) const MODULES: &[StdModule] = &[
     StdModule {
         name: "string",
         closed: true,
-        values: &["concat", "join", "debug"],
+        values: &["concat", "from_chars", "join", "debug"],
         types: &[],
         ctors: &[],
     },
@@ -309,6 +309,7 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Float",
     "Float32",
     "Bool",
+    "Char",
     "String",
     "Bytes",
     "Natural",
@@ -451,7 +452,7 @@ mod tests {
         let handles = [
             "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Test", "Clock", "Net",
             "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Sender", "Receiver",
-            "Seq",
+            "Seq", "Char",
         ];
         for t in PRELUDE_TYPES {
             let numeric =

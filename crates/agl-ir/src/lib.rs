@@ -12,6 +12,7 @@
 
 pub mod pattern;
 pub mod query;
+pub mod spell;
 pub mod walk;
 
 use std::sync::Arc;
@@ -120,6 +121,8 @@ pub enum Codec {
     /// `()`: an empty array.
     Unit,
     Bool,
+    /// A string of one character.
+    Char,
     Int(IntTy),
     Float(FloatTy),
     Str,
@@ -394,6 +397,8 @@ pub enum ValTy {
     Unit,
     Never,
     Bool,
+    /// `Char`: a Unicode scalar value.
+    Char,
     Int(IntTy),
     Float(FloatTy),
     Str,
@@ -702,6 +707,7 @@ pub enum Arg {
 pub enum Expr {
     Unit,
     Bool(bool),
+    Char(char),
     Int(i128, IntTy),
     Float(f64, FloatTy),
     Str(String),
@@ -1116,6 +1122,13 @@ pub enum Pat {
     Range {
         low: i128,
         high: i128,
+        inclusive: bool,
+    },
+    /// The characters from `low` to `high` by code point; a literal is a
+    /// range of one.
+    Chars {
+        low: char,
+        high: char,
         inclusive: bool,
     },
     Unit,

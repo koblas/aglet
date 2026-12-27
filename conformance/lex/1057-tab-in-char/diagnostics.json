@@ -1,0 +1,42 @@
+[
+  {
+    "code": "lex-whitespace-forbidden",
+    "docs": "agl explain lex-whitespace-forbidden",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "\\t",
+            "span": {
+              "end": {
+                "col": 7,
+                "line": 1
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 6,
+                "line": 1
+              }
+            }
+          }
+        ],
+        "title": "replace tabs (two spaces in code and comments, `\\t` in strings)"
+      }
+    ],
+    "message": "tab in source",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 1
+      }
+    }
+  }
+]

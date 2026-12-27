@@ -1,0 +1,18 @@
+FAIL  app.test_it_is_reduced
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:5:32: t.check: below b
+      src/main_test.agl:5:3: t.forall: failed for 'b' after 21 shrinks
+FAIL  app.test_the_first
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:10:32: t.check: not the first
+      src/main_test.agl:10:3: t.forall: failed for '\u{0}' after 0 shrinks
+FAIL  app.test_the_last
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:14:32: t.check: not the last
+      src/main_test.agl:14:3: t.forall: failed for '􏿿' after 0 shrinks
+FAIL  app.test_equal_prints_literals
+      src/main_test.agl:19:3: t.equal: the values differ
+          got:  '\''
+          want: '"'
+
+4 tests: 0 passed, 4 failed

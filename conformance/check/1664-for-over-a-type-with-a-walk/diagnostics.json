@@ -167,7 +167,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": ".scalars()",
+            "replace": ".chars()",
             "span": {
               "end": {
                 "col": 13,
@@ -181,10 +181,10 @@
             }
           }
         ],
-        "title": "walk it with `.scalars()`"
+        "title": "walk it with `.chars()`"
       }
     ],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `chars()` on it, which gives a `List<Char>` to loop over",
     "related": [],
     "severity": "error",
     "span": {
@@ -207,7 +207,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": ".scalars()",
+            "replace": ".chars()",
             "span": {
               "end": {
                 "col": 15,
@@ -221,10 +221,10 @@
             }
           }
         ],
-        "title": "walk it with `.scalars()`"
+        "title": "walk it with `.chars()`"
       }
     ],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Tag`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `Tag`: call `chars()` on it, which gives a `List<Char>` to loop over",
     "related": [],
     "severity": "error",
     "span": {
@@ -247,7 +247,7 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": ".scalars()",
+            "replace": ".chars()",
             "span": {
               "end": {
                 "col": 17,
@@ -261,10 +261,10 @@
             }
           }
         ],
-        "title": "walk it with `.scalars()`"
+        "title": "walk it with `.chars()`"
       }
     ],
-    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `scalars()` on it, which gives a `List<Int>` to loop over",
+    "message": "`for` loops over a `List`, `Set`, `Seq` or `Map`, not a `String`: call `chars()` on it, which gives a `List<Char>` to loop over",
     "related": [],
     "severity": "error",
     "span": {

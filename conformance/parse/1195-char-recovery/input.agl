@@ -1,0 +1,15 @@
+module m
+
+fn f(xs: List<Char>) {
+  let a = 'abc
+  let b = ['a, 'b']
+  'outer: for x in xs {
+    g(x)
+  }
+  let c = b'a'
+  let d = 'hello, world'
+  let e = '{"a": 1}'
+  let h = g(''')
+  let i = '
+  let j = f'total: {n}'
+}

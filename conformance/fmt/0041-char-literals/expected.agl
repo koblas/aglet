@@ -1,0 +1,13 @@
+module m
+
+fn f(c: Char) -> Int {
+  let xs = ['\u{E9}', '\u{7F}', 'é', '"', '\'']
+  if c == 'a' || c < '\u{0}' {
+    return xs.len()
+  }
+  match c {
+    'a'..='z' => 1,
+    '\\' => 2,
+    _ => -Int('b'),
+  }
+}

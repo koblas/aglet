@@ -50,8 +50,9 @@ pub const COPIER: &str = "AGL_GEN_COPIER";
 const DONE: &str = "gen_suite: copies made: ";
 
 /// How long one step of one program may take, on a slow and busy machine:
-/// more than the built program's own limit.
-const DEADLINE: Duration = Duration::from_secs(60);
+/// more than the built program's own limit. It is there to end a hang, not
+/// to time a build: a loaded CI machine has taken over 60 s for one.
+const DEADLINE: Duration = Duration::from_secs(180);
 
 /// What each thread does now: the program, the step and when it began.
 static NOW: Mutex<Vec<(ThreadId, String, &str, Instant)>> = Mutex::new(Vec::new());

@@ -1,0 +1,194 @@
+[
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 1
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 1
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 2
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 2
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 4
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 7,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "lex-placeholder-invalid",
+    "docs": "agl explain lex-placeholder-invalid",
+    "fixes": [],
+    "message": "a placeholder cannot hold a character literal; bind the value to a name first, and embed the name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 9
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "lex-closing-delimiter-misplaced",
+    "docs": "agl explain lex-closing-delimiter-misplaced",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 10
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 10,
+                "line": 9
+              }
+            }
+          }
+        ],
+        "title": "join the closing `\"\"\"` onto the last line"
+      }
+    ],
+    "message": "a block's closing `\"\"\"` follows the last character of its content, on the same line; a line break before it would read as part of the string",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 10
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 10
+      }
+    }
+  }
+]

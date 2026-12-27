@@ -1,0 +1,140 @@
+module app
+
+import std.list
+import std.string
+
+// A walk of the characters of a text makes no list in a built program
+// (DOC-SPEC 13), and is the walk over the text as it was: the loop holds it
+// while the body puts another in the variable, and lets go of it by every
+// way out (`live 0`).
+pub type Doc = { title: String, body: String }
+
+fn made(piece: String; times: Int) -> String {
+  string.concat(list.repeat(piece, count: times.max(0)))
+}
+
+fn reassigned(start: String) -> String {
+  var s = start
+  var out = ""
+  for c in s.chars() {
+    s = f"{c}{s.len()}"
+    out = f"{out}{s};"
+  }
+  return out
+}
+
+fn in_place(d: mut Doc) -> Int {
+  var n = 0
+  for (i, c) in d.body.chars().enumerate() {
+    d.body = f"{c}"
+    d = Doc(title: d.body, body: f"{d.title}{i}")
+    n = n + Int(c)
+  }
+  return n
+}
+
+fn until(s: String; stop: Char) -> Int {
+  var at = 0
+  for (i, c) in made(s, times: 3).chars().enumerate() {
+    at = i
+    if c == stop {
+      break
+    }
+  }
+  return at
+}
+
+fn position(s: String; of: Char) -> Option<Int> {
+  for (i, c) in made(s, times: 2).chars().enumerate() {
+    if c == of {
+      return Some(i)
+    }
+  }
+  return None
+}
+
+fn kept(s: String) -> String {
+  var out: List<Char> = []
+  for c in s.chars() {
+    if c.is_whitespace() {
+      continue
+    }
+    out.push(c)
+  }
+  return string.from_chars(out)
+}
+
+fn pairs(s: String) -> Int {
+  var n = 0
+  for (i, a) in s.chars().enumerate() {
+    for (j, b) in s.chars().enumerate() {
+      if i < j && a == b {
+        n = n + 1
+      }
+    }
+  }
+  return n
+}
+
+fn trapped(s: String; at: Int) -> Int {
+  var n = 0
+  var t = f"{s}!"
+  for (i, c) in t.chars().enumerate() {
+    t = f"{c}{t}"
+    assert i < at, f"past {at}"
+    n = n + Int(c)
+  }
+  return n + t.len()
+}
+
+fn codes(s: String) -> List<Int> {
+  var out: List<Int> = []
+  for c in s.chars() {
+    out.push(Int(c))
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  io.console.print(reassigned(f"né𝄞{k}"))?
+  var doc = Doc(title: f"t{k}", body: f"日本{k}")
+  let sum = in_place(mut doc)
+  io.console.print(f"{sum} {doc.title} {doc.body}")?
+  io.console.print(string.debug((until("aé日𝄞", stop: '日'), until("aé日𝄞", stop: 'x'))))?
+  let found = (position("aé日𝄞", of: '𝄞'), position("aé日𝄞", of: 'z'))
+  io.console.print(string.debug(found))?
+  io.console.print(kept(" a b\u{A0}é\n𝄞 "))?
+  io.console.print(string.debug(pairs("abcabé日é日")))?
+
+  // The texts the walk reads: none, a view, each width beside another, its
+  // first and last characters, and a long one.
+  let text = made("aé日𝄞\u{0}\u{7F}\u{80}\u{7FF}\u{800}\u{FFFF}\u{10000}\u{10FFFF}", times: 30 + k)
+  io.console.print(string.debug((codes(""), codes(text.slice(from: 3, to: 13)))))?
+  io.console.print(f"{codes(text) == text.scalars()} {text.chars().len()}")?
+  var total = 0
+  for p in text.slice(from: 100, to: 340).chars().enumerate() {
+    let (i, c) = p
+    total = total + i * Int(c)
+  }
+  for (i, _) in text.chars().enumerate() {
+    total = total + i
+  }
+  for _ in text.chars() {
+    total = total + 1
+  }
+  for c in if k > 9 { "never" } else { text }.chars() {
+    total = total + Int(c)
+  }
+  io.console.print(f"{total}")?
+
+  // A trap in the body, and one that an outer walk's body catches.
+  for c in f"ab{k}".chars() {
+    let r = io.isolate(fn(_u) { trapped(f"{c}é𝄞日", at: 2) })
+    match r {
+      Ok(n) => io.console.print(f"{c} {n}")?,
+      Err(t) => io.console.print(f"{c} trapped: {t.message}")?,
+    }
+  }
+  return Ok(())
+}

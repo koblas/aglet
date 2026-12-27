@@ -1001,6 +1001,10 @@ impl<'c, 'a> Body<'c, 'a> {
         match tok.kind {
             TokenKind::Keyword(Keyword::True) => Expr::Bool(true),
             TokenKind::Keyword(Keyword::False) => Expr::Bool(false),
+            TokenKind::Char => match text.chars().next() {
+                Some(c) => Expr::Char(c),
+                None => self.unsupported(n, "internal error: a character literal".into()),
+            },
             TokenKind::Int => match parse_int(&text) {
                 Some(v) => Expr::Int(v, int_ty(ty)),
                 None => self.unsupported(n, "internal error: an integer literal".into()),
@@ -2647,6 +2651,13 @@ impl<'c, 'a> Body<'c, 'a> {
                 None => Pat::Wild,
             };
         }
+        if let [c] = self.ast().chars_of(p).as_slice() {
+            return Pat::Chars {
+                low: *c,
+                high: *c,
+                inclusive: true,
+            };
+        }
         let negative = self.has_punct(p, Punct::Minus);
         for t in self.ast().tokens(p) {
             let Some(tok) = self.ast().token(t) else {
@@ -2695,6 +2706,13 @@ impl<'c, 'a> Body<'c, 'a> {
                 }
                 _ => {}
             }
+        }
+        if let [low, high] = self.ast().chars_of(p).as_slice() {
+            return Pat::Chars {
+                low: *low,
+                high: *high,
+                inclusive,
+            };
         }
         match bounds.as_slice() {
             [low, high] => Pat::Range {

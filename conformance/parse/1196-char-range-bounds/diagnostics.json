@@ -1,0 +1,99 @@
+[
+  {
+    "code": "syntax-range-end-ambiguous",
+    "docs": "agl explain syntax-range-end-ambiguous",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "..<",
+            "span": {
+              "end": {
+                "col": 10,
+                "line": 5
+              },
+              "file": "input.agl",
+              "start": {
+                "col": 8,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "write `..<`"
+      }
+    ],
+    "message": "a range between two bounds says whether it includes its end: write `..<` to stop before the end, or `..=` to include it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 5
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "syntax-range-bound-missing",
+    "docs": "agl explain syntax-range-bound-missing",
+    "fixes": [],
+    "message": "this range needs a bound after `..=`: ranges in `for` headers and patterns have both bounds",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 6
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 8,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "syntax-range-bound-missing",
+    "docs": "agl explain syntax-range-bound-missing",
+    "fixes": [],
+    "message": "this range needs a bound before `..=`: ranges in `for` headers and patterns have both bounds",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected an Int literal, found `'x'`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 8
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 6,
+        "line": 8
+      }
+    }
+  }
+]

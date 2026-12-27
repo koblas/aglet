@@ -8,17 +8,25 @@
 //! handler and the poller's helper threads run on others.
 
 use crate::TrapData;
+#[cfg(all(agl_counts, not(test)))]
+use crate::count::ledger::Ledger;
 #[cfg(not(test))]
 use crate::free;
+use crate::worker::Worker;
 use core::cell::Cell;
 use core::mem::{offset_of, size_of};
 use core::ptr::null_mut;
+use core::sync::atomic::AtomicPtr;
 
 /// The state of the task on one stack. Emitted code reads and writes
 /// `frames`, `passes` and `exc` itself, at offsets from the stack's end
 /// (`agl-llvm`'s `head_of_a_task`): keep the two in step.
 #[repr(C, align(16))]
 pub(crate) struct Head {
+    /// The counted objects that are its own. First, as not every build
+    /// has it and the offsets from the end are the same in every build.
+    #[cfg(all(agl_counts, not(test)))]
+    pub(crate) ledger: Ledger,
     /// The trap it reported last, if any.
     pub(crate) report: Cell<Report>,
     /// How many of its frames lie under the constant's initializer it runs,
@@ -32,6 +40,9 @@ pub(crate) struct Head {
     /// Set by a callback thunk that caught a trap; the runtime call that
     /// called it returns at once and its compiled caller raises again.
     pub(crate) pending: Cell<bool>,
+    /// The worker that runs it, written each time it resumes
+    /// ([`crate::worker::worker`]).
+    pub(crate) worker: AtomicPtr<Worker>,
     exc: Exc,
     /// The passes of its loops that no strip check counted yet.
     passes: Cell<u32>,
@@ -63,10 +74,17 @@ struct Exc {
 const EXC_CLASS: u64 = 0x4845_171D_21AF_1241;
 
 const _: () = {
-    assert!(size_of::<Head>() == 160);
-    assert!(offset_of!(Head, exc) == 160 - 96);
-    assert!(offset_of!(Head, passes) == 160 - 32);
-    assert!(offset_of!(Head, frames) == 160 - 24);
+    const END: usize = size_of::<Head>();
+    assert!(
+        END == if cfg!(all(agl_counts, not(test))) {
+            176
+        } else {
+            160
+        }
+    );
+    assert!(offset_of!(Head, exc) == END - 96);
+    assert!(offset_of!(Head, passes) == END - 32);
+    assert!(offset_of!(Head, frames) == END - 24);
     assert!(offset_of!(Frames, cap) == 8 && offset_of!(Frames, depth) == 16);
 };
 
@@ -74,11 +92,14 @@ impl Head {
     /// That of a task that has not run, whose tables hash under `seed`.
     pub(crate) const fn new(seed: u64) -> Head {
         Head {
+            #[cfg(all(agl_counts, not(test)))]
+            ledger: Ledger::new(),
             report: Cell::new(Report::NONE),
             base: Cell::new(0),
             seed: Cell::new(seed),
             held: Cell::new(0),
             pending: Cell::new(false),
+            worker: AtomicPtr::new(null_mut()),
             exc: Exc {
                 class: Cell::new(EXC_CLASS),
                 private: [const { Cell::new(0) }; 7],

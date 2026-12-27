@@ -1,0 +1,124 @@
+module app
+
+import std.collections
+import std.string
+import std.task
+
+// A `Char` wherever a built program keeps a value (DOC-SPEC 4 and 10): a
+// record beside narrower and wider fields, a sum, an `Option`, a tuple, a
+// `List` written in place, a `Map` key, a `Set`, a `SortedMap` key, a
+// constant, a closure's capture, a channel; and its order and equality.
+pub type Mixed = { flag: Bool, c: Char, byte: UInt8, d: Char, n: Int }
+
+pub type Leaf =
+  | One(c: Char)
+  | Many(cs: List<Char>)
+  | Named(name: String, c: Char)
+
+pub type Box<T> = { item: T, more: Option<T> }
+
+pub type Mark = new Char
+
+let edge: Char = '\u{10FFFF}'
+
+let vowels: Set<Char> = Set.from(['a', 'e', 'i', 'o', 'u', 'é'])
+
+let marks: (Char, List<Char>) = ('\u{0}', ['é', '𝄞', edge])
+
+fn largest<T: Ord>(xs: List<T>) -> Option<T> {
+  var best: Option<T> = None
+  for x in xs {
+    best = match best {
+      Some(b) => Some(if b >= x { b } else { x }),
+      None => Some(x),
+    }
+  }
+  return best
+}
+
+fn shown<T: Show>(x: T) -> String { f"<{x}>" }
+
+fn counts(text: String) -> Map<Char, Int> {
+  var seen: Map<Char, Int> = Map.from([])
+  for c in text.chars() {
+    seen.insert(c, seen.get(c).or(0) + 1)
+  }
+  return seen
+}
+
+fn sent(io: Io, text: String) -> Result<String, Cancelled> {
+  let (tx, rx) = task.channel<Char>(io, capacity: 8)
+  for c in text.chars() {
+    if tx.send(io, c).is_err() {
+      return Ok("closed")
+    }
+  }
+  tx.close(io)
+  var out: List<Char> = []
+  while let Some(c) = rx.recv(io)? {
+    out.push(c)
+  }
+  return Ok(string.from_chars(out))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let k = args.len()
+  let mixed = Mixed(flag: true, c: '𝄞', byte: 255, d: edge, n: -1)
+  io.console.print(string.debug(mixed))?
+  let other = Mixed(d: 'y', ..mixed)
+  io.console.print(string.debug((mixed == other, other.d)))?
+  let leaves = [One('é'), Many(['a', '𝄞']), Named(name: "n", c: '\''), One(edge)]
+  io.console.print(string.debug(leaves))?
+  io.console.print(string.debug((leaves.contains(One('é')), leaves.contains(One('e')))))?
+  io.console.print(string.debug(Box(item: 'b', more: Some('c'))))?
+  io.console.print(string.debug((k, 'a', true, '\n', marks)))?
+
+  var list = "hello, wörld 𝄞".chars()
+  list.push('!')
+  let _ = list.replace(0, 'J')
+  let was = list
+  list.append(['?', '\u{E000}'])
+  let popped = list.pop()
+  io.console.print(string.debug((string.from_chars(list), was.len(), popped)))?
+  io.console.print(string.debug(list.sort()))?
+  io.console.print(string.debug(list.sort_by(fn(c) { Int(c) % 7 })))?
+  io.console.print(string.debug((list.seq().max(), list.seq().min(), largest(list))))?
+  let shifted = list.seq()
+    .filter(fn(c) { !vowels.has(c) })
+    .map(fn(c) { Char.of(Int(c) + 1).or('?') })
+    .to_list()
+  io.console.print(string.from_chars(shifted))?
+
+  let seen = counts("abracadabra é𝄞é")
+  io.console.print(string.debug(seen))?
+  io.console.print(string.debug((seen.has('b'), seen.has('z'), seen.get('é'))))?
+  var set: Set<Char> = Set.from("mississippi".chars())
+  set.insert('m')
+  set.insert('𝄞')
+  io.console.print(string.debug((set.len(), set, set == Set.from("𝄞spim".chars()))))?
+
+  var sorted: collections.SortedMap<Char, Int> = collections.SortedMap.empty()
+  for (i, c) in "zebra 𝄞é\u{FFFF}".chars().enumerate() {
+    sorted.insert(c, i)
+  }
+  io.console.print(string.debug(sorted))?
+  io.console.print(string.debug(sorted.between(low: 'b', high: 'z').to_list()))?
+
+  let sep: Char = if k > 5 { '-' } else { '/' }
+  let is_sep = fn(c: Char) -> Bool { c == sep || c == edge }
+  io.console.print(string.debug((is_sep('/'), is_sep('-'), is_sep(edge))))?
+  io.console.print(sent(io, "né𝄞")?)?
+
+  let order = [
+    ('a' < 'b', 'b' <= 'a'),
+    ('é' > 'z', '\u{D7FF}' >= '\u{E000}'),
+    ('a' == 'a', 'a' != 'a'),
+    ('\u{0}' < edge, edge < '\u{FFFF}'),
+  ]
+  io.console.print(string.debug(order))?
+  io.console.print(string.debug(('a'.cmp('b'), edge.cmp('a'), sep.cmp('/'))))?
+  io.console.print(string.debug((shown('é'), shown(sep), Mark('m'))))?
+  let wide = (Int(sep), UInt32(edge), Int32('é'), UInt64('𝄞'))
+  io.console.print(string.debug(wide))?
+  return Ok(())
+}

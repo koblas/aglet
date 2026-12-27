@@ -1,0 +1,22 @@
+Mixed(flag: true, c: '𝄞', byte: 255, d: '􏿿', n: -1)
+(false, 'y')
+[One('é'), Many(['a', '𝄞']), Named(name: "n", c: '\''), One('􏿿')]
+(true, false)
+Box(item: 'b', more: Some('c'))
+(0, 'a', true, '\n', ('\u{0}', ['é', '𝄞', '􏿿']))
+("Jello, wörld 𝄞!?", 15, Some(''))
+[' ', ' ', '!', ',', '?', 'J', 'd', 'e', 'l', 'l', 'l', 'o', 'r', 'w', 'ö', '𝄞']
+['w', '𝄞', '?', 'ö', ',', 'r', 'd', 'e', 'l', 'l', 'l', 'J', ' ', ' ', '!', 'o']
+(Some('𝄞'), Some(' '), Some('𝄞'))
+Kmm-!x÷sme!𝄟"@
+Map.from([(' ', 1), ('a', 5), ('b', 2), ('c', 1), ('d', 1), ('r', 2), ('é', 2), ('𝄞', 1)])
+(true, false, Some(2))
+(5, Set.from(['i', 'm', 'p', 's', '𝄞']), true)
+SortedMap.from([(' ', 5), ('a', 4), ('b', 2), ('e', 1), ('r', 3), ('z', 0), ('é', 7), ('￿', 8), ('𝄞', 6)])
+[('b', 2), ('e', 1), ('r', 3)]
+(true, false, true)
+né𝄞
+[(true, false), (true, false), (true, false), (true, false)]
+(Less, Greater, Equal)
+("<é>", "</>", Mark('m'))
+(47, 1114111, 233, 119070)

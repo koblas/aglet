@@ -185,6 +185,7 @@ impl Module<'_> {
         Some(match self.prog.codecs.get(c as usize)? {
             Codec::Unit => ValTy::Unit,
             Codec::Bool => ValTy::Bool,
+            Codec::Char => ValTy::Char,
             Codec::Int(it) => ValTy::Int(*it),
             Codec::Float(f) => ValTy::Float(*f),
             Codec::Str => ValTy::Str,
@@ -320,6 +321,10 @@ impl Fn<'_, '_> {
                 self.line(&format!(
                     "call void @agl_rt_jw_bool(ptr %w, i1 zeroext {b})"
                 ));
+            }
+            (Codec::Char, ValTy::Char) => {
+                let c = self.load(ValTy::Char, "%p")?;
+                self.line(&format!("call void @agl_rt_jw_char(ptr %w, i32 {})", c.op));
             }
             (Codec::Int(_), ValTy::Int(it)) => {
                 let it = *it;
@@ -922,6 +927,16 @@ impl Fn<'_, '_> {
                 let v = self.t();
                 self.line(&format!("{v} = trunc i32 {b} to i1"));
                 self.line(&format!("store i1 {v}, ptr %out"));
+            }
+            (Codec::Char, ValTy::Char) => {
+                let c = self.t();
+                self.line(&format!(
+                    "{c} = call i32 @agl_rt_jd_char(ptr %doc, i64 %n, ptr %err)"
+                ));
+                let ok = self.t();
+                self.line(&format!("{ok} = icmp sge i32 {c}, 0"));
+                self.jd_guard(&ok, fail, |_| Ok(()))?;
+                self.line(&format!("store i32 {c}, ptr %out"));
             }
             (Codec::Int(_), ValTy::Int(it)) => {
                 let it = *it;

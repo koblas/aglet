@@ -1,0 +1,172 @@
+[
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Char.upper`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`cased` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Char.lower`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`cased` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `String.chars`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`walk` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 10
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 10
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `String.chars`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`counted` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `List.enumerate`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`counted` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 19
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 19
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 22
+      }
+    }
+  }
+]

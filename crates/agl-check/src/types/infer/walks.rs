@@ -9,7 +9,7 @@ use agl_syntax::diag::{Applicability, Diagnostic, Edit};
 use agl_syntax::{Span, SyntaxKind};
 
 /// The names a method that walks its receiver has in the library.
-const WALKS: [&str; 2] = ["seq", "scalars"];
+const WALKS: [&str; 2] = ["seq", "chars"];
 
 /// The method of a type that a `for` loop looks for.
 enum Method {

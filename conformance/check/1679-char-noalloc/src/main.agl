@@ -1,0 +1,26 @@
+module app
+
+// What allocates: the case of a character is a `String`, and the characters
+// of a text are a `List`, in a walk too (DOC-SPEC 13, "Walking text").
+@noalloc
+fn cased(c: Char) -> Bool {
+  c.upper().is_empty() || c.lower().is_empty()
+}
+
+@noalloc
+fn walk(s: String) -> Int {
+  var n = 0
+  for c in s.chars() {
+    n = n + Int(c)
+  }
+  return n
+}
+
+@noalloc
+fn counted(s: String) -> Int {
+  var n = 0
+  for (i, c) in s.chars().enumerate() {
+    n = n + i * Int(c)
+  }
+  return n
+}
