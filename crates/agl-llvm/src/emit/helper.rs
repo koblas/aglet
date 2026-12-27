@@ -20,7 +20,7 @@ use std::fmt::Write as _;
 /// Where a tree node's entry starts: `agl-rt`'s `tree.rs` lays
 /// a node out as `{ count, left, right, height, size, entry }`, and its
 /// test `the_entry_starts_where_the_emitted_node_drop_reads_it` pins it.
-const NODE_ENTRY: u64 = 40;
+pub(super) const NODE_ENTRY: u64 = 40;
 
 /// The signature of [`Helper::Eq`] and [`Helper::SameKey`], which the
 /// runtime calls too: its `bool` is a whole register, so `zeroext`.

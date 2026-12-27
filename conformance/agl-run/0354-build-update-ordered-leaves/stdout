@@ -1,0 +1,5 @@
+no key 0, no body 0, no key 0, no body 0
+true, true, true, true
+false, false, false, false
+SortedMap.from([("k1", ["a1", "v1", "w1"]), ("m1", [])]) Lru(capacity: 2, entries: [(["k1", "k1"], Node(name: "v1w1", next: None))])
+true true Slots(items: [(Id(slot: 0, generation: 1), Node(name: "a1", next: Some(Id(slot: 0, generation: 0))))], free: [])

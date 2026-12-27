@@ -1,0 +1,62 @@
+module app
+
+import std.collections
+
+// What `update` on a `SortedMap`, a `Slots` and an `Lru` copies while the
+// collection and its items have one owner: nothing, also when the body names
+// fields of the record that holds the collection, and when a built program
+// keeps the item in a box (DOC-SPEC 5 and 10).
+type Node = { parent: Option<collections.Id<Node>>, kids: List<Int> }
+
+type Table = {
+  rows: collections.SortedMap<Int, List<Int>>,
+  nodes: collections.Slots<Node>,
+  used: collections.Lru<Int, Node>,
+  width: Int,
+  k: List<Int>,
+}
+
+fn Table.add(mut self, ids: List<collections.Id<Node>>; i: Int) {
+  let _ = self.rows.update(i % 10, fn(mut r) { r.push(self.width + self.k.len()) })
+  match ids.get(i % 10) {
+    Some(id) => {
+      let _ = self.nodes.update(id, fn(mut n) { n.kids.push(self.width) })
+    },
+    None => {},
+  }
+  let _ = self.used.update(i % 10, fn(mut n) { n.kids.push(self.width) })
+  self.k.push(i)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let width = args.len() + 1
+  var t = Table(
+    rows: collections.SortedMap.empty(),
+    nodes: collections.Slots.empty(),
+    used: collections.Lru.sized(10),
+    width: width,
+    k: [],
+  )
+  var ids: List<collections.Id<Node>> = []
+  for i in 0..<10 {
+    t.rows.insert(i, [])
+    ids.push(t.nodes.insert(Node(parent: None, kids: [])))
+    let _ = t.used.insert(i, Node(parent: None, kids: []))
+  }
+  let dead = t.nodes.insert(Node(parent: None, kids: []))
+  let _ = t.nodes.remove(dead)
+  for i in 0..<1000 {
+    t.add(ids, i: i)
+    let _ = t.rows.update(10 + i, fn(mut r) { r.push(i) })
+    let _ = t.nodes.update(dead, fn(mut n) { n.kids.push(i) })
+    let _ = t.used.update(-1 - i, fn(mut n) { n.kids.push(i) })
+  }
+  let rows = t.rows.get(9).or([]).len()
+  let nodes = t.nodes.seq()
+    .map(fn((_, n)) { n.kids.len().to_int() })
+    .fold(0, fn(a, n) { a + n })
+  let used = t.used.seq()
+    .map(fn((_, n)) { n.kids.len().to_int() })
+    .fold(0, fn(a, n) { a + n })
+  return io.console.print(f"{rows} {nodes} {used}")
+}

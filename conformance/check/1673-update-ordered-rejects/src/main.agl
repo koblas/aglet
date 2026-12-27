@@ -1,0 +1,54 @@
+module app
+
+import std.collections
+
+// What the call of `update` must be on a `SortedMap`, a `Slots` and an `Lru`
+// (DOC-SPEC 13): the body takes its item as `mut`, the receiver is one that
+// can change, the key or the id is the collection's own, and its result is
+// used, as is a `Result` the body gives.
+pub type Percent = Int in 0..=100
+
+pub type Edge = { label: String }
+
+pub fn read_only(m: mut collections.SortedMap<Int, Int>) {
+  let _ = m.update(0, fn(n) { n + 1 })
+}
+
+pub fn fixed(c: collections.Lru<Int, List<Int>>) {
+  let _ = c.update(0, fn(mut r) { r.push(1) })
+}
+
+pub fn unproved(ps: mut collections.Slots<Percent>, id: collections.Id<Percent>) {
+  let _ = ps.update(id, fn(mut p) { p = p + 1 })
+}
+
+pub fn bare(m: mut collections.SortedMap<String, List<Int>>) {
+  m.update("a", fn(mut r) { r.push(1) })
+}
+
+pub fn dropped(c: mut collections.Lru<String, List<Int>>) {
+  let _ = c.update("a", fn(mut r) { r.pop().ok_or("empty") })
+}
+
+pub fn other_id(rows: mut collections.Slots<List<Int>>, id: collections.Id<Edge>) {
+  let _ = rows.update(id, fn(mut r) { r.push(1) })
+}
+
+pub fn by_text(m: mut collections.SortedMap<Int, Int>) {
+  let _ = m.update("0", fn(mut n) { n = 1 })
+}
+
+// A changed key could belong in another position: the body has the value only.
+pub fn both(m: mut collections.SortedMap<Int, Int>) {
+  let _ = m.update(0, fn(mut k, mut v) {
+    k = v
+    v = 1
+  })
+}
+
+pub fn accepted(ps: mut collections.Lru<String, Percent>) -> Option<Bool> {
+  ps.update("a", fn(mut p) {
+    p = (p + 1).min(100)
+    return p > 50
+  })
+}

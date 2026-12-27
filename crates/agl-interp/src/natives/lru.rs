@@ -10,7 +10,7 @@
 //! it, and `same` gives the next one. A member looks its key up before it
 //! takes the value to change, so a call that finds nothing copies nothing.
 
-use super::coll::owned;
+use super::coll::{owned, some_mut, update_item};
 use super::collections::{int, read};
 use super::{Entry, arg, int_arg, receiver, unchecked};
 use crate::counted::Counted;
@@ -69,6 +69,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     }),
     Entry(&["Lru"], "len", |_, _, a, _| Ok(int(cache(a)?.len))),
     Entry(&["Lru"], "insert", insert),
+    Entry(&["Lru"], "update", update),
     Entry(&["Lru"], "remove", remove),
 ];
 
@@ -120,6 +121,21 @@ fn insert(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {
     let dropped = if full { c.take(first, none)? } else { none };
     c.add(h, some(key, value))?;
     Ok(dropped)
+}
+
+/// The entry it finds is used before the body runs, so also when the body
+/// traps (decision UP-6).
+fn update(i: &mut Interp<'_>, _: &str, a: &mut [Value], loc: Loc) -> Eval<Value> {
+    let body = arg(a, 2)?.clone();
+    let Some(slot) = find(i, a)?.1 else {
+        return Ok(i.option(None));
+    };
+    let mut c = cache_mut(a)?;
+    c.touch(slot)?;
+    let Value::Tuple(pair) = some_mut(c.part(slot, ITEM)?)? else {
+        return internal("an entry of an `Lru` that holds no pair");
+    };
+    update_item(i, Arc::make_mut(pair).get_mut(1), &body, loc)
 }
 
 fn remove(i: &mut Interp<'_>, _: &str, a: &mut [Value], _: Loc) -> Eval<Value> {

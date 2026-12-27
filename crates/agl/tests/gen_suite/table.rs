@@ -56,6 +56,11 @@ pub const CALLS: &[Call] = &[
     call("{mut List<T>}.push({T})", "()"),
     call("{mut List<T>}.pop()", "Option<T>"),
     call("{mut List<T>}.replace({i}, {T})", "Option<T>"),
+    call("{mut List<T>}.update({i}, traded({T}))", "Option<T>"),
+    call(
+        "{mut List<List<T>>}.update({i}, longer({T}))",
+        "Option<Natural>",
+    ),
     call("{mut List<T>}.remove({i})", "Option<T>"),
     call("{mut List<T>}.append({few List<T>})", "()"),
     call("{var List<T>}.len()", "Natural"),
@@ -130,6 +135,11 @@ pub const CALLS: &[Call] = &[
     ),
     // Hash tables.
     call("{mut Map<D, T>}.insert({D}, {T})", "()"),
+    call("{mut Map<D, T>}.update({D}, traded({T}))", "Option<T>"),
+    call(
+        "{mut Map<D, List<T>>}.update({D}, longer({T}))",
+        "Option<Natural>",
+    ),
     call("{mut Map<D, T>}.remove({D})", "Option<T>"),
     call("{var Map<D, T>}.get({D})", "Option<T>"),
     call("{var Map<D, T>}.has({D})", "Bool"),
@@ -148,6 +158,14 @@ pub const CALLS: &[Call] = &[
     call("{var Set<D>}.seq()", "Seq<D>"),
     // Sorted tables.
     call("{mut SortedMap<O, T>}.insert({O}, {T})", "()"),
+    call(
+        "{mut SortedMap<O, T>}.update({O}, traded({T}))",
+        "Option<T>",
+    ),
+    call(
+        "{mut SortedMap<O, List<T>>}.update({O}, longer({T}))",
+        "Option<Natural>",
+    ),
     call("{mut SortedMap<O, T>}.remove({O})", "Option<T>"),
     call("{var SortedMap<O, T>}.get({O})", "Option<T>"),
     call("{var SortedMap<O, T>}.has({O})", "Bool"),
@@ -183,12 +201,25 @@ pub const CALLS: &[Call] = &[
     call("{var Heap<O>}.seq()", "Seq<O>"),
     call("{mut Lru<D, T>}.insert({D}, {T})", "Option<(D, T)>"),
     call("{mut Lru<D, T>}.get({D})", "Option<T>"),
+    call("{mut Lru<D, T>}.update({D}, traded({T}))", "Option<T>"),
+    call(
+        "{mut Lru<D, List<T>>}.update({D}, longer({T}))",
+        "Option<Natural>",
+    ),
     call("{mut Lru<D, T>}.remove({D})", "Option<T>"),
     call("{var Lru<D, T>}.peek({D})", "Option<T>"),
     call("{var Lru<D, T>}.has({D})", "Bool"),
     call("{var Lru<D, T>}.seq()", "Seq<(D, T)>"),
     call("{mut Slots<T>}.insert({T})", "Id<T>"),
     call("{mut Slots<T>}.replace({var Id<T>}, {T})", "Option<T>"),
+    call(
+        "{mut Slots<T>}.update({var Id<T>}, traded({T}))",
+        "Option<T>",
+    ),
+    call(
+        "{mut Slots<List<T>>}.update({var Id<List<T>>}, longer({T}))",
+        "Option<Natural>",
+    ),
     call("{mut Slots<T>}.remove({var Id<T>})", "Option<T>"),
     call("{var Slots<T>}.get({var Id<T>})", "Option<T>"),
     call("{var Slots<T>}.has({var Id<T>})", "Bool"),
@@ -728,6 +759,29 @@ fn Key.cmp(self, other: Key) -> Ordering {
   let was = a
   a = b
   b = was
+}
+",
+    ),
+    // Bodies of an `update`: one puts another item in place, and one adds
+    // to the item where it is.
+    (
+        "traded",
+        "fn traded<T>(next: T) -> fn(mut T) -> T {
+  fn(mut item: T) {
+    let was = item
+    item = next
+    return was
+  }
+}
+",
+    ),
+    (
+        "longer",
+        "fn longer<T>(next: T) -> fn(mut List<T>) -> Natural {
+  fn(mut item: List<T>) {
+    item.push(next)
+    return item.len()
+  }
 }
 ",
     ),

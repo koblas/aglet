@@ -583,7 +583,7 @@ impl Fn<'_, '_> {
             };
             let e = (**e).clone();
             if name == "update" {
-                return self.update_item(&path, args, loc);
+                return self.update_item(&path, args, loc, None);
             }
             return self.list_write(name, &path, &e, args, loc);
         }

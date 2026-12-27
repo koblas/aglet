@@ -1,0 +1,43 @@
+module app
+
+import std.collections
+
+// What `update` on a `SortedMap` copies when the map and its item have a
+// second owner. The three entries are a tree of a root and two leaves, so
+// the first change of a leaf's value copies the map's header, the root, the
+// leaf and the item: four. Through a boxed field that is shared it copies
+// the box too: five. A later call copies nothing more, and one of a missing
+// key copies nothing at all.
+type Tree = { rows: collections.SortedMap<Int, List<Int>>, next: Option<Boxed> }
+
+type Boxed = { tree: Tree }
+
+fn miss(t: mut Tree; b: mut Boxed) -> Bool {
+  let a = t.rows.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  let c = b.tree.rows.update(5, fn(mut r) { r.push(1) })
+    .is_none()
+  return a && c
+}
+
+fn made(n: Int) -> Tree {
+  let rows = collections.SortedMap.from([(1, [n]), (2, [n]), (3, [n])])
+  return Tree(rows: rows, next: None)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = args.len()
+  var t = made(n)
+  var b = Boxed(made(n))
+  let (kept, held) = (t, b)
+  io.console.print(f"{miss(mut t, b: mut b)}")?
+  for i in 0..<3 {
+    let _ = t.rows.update(1, fn(mut r) { r.push(i) })
+    let _ = b.tree.rows.update(3, fn(mut r) { r.push(i) })
+  }
+  for x in [t, kept, b.tree, held.tree] {
+    let (first, last) = (x.rows.get(1).or([]).len(), x.rows.get(3).or([]).len())
+    io.console.print(f"{first} {last}")?
+  }
+  return Ok(())
+}

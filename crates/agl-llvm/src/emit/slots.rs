@@ -27,13 +27,13 @@ const ITEM: usize = 3;
 /// The types in a `Slots<T>`.
 pub(super) struct Types {
     /// `T`.
-    item: ValTy,
+    pub(super) item: ValTy,
     /// `Option<T>`, as an entry holds its item.
     option: ValTy,
     /// `(generation, prev, next, item)`.
     entry: ValTy,
     /// `Id<T>`.
-    id: ValTy,
+    pub(super) id: ValTy,
 }
 
 impl Types {
@@ -135,15 +135,18 @@ impl Fn<'_, '_> {
         }
     }
 
-    /// `insert`, `replace` or `remove` on the `Slots` at the receiver's
-    /// place: the arguments are evaluated before the place is walked
-    /// (BK-77), and the place is marked after the write (GT-7).
+    /// A member that changes the `Slots` at the receiver's place: the
+    /// arguments are evaluated before the place is walked (BK-77), and the
+    /// place is marked after the write (GT-7).
     pub(super) fn slots_write(&mut self, name: &str, args: &[Arg], loc: Loc) -> R<V> {
         let refuse = || no(format!("`Slots.{name}`"), Some(loc));
         let Some((recv, rest)) = args.split_first() else {
             return refuse();
         };
         let path = self.mut_path(recv, loc)?;
+        if name == "update" {
+            return self.update_item(&path, args, loc, None);
+        }
         let Some(ts) = self.m.slots(&path.ty) else {
             return refuse();
         };
@@ -261,8 +264,16 @@ impl Fn<'_, '_> {
         self.load(option.clone(), &out)
     }
 
+    /// The address of the item in `slot`, which is live, of the table at
+    /// `at`, and the object it is stored in, both this owner's alone.
+    pub(super) fn slots_own(&mut self, at: &str, ts: &Types, slot: &str) -> R<(String, String)> {
+        let l = self.unique(at, &ts.entry, None)?;
+        let p = self.entry_part(&l, ts, slot, ITEM)?;
+        self.some_at(&l, &p, &ts.option)
+    }
+
     /// Whether `id` names an item of the entries `l`, and its slot.
-    fn live(&mut self, l: &str, ts: &Types, id: &V) -> R<(String, String)> {
+    pub(super) fn live(&mut self, l: &str, ts: &Types, id: &V) -> R<(String, String)> {
         let (slot, generation) = (self.part(id, 0)?, self.part(id, 1)?);
         let es = self.esize(&ts.entry)?;
         let ok = self.t();

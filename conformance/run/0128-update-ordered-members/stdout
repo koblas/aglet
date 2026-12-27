@@ -1,0 +1,17 @@
+true true SortedMap.from([("a", [1, 4]), ("b", [2]), ("c", [])])
+last 4 SortedMap.from([("a", [1]), ("b", [2]), ("c", [])])
+empty SortedMap.from([("a", [1]), ("b", [2]), ("c", [])])
+no zz SortedMap.from([("a", [1]), ("b", [2]), ("c", [])])
+long true SortedMap.from([("a", [1]), ("b", [2, 6]), ("c", [8])])
+length 2
+no inner key
+no outer key
+SortedMap.from([(1, SortedMap.from([(2, [3, 4])]))])
+true true true true
+Slots(items: [(Id(slot: 0, generation: 0), Node(name: "root!", parent: None, kids: [1])), (Id(slot: 1, generation: 1), Node(name: "next", parent: Some(Id(slot: 0, generation: 0)), kids: [3]))], free: [])
+true Slots(items: [(Id(slot: 0, generation: 0), [0, 8])], free: []) Slots(items: [(Id(slot: 0, generation: 0), 5)], free: [])
+true b=b[0] c=c[0] a=a[0, 1]
+true b=b[0] c=c[0] a=A[0, 1]
+b c=c[0] a=A[0, 1] d=d[]
+true true a=A[0, 1] d=d[] c=c[0, 8]
+10 Lru(capacity: 2, entries: [(2, 0), (1, 5)])

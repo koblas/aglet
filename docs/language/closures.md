@@ -77,9 +77,10 @@ variable do not reach the copy.
 | A resource, such as an open file | No | `closure-resource-capture-forbidden` |
 
 A closure written directly as the body of `update` captures less. `xs.update(i,
-body)` and `m.update(key, body)` change one item where it sits, and the body
-captures each field path it names, such as `self.width`, and not the record that
-holds the field:
+body)` on a `List` and `m.update(key, body)` on a `Map` change one item where it
+sits, as `update` does on a `SortedMap`, an `Lru` and a `Slots`. The body captures
+each field path it names, such as `self.width`, and not the record that holds the
+field:
 
 ```rust title="AGL"
 module app

@@ -564,6 +564,44 @@ pub extern "C" fn agl_rt_tree_get(h: *mut u8, d: *const Desc, key: *const u8) ->
     find(h, unsafe { &*d }, key)
 }
 
+/// The rank of the stored entry whose key equals the key at `key`, or -1;
+/// -1 too when `cmp` trapped.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_rank(h: *mut u8, d: *const Desc, key: *const u8) -> i64 {
+    // SAFETY: the emitted code passes a live descriptor.
+    match search(h, unsafe { &*d }, key) {
+        // The search answers a trap with an equal key.
+        Found::At(_, i) if !crate::unwind::pending() => i,
+        _ => -1,
+    }
+}
+
+/// `SortedMap.update` on the tree in `slot`, which has an entry of rank
+/// `i`: its node, to change the value in place. The tree and the nodes on
+/// the way are made the owner's alone first.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_tree_at(slot: *mut *mut u8, d: *const Desc, i: i64) -> *mut u8 {
+    // SAFETY: the emitted code passes a live descriptor.
+    let d = unsafe { &*d };
+    let h = unique(slot);
+    let (mut link, marked, mut i) = (&mut head(h).root, count::marked(h), i);
+    while !link.is_null() {
+        let n = writable(*link, d, marked);
+        *link = n;
+        let l = size(node(n).left);
+        if i == l {
+            return n;
+        }
+        if i < l {
+            link = &mut node(n).left;
+        } else {
+            i -= l + 1;
+            link = &mut node(n).right;
+        }
+    }
+    core::ptr::null_mut()
+}
+
 /// `Map.insert` and `Set.insert` on the tree in `slot`: entry `e`, owned,
 /// added, or the value of the entry with its key replaced; no change when
 /// `cmp` trapped.
@@ -1789,6 +1827,86 @@ mod tests {
             assert!(!gone);
             assert_eq!(out, [0, 0]);
             assert_eq!(state(slot), before, "remove, {owners} owners, {marked}");
+
+            assert_eq!(agl_rt_tree_rank(slot, &d, key.as_ptr().cast()), -1);
+            assert!(crate::unwind::pending());
+            crate::unwind::put_pending(false);
         }
+    }
+
+    /// Changes the value of `key` in the tree in `slot` to `v`, as an
+    /// `update` does; the node of its entry, or null for no such key.
+    fn update(slot: &mut *mut u8, d: &Desc, key: i64, v: i64) -> *mut u8 {
+        let i = agl_rt_tree_rank(*slot, d, (&raw const key).cast());
+        if i < 0 {
+            return core::ptr::null_mut();
+        }
+        let n = agl_rt_tree_at(slot, d, i);
+        // SAFETY: the entry is `[i64; 2]`, in a node of one owner.
+        unsafe { entry(n).cast::<i64>().add(1).write(v) };
+        n
+    }
+
+    #[test]
+    fn an_entry_to_change_is_in_a_node_of_one_owner() {
+        let _g = count::serial();
+        let d = int_map();
+        let live = count::stats()[0];
+        let es: Vec<(i64, i64)> = (1..=7).map(|k| (k, k * 10)).collect();
+        let list = entries_list(&es);
+        let mut slot = agl_rt_sorted_from(list, &d);
+        count::release(list, None);
+        let kept = slot;
+        inc(slot);
+        let copies = count::stats()[1];
+        assert!(update(&mut slot, &d, 8, 0).is_null());
+        assert_eq!((slot, count::stats()[1] - copies), (kept, 0), "a miss");
+
+        // The header and the three nodes from the root to the leaf 1; then
+        // the one node on the way to 3 that is still shared; then none.
+        for (key, made) in [(1, 4), (3, 1), (1, 0), (4, 0)] {
+            let copies = count::stats()[1];
+            let n = update(&mut slot, &d, key, -key);
+            assert_eq!(count::owners(n), 1);
+            assert_eq!(count::stats()[1] - copies, made, "copies for {key}");
+            check_counts(&[slot, kept]);
+        }
+        assert_eq!(pairs(kept), es);
+        let changed = [
+            (1, -1),
+            (2, 20),
+            (3, -3),
+            (4, -4),
+            (5, 50),
+            (6, 60),
+            (7, 70),
+        ];
+        assert_eq!(pairs(slot), changed);
+        index_release(slot);
+        index_release(kept);
+        assert_eq!(count::stats()[0], live);
+    }
+
+    #[test]
+    fn a_change_under_a_marked_node_unmarks_the_nodes_on_the_way() {
+        let _g = count::serial();
+        let d = int_map();
+        let mut slot = agl_rt_sorted_from(entries_list(&[(1, 0), (2, 0), (3, 0)]), &d);
+        // The root crossed tasks through a tree that has since gone; a leaf
+        // has another owner still.
+        for n in nodes(slot) {
+            node(n).count |= count::SHARED;
+        }
+        let leaf = node(head(slot).root).left;
+        inc(leaf);
+        let n = update(&mut slot, &d, 1, 7);
+        assert!(!count::marked(slot) && !count::marked(n));
+        assert!(!count::marked(head(slot).root));
+        assert_eq!(
+            (n == leaf, count::owners(leaf), count::owners(n)),
+            (false, 1, 1)
+        );
+        count::release(leaf, None);
+        index_release(slot);
     }
 }

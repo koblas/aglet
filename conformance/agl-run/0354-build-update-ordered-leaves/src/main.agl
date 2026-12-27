@@ -1,0 +1,95 @@
+module app
+
+import std.collections
+import std.string
+
+// A key the call of `update` made is let go of when an argument leaves the
+// function before it runs, and a body that never returns still gives `None`
+// for a missing item (DOC-SPEC 13): a `SortedMap`, an `Lru` and a `Slots`.
+type Node = { name: String, next: Option<collections.Id<Node>> }
+
+fn key_of(n: Int) -> Result<String, String> {
+  if n == 0 {
+    Err(f"no key {n}")
+  } else {
+    Ok(f"k{n}")
+  }
+}
+
+fn sorted_key(m: mut collections.SortedMap<String, List<String>>, n: Int) -> Result<Bool, String> {
+  let r = m.update(f"{key_of(n)?}", fn(mut v) { v.push(f"v{n}") })
+  return Ok(r.is_some())
+}
+
+fn used_key(c: mut collections.Lru<List<String>, Node>, n: Int) -> Result<Bool, String> {
+  let r = c.update([f"k{n}", key_of(n)?], fn(mut v) { v.name = f"v{n}" })
+  return Ok(r.is_some())
+}
+
+// The key is made, and the body leaves.
+fn sorted_body(m: mut collections.SortedMap<String, List<String>>, n: Int) -> Result<Bool, String> {
+  let r = m.update(
+    f"k{n}",
+    if n == 0 {
+      return Err(f"no body {n}")
+    } else {
+      fn(mut v: List<String>) { v.push(f"w{n}") }
+    },
+  )
+  return Ok(r.is_some())
+}
+
+fn used_body(c: mut collections.Lru<List<String>, Node>, n: Int) -> Result<Bool, String> {
+  let r = c.update(
+    [f"k{n}", f"k{n}"],
+    if n == 0 {
+      return Err(f"no body {n}")
+    } else {
+      fn(mut v: Node) { v.name = f"{v.name}w{n}" }
+    },
+  )
+  return Ok(r.is_some())
+}
+
+fn raised(t: mut collections.Slots<Node>, id: collections.Id<Node>, trap: Trap) -> Bool {
+  let r = t.update(id, fn(mut v) {
+    v.name = f"{v.name}!"
+    trap.raise()
+  })
+  return r.is_none()
+}
+
+fn shown(r: Result<Bool, String>) -> String {
+  match r {
+    Ok(hit) => f"{hit}",
+    Err(why) => why,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let one = args.len() + 1
+  var m = collections.SortedMap.from([(f"k{one}", [f"a{one}"]), (f"m{one}", [])])
+  var c: collections.Lru<List<String>, Node> = collections.Lru.sized(2)
+  let _ = c.insert([f"k{one}", f"k{one}"], Node(name: f"a{one}", next: None))
+  for n in 0..<3 {
+    let a = shown(sorted_key(mut m, n))
+    let b = shown(sorted_body(mut m, n))
+    let d = shown(used_key(mut c, n))
+    let e = shown(used_body(mut c, n))
+    io.console.print(f"{a}, {b}, {d}, {e}")?
+  }
+  io.console.print(f"{string.debug(m)} {string.debug(c)}")?
+
+  let made = Trap(kind: Todo, message: "made", location: "", trace: [])
+  var t: collections.Slots<Node> = collections.Slots.empty()
+  let dead = t.insert(Node(name: "dead", next: None))
+  let _ = t.remove(dead)
+  let id = t.insert(Node(name: f"a{one}", next: Some(dead)))
+  let none = raised(mut t, dead, made)
+  let start = t
+  let hit = io.isolate(fn(_inner) {
+    var own = start
+    return raised(mut own, id, made)
+  })
+  return io.console.print(f"{none} {hit.is_err()} {string.debug(t)}")
+}

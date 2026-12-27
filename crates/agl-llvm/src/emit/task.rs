@@ -170,7 +170,7 @@ fn member_cost(owner: &str, name: &str) -> Cost {
         // These call the function they are given, or hash or compare keys.
         ("Option" | "Result", "map" | "and_then" | "map_err")
         | ("Locked", "with")
-        | ("List" | "Map", "update")
+        | ("List" | "Map" | "SortedMap" | "Lru" | "Slots", "update")
         | (
             "Map" | "Set" | "SortedMap" | "SortedSet" | "Lru",
             "get" | "has" | "insert" | "remove",
