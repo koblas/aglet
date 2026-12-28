@@ -25,7 +25,7 @@ fn passes(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
   return Ok(n)
 }
 
-fn handle(xs: List<Int>) -> Int {
+fn handle(xs: List<Float>) -> Int {
   xs.sort().len()
 }
 
@@ -34,7 +34,7 @@ fn handle(xs: List<Int>) -> Int {
 fn turns(
   io: Io,
   quick: Int,
-  slow: List<Int>,
+  slow: List<Float>,
   other: fn(Io, task.Locked<Bool>) -> Result<Int, Cancelled>,
 )
   -> Result<Int, Cancelled>
@@ -57,9 +57,9 @@ fn turns(
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  var slow = [0]
+  var slow = [0.0]
   for i in 0..<500 {
-    slow.push(i * 7919 % 503)
+    slow.push((i * 7919 % 503).to_float())
   }
   var alone = 0
   var after = 0

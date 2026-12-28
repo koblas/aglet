@@ -269,6 +269,26 @@ pub(crate) fn merge_pass(
     }
 }
 
+/// Copies one element of `es` bytes. The sizes most elements have go by load
+/// and store, as a call of `memcpy` costs more than the copy.
+///
+/// # Safety
+///
+/// Both pointers are to `es` bytes, which do not overlap.
+#[inline(always)]
+unsafe fn copy_one(from: *const u8, to: *mut u8, es: usize) {
+    // SAFETY: the caller's.
+    unsafe {
+        match es {
+            8 => core::ptr::copy_nonoverlapping(from, to, 8),
+            16 => core::ptr::copy_nonoverlapping(from, to, 16),
+            24 => core::ptr::copy_nonoverlapping(from, to, 24),
+            32 => core::ptr::copy_nonoverlapping(from, to, 32),
+            _ => core::ptr::copy_nonoverlapping(from, to, es),
+        }
+    }
+}
+
 /// A new list of `l`'s elements in order, stable: of two elements the
 /// right one goes first only when `cmp(ctx, right, left)` is negative.
 /// The same bottom-up merge `agl-interp` runs, so a package `cmp` is
@@ -298,7 +318,7 @@ pub extern "C" fn agl_rt_list_sort(
             |b, a| cmp(ctx, at(src, es, b), at(src, es, a)) < 0,
             |from| {
                 // SAFETY: `from < n` and `out < n`.
-                unsafe { core::ptr::copy_nonoverlapping(at(src, es, from), at(dst, es, out), es) };
+                unsafe { copy_one(at(src, es, from), at(dst, es, out), es) };
                 out += 1;
             },
         );
@@ -310,6 +330,42 @@ pub extern "C" fn agl_rt_list_sort(
     // without dropping them.
     count::free_obj(dst);
     src
+}
+
+/// [`agl_rt_list_sort`] for integers of `esize` bytes in their built-in
+/// order, that of unsigned ones unless `unsigned` is 0. Equal ones cannot be
+/// told apart, so it needs no stable sort: it takes O(n log n) time whatever
+/// the list holds, as `sort_unstable` promises, and no scratch buffer.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_list_sort_ints(l: *mut u8, esize: i64, unsigned: i32) -> *mut u8 {
+    let es = esize.max(0) as usize;
+    let out = copy(l, es, len(l), None);
+    let unsigned = unsigned != 0;
+    match es {
+        1 => sort_ints(out, unsigned.then_some(i8::MIN)),
+        2 => sort_ints(out, unsigned.then_some(i16::MIN)),
+        4 => sort_ints(out, unsigned.then_some(i32::MIN)),
+        8 => sort_ints(out, unsigned.then_some(i64::MIN)),
+        _ => debug_assert!(false, "no integer has {es} bytes"),
+    }
+    out
+}
+
+/// Sorts list `l` of `T`, which the caller alone owns, in place. With `top`,
+/// the top bit, the elements are unsigned: turning that bit makes their order
+/// the signed one, so that each width puts one sort in every program, not two.
+fn sort_ints<T: Copy + Ord + core::ops::BitXorAssign>(l: *mut u8, top: Option<T>) {
+    // SAFETY: `l` holds `len` elements of the size of `T`, from a multiple of
+    // 8 bytes, and nobody else has it.
+    let xs = unsafe { core::slice::from_raw_parts_mut(at(l, 0, 0).cast::<T>(), len(l)) };
+    let turn = |xs: &mut [T]| {
+        if let Some(top) = top {
+            xs.iter_mut().for_each(|x| *x ^= top);
+        }
+    };
+    turn(xs);
+    xs.sort_unstable();
+    turn(xs);
 }
 
 /// Retains the `n` elements of `esize` bytes from `p`.
@@ -646,5 +702,216 @@ mod tests {
         assert_eq!(read(sorted), want);
         assert_eq!(read(l), xs);
         assert_eq!(count::owners(sorted), 1);
+    }
+
+    /// Items of `K` numbers that differ in every half, the first the key:
+    /// [`by_tens`] calls five or six of them equal.
+    fn sorts_whole_items<const K: usize>() {
+        let es = 8 * K;
+        let item = |i: i64| -> [i64; K] {
+            core::array::from_fn(|k| match k {
+                0 => (i * 5 % 7) * (10 << 40) + i % 10,
+                _ => i << 33 | i << 8 | k as i64,
+            })
+        };
+        let l = new(37, es);
+        for i in 0..37 {
+            // SAFETY: element `i` is within the capacity.
+            unsafe { at(l, es, i).cast::<[i64; K]>().write(item(i as i64)) };
+        }
+        set_len(l, 37);
+        let out = agl_rt_list_sort(l, es as i64, by_tens, core::ptr::null_mut(), None);
+        let mut want: Vec<[i64; K]> = (0..37).map(item).collect();
+        want.sort_by_key(|x| x[0] / 10);
+        let got: Vec<[i64; K]> = (0..len(out))
+            // SAFETY: element `i` of the list.
+            .map(|i| unsafe { *at(out, es, i).cast::<[i64; K]>() })
+            .collect();
+        assert_eq!(got, want);
+        count::free_obj(l);
+        count::free_obj(out);
+    }
+
+    #[test]
+    fn sort_moves_items_of_every_size_whole() {
+        let _g = crate::count::serial();
+        sorts_whole_items::<1>();
+        sorts_whole_items::<2>();
+        sorts_whole_items::<3>();
+        sorts_whole_items::<4>();
+        sorts_whole_items::<5>();
+    }
+
+    /// Lists of `n` whole numbers in the patterns a sort may be slow or wrong
+    /// at, all over the range of an `i64`.
+    fn patterns(n: usize) -> Vec<Vec<i64>> {
+        let mut x = 0x2545_f491_4f6c_dd1d_u64;
+        let mut random = || {
+            // xorshift64
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x as i64
+        };
+        let any: Vec<i64> = (0..n).map(|_| random()).collect();
+        let few = any.iter().map(|x| x % 3).collect();
+        let mut up = any.clone();
+        up.sort_unstable();
+        let down = up.iter().rev().copied().collect();
+        // Up then down, runs of up, and all but the last few in order.
+        let pipe = (0..n).map(|i| i.min(n - i) as i64).collect();
+        let saw = (0..n).map(|i| i as i64 % 100 - 50).collect();
+        let mut nearly = up.clone();
+        nearly.iter_mut().rev().take(3).for_each(|x| *x = random());
+        let ends = [i64::MIN, i64::MAX, 0, -1, 1];
+        let ends = (0..n).map(|i| ends[i * 7 % 5]).collect();
+        vec![any, few, up, down, pipe, saw, nearly, ends, vec![7; n]]
+    }
+
+    /// `xs` cut to `T`, sorted by the runtime: the numbers read back.
+    fn sorted_ints<T: Copy + TryInto<i128>>(
+        xs: &[i64],
+        cut: fn(i64) -> T,
+        unsigned: bool,
+    ) -> (Vec<i128>, Vec<i128>) {
+        let es = size_of::<T>();
+        // Room to spare: what lies past the length is no element.
+        let l = new(xs.len() + 3, es);
+        // SAFETY: the list has room for them all.
+        unsafe { at(l, es, 0).write_bytes(0x80, (xs.len() + 3) * es) };
+        for (i, x) in xs.iter().enumerate() {
+            // SAFETY: as above.
+            unsafe { at(l, es, i).cast::<T>().write(cut(*x)) };
+        }
+        set_len(l, xs.len());
+        let back = |l: *mut u8| -> Vec<i128> {
+            (0..len(l))
+                // SAFETY: element `i` of the list.
+                .map(|i| {
+                    unsafe { *at(l, es, i).cast::<T>() }
+                        .try_into()
+                        .ok()
+                        .unwrap()
+                })
+                .collect()
+        };
+        let given = back(l);
+        let out = agl_rt_list_sort_ints(l, es as i64, i32::from(unsigned));
+        assert_ne!(out, l);
+        assert_eq!(count::owners(out), 1);
+        assert_eq!(back(l), given, "the list given stays as it was");
+        let got = back(out);
+        count::free_obj(l);
+        count::free_obj(out);
+        (given, got)
+    }
+
+    #[test]
+    fn integers_of_every_width_sort_by_their_own_sign() {
+        let _g = crate::count::serial();
+        let check = |name: &str, (given, got): (Vec<i128>, Vec<i128>)| {
+            let n = given.len();
+            assert!(got.is_sorted(), "{name} {n}: {got:?}");
+            // The same numbers, each as often.
+            let count = |xs: Vec<i128>| {
+                let mut m = std::collections::BTreeMap::new();
+                xs.iter().for_each(|x| *m.entry(*x).or_insert(0) += 1);
+                m
+            };
+            assert_eq!(count(got), count(given), "{name} {n}");
+        };
+        for n in (0..70).chain([500, 5000]) {
+            for xs in patterns(n) {
+                check("Int8", sorted_ints(&xs, |x| x as i8, false));
+                check("Int16", sorted_ints(&xs, |x| x as i16, false));
+                check("Int32", sorted_ints(&xs, |x| x as i32, false));
+                check("Int", sorted_ints(&xs, |x| x, false));
+                check("UInt8", sorted_ints(&xs, |x| x as u8, true));
+                check("UInt16", sorted_ints(&xs, |x| x as u16, true));
+                check("UInt32", sorted_ints(&xs, |x| x as u32, true));
+                check("UInt64", sorted_ints(&xs, |x| x as u64, true));
+            }
+        }
+    }
+
+    std::thread_local! {
+        /// How many pairs [`Asked`] was compared for.
+        static ASKED: core::cell::Cell<u64> = const { core::cell::Cell::new(0) };
+        /// What M. D. McIlroy's adversary ("A Killer Adversary for
+        /// Quicksort") has settled: the value of each item, `u64::MAX` while
+        /// it may still be the greatest, how many it settled, and the item
+        /// last seen beside a settled one, which is likely the pivot.
+        static FOE: core::cell::RefCell<(Vec<u64>, u64, usize)> =
+            const { core::cell::RefCell::new((Vec::new(), 0, 0)) };
+    }
+
+    /// An integer that counts what the sort asks, or, for the adversary, an
+    /// item whose value is settled only when the sort asks.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Asked {
+        Int(i64),
+        Item(usize),
+    }
+
+    impl Ord for Asked {
+        fn cmp(&self, other: &Asked) -> core::cmp::Ordering {
+            ASKED.set(ASKED.get() + 1);
+            match (*self, *other) {
+                (Asked::Int(a), Asked::Int(b)) => a.cmp(&b),
+                (Asked::Item(a), Asked::Item(b)) => FOE.with_borrow_mut(|(of, next, pivot)| {
+                    let open = u64::MAX;
+                    if of[a] == open && of[b] == open {
+                        let settled = if a == *pivot { a } else { b };
+                        of[settled] = *next;
+                        *next += 1;
+                    }
+                    if of[a] == open {
+                        *pivot = a;
+                    } else if of[b] == open {
+                        *pivot = b;
+                    }
+                    of[a].cmp(&of[b])
+                }),
+                _ => unreachable!("a list holds one kind"),
+            }
+        }
+    }
+
+    impl PartialOrd for Asked {
+        fn partial_cmp(&self, other: &Asked) -> Option<core::cmp::Ordering> {
+            Some(self.cmp(other))
+        }
+    }
+
+    impl core::ops::BitXorAssign for Asked {
+        fn bitxor_assign(&mut self, _: Asked) {}
+    }
+
+    #[test]
+    fn no_list_of_integers_takes_quadratic_time() {
+        let _g = crate::count::serial();
+        let n = 1 << 14;
+        let sort = |items: Vec<Asked>| {
+            let l = new(n, size_of::<Asked>());
+            for (i, x) in items.iter().enumerate() {
+                // SAFETY: element `i` is within the capacity.
+                unsafe { at(l, size_of::<Asked>(), i).cast::<Asked>().write(*x) };
+            }
+            set_len(l, items.len());
+            ASKED.set(0);
+            sort_ints::<Asked>(l, None);
+            count::free_obj(l);
+            ASKED.get()
+        };
+        // A merge asks up to n log2 n times, a quadratic sort of these items
+        // tens of millions.
+        let most = 5 * n as u64 * u64::from(n.ilog2());
+        for (k, xs) in patterns(n).into_iter().enumerate() {
+            let asked = sort(xs.into_iter().map(Asked::Int).collect());
+            assert!(asked < most, "pattern {k}: {asked}");
+        }
+        FOE.set((vec![u64::MAX; n], 0, 0));
+        let asked = sort((0..n).map(Asked::Item).collect());
+        assert!(asked < most, "the adversary: {asked}");
     }
 }
