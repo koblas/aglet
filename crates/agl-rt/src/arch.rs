@@ -31,6 +31,43 @@ pub(crate) fn sp() -> usize {
     sp
 }
 
+/// The processor's counter: some nanoseconds to read, less than the clock.
+/// It goes at one pace, but may differ from one processor to the next.
+#[inline(always)]
+pub(crate) fn ticks() -> u64 {
+    #[cfg(target_arch = "aarch64")]
+    {
+        let ticks: u64;
+        // SAFETY: reads a register that a program may read.
+        unsafe {
+            core::arch::asm!("mrs {}, cntvct_el0", out(reg) ticks, options(nomem, nostack, preserves_flags));
+        }
+        ticks
+    }
+    #[cfg(target_arch = "x86_64")]
+    // SAFETY: every x86-64 processor has the counter.
+    unsafe {
+        core::arch::x86_64::_rdtsc()
+    }
+}
+
+/// How many [`ticks`] go by in `ns` nanoseconds, or fewer: an x86-64 processor
+/// does not say how fast it counts, which is at 1 GHz or more.
+pub(crate) fn ticks_in(ns: u64) -> u64 {
+    #[cfg(target_arch = "aarch64")]
+    let hz = {
+        let hz: u64;
+        // SAFETY: as above.
+        unsafe {
+            core::arch::asm!("mrs {}, cntfrq_el0", out(reg) hz, options(nomem, nostack, preserves_flags));
+        }
+        hz
+    };
+    #[cfg(target_arch = "x86_64")]
+    let hz = 1_000_000_000;
+    ns.saturating_mul(hz) / 1_000_000_000
+}
+
 #[cfg(target_arch = "aarch64")]
 mod aarch64 {
     use super::Start;
@@ -182,9 +219,20 @@ mod x86_64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{init_stack, switch};
+    use super::{init_stack, switch, ticks, ticks_in};
     use crate::stacks::{map_stack, unmap_stack};
     use core::arch::naked_asm;
+
+    #[test]
+    fn the_counter_is_no_slower_than_said() {
+        // The counter first, so a pause between the two only adds to it.
+        let from = ticks();
+        let began = std::time::Instant::now();
+        while began.elapsed() < std::time::Duration::from_millis(20) {}
+        let went = ticks().wrapping_sub(from);
+        assert!(ticks_in(62_500) > 0);
+        assert!(went >= ticks_in(19_900_000), "{went}");
+    }
 
     /// What `probe` reads back: x19-x28 then d8-d15.
     #[cfg(target_arch = "aarch64")]

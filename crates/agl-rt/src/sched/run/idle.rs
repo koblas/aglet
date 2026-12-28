@@ -31,6 +31,7 @@ use super::{
 };
 use crate::gate::Gate;
 use crate::poll::Poller;
+use crate::sched::Moment;
 use crate::sched::stay::{self, NAP};
 use crate::sys::{alloc, free_raw, out_of_memory};
 use crate::worker::{Worker, room, worker};
@@ -381,13 +382,14 @@ impl World {
         let _mine = races::mine();
         let me = from_ref(worker());
         let watches = self.crew.watcher.is_null() || core::ptr::eq(self.crew.watcher, me);
+        let at = Moment::known(now);
         let marks = watches && now.saturating_sub(self.crew.marked) >= NAP;
         let mut from: *mut crate::wake::Lane = null_mut();
         for l in self.board.lanes() {
             if watches {
                 self.board.act_on(l);
                 let mut records = Records(self.poller.as_ref());
-                crate::sched::settle(&mut records, &mut self.board, now);
+                crate::sched::settle(&mut records, &mut self.board, &at);
                 self.board.act_on(null_mut());
             }
             // SAFETY: a lane lasts, and the lock guards it.
@@ -529,7 +531,7 @@ fn idle(mut w: Guard, mut decided: bool) -> ! {
             if next.is_some() || helps {
                 w.crew.turned();
                 // SAFETY: the calling worker's own.
-                unsafe { (*own()).turn.start(now) };
+                unsafe { (*own()).turn.start(Some(now)) };
             }
             if helps {
                 w.leave_watch();

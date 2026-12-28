@@ -1,0 +1,37 @@
+module app
+
+import std.task
+
+// A loop of short passes does not read the clock at each of them, but one of
+// slow passes does, so it gives up its turn after a time slice and little more.
+// Here each pass sorts a list for some 700 us, so the loop goes on for two
+// passes at a time, and one on a slower machine. The other task has one turn
+// each time, or many on a worker of its own.
+fn turns(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
+  var n = 0
+  while !over.read(io)? {
+    n = n + 1
+    io.checkpoint()?
+  }
+  return Ok(n)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var mixed = [0]
+  for i in 0..<12000 {
+    mixed.push(i * 7919 % 12007)
+  }
+  let over = task.locked(io, false)
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let other = g.spawn(fn(t) { turns(t, over) })
+    let passes = 90
+    var n = 0
+    for _ in 0..<passes {
+      n = n + mixed.sort().len()
+    }
+    over.with(g.io, fn(mut o) { o = true })?
+    let had = other.join()?
+    g.io.console.print(f"sorted {n}, a turn in 9 passes or fewer: {had * 9 >= passes}")?
+    return Ok(())
+  })
+}
