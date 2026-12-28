@@ -135,7 +135,7 @@ mod tests {
         assert_eq!(seen, [(1, 3), (3, 4), (4, 5), (5, 5), (5, 5)]);
     }
 
-    /// `agl-rt`'s `tree.rs` has the same first list: `from` compares the same
+    /// `agl-rt`'s `heap.rs` has the same first list: `from` compares the same
     /// pairs in the same order in both. A push here is a binary search.
     #[test]
     fn a_heap_compares_the_pairs_of_a_sort_then_those_of_a_search() {

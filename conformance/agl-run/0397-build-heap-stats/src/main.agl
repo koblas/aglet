@@ -1,0 +1,22 @@
+module app
+
+import std.collections
+
+// What a `Heap` allocates and copies: a node for many items, whether they come
+// in order or not, and for a change of a shared heap one path from the top.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var rising: collections.Heap<Int> = collections.Heap.empty()
+  for n in 0..<3000 {
+    rising.push(n)
+  }
+  var mixed: collections.Heap<Int> = collections.Heap.empty()
+  for n in 0..<3000 {
+    mixed.push(n * 1009 % 3001)
+  }
+  let kept = rising
+  rising.push(1500)
+  if rising.len() + mixed.len() + kept.len() == 9001 {
+    io.console.print("made")?
+  }
+  return Ok(())
+}

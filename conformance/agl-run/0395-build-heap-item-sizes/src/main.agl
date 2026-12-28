@@ -1,0 +1,63 @@
+module app
+
+import std.collections
+
+// A `Heap` of items that hold nothing, of 1 byte, and of 64 and about 300
+// bytes, each large enough that its storage splits several times.
+type Nothing = { unit: () }
+
+fn Nothing.cmp(self, other: Nothing) -> Ordering { Equal }
+
+impl Ord for Nothing
+
+type Eight = { a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int }
+
+fn Eight.cmp(self, other: Eight) -> Ordering {
+  self.h.cmp(other.h)
+}
+
+impl Ord for Eight
+
+fn eight(n: Int) -> Eight {
+  Eight(a: n, b: 1, c: 2, d: 3, e: 4, f: 5, g: 6, h: n)
+}
+
+type Wide = { a: Eight, b: Eight, c: Eight, d: Eight, e: Int, f: Int, g: Int, h: Int, name: String }
+
+fn Wide.cmp(self, other: Wide) -> Ordering {
+  self.d.cmp(other.d)
+}
+
+impl Ord for Wide
+
+fn wide(n: Int) -> Wide {
+  let x = eight(n)
+  return Wide(a: x, b: x, c: x, d: x, e: n, f: n, g: n, h: n, name: f"w{n}")
+}
+
+// `items`, whose order is that of `sorted`, through `push` and `from`.
+fn through<T: Ord + Data>(items: List<T>; sorted: List<T>) -> String {
+  var heap: collections.Heap<T> = collections.Heap.empty()
+  for x in items {
+    heap.push(x)
+  }
+  let made = collections.Heap.from(items)
+  let same = made == heap && made.seq().to_list() == sorted
+  var out: List<T> = []
+  while let Some(x) = heap.pop() {
+    out.push(x)
+  }
+  return f"{out.len()} {out == sorted} {same} {heap.is_empty()}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let up = Seq.range(from: 0, to: 2000).to_list()
+  let mixed = up.map(fn(n) { n * 37 % 2000 })
+  let none = up.map(fn(n) { Nothing(()) })
+  io.console.print(through(none, sorted: none))?
+  let bytes = mixed.map(fn(n) { UInt8.of(n % 256).or(0) })
+  io.console.print(through(bytes, sorted: bytes.sort()))?
+  io.console.print(through(mixed.map(eight), sorted: up.map(eight)))?
+  io.console.print(through(mixed.map(wide), sorted: up.map(wide)))?
+  return Ok(())
+}

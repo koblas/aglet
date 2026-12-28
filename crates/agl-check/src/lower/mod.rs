@@ -393,8 +393,8 @@ fn std_types(prog: &mut Program, ids: &mut Ids) {
 /// are chained from `first` to `last` in order of insertion, and the free
 /// ones from `free` by `next`. -1 ends a chain, and a free entry's `prev`
 /// is -2. Item `i` of a `Deque` is in cell `head + i` of `ring`, less its
-/// length when that is past its end; every other cell is `None`. The
-/// tree of a `Heap` holds equal items too, in the order they leave.
+/// length when that is past its end; every other cell is `None`. A `Heap`
+/// is its items in the order they leave, storage of its own (design 998).
 ///
 /// An entry of an `Lru` is `(hash, same, prev, next, item)`; `prev` and
 /// `next` chain the live ones from the one used longest ago to the latest,
@@ -411,7 +411,7 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
         args: vec![t],
     };
     // The tree of `agl-rt`'s `tree.rs`, each entry a key and a value or an
-    // item alone: what every type here that orders is made of.
+    // item alone: what the sorted types are made of.
     let tree_map = |k, v| ir::ValTy::TreeMap(Box::new(k), Box::new(v));
     let tree_set = |t| ir::ValTy::TreeSet(Box::new(t));
     let item = optional(p0());
@@ -436,7 +436,7 @@ fn linked_types(prog: &mut Program, ids: &mut Ids) {
             "Deque",
             vec![("ring", ring), ("head", int()), ("len", int())],
         ),
-        ("Heap", vec![("items", tree_set(p0()))]),
+        ("Heap", vec![("items", ir::ValTy::Heap(Box::new(p0())))]),
         ("SortedMap", vec![("entries", tree_map(p0(), p1()))]),
         ("SortedSet", vec![("items", tree_set(p0()))]),
         (

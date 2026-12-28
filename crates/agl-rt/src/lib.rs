@@ -50,6 +50,7 @@ mod gate;
 mod grow;
 mod hash;
 mod head;
+mod heap;
 mod host_fs;
 // reason: some of it only `agl-interp` calls.
 #[allow(dead_code)]
