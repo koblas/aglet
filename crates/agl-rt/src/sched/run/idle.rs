@@ -10,7 +10,9 @@
 //!
 //! Of the workers that sleep,
 //!
-//! - one at most waits on the poller, the *keeper*;
+//! - one at most waits on the poller, the *keeper*. While tasks run for a few
+//!   microseconds each, nobody takes that over from a worker that came from the
+//!   poller a moment ago and is awake: the watcher looks again soon;
 //! - one at most sleeps for short whiles, the *watcher*. At each look it makes
 //!   the tasks ready that were woken, in every worker's lane, and takes one
 //!   that was ready at its last look too. So a task that its worker comes to
@@ -29,6 +31,7 @@ use super::{
 };
 use crate::gate::Gate;
 use crate::poll::Poller;
+use crate::sched::stay::{self, NAP};
 use crate::sys::{alloc, free_raw, out_of_memory};
 use crate::worker::{Worker, room, worker};
 use crate::{agl_stack_mask, arch, cap, cstr, fiber, getenv, head, par, pool, races, stacks};
@@ -36,10 +39,7 @@ use core::cell::Cell;
 use core::ptr::{from_ref, null, null_mut};
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 
-/// The watcher's first sleep, in nanoseconds: how long a task is ready before
-/// another worker takes it. A thread wake takes a few thousand.
-const NAP: i64 = 100_000;
-/// Its longest.
+/// The watcher's longest sleep; [`NAP`] is its first.
 const LONG_NAP: i64 = 1_000_000;
 /// How long it goes on while no task is ready and none runs that did not
 /// before.
@@ -125,6 +125,12 @@ pub(super) struct Crew {
     /// Null for none. The watcher may be awake, on its way to or from a look.
     watcher: *const Worker,
     keeper: *const Worker,
+    /// When a worker last came from the poller, and which.
+    polled: i64,
+    by: *const Worker,
+    /// How long the last turns took, in nanoseconds: a mean that each turn
+    /// moves by a sixteenth.
+    turn: i64,
     /// The instant at which some sleeper wakes to see to a timer.
     promised: i64,
     /// Whether nobody watches and someone could: only then does letting go of
@@ -154,6 +160,9 @@ impl Crew {
             parked: null(),
             watcher: null(),
             keeper: null(),
+            polled: 0,
+            by: null(),
+            turn: 0,
             promised: i64::MAX,
             quiet: most > 1,
             more: false,
@@ -176,6 +185,23 @@ impl Crew {
     /// The running worker took a task.
     pub(super) fn turned(&mut self) {
         self.turns = self.turns.wrapping_add(1);
+    }
+
+    /// Whether there may be more than one worker.
+    #[inline]
+    pub(super) fn may_spread(&self) -> bool {
+        self.most > 1
+    }
+
+    /// A turn of `ns` nanoseconds ended.
+    #[inline]
+    pub(super) fn turn_took(&mut self, ns: i64) {
+        self.turn += (ns - self.turn) / 16;
+    }
+
+    /// The calling worker came from the poller at `now`.
+    fn came(&mut self, now: i64) {
+        (self.polled, self.by) = (now, worker());
     }
 
     /// The worker parked last, to be woken, with none after it.
@@ -263,13 +289,22 @@ impl Rouse {
     }
 }
 
-/// The holder of `w` is about to let it go: whom to wake then.
-#[inline]
-pub(crate) fn before_let_go(w: &mut Guard) -> Rouse {
-    if !w.crew.quiet {
-        return Rouse::NOBODY;
-    }
-    w.hand_over()
+/// Whether the holder of `w`, about to let it go, may have to wake someone.
+#[inline(always)]
+pub(crate) fn may_wake(w: &Guard) -> bool {
+    cfg!(agl_audit) || w.crew.quiet
+}
+
+/// Lets `w` go, and then wakes whoever is to look after what is left.
+#[inline(never)]
+pub(crate) fn let_go_and_wake(w: &mut Guard) {
+    let rouse = if w.crew.quiet {
+        w.hand_over()
+    } else {
+        Rouse::NOBODY
+    };
+    w.let_go();
+    rouse.send();
 }
 
 impl World {
@@ -477,7 +512,7 @@ fn idle(mut w: Guard, mut decided: bool) -> ! {
         }
         // Else its decision found nothing, and would again.
         let looks = !core::mem::take(&mut decided);
-        let mut next = if looks { pick(&mut w) } else { None };
+        let mut next = if looks { pick(&mut w, false) } else { None };
         if next.is_none() && w.crew.most > 1 {
             if w.crew.wanted > 0 {
                 w.crew.wanted -= 1;
@@ -588,7 +623,17 @@ fn lie_down(mut w: Guard, stint: &mut Stint) -> Guard {
         crew.promised = t;
         wake = earlier(wake, promise);
     }
-    let mut w = if hosts && crew.keeper.is_null() {
+    let left = || {
+        let seen = stay::Crew {
+            turn: if stress::takes(true) { 0 } else { crew.turn },
+            watcher: crew.watcher,
+            awake: crew.awake,
+            polled: crew.polled,
+            by: crew.by,
+        };
+        seen.leaves(me, now)
+    };
+    let mut w = if hosts && crew.keeper.is_null() && !left() {
         crew.keeper = me;
         wait_host(w, now, wake)
     } else {
@@ -670,6 +715,9 @@ fn wait_host(mut w: Guard, now: i64, until: Option<i64>) -> Guard {
         });
     }
     w.record(look);
+    if w.crew.most > 1 {
+        w.crew.came(cap::agl_rt_clock_now());
+    }
     w
 }
 
@@ -690,6 +738,7 @@ impl World {
     /// about a microsecond. Not while another waits there.
     pub(super) fn glance(&mut self, now: i64) {
         (self.since_poll, self.last_poll) = (0, now);
+        self.crew.came(now);
         if let Some(mut look) = self.poller.as_mut().and_then(|p| p.begin(Some(0))) {
             look.wait();
             self.record(look);
@@ -828,7 +877,8 @@ pub(super) mod stress {
         SplitMix64::new(at).next().is_multiple_of(n)
     }
 
-    /// Whether to take a task that is `ready` now.
+    /// Whether to take a task that is `ready` now, or to do what depends on the
+    /// time against the clock.
     pub(super) fn takes(ready: bool) -> bool {
         ready && one_in(2)
     }

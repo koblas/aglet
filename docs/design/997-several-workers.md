@@ -146,6 +146,32 @@ As PR 5 built it (`sched/run/idle.rs`, whose head explains the parts), and what 
 - **#1003**: with 16 in flight the median latency is 0.57 ms at one worker, against Go's 0.39, while more requests are answered. The one thread is busy all the time, so 50 clients wait in line for it. At 10 workers it is 0.39 too.
 - **At one worker** against 456a4a0d: `tasks` 0.547 s from 0.529, 3.5% slower, over the bar of 3%; `dijkstra` 3.0% and in CPU time 2.0%, `word-count` 2.0%, `par-map` 1.3%, `select-fan-in` 2.9% faster, the other programs within 1.2%. Against `main` with `lock::share`, `par-map` is even, and `tasks` and `select-fan-in` are 3.4% slower. A ring pass retires 10% more instructions. The code that judges a candidate has two callers now, the decision and the watcher, so the compiler no longer inlines it all. Forcing that, and a plainer `Guard`, gained nothing.
 
+As PR 6 built it, first half (`net.rs`, `lock.rs`, `sched/run/idle.rs`), measured with `net-pong`:
+
+- **Where the time went at 10 workers.** Not to the lock at 50 clients: 0.2 µs of wait for each request, out of 4.7 µs more CPU time. Two thirds of all resumed tasks changed worker (129,000 of 200,000), but only 2,100 of those had waited and were taken. The rest moved with the poller: while the keeper ran the tasks of one batch, the watcher found nobody at the poller and took it over, and with it the next batch. So batches were smaller (2.6 events a wait, from 4.2), and `redis-benchmark` too spent 40% more on each request. At 1,000 clients all workers were awake, and the lock was the cost: 22,000 sleeps for it in 100,000 requests, and 19 µs of wait for each request.
+- **Short tasks stay with one worker.** While the mean turn takes under 7 µs (`SHORT`), a worker with nothing to run leaves the poller to another that came from it in the last 100 µs, if somebody watches and another worker is awake (`sched/stay.rs`, whose unit test covers each condition; BK-153). The last one awake always takes the poller, and the watcher does once nobody has looked for 100 µs, so an event beside a long call is seen within about 1 ms. No program pins that bound: with it gone, the watcher gives up after 10 ms and the poller is taken then. The worker that came from the poller last never leaves it: nobody else is on the way back there. Before that was so, 5,000 round trips beside a long recursion took 855 ms, from 58 (`agl-run/0390` compares the pace beside such calls with the pace without them). `net-pong` has turns of about 5 µs on the Mac this was measured on. `SHORT` was chosen there: a machine 1.4 times slower would go past it, so measure it on the Linux runners before the default changes. Without the bound on the mean, a server whose handler works for 50 µs answers 30,000 requests a second to 10 clients, from 51,000: `net-pong` alone does not show that.
+- **One hold of the lock covers a switch point and the start of a host call, the end of a call and the park, and the wake and the next call** (`Socket::next`). A request takes the lock 7 times, from 10. What is left: a message 2, the switch point and start of a read or write 2, the end of one that did its work 2, and the end of a read that found nothing, with the park, 1. A hold is never kept over the call.
+- **Who lets the lock go wakes one sleeper, not all.** The one woken takes the word as awaited, so it wakes the next. At 1,000 clients that saves a quarter of the CPU time on macOS. On Linux it still wakes all: glibc before 2.41 can lose a `pthread_cond_signal` (its bug 25847), and Ubuntu 24.04 has 2.39. Trying 400 times before the sleep, not 100, gained nothing.
+- **At 10 workers**, thousands of requests a second, medians of 11 alternating runs:
+
+  | Clients | 1 worker | 10 workers before | 10 workers now |
+  | --- | --- | --- | --- |
+  | 1 | 35.5 | 35.1 | 35.4 |
+  | 50 | 128 | 91 | 126 |
+  | 50, 16 in flight | 1,314 | 1,221 | 1,238 |
+  | 1,000 | 124 | 86 | 117 |
+
+  The last column is from 72178b9d. With the rule that the last one back never leaves the poller, 1, 50 and 50 clients with 16 in flight give 35.4, 125 and 1,233. At 1,000 clients four runs on a busier machine gave 93 to 103, between 5% more and 7% less than 72178b9d in the same run, and 79 to 85 before PR 6.
+
+  A handler that works for about 10, 50 or 450 µs answers as many as before, within 4% (the most is 75,800 from 78,400, at 10 µs and 10 clients). `par-map`, `pipeline` and `select-fan-in` are within 1% with one worker and with ten, and `tasks` is 3% and 6% faster. `par-map` retires the same instructions as before; earlier builds of this change were 1% slower on it by where the code lay.
+- **Not built, as each is a new decision.** With the call count, the ready bits and *given up* in one atomic word, a call that need not park would take no lock. And a read that filled only part of its buffer could park without the read that finds nothing, if the end of the stream, which may come in the same event, were remembered.
+- **#1003 comes from BK-122's clock, not from the scheduler's lock.** With 16 in flight one worker answers 1,310,000 requests a second, as at 25c95e07, and 6b4f06aa 1,780,000: 0.75 and 0.48 µs of CPU time each. Half of the server's time is `agl_rt_preempt` reading the clock. `net-pong` goes over each byte it read, and its loop calls `Writer.write`, which counts as a member that is not cheap, so it asks at every pass. In a trial where one ask in 16 reads the clock, one worker answered 1,747,000 and ten 1,790,000. That lets a loop with slow passes keep its worker for 15 passes more than 1 ms, so it needs a decision.
+- **At one worker a ring pass is cheaper.** `tasks` took 0.515 s of CPU time before PR 5, 0.540 with it and 0.525 now; it retires 3% more instructions than before PR 5, from 11%. `select-fan-in` took 0.456, 0.472 and 0.468.
+  - A task that parks in a `send` or `recv` which found nothing to take or no room is not queued to be judged (`chan::has_nothing`). Its call found that in the same hold, and also that the scope is not cancelled, so only a wake or a deadline ends the wait, and the deadline goes to the clock at once (`run/0113` to `0115` deadlock without that). A channel that has something, all of it for tasks ahead, does not count as nothing: the judging decides whether this one gets some.
+  - Letting the lock go is in line where nobody may have to be woken.
+  - Forcing the judging into the decision, in line, retired more instructions.
+  - A decision reads the clock, for 15% of a ring pass. In a trial where a program that never waited on the host or the clock does not read it there, `tasks` took 0.464 s. A loop's 1 ms would then have to start at its first check, not at the decision, as BK-122 says, so this too needs a decision.
+
 *Rejected: waking at each ready task, as Go does.* Go then takes 1.01 s on `select-fan-in`, against 0.54 s on one core.
 
 ### 5. The pool: a heap per worker
@@ -374,3 +400,5 @@ PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
   - MINOR, a wait could end the program for want of a stack: `keep_a_stack` makes the first idle stack before the first task (a test in `workers.rs`, with a host that maps 64 stacks)
   - MINOR, a `Worker` was not aligned: `worker::room` asks `posix_memalign`
   - MINOR, `errno` was read after the lock's calls when `pipe` failed: it is read before. `LockedHost::with` keeps it across the unlock for `register` and `rearm`
+- spec-reviewer (review, 72178b9d): fix-then-ship, 2 MAJOR
+- rust-reviewer (review, 72178b9d): fix-then-ship, 2 MAJOR and 2 MINOR handled here

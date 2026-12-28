@@ -70,6 +70,26 @@ void *mmap(void *p, size_t n, int prot, int flags, int fd, off_t at) {
 }
 ";
 
+/// A read that finds nothing comes back 50 ms later, so that what other workers
+/// do meanwhile falls between that and the task's park. It says when the 50 ms
+/// begin and end.
+const SLOW_READ: &str = "#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <sys/types.h>
+#include <unistd.h>
+typedef ssize_t get(int, void *, size_t, int);
+ssize_t recv(int fd, void *b, size_t n, int flags) {
+  ssize_t got = ((get *)dlsym(RTLD_NEXT, \"recv\"))(fd, b, n, flags);
+  if (got < 0 && errno == EAGAIN) {
+    if (write(2, \"empty\\n\", 6) != 6 || usleep(50000) || write(2, \"back\\n\", 5) != 5)
+      _exit(3);
+    errno = EAGAIN;
+  }
+  return got;
+}
+";
+
 /// Two programs that call for a worker again and again: one with calls of
 /// `par_map` that are worth a helper, one of which traps, and one whose tasks
 /// each have work for some while.
@@ -130,20 +150,30 @@ fn linked(name: &str, from: &Path, host: &str) -> PathBuf {
     exe
 }
 
-/// What a program of [`SPIN`] and `text` prints on both streams, built with
-/// `host` and run on `workers`, with a standard input that stays open and
-/// empty.
+/// What a program of [`SPIN`] and `text` [`writes`].
 fn prints(name: &str, text: &str, host: &str, workers: &str) -> (String, String) {
+    let exe = built(name, &format!("{SPIN}{text}"), host);
+    writes(name, &exe, workers)
+}
+
+/// `program`, built with `host`.
+fn built(name: &str, program: &str, host: &str) -> PathBuf {
     let dir = dir(name);
     let package = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n";
     std::fs::write(dir.join("agl.toml"), package).unwrap();
-    std::fs::write(dir.join("src/main.agl"), format!("{SPIN}{text}")).unwrap();
+    std::fs::write(dir.join("src/main.agl"), program).unwrap();
     std::fs::write(dir.join("stdin-hold"), "").unwrap();
-    let mut program = Command::new(linked(name, &dir, host));
+    linked(name, &dir, host)
+}
+
+/// What `exe`, which [`built`] made in `name`'s directory, prints on both
+/// streams on `workers`, with a standard input that stays open and empty.
+fn writes(name: &str, exe: &Path, workers: &str) -> (String, String) {
+    let mut program = Command::new(exe);
     program
         .env_remove("AGL_RT_STATS")
         .env("AGL_WORKERS", workers);
-    let out = output_within(program, Some(&dir)).expect("the program ends in time");
+    let out = output_within(program, Some(&dir(name))).expect("the program ends in time");
     assert!(out.status.success(), "{name}: {out:?}");
     let [stdout, stderr] = [out.stdout, out.stderr].map(|s| String::from_utf8(s).unwrap());
     (stdout, stderr)
@@ -262,6 +292,110 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let (out, err) = prints("third", text, REFUSE_THIRD, "4");
     assert_eq!(out, "both ran during the calls: true\n");
     assert_eq!(err, "asked\n");
+}
+
+/// A connection's reader finds nothing to read, and before it parks another
+/// task has bytes sent to it, gives the connection up, or cancels the reader.
+/// Each is seen as it parks: nothing comes later that would wake it. The task
+/// that waits for a line has another worker at the poller all the while. A run
+/// in which the reader came late, or the other task did, shows nothing: it is
+/// made again.
+#[test]
+fn what_comes_between_an_empty_read_and_its_park_is_seen() {
+    for (name, says) in [
+        ("sent", "read 1"),
+        ("given-up", "reset"),
+        ("cancelled", "stopped\nlater"),
+    ] {
+        let program = format!(
+            "module app
+
+import std.net
+import std.stream
+import std.time
+
+fn all_of(r: take stream.Reader<net.Incoming>) -> String {{
+  let got = match r.read_all(max: 1000) {{
+    Ok(b) => f\"read {{b.len()}}\",
+    Err(stream.Net(net.Reset)) => \"reset\",
+    Err(_) => \"stopped\",
+  }}
+  r.close()
+  return got
+}}
+
+fn sends(c: take net.Conn) -> stream.Reader<net.Incoming> {{
+  let (r, w) = c.split()
+  let _ = w.write_string(\"x\").is_ok()
+  let _ = w.finish().is_ok()
+  return r
+}}
+
+fn stop() -> Result<(), stream.Error | Cancelled> {{
+  Err(Cancelled)
+}}
+
+fn leaves(w: take stream.Writer<net.Outgoing>) -> Result<(), stream.Error | Cancelled> {{
+  stop()?
+  return w.finish()
+}}
+
+fn gives_up(w: take stream.Writer<net.Outgoing>) {{
+  let _ = leaves(take w).is_ok()
+}}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {{
+  let l = io.net.listen(host: \"127.0.0.1\", port: 0)?
+  let c = io.net.connect(host: \"127.0.0.1\", port: l.port())?
+  let there = l.accept()?
+  let (r, here) = c.split()
+  io.group(fn(g) -> Result<(), Cancelled> {{
+    let line = g.spawn(fn(t) {{ t.console.read_line().is_ok() }})
+    let reader = g.spawn(fn(t) {{
+      let got = all_of(take r)
+      return t.shielded(time.seconds(5), fn(s) {{ s.console.print(got).is_ok() }}) == TimedOut
+    }})
+    g.io.clock.sleep(time.ms(20))?
+    match \"{name}\" {{
+      \"given-up\" => {{
+        gives_up(take here)
+        g.io.log.info(\"now\")
+        let _ = reader.join()
+      }},
+      \"sent\" => {{
+        let rest = sends(take there)
+        g.io.log.info(\"now\")
+        let _ = reader.join()
+        let _ = here.finish().is_ok()
+        rest.close()
+      }},
+      _ => {{
+        reader.cancel()
+        g.io.log.info(\"now\")
+        g.io.clock.sleep(time.ms(500))?
+        g.io.console.print(\"later\")?
+        let _ = here.finish().is_ok()
+      }},
+    }}
+    line.cancel()
+    return Ok(())
+  }})?
+  return Ok(())
+}}
+"
+        );
+        let exe = built(name, &program, SLOW_READ);
+        let between = (0..20).any(|_| {
+            let (out, err) = writes(name, &exe, "4");
+            assert_eq!(out, format!("{says}\n"), "{name}");
+            let lines: Vec<&str> = err.lines().take(3).collect();
+            matches!(lines[..], ["empty", now, "back"] if now.contains("\"now\""))
+        });
+        assert!(
+            between,
+            "{name}: never while the reader was on its way to park"
+        );
+    }
 }
 
 /// Tasks take every stack that the host maps, and the next is refused. The group

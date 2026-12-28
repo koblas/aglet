@@ -637,6 +637,18 @@ pub(crate) fn arm_takes(a: &Arm, i: usize, back: Option<*mut Node>) -> bool {
     }
 }
 
+/// Whether `wait` is on one channel that has nothing for it, whoever else
+/// waits there.
+pub(crate) fn has_nothing(wait: Wait) -> bool {
+    match wait {
+        // SAFETY: the waiting call holds the channel.
+        Wait::Recv(c) => unsafe { (*c).open(false) == 0 },
+        // SAFETY: as above.
+        Wait::Send(c) => unsafe { (*c).open(true) == 0 },
+        _ => false,
+    }
+}
+
 /// The running task is back from `wait`, and in no list: wakes the tasks
 /// that waited behind it, which may have more left to them than it takes,
 /// when it is cancelled or its `select` makes another arm. The next
@@ -1808,7 +1820,9 @@ mod tests {
         fn park(&mut self, t: usize, wait: Wait) {
             self.tasks[t].state = State::Chan;
             self.tasks[t].wait = wait;
-            self.b.park(self.nodes[t], false);
+            if !has_nothing(wait) {
+                self.b.park(self.nodes[t], false);
+            }
         }
 
         /// The task a decision picks, back from its wait; none when each
@@ -1859,6 +1873,8 @@ mod tests {
         // Task 2 was woken and has not run, so a third goes behind it
         // though two messages are queued, and task 1 behind that.
         assert!(!l.ch(0).takes(false, false));
+        let c = core::ptr::from_mut(l.ch(0));
+        assert!(!has_nothing(Wait::Recv(c)), "so it is judged as it parks");
         l.wait(3, 0, false);
         l.wait(1, 0, false);
         for (t, m) in [(2, 11), (3, 12)] {
