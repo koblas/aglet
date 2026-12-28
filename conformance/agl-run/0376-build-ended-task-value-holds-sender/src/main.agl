@@ -1,0 +1,107 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// A task's value that nobody can take is released as the task ends, before its
+// group does (design 926, Part E). The value here is the last `Sender` of a
+// channel, or holds a queue with it, so its release closes the channel and
+// wakes the task that receives there. The group's end was waited for first,
+// so it goes on first (BK-111).
+type Box =
+  | Holds(to: Sender<Sender<Int>>, inbox: Receiver<Sender<Int>>)
+  | Empty
+
+// Hands out the one `Sender` of a new channel.
+fn opens(io: Io, out: Sender<Sender<Int>>) -> Result<Receiver<Int>, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  out.send(io, tx)?
+  return Ok(rx)
+}
+
+fn listens(
+  io: Io,
+  out: Sender<Sender<Int>>,
+  name: String,
+) -> Result<(), task.Closed | Cancelled> {
+  let rx = opens(io, out)?
+  let m = rx.recv(io)?
+  io.console.print(f"{name}: received {string.debug(m)}")?
+  return Ok(())
+}
+
+fn sender(io: Io, from: Receiver<Sender<Int>>) -> Result<Option<Sender<Int>>, Cancelled> {
+  let tx = from.recv(io)?
+  io.clock.sleep(time.ms(2))?
+  return Ok(tx)
+}
+
+fn queue(io: Io, from: Receiver<Sender<Int>>) -> Result<Box, task.Closed | Cancelled> {
+  let (to, inbox) = task.channel<Sender<Int>>(io, capacity: 2)
+  match sender(io, from)? {
+    Some(tx) => {
+      to.send(io, tx)?
+      return Ok(Holds(to: to, inbox: inbox))
+    },
+    None => return Ok(Empty),
+  }
+}
+
+// The task is cancelled before it ends, which its body does not notice.
+fn early(io: Io, from: Receiver<Sender<Int>>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) {
+      t.shielded(time.seconds(5), fn(sh) { sender(sh, from) })
+    })
+    a.cancel()
+    return Ok(())
+  })?
+  io.console.print("early: group over")?
+  return Ok(())
+}
+
+// The task has ended when it is cancelled.
+fn late(io: Io, from: Receiver<Sender<Int>>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { sender(t, from) })
+    g.io.clock.sleep(time.ms(20))?
+    a.cancel()
+    g.io.console.print("late: cancelled")?
+    return Ok(())
+  })?
+  io.console.print("late: group over")?
+  return Ok(())
+}
+
+// The value is a channel whose queue holds the `Sender`.
+fn nested(io: Io, from: Receiver<Sender<Int>>) -> Result<(), Cancelled> {
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) {
+      t.shielded(time.seconds(5), fn(sh) { queue(sh, from) })
+    })
+    a.cancel()
+    return Ok(())
+  })?
+  io.console.print("nested: group over")?
+  return Ok(())
+}
+
+fn both(
+  io: Io,
+  name: String,
+  f: fn(Io, Receiver<Sender<Int>>) -> Result<(), Cancelled>,
+) -> Result<(), task.Closed | Cancelled> {
+  io.group(fn(g) -> Result<(), task.Closed | Cancelled> {
+    let (out, from) = task.channel<Sender<Int>>(g.io, capacity: 1)
+    let a = g.spawn(fn(t) { listens(t, out, name) })
+    f(g.io, from)?
+    return a.join()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  both(io, "early", early)?
+  both(io, "late", late)?
+  return both(io, "nested", nested)
+}

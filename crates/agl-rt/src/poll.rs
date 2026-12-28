@@ -12,22 +12,25 @@
 //! non-blocking, drained at each wait.
 //!
 //! A socket is registered once instead (design 926): a [`Watch`] keeps
-//! what the waits reported, per direction, until a task parks there again
-//! ([`Watch::park`]), which makes no host call. That loses no wake,
-//! because a task parks only after its call would block, and events are
-//! taken only in [`Poller::wait`]: whatever comes after that call is
-//! reported after the park.
+//! what the waits reported, per direction, from before a call on the socket
+//! ([`Watch::calls`]) until the next. A task whose call would block parks only
+//! if nothing was reported since ([`Watch::park`]): what came between the two
+//! may be what it waits for, and is not reported again.
+//!
+//! The scheduler's lock guards the poller and the watches. One worker at a
+//! time waits on the kernel, without the lock ([`Look`]), and takes it again to
+//! record what came ([`Poller::record`]). An event it has not recorded may name
+//! a watch whose socket went meanwhile, so that is freed after.
 //!
 //! A helper thread runs its job on what the job's record moved in, then
 //! writes the record's address to the wake pipe: one word, under
 //! `PIPE_BUF`, so the write is atomic. It never touches the scheduler, a
 //! task, a scope or a counted object, and takes no lock; libc `malloc` is
-//! thread-safe. The worker alone turns a result into an AGL value.
+//! thread-safe. A worker turns a result into an AGL value.
 
 use crate::grow::Grow;
 use crate::wake::Waiters;
 use core::ptr::{null, null_mut};
-use core::sync::atomic::{AtomicPtr, Ordering};
 
 // reason: `*mut u8` for `void *` is the same ABI, and matches `lib.rs`'s
 // declarations of these symbols; the lint fires in the unit tests, where
@@ -434,6 +437,71 @@ struct Abandoned {
     drop: extern "C" fn(*mut u8),
 }
 
+/// The record of a job given up, back from its helper: to be dropped once
+/// the scheduler's lock is let go, as that may close a file.
+#[derive(Clone, Copy)]
+#[must_use]
+pub(crate) struct GivenUp {
+    arg: *mut u8,
+    drop: extern "C" fn(*mut u8),
+}
+
+impl GivenUp {
+    pub(crate) fn drop(self) {
+        crate::sched::unlocked(b"a job's record was dropped under the scheduler's lock");
+        (self.drop)(self.arg);
+    }
+}
+
+/// A job as yet without its helper thread.
+#[must_use]
+pub(crate) struct Made(*mut Job);
+
+impl Made {
+    pub(crate) fn id(&self) -> u64 {
+        // SAFETY: a record as yet the caller's alone.
+        unsafe { (*self.0).id }
+    }
+
+    /// Runs the job on a new detached thread. False when none can be made:
+    /// the poller then takes the job back ([`Poller::unmake`]).
+    pub(crate) fn start(&self) -> bool {
+        // SAFETY: as in `id`.
+        crate::races::give(unsafe { (*self.0).arg });
+        let mut thread = 0usize;
+        // SAFETY: libc `pthread_create` with default attributes.
+        if unsafe { pthread_create(&mut thread, null(), helper, self.0.cast()) } != 0 {
+            return false;
+        }
+        // SAFETY: the thread just made.
+        unsafe { pthread_detach(thread) };
+        true
+    }
+}
+
+/// A wait on the kernel by the one worker that waits, without the scheduler's
+/// lock.
+pub(crate) struct Look {
+    q: i32,
+    /// The poller's block of [`BATCH`] events, this wait's alone meanwhile.
+    events: *mut os::Event,
+    timeout: Option<i64>,
+    /// How many events came; negative with the error number.
+    got: i32,
+    err: i32,
+}
+
+impl Look {
+    /// Blocks until a watched descriptor is ready, a job finishes, the wait
+    /// is interrupted, or the time is over.
+    pub(crate) fn wait(&mut self) {
+        // SAFETY: see `events`.
+        let room = unsafe { core::slice::from_raw_parts_mut(self.events, BATCH) };
+        self.got = os::wait(self.q, room, self.timeout);
+        self.err = if self.got < 0 { errno() } else { 0 };
+    }
+}
+
 /// The record a helper thread gets: what it runs, on what, and where it
 /// says it is done.
 #[repr(C)]
@@ -472,11 +540,19 @@ pub(crate) struct Poller {
     /// Jobs given up while they ran, each with the drop its record gets
     /// when it arrives.
     abandoned: Grow<Abandoned>,
+    /// Those that arrived, not dropped yet.
+    given_up: Grow<GivenUp>,
     next_job: u64,
     /// The tasks parked on a one-shot token or a job.
     parked: Waiters,
     /// Room for [`BATCH`] events: a wait runs on a task's stack.
     events: *mut os::Event,
+    /// A worker waits on the kernel ([`Look`]).
+    waiting: bool,
+    /// The watches given up while one did.
+    retired: Grow<*mut Watch>,
+    /// The wake pipe has the word of an interrupt.
+    interrupted: bool,
     /// A wait failed: every host waiter wakes, and its call stops the run.
     pub(crate) broken: bool,
 }
@@ -521,9 +597,13 @@ impl Poller {
             out: Grow::new(),
             done: Grow::new(),
             abandoned: Grow::new(),
+            given_up: Grow::new(),
             next_job: 0,
             parked: Waiters::new(),
             events,
+            waiting: false,
+            retired: Grow::new(),
+            interrupted: false,
             broken: false,
         })
     }
@@ -542,7 +622,7 @@ impl Poller {
 
     /// Registers socket `fd` for reading, and gives its watch, which its
     /// owner unwatches just before it closes the socket and frees
-    /// ([`free_watch`]) after; the error number when the kernel refuses
+    /// ([`Poller::free_watch`]) after; the error number when the kernel refuses
     /// it.
     pub(crate) fn watch_sock(&mut self, fd: i32) -> Result<*mut Watch, i32> {
         let w: *mut Watch = crate::sys::alloc(core::mem::size_of::<Watch>()).cast();
@@ -558,10 +638,21 @@ impl Poller {
         }
         if !os::register_sock(self.q, fd, w as usize | SOCK, false) {
             let e = errno();
-            free_watch(w);
+            crate::sys::free_raw(w.cast());
             return Err(e);
         }
         Ok(w)
+    }
+
+    /// Frees the watch of a socket that has closed: after the wait under way,
+    /// if there is one, whose events may name it.
+    pub(crate) fn free_watch(&mut self, w: *mut Watch) {
+        if self.waiting {
+            let _mine = crate::races::mine();
+            self.retired.push(w);
+        } else {
+            crate::sys::free_raw(w.cast());
+        }
     }
 
     /// Registers `fd` for reading, edge-triggered: its token, or `None`
@@ -625,6 +716,18 @@ impl Poller {
     /// returns sees the job finished, and [`Poller::take`] gives `arg`
     /// back. `None` when no thread can be made.
     pub(crate) fn submit(&mut self, run: extern "C" fn(*mut u8), arg: *mut u8) -> Option<u64> {
+        let job = self.make(run, arg)?;
+        let id = job.id();
+        if job.start() {
+            return Some(id);
+        }
+        self.unmake(job);
+        None
+    }
+
+    /// The first part of [`Poller::submit`], after which the caller starts the
+    /// job without the lock. `None` when there is no memory for it.
+    pub(crate) fn make(&mut self, run: extern "C" fn(*mut u8), arg: *mut u8) -> Option<Made> {
         let id = self.next_job;
         // SAFETY: libc `malloc`; the record is written before the thread
         // starts and is the thread's alone until it hands it back.
@@ -641,53 +744,99 @@ impl Poller {
                 arg,
             });
         }
-        crate::races::give(arg);
-        let mut thread = 0usize;
-        // SAFETY: libc `pthread_create` with default attributes.
-        if unsafe { pthread_create(&mut thread, null(), helper, job.cast()) } != 0 {
-            // SAFETY: no thread got the record.
-            unsafe { free(job.cast()) };
-            return None;
-        }
-        // SAFETY: the thread just made.
-        unsafe { pthread_detach(thread) };
         self.next_job += 1;
         #[cfg(agl_sanitize)]
         self.out.push(job);
-        Some(id)
+        Some(Made(job))
     }
 
-    /// Blocks until a watched descriptor is ready, a job finishes, or
-    /// `timeout` nanoseconds pass (`None`: no bound; `Some(0)` only
-    /// looks), then takes every event the host has queued: a full batch
-    /// is followed by another look without waiting, so one call sees all
-    /// that is ready, however many (AR-82). False when a wait failed.
-    pub(crate) fn wait(&mut self, timeout: Option<i64>) -> bool {
-        let mut timeout = timeout.map(|t| t.max(0));
-        loop {
-            // SAFETY: the poller's own block of `BATCH` events, borrowed
-            // for this call alone.
-            let room = unsafe { core::slice::from_raw_parts_mut(self.events, BATCH) };
-            let n = os::wait(self.q, room, timeout);
-            if n < 0 {
-                return errno() == EINTR;
-            }
-            let n = usize::try_from(n).unwrap_or(0).min(BATCH);
-            for i in 0..n {
-                // SAFETY: `i < BATCH`.
-                self.record(unsafe { *self.events.add(i) });
-            }
-            if n < BATCH {
-                return true;
-            }
-            timeout = Some(0);
+    /// Takes back a job that did not start.
+    pub(crate) fn unmake(&mut self, job: Made) {
+        #[cfg(agl_sanitize)]
+        if let Some(at) = self.out.as_slice().iter().position(|j| *j == job.0) {
+            remove(&mut self.out, at);
         }
+        // SAFETY: no thread got the record.
+        unsafe { free(job.0.cast()) };
+    }
+
+    /// Begins a wait of at most `timeout` nanoseconds (`None`: no bound;
+    /// `Some(0)` only looks). The caller lets the lock go, waits
+    /// ([`Look::wait`]), and gives what came to [`Poller::record`]. `None`
+    /// where another worker waits, or a wait failed before.
+    pub(crate) fn begin(&mut self, timeout: Option<i64>) -> Option<Look> {
+        if self.broken || self.waiting {
+            return None;
+        }
+        self.waiting = true;
+        Some(Look {
+            q: self.q,
+            events: self.events,
+            timeout: timeout.map(|t| t.max(0)),
+            got: 0,
+            err: 0,
+        })
+    }
+
+    /// Records what the wait `look` saw. True when the host may have more
+    /// queued than one batch: the caller then waits again, which only looks,
+    /// so that one round sees all that is ready, however many (AR-82). Else
+    /// the wait is over, and the poller broken if it failed.
+    pub(crate) fn record(&mut self, look: &mut Look) -> bool {
+        match usize::try_from(look.got) {
+            Ok(n) => {
+                for i in 0..n.min(BATCH) {
+                    // SAFETY: `i < BATCH`.
+                    self.event(unsafe { *look.events.add(i) });
+                }
+                if n >= BATCH {
+                    look.timeout = Some(0);
+                    return true;
+                }
+            }
+            Err(_) => self.broken = look.err != EINTR,
+        }
+        self.waiting = false;
+        for w in self.retired.as_slice() {
+            crate::sys::free_raw(w.cast());
+        }
+        self.retired.truncate(0);
+        false
+    }
+
+    /// A whole wait. False when it failed.
+    #[cfg(test)]
+    pub(crate) fn wait(&mut self, timeout: Option<i64>) -> bool {
+        let Some(mut look) = self.begin(timeout) else {
+            return false;
+        };
+        loop {
+            look.wait();
+            if !self.record(&mut look) {
+                break;
+            }
+        }
+        while let Some(gone) = self.given_up() {
+            gone.drop();
+        }
+        !self.broken
+    }
+
+    /// The next record to drop of a job given up.
+    pub(crate) fn given_up(&mut self) -> Option<GivenUp> {
+        self.given_up.pop()
+    }
+
+    /// Where to send an interrupt ([`interrupt`]) that ends the wait under way
+    /// or the next; `None` while one is on its way.
+    pub(crate) fn interrupt_at(&mut self) -> Option<i32> {
+        (!core::mem::replace(&mut self.interrupted, true)).then_some(self.wake_w)
     }
 
     /// Records what event `e` reports, and queues the tasks parked on it.
-    /// No socket is closed between the host's wait and this, so the watch
-    /// an event names is live.
-    fn record(&mut self, e: os::Event) {
+    /// The watch it names is live: one given up since the wait began is freed
+    /// after ([`Poller::free_watch`]).
+    fn event(&mut self, e: os::Event) {
         let t = os::token(&e);
         if t == WAKE {
             self.drain();
@@ -724,6 +873,7 @@ impl Poller {
             }
             for w in words.iter().take(got / core::mem::size_of::<usize>()) {
                 if *w == INTERRUPT {
+                    self.interrupted = false;
                     continue;
                 }
                 let job = *w as *mut Job;
@@ -740,7 +890,7 @@ impl Poller {
                 match gone.and_then(|at| self.abandoned.as_slice().get(at).map(|a| (at, a.drop))) {
                     Some((at, drop)) => {
                         remove(&mut self.abandoned, at);
-                        drop(arg);
+                        self.given_up.push(GivenUp { arg, drop });
                     }
                     None => {
                         self.done.push(Finished { id, arg });
@@ -751,13 +901,15 @@ impl Poller {
         }
     }
 
-    /// Gives up job `j`: `drop` runs on its record, now if it finished,
-    /// else when it arrives, releasing what the job holds (design 846).
-    pub(crate) fn abandon(&mut self, j: u64, drop: extern "C" fn(*mut u8)) {
-        match self.take(j) {
-            Some(arg) => drop(arg),
-            None => self.abandoned.push(Abandoned { id: j, drop }),
+    /// Gives up job `j`: `drop` runs on its record, releasing what the job
+    /// holds (design 846), when it arrives. If it finished, gives that to the
+    /// caller to run.
+    pub(crate) fn abandon(&mut self, j: u64, drop: extern "C" fn(*mut u8)) -> Option<GivenUp> {
+        let arg = self.take(j);
+        if arg.is_none() {
+            self.abandoned.push(Abandoned { id: j, drop });
         }
+        arg.map(|arg| GivenUp { arg, drop })
     }
 
     /// Whether `w` was reported ready and its token not yet taken.
@@ -803,13 +955,26 @@ impl Poller {
     }
 }
 
+/// Who has a poller to use, for one use at a time: the running task has it only
+/// under the scheduler's lock.
+pub(crate) trait Host {
+    fn with<R>(&mut self, f: impl FnOnce(&mut Poller) -> R) -> R;
+}
+
+#[cfg(test)]
+impl Host for Poller {
+    fn with<R>(&mut self, f: impl FnOnce(&mut Poller) -> R) -> R {
+        f(self)
+    }
+}
+
 /// A socket's registration with the poller (design 926), whose address is
 /// its token at the kernel. The socket's last holder frees it, after the
 /// socket closed, so a task parked across an abort is in a live list.
 pub(crate) struct Watch {
     fd: i32,
-    /// The directions ([`Dir::bit`]) reported since a task last parked
-    /// there.
+    /// The directions ([`Dir::bit`]) reported since the last call there
+    /// began.
     ready: u8,
     /// Whether it is registered for writing too: from the first park to
     /// write or connect on. Most servers never do, and on macOS a write
@@ -820,28 +985,49 @@ pub(crate) struct Watch {
     writers: Waiters,
 }
 
+/// What a task is to do whose call would have blocked ([`Watch::park`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Park {
+    /// Wait for what the poller reports.
+    Wait,
+    /// Call again: something was reported since the call began.
+    Again,
+    /// The kernel refused the first watch for writing.
+    Refused,
+}
+
 impl Watch {
-    /// Whether `d` was reported ready since a task last parked there.
+    /// Whether `d` was reported ready since the last call there began.
     pub(crate) fn is_ready(&self, d: Dir) -> bool {
         self.ready & d.bit() != 0
     }
 
-    /// Readies `w` for a task about to park on direction `d`, whose call
-    /// would block just now: what was reported before that is forgotten.
-    /// False when the kernel refused the first watch for writing.
+    /// The running task is about to make a call in direction `d`, which finds
+    /// for itself what was reported so far: that is forgotten.
+    pub(crate) fn calls(&mut self, d: Dir) {
+        self.ready &= !d.bit();
+    }
+
+    /// Whether the running task, whose call in direction `d` would have
+    /// blocked, is to park there. It does so in the same hold of the lock.
     ///
     /// # Safety
     /// `w` is a live watch of an open socket.
-    pub(crate) unsafe fn park(w: *mut Watch, p: &Poller, d: Dir) -> bool {
+    pub(crate) unsafe fn park(w: *mut Watch, p: &Poller, d: Dir) -> Park {
         // SAFETY: the caller's.
         unsafe {
-            (*w).ready &= !d.bit();
+            if (*w).is_ready(d) {
+                return Park::Again;
+            }
             if d == Dir::Write && !(*w).writes {
+                // The kernel reports at once a socket that is ready by now.
                 (*w).writes = os::register_sock(p.q, (*w).fd, w as usize | SOCK, true);
-                return (*w).writes;
+                if !(*w).writes {
+                    return Park::Refused;
+                }
             }
         }
-        true
+        Park::Wait
     }
 
     /// Records that the directions in `bits` are ready, and queues the
@@ -856,28 +1042,21 @@ impl Watch {
         }
     }
 
-    /// Unwatches the socket, which its owner closes at once after.
+    /// Unwatches the socket, which its owner closes after.
     pub(crate) fn unwatch(&mut self, p: &Poller) {
         os::unregister_sock(p.q, core::mem::replace(&mut self.fd, -1));
     }
 
-    /// Unwatches the socket of a connection aborted under the tasks
-    /// parked on it, and marks both directions ready, so each wakes and
-    /// its call sees the abort. The owner closes the socket at once after.
-    pub(crate) fn abort(&mut self, p: &Poller) {
-        self.unwatch(p);
+    /// Marks both directions ready: each task parked on the socket wakes, as
+    /// one that was aborted has no event.
+    pub(crate) fn wake_all(&mut self) {
         self.report(Dir::Read.bit() | Dir::Write.bit());
     }
 }
 
-/// Frees the watch of a socket that has closed, or was never registered.
-pub(crate) fn free_watch(w: *mut Watch) {
-    crate::sys::free_raw(w.cast());
-}
-
 /// Takes item `at` out of `g`, the last item moving into its place. The
-/// list is the poller's own, which only the worker touches, whichever task
-/// it runs.
+/// list is the poller's own, which the scheduler's lock guards, whichever
+/// task runs.
 fn remove<T: Copy>(g: &mut Grow<T>, at: usize) {
     let _mine = crate::races::mine();
     let last = g.len().saturating_sub(1);
@@ -991,58 +1170,25 @@ pub(crate) fn raw_free(p: *mut u8) {
     unsafe { free(p) }
 }
 
-static POLLER: AtomicPtr<Poller> = AtomicPtr::new(null_mut());
-
-/// The run's poller, made on first use; `None` when it cannot be made.
-/// The worker alone uses it, and no reference is held across a switch.
-pub(crate) fn global<'a>() -> Option<&'a mut Poller> {
-    let mut p = POLLER.load(Ordering::Relaxed);
-    if p.is_null() {
-        let made = Poller::new()?;
-        p = raw_alloc(core::mem::size_of::<Poller>()).cast();
-        if p.is_null() {
-            return None;
-        }
-        // SAFETY: a fresh block the size of a `Poller`.
-        unsafe { p.write(made) };
-        POLLER.store(p, Ordering::Release);
-    }
-    // SAFETY: see above.
-    Some(unsafe { &mut *p })
-}
-
-/// Ends the worker's wait, or its next one. Any thread may call this.
-// reason: the unit tests build without the callers.
-#[cfg_attr(test, allow(dead_code))]
-pub(crate) fn interrupt() {
-    let p = POLLER.load(Ordering::Acquire);
-    if !p.is_null() {
-        // SAFETY: made by `global`, never freed, and the descriptor does not
-        // change; one word, as a helper thread writes. A full pipe ends the
-        // wait as well.
-        unsafe {
-            let fd = (&raw const (*p).wake_w).read();
-            write(fd, (&raw const INTERRUPT).cast(), size_of::<usize>());
-        }
-    }
+/// Ends the wait under way on the poller that gave `fd`
+/// ([`Poller::interrupt_at`]), or its next. Any thread may call this.
+pub(crate) fn interrupt(fd: i32) {
+    // SAFETY: one word, as a helper thread writes, to the pipe of a poller,
+    // which lasts.
+    while unsafe { write(fd, (&raw const INTERRUPT).cast(), size_of::<usize>()) } < 0
+        && errno() == EINTR
+    {}
 }
 
 /// The word on the wake pipe that is no job's record ([`interrupt`]).
 static INTERRUPT: usize = 0;
-
-/// The run's poller if one was made: a decision looks no further while
-/// none was.
-pub(crate) fn existing<'a>() -> Option<&'a mut Poller> {
-    let p = POLLER.load(Ordering::Relaxed);
-    // SAFETY: made by `global`, used by the worker alone.
-    (!p.is_null()).then(|| unsafe { &mut *p })
-}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
     use std::os::fd::AsRawFd;
+    use std::sync::atomic::Ordering;
     use std::time::{Duration, Instant};
 
     #[cfg(target_os = "macos")]
@@ -1156,18 +1302,18 @@ mod tests {
         let v = Box::new(AtomicU64::new(0));
         let arg = (&raw const *v).cast_mut().cast::<u8>();
         let j = p.submit(bump, arg).unwrap();
-        p.abandon(j, drop_bump);
+        assert!(p.abandon(j, drop_bump).is_none(), "it still runs");
         while v.load(Ordering::SeqCst) < 100 {
             assert!(p.wait(Some(10_000_000_000)));
         }
         assert_eq!(v.load(Ordering::SeqCst), 101);
         assert!(!p.finished(j) && p.take(j).is_none());
-        // Already finished: dropped by the call.
+        // Already finished: the caller drops it.
         let k = p.submit(bump, arg).unwrap();
         while !p.finished(k) {
             assert!(p.wait(Some(10_000_000_000)));
         }
-        p.abandon(k, drop_bump);
+        p.abandon(k, drop_bump).unwrap().drop();
         assert_eq!(v.load(Ordering::SeqCst), 202);
         assert!(!p.finished(k));
     }
@@ -1180,7 +1326,7 @@ mod tests {
         let v = Box::new(AtomicU64::new(0));
         let arg = (&raw const *v).cast_mut().cast::<u8>();
         let j = p.submit(bump, arg).unwrap();
-        p.abandon(j, drop_bump);
+        assert!(p.abandon(j, drop_bump).is_none(), "it still runs");
         // The thread may be done, its record in the pipe: still held.
         while v.load(Ordering::SeqCst) == 0 {
             std::thread::yield_now();
@@ -1261,9 +1407,80 @@ mod tests {
         unsafe { (*w).is_ready(d) }
     }
 
+    /// A call in direction `d` that would block, and the park after it.
     fn park(w: *mut Watch, p: &Poller, d: Dir) {
         // SAFETY: as above.
-        assert!(unsafe { Watch::park(w, p, d) });
+        unsafe {
+            (*w).calls(d);
+            assert_eq!(Watch::park(w, p, d), Park::Wait);
+        }
+    }
+
+    /// The kernel reports bytes that came after a call found none, and another
+    /// worker records that before the task parks. It is not reported again.
+    #[test]
+    fn an_event_between_a_call_and_its_park_is_not_lost() {
+        use std::io::Read;
+        let (mut a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let w = p.watch_sock(a.as_raw_fd()).unwrap();
+        // SAFETY: as in `ready`.
+        let sock = || unsafe { &mut *w };
+        sock().calls(Dir::Read);
+        let mut got = [0; 8];
+        let empty = a.read(&mut got).unwrap_err();
+        assert_eq!(empty.kind(), std::io::ErrorKind::WouldBlock);
+        b.write_all(b"x").unwrap();
+        until_ready(&mut p, w, Dir::Read);
+        // SAFETY: as in `ready`.
+        let parks = || unsafe { Watch::park(w, &p, Dir::Read) };
+        assert_eq!(parks(), Park::Again);
+        sock().calls(Dir::Read);
+        assert_eq!(a.read(&mut got).unwrap(), 1);
+        sock().calls(Dir::Read);
+        assert!(a.read(&mut got).is_err());
+        assert_eq!(parks(), Park::Wait, "nothing came since");
+    }
+
+    /// The kernel's events may name a watch until they are recorded, so one
+    /// given up meanwhile is freed after that.
+    #[test]
+    fn a_watch_freed_during_a_wait_outlives_its_events() {
+        let last_freed = || crate::sys::LAST_FREED.get();
+        let (a, mut b) = pair();
+        let mut p = Poller::new().unwrap();
+        let w = p.watch_sock(a.as_raw_fd()).unwrap();
+        b.write_all(b"x").unwrap();
+        let mut look = p.begin(Some(1_000_000_000)).unwrap();
+        assert!(p.begin(Some(0)).is_none(), "one worker at a time waits");
+        look.wait();
+        assert!(look.got > 0, "an event that names the watch");
+        // Another worker closes the socket before that is recorded.
+        // SAFETY: as in `ready`.
+        unsafe { (*w).unwatch(&p) };
+        drop(a);
+        p.free_watch(w);
+        assert_ne!(last_freed(), w.cast(), "still named");
+        assert!(!p.record(&mut look), "the wait is over");
+        assert_eq!(last_freed(), w.cast());
+        // With no wait under way it goes at once.
+        let (a, _b) = pair();
+        let w = p.watch_sock(a.as_raw_fd()).unwrap();
+        p.free_watch(w);
+        assert_eq!(last_freed(), w.cast());
+    }
+
+    /// However many helpers end a wait, the pipe has one word to say so.
+    #[test]
+    fn a_wait_is_interrupted_once_until_it_is_seen() {
+        let mut p = Poller::new().unwrap();
+        let fd = p.interrupt_at().unwrap();
+        assert!(p.interrupt_at().is_none(), "one is on its way");
+        interrupt(fd);
+        let start = Instant::now();
+        assert!(p.wait(Some(10_000_000_000)));
+        assert!(start.elapsed() < Duration::from_secs(9));
+        assert!(p.interrupt_at().is_some());
     }
 
     /// Waits until `w` is reported ready in direction `d`.
@@ -1352,7 +1569,7 @@ mod tests {
         assert_eq!(woken(), [1]);
         // An abort has no event: it wakes both itself.
         // SAFETY: as above.
-        unsafe { (*w).abort(&p) };
+        unsafe { (*w).wake_all() };
         assert_eq!(woken(), [0, 1]);
         assert!(p.host_ready(HostWait::Sock(w, Dir::Read)));
         assert!(p.host_ready(HostWait::Sock(w, Dir::Write)));
@@ -1371,13 +1588,15 @@ mod tests {
         drop(a);
         assert!(p.wait(Some(30_000_000)));
         assert!(!ready(w, Dir::Read) && !ready(w, Dir::Write));
-        // SAFETY: as above.
-        let again = unsafe { Watch::park(w, &p, Dir::Read) };
-        assert!(again, "a park to read asks the host nothing");
+        // A park to read asks the host nothing.
+        park(w, &p, Dir::Read);
     }
 
+    /// A watch given up before the last batch is recorded stays until then, as
+    /// a later one may name it too.
     #[test]
     fn one_wait_takes_more_events_than_one_batch_holds() {
+        let last_freed = || crate::sys::LAST_FREED.get();
         let mut p = Poller::new().unwrap();
         let socks: Vec<_> = (0..BATCH + 10)
             .map(|_| {
@@ -1392,7 +1611,17 @@ mod tests {
             a.set_nonblocking(false).unwrap();
             assert_eq!(a.peek(&mut [0]).unwrap(), 1);
         }
-        assert!(p.wait(Some(1_000_000_000)));
-        assert!(socks.iter().all(|s| ready(s.2, Dir::Read)));
+        let (first, second) = (socks[0].2, socks[1].2);
+        let mut look = p.begin(Some(1_000_000_000)).unwrap();
+        look.wait();
+        p.free_watch(first);
+        assert!(p.record(&mut look), "a full batch, so there may be more");
+        assert_ne!(last_freed(), first.cast(), "the wait goes on");
+        p.free_watch(second);
+        assert_ne!(last_freed(), second.cast(), "the wait goes on");
+        look.wait();
+        assert!(!p.record(&mut look), "that was all");
+        assert_eq!(last_freed(), second.cast());
+        assert!(socks[2..].iter().all(|s| ready(s.2, Dir::Read)));
     }
 }

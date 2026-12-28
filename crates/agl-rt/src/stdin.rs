@@ -317,7 +317,7 @@ pub(crate) mod entry {
     use crate::Str;
     use crate::chan::Wait;
     use crate::poll;
-    use crate::sched::run::{Scope, block, blocked, internal};
+    use crate::sched::run::{Scope, block, blocked, internal, lock};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
 
@@ -347,8 +347,8 @@ pub(crate) mod entry {
             unsafe { s.write(opened) };
             STDIN.store(s, Ordering::Relaxed);
         }
-        // SAFETY: made above; the worker alone uses it, and no reference
-        // is held across a switch.
+        // SAFETY: made above; the scheduler's lock, which gave `p`, guards it,
+        // and no reference is held across a switch.
         unsafe { &mut *s }
     }
 
@@ -362,12 +362,14 @@ pub(crate) mod entry {
     pub extern "C" fn agl_rt_console_read_line(scope: *mut Scope, out: *mut Str, site: i32) -> i32 {
         crate::sys::put_str(out, core::ptr::null(), 0);
         let mut line = Grow::new();
+        let mut w = lock();
         loop {
-            let Some(p) = poll::global() else {
-                internal(b"the host poller could not be made")
-            };
+            // A step and the park after it are one hold: between them another
+            // reader could take the job or the readiness this one waits for.
+            let p = w.host();
             match stdin(p).step(p, &mut line) {
                 Step::Line => {
+                    drop(w);
                     crate::str_of(out, line.as_slice());
                     line.free();
                     return 0;
@@ -377,7 +379,7 @@ pub(crate) mod entry {
                 Step::Failed => return 5,
                 Step::Fail => internal(b"waiting on standard input failed"),
                 Step::Park(h) => {
-                    block(Wait::Host(h), scope, site);
+                    w = block(w, Wait::Host(h), scope, site);
                     if blocked(scope) {
                         return 1;
                     }

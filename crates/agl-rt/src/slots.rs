@@ -33,13 +33,18 @@ struct Entry {
     next: i64,
 }
 
-/// The entry of `slot` in the buffer `l`, free or not; `None` where none
-/// was ever made, as for an id of an unrelated table.
-fn entry<'a>(l: *mut u8, esize: i64, slot: i64) -> Option<&'a mut Entry> {
+/// The address of the entry of `slot` in the buffer `l`, free or not; `None`
+/// where none was ever made, as for an id of an unrelated table.
+fn address(l: *mut u8, esize: i64, slot: i64) -> Option<*mut Entry> {
     let i = usize::try_from(slot).ok().filter(|&i| i < len(l))?;
-    // SAFETY: `l` holds more than `i` elements, and each starts with an
-    // `Entry`.
-    Some(unsafe { &mut *at(l, esize.max(0) as usize, i).cast::<Entry>() })
+    Some(at(l, esize.max(0) as usize, i).cast())
+}
+
+/// The entry of `slot` in the buffer `l`, which the caller alone owns.
+fn entry<'a>(l: *mut u8, esize: i64, slot: i64) -> Option<&'a mut Entry> {
+    // SAFETY: each element of `l` starts with an `Entry`, and nobody else
+    // reads it.
+    address(l, esize, slot).map(|e| unsafe { &mut *e })
 }
 
 /// Whether the id of `slot` and `generation` names an item of `entries`.
@@ -52,7 +57,12 @@ pub extern "C" fn agl_rt_slots_live(
     slot: i64,
     generation: i64,
 ) -> bool {
-    entry(entries, esize, slot).is_some_and(|e| e.prev != FREED && e.generation == generation)
+    address(entries, esize, slot).is_some_and(|e| {
+        // SAFETY: a live element, which starts with an `Entry` and which no
+        // owner writes while there are several.
+        let e = unsafe { &*e };
+        e.prev != FREED && e.generation == generation
+    })
 }
 
 /// The slot of a new item of the table at `t`, now the last of the order:

@@ -433,6 +433,9 @@ mod sys {
     std::thread_local! {
         static MADE: Cell<usize> = const { Cell::new(0) };
         static LIVE: Cell<isize> = const { Cell::new(0) };
+        /// The block this thread last gave [`free_raw`], for the tests that
+        /// free. Those of other threads free too.
+        pub(super) static LAST_FREED: Cell<*mut u8> = const { Cell::new(core::ptr::null_mut()) };
     }
 
     /// The blocks this thread has made, and those it still holds.
@@ -463,14 +466,10 @@ mod sys {
         panic!("agl: out of memory")
     }
 
-    /// The block [`free_raw`] last had, for the tests that free.
-    pub(super) static LAST_FREED: core::sync::atomic::AtomicPtr<u8> =
-        core::sync::atomic::AtomicPtr::new(core::ptr::null_mut());
-
     /// Notes the block. Only the sanitizer's build frees it: elsewhere the
     /// tests must not reuse memory, which its quarantine sees to.
     pub(super) fn free_raw(p: *mut u8) {
-        LAST_FREED.store(p, core::sync::atomic::Ordering::Relaxed);
+        LAST_FREED.set(p);
         gone(p);
     }
 

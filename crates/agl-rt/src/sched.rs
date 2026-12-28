@@ -21,10 +21,84 @@
 //! Each task, `main` too, runs on a stack of its own ([`crate::stacks`]),
 //! whose lowest 64 KiB are a guard (BK-34) and whose top holds the task's
 //! shadow stack, pending flag, trap report and the like ([`crate::head`]).
+//!
+//! One lock guards what tasks share here (design 997, choice 3): the board,
+//! the channels, the wait lists, groups, joins, cancellation, the timers, the
+//! poller's records and the jobs of `par_map` ([`lock`]). A task tests what it
+//! needs, links itself and parks in one hold, and has the lock again as it
+//! resumes, so nothing that ends its wait comes between. No value is released
+//! under it, as a release may take it itself: what goes is first taken out,
+//! then released after ([`unlocked`]).
 
 use crate::head::head;
+use crate::lock::{Held, Lock};
 use crate::stacks::Stacks;
 use crate::wake::{Board, Node, Order};
+#[cfg(any(agl_audit, test))]
+use crate::worker::worker;
+
+static SCHED: Lock = Lock::new();
+
+/// The scheduler's lock held, until this is dropped. In [`run`] it gives what
+/// the lock guards.
+// reason: it is there to be dropped.
+#[allow(dead_code)]
+pub(crate) struct Guard(Held<'static>);
+
+/// Takes the scheduler's lock. A debug build ends the program where the
+/// caller has it already.
+#[inline]
+pub(crate) fn lock() -> Guard {
+    unlocked(b"the scheduler's lock was taken twice");
+    let held = SCHED.lock();
+    #[cfg(any(agl_audit, test))]
+    (worker().locked).store(true, core::sync::atomic::Ordering::Relaxed);
+    Guard(held)
+}
+
+impl Drop for Guard {
+    #[inline]
+    fn drop(&mut self) {
+        #[cfg(any(agl_audit, test))]
+        (worker().locked).store(false, core::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// A debug build ends the program, saying `what`, unless the calling worker
+/// is without the scheduler's lock: a release may run any drop function, and
+/// that of a `Sender` takes it.
+#[inline(always)]
+pub(crate) fn unlocked(what: &[u8]) {
+    #[cfg(any(agl_audit, test))]
+    if worker().locked.load(core::sync::atomic::Ordering::Relaxed) {
+        wrong(what);
+    }
+    #[cfg(not(any(agl_audit, test)))]
+    let _ = what;
+}
+
+/// A debug build ends the program unless the calling worker has the
+/// scheduler's lock: it changes what the lock guards. The unit tests change
+/// what is theirs alone.
+#[inline(always)]
+pub(crate) fn locked() {
+    #[cfg(all(agl_audit, not(test)))]
+    if !worker().locked.load(core::sync::atomic::Ordering::Relaxed) {
+        wrong(b"a wait list was used without the scheduler's lock");
+    }
+}
+
+#[cfg(all(agl_audit, not(test)))]
+fn wrong(what: &[u8]) -> ! {
+    run::internal(what)
+}
+
+#[cfg(test)]
+fn wrong(what: &[u8]) -> ! {
+    // What the test drops as it unwinds may ask again.
+    (worker().locked).store(false, core::sync::atomic::Ordering::Relaxed);
+    panic!("{}", String::from_utf8_lossy(what))
+}
 
 /// What each live spawned task is charged against the heap limit: a 4 KiB
 /// allowance for its record and a 16 KiB stack floor, `agl run`'s figure
@@ -435,12 +509,14 @@ pub(crate) fn heap_passed(heap: usize, out: &mut [u8; 64]) -> &[u8] {
 
 #[cfg(not(test))]
 pub(crate) mod run {
-    use super::{Next, SplitMix64, Tasks, earlier};
+    use super::{Guard, Next, SCHED, SplitMix64, Tasks, earlier};
     use crate::chan::{self, Chan, Wait};
     use crate::count::Drop;
     #[cfg(agl_counts)]
     use crate::count::ledger;
+    use crate::gate::Gate;
     use crate::head::{self, Report, head};
+    use crate::poll::{HostWait, Poller};
     use crate::sim::net::NetWait;
     use crate::stacks::Stacks;
     use crate::sys::{alloc, die, err};
@@ -450,8 +526,10 @@ pub(crate) mod run {
     use crate::{
         agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, par, races, table, trap_with,
     };
+    use core::cell::UnsafeCell;
+    use core::ops::{Deref, DerefMut};
     use core::ptr::null_mut;
-    use core::sync::atomic::{AtomicPtr, AtomicU8, Ordering};
+    use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
 
     type State = super::State<*mut Task, *mut Group>;
 
@@ -463,7 +541,9 @@ pub(crate) mod run {
     #[repr(C)]
     pub struct Scope {
         parent: *mut Scope,
-        cancelled: bool,
+        /// Set under the lock, and by who finds its deadline passed. Read
+        /// without it at switch points; whoever parks reads it again under it.
+        cancelled: AtomicBool,
         /// Whether `deadline` holds one.
         has_deadline: bool,
         /// Nothing above reaches it: its deadline is its own.
@@ -490,7 +570,7 @@ pub(crate) mod run {
         pub(crate) const fn child(parent: *mut Scope) -> Scope {
             Scope {
                 parent,
-                cancelled: false,
+                cancelled: AtomicBool::new(false),
                 has_deadline: false,
                 shield: false,
                 narrow: Narrow::No,
@@ -508,6 +588,14 @@ pub(crate) mod run {
 
         pub(crate) const fn narrowed(&self) -> Narrow {
             self.narrow
+        }
+
+        fn is_cancelled(&self) -> bool {
+            self.cancelled.load(Ordering::Relaxed)
+        }
+
+        fn cancel(&self) {
+            self.cancelled.store(true, Ordering::Relaxed);
         }
     }
 
@@ -613,17 +701,80 @@ pub(crate) mod run {
         };
     }
 
-    struct World {
+    /// What a worker has of its own here, and uses without the lock.
+    struct Runs {
+        /// The task it runs; null for a helper of a `par_map`, and until the
+        /// scheduler's state is made.
+        task: *mut Task,
+        turn: super::Turn,
+        zombie: Zombie,
+    }
+
+    /// The calling worker's [`Runs`], in its [`crate::worker::Worker`].
+    pub(crate) struct Own(UnsafeCell<Runs>);
+
+    // SAFETY: only the worker that has it uses it ([`own`]).
+    unsafe impl Sync for Own {}
+
+    impl Own {
+        pub(crate) const fn new() -> Own {
+            Own(UnsafeCell::new(Runs {
+                task: null_mut(),
+                turn: super::Turn::new(0),
+                zombie: Zombie::NONE,
+            }))
+        }
+    }
+
+    /// The calling worker's own. Never kept over a switch.
+    #[inline]
+    fn own() -> *mut Runs {
+        worker().runs.0.get()
+    }
+
+    /// The running task.
+    #[inline]
+    fn me() -> *mut Task {
+        // SAFETY: the calling worker's own.
+        let t = unsafe { (*own()).task };
+        if t.is_null() { first_task() } else { t }
+    }
+
+    /// `main`, which runs before the scheduler's state is made. A helper runs
+    /// no task.
+    #[cold]
+    #[inline(never)]
+    fn first_task() -> *mut Task {
+        #[cfg(agl_audit)]
+        if par::helps() {
+            internal(b"an item of a `par_map` used the scheduler");
+        }
+        // SAFETY: made just now, by the one thread there is.
+        unsafe { &raw mut (*world()).main }
+    }
+
+    /// How the worker that found nothing to run sleeps, and so what wakes it.
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum Asleep {
+        No,
+        /// On the poller, for host events or the clock.
+        Host,
+        /// On [`ROUSE`].
+        Gate,
+    }
+
+    /// What the lock guards, with the records of tasks, groups and channels.
+    pub(crate) struct World {
         /// Task 0, whose stack the process's entry made.
         main: Task,
         /// Those of the tasks spawned.
         stacks: Stacks,
         /// The tasks not yet ended, as a decision looks at them.
         board: Board,
-        running: *mut Task,
-        turn: super::Turn,
         rng: SplitMix64,
-        zombie: Zombie,
+        /// The host's events, from the first call that waits for one on.
+        poller: Option<Poller>,
+        asleep: Asleep,
         /// The ids the next task and the next channel get.
         next_task: u64,
         next_chan: u64,
@@ -642,21 +793,133 @@ pub(crate) mod run {
 
     static WORLD: AtomicPtr<World> = AtomicPtr::new(null_mut());
 
-    /// The scheduler's state, made on first use. One thread uses it, and
-    /// no reference is held across a switch. Inline, since each switch asks
-    /// for it several times.
+    /// The scheduler's state, made on first use: while there is one thread, as
+    /// `par_map` asks for it before it makes a helper. Only a [`Guard`] gives
+    /// it to read or write.
     #[inline]
-    fn world<'a>() -> &'a mut World {
+    fn world() -> *mut World {
+        let w = WORLD.load(Ordering::Relaxed);
+        if w.is_null() { new_world() } else { w }
+    }
+
+    /// Takes the scheduler's lock ([`super::lock`]), and with it the state it
+    /// guards.
+    #[inline]
+    pub(crate) fn lock() -> Guard {
+        world();
+        super::lock()
+    }
+
+    impl Deref for Guard {
+        type Target = World;
+
+        #[inline]
+        fn deref(&self) -> &World {
+            // SAFETY: made by `lock` or `arrive`, after the state was; the lock
+            // that this holds keeps every other away.
+            unsafe { &*WORLD.load(Ordering::Relaxed) }
+        }
+    }
+
+    impl DerefMut for Guard {
+        #[inline]
+        fn deref_mut(&mut self) -> &mut World {
+            // SAFETY: as in `deref`.
+            unsafe { &mut *WORLD.load(Ordering::Relaxed) }
+        }
+    }
+
+    /// Where the worker sleeps that waits for the last helper of a `par_map`
+    /// and for nothing on the host, and whether one has left since.
+    static ROUSE: Gate = Gate::new();
+    static ROUSED: AtomicBool = AtomicBool::new(false);
+
+    /// How to wake the worker that sleeps, once the lock is let go: it
+    /// touches nothing that the lock guards.
+    #[must_use]
+    pub(crate) enum Rouse {
+        /// None sleeps, or its waking is under way.
+        Nobody,
+        /// An interrupt, to this descriptor.
+        Host(i32),
+        Gate,
+    }
+
+    impl Rouse {
+        pub(crate) fn send(self) {
+            match self {
+                Rouse::Nobody => {}
+                Rouse::Host(fd) => crate::poll::interrupt(fd),
+                Rouse::Gate => {
+                    let gate = ROUSE.lock();
+                    ROUSED.store(true, Ordering::Relaxed);
+                    gate.wake_all();
+                }
+            }
+        }
+    }
+
+    impl World {
+        /// The poller, made on first use; `None` when it cannot be made.
+        pub(crate) fn poller(&mut self) -> Option<&mut Poller> {
+            if self.poller.is_none() {
+                self.poller = Poller::new();
+            }
+            self.poller.as_mut()
+        }
+
+        /// The poller. One that cannot be made stops the program (INV-11).
+        pub(crate) fn host(&mut self) -> &mut Poller {
+            match self.poller() {
+                Some(p) => p,
+                None => internal(b"the host poller could not be made"),
+            }
+        }
+
+        /// A task was queued by a thread that runs none. Whoever sleeps is to
+        /// look.
+        pub(crate) fn rouse(&mut self) -> Rouse {
+            match self.asleep {
+                Asleep::No => Rouse::Nobody,
+                Asleep::Host => (self.poller.as_mut())
+                    .and_then(Poller::interrupt_at)
+                    .map_or(Rouse::Nobody, Rouse::Host),
+                Asleep::Gate => Rouse::Gate,
+            }
+        }
+
+        /// The earliest instant at which an `after` timer fires, asked after
+        /// [`fire_timers`], which left only timers after its `now`. `i64::MAX`
+        /// is an instant one can fire at.
+        fn next_timer(&self) -> Option<i64> {
+            self.timers.first().map(|(_, (at, _))| at)
+        }
+
+        /// What [`World::next_timer`] gives, found by looking at every channel
+        /// given a timer; those whose timer went are let go of.
         #[cfg(agl_audit)]
-        if par::helps() {
-            internal(b"an item of a `par_map` used the scheduler");
+        fn seen_timer(&mut self) -> Option<i64> {
+            let timed = &mut self.timed;
+            let (mut kept, mut best) = (0, None);
+            for i in 0..timed.len() {
+                let Some(&c) = timed.as_slice().get(i) else {
+                    break;
+                };
+                // SAFETY: the list holds the record.
+                match unsafe { (*c).seen_timer() } {
+                    Some(at) => {
+                        best = earlier(best, Some(at));
+                        if let Some(slot) = timed.as_mut_slice().get_mut(kept) {
+                            *slot = c;
+                        }
+                        kept += 1;
+                    }
+                    None => chan::unhold_timed(c),
+                }
+            }
+            timed.truncate(kept);
+            best
         }
-        let mut w = WORLD.load(Ordering::Relaxed);
-        if w.is_null() {
-            w = new_world();
-        }
-        // SAFETY: see above.
-        unsafe { &mut *w }
     }
 
     /// Makes the scheduler's state, with `main` running.
@@ -672,10 +935,9 @@ pub(crate) mod run {
                 main: task(null_mut(), null_mut()),
                 stacks: Stacks::new(mask + 1),
                 board: Board::new(Order::of_program()),
-                running: null_mut(),
-                turn: super::Turn::new(cap::agl_rt_clock_now()),
                 rng: SplitMix64::new(crate::seed()),
-                zombie: Zombie::NONE,
+                poller: None,
+                asleep: Asleep::No,
                 next_task: 1,
                 next_chan: 0,
                 timers: Heap::new(),
@@ -684,7 +946,9 @@ pub(crate) mod run {
                 since_poll: 0,
                 last_poll: 0,
             });
-            (*w).running = &raw mut (*w).main;
+            let own = own();
+            (*own).task = &raw mut (*w).main;
+            (*own).turn.start(cap::agl_rt_clock_now());
             (*w).main.state = State::Running;
             (*w).main.stack = core::ptr::with_exposed_provenance_mut(arch::sp() & !mask);
             (*w).main.fiber = races::Fiber::running();
@@ -746,9 +1010,9 @@ pub(crate) mod run {
                 if (*s).has_deadline
                     && (*s).deadline <= *now.get_or_insert_with(|| cap::agl_rt_clock_now())
                 {
-                    (*s).cancelled = true;
+                    (*s).cancel();
                 }
-                hit |= (*s).cancelled;
+                hit |= (*s).is_cancelled();
                 s = if (*s).shield { null_mut() } else { (*s).parent };
             }
         }
@@ -760,7 +1024,7 @@ pub(crate) mod run {
         // SAFETY: as in `blocked`.
         unsafe {
             while !s.is_null() {
-                if (*s).cancelled || ((*s).has_deadline && (*s).deadline <= now) {
+                if (*s).is_cancelled() || ((*s).has_deadline && (*s).deadline <= now) {
                     return true;
                 }
                 s = if (*s).shield { null_mut() } else { (*s).parent };
@@ -800,7 +1064,7 @@ pub(crate) mod run {
         unsafe {
             s.write(Scope {
                 parent,
-                cancelled: false,
+                cancelled: AtomicBool::new(false),
                 has_deadline: deadline.is_some(),
                 shield,
                 narrow: Narrow::No,
@@ -843,7 +1107,8 @@ pub(crate) mod run {
     pub extern "C" fn agl_rt_scope_timed_out(s: *mut Scope) -> bool {
         let now = cap::agl_rt_clock_now();
         // SAFETY: the emitted frame's scope record, written by an open.
-        deadline(s).is_some_and(|d| d <= now) || unsafe { s.as_ref() }.is_some_and(|s| s.cancelled)
+        deadline(s).is_some_and(|d| d <= now)
+            || unsafe { s.as_ref() }.is_some_and(Scope::is_cancelled)
     }
 
     fn done(t: *mut Task) -> bool {
@@ -857,7 +1122,7 @@ pub(crate) mod run {
     /// stays for the group's report (TK-7).
     ///
     /// # Safety
-    /// `t` is a live record, ended.
+    /// `t` is a live record, ended, and the caller has the lock.
     unsafe fn done_with(t: *mut Task) -> bool {
         // SAFETY: the caller's; a group outlives the tasks in it.
         unsafe {
@@ -870,41 +1135,60 @@ pub(crate) mod run {
         }
     }
 
-    /// Releases what ended task `t` left, which nothing can take, and
-    /// takes it out of its group: only a handle still names its record.
-    ///
-    /// # Safety
-    /// `t` is a live record in its group's list.
-    unsafe fn empty(t: *mut Task) {
-        // SAFETY: the caller's.
-        unsafe {
-            drop_value(t);
-            (*t).outcome = Outcome::Taken;
-            leave_group(t);
+    /// The value of an ended task, taken from it: whoever has this releases it
+    /// ([`Value::release`]), without the lock. The task's record keeps the
+    /// bytes meanwhile.
+    #[must_use]
+    struct Value(*mut Task);
+
+    impl Value {
+        fn release(self) {
+            super::unlocked(b"a task's value was released under the scheduler's lock");
+            // SAFETY: the record outlives this, which was made of it, and its
+            // slot holds the value.
+            unsafe {
+                if let Some(d) = (*self.0).drop {
+                    races::take(self.0.cast());
+                    d((*self.0).slot);
+                }
+            }
         }
     }
 
-    /// Releases the value of ended task `t`, if one is left.
+    /// Takes the value of ended task `t`, if one is left.
     ///
     /// # Safety
-    /// `t` is a live record.
-    unsafe fn drop_value(t: *mut Task) {
-        // SAFETY: the caller's; its slot holds the value until taken.
+    /// `t` is a live record, which nothing frees before the value is released.
+    unsafe fn take_value(t: *mut Task) -> Option<Value> {
+        // SAFETY: the caller's.
         unsafe {
-            if (*t).outcome == Outcome::Value {
+            ((*t).outcome == Outcome::Value).then(|| {
                 (*t).outcome = Outcome::Taken;
-                if let Some(d) = (*t).drop {
-                    races::take(t.cast());
-                    d((*t).slot);
-                }
-            }
+                Value(t)
+            })
+        }
+    }
+
+    /// Takes what ended task `t` left, which nothing else can take, and takes
+    /// `t` out of its group: only a handle still names its record.
+    ///
+    /// # Safety
+    /// As [`take_value`]; `t` is in its group's list, and the caller has the
+    /// lock.
+    unsafe fn empty(t: *mut Task) -> Option<Value> {
+        // SAFETY: the caller's.
+        unsafe {
+            let v = take_value(t);
+            (*t).outcome = Outcome::Taken;
+            leave_group(t);
+            v
         }
     }
 
     /// Takes ended task `t` out of its group before the group ends.
     ///
     /// # Safety
-    /// `t` is a live record in its group's list.
+    /// `t` is a live record in its group's list, and the caller has the lock.
     unsafe fn leave_group(t: *mut Task) {
         // SAFETY: the caller's; a group outlives its tasks.
         unsafe {
@@ -920,11 +1204,11 @@ pub(crate) mod run {
     ///
     /// # Safety
     /// `t` is a live record, not used after.
-    unsafe fn forget(t: *mut Task) {
+    unsafe fn forget(w: &World, t: *mut Task) {
         let _mine = races::mine();
         // SAFETY: the caller's.
         unsafe {
-            if cfg!(agl_audit) && !world().board.forgot(&raw mut (*t).node) {
+            if cfg!(agl_audit) && !w.board.forgot(&raw mut (*t).node) {
                 internal(b"a task a list still names was freed");
             }
             (*t).report.drop();
@@ -935,20 +1219,20 @@ pub(crate) mod run {
     }
 
     /// Cancels group `g`'s scope: any task under it may go on.
-    fn cancel_group(g: *mut Group) {
+    fn cancel_group(w: &mut World, g: *mut Group) {
         // SAFETY: a group record lives until its end returns.
-        unsafe { (*g).scope.cancelled = true };
-        world().board.rescan();
+        unsafe { (*g).scope.cancel() };
+        w.board.rescan();
     }
 
     /// Cancels task `t`'s scope: `Task.cancel`, the end of its group's
     /// body. A task that ended has no wait to cut short.
-    fn cancel_task(t: *mut Task) {
+    fn cancel_task(w: &mut World, t: *mut Task) {
         // SAFETY: its group, its joiner or its holder cancels it, and each
         // names a live record.
-        unsafe { (*t).scope.cancelled = true };
+        unsafe { (*t).scope.cancel() };
         if !done(t) {
-            world().board.rescan();
+            w.board.rescan();
         }
     }
 
@@ -963,12 +1247,13 @@ pub(crate) mod run {
         unsafe { n.byte_sub(core::mem::offset_of!(Task, node)).cast() }
     }
 
-    /// The task records, as a decision judges them.
-    struct Records;
+    /// The task records, as a decision judges them, and the poller if there is
+    /// one.
+    struct Records<'a>(Option<&'a Poller>);
 
     // SAFETY, for each method: a node on the board is a live task's, and
     // what a parked task waits for lives while it waits.
-    impl Tasks for Records {
+    impl Tasks for Records<'_> {
         type Task = *mut Task;
         type Group = *mut Group;
 
@@ -999,12 +1284,12 @@ pub(crate) mod run {
 
         fn was_cancelled(&self, t: *mut Task) -> bool {
             // SAFETY: as above.
-            unsafe { (*t).scope.cancelled }
+            unsafe { (*t).scope.is_cancelled() }
         }
 
         fn cancel(&mut self, t: *mut Task) {
             // SAFETY: as above.
-            unsafe { (*t).scope.cancelled = true };
+            unsafe { (*t).scope.cancel() };
         }
 
         fn all_done(&self, g: *mut Group) -> bool {
@@ -1036,7 +1321,8 @@ pub(crate) mod run {
                 // connection readies an accept.
                 Wait::Net(NetWait::Accept, c) => ch(c).queued() > 0,
                 Wait::Net(NetWait::Read | NetWait::Http, c) => ch(c).recv_ready(),
-                Wait::Host(h) => crate::poll::existing().is_some_and(|p| p.host_ready(h)),
+                Wait::Host(h) => self.0.is_some_and(|p| p.host_ready(h)),
+                Wait::Cell(c) => chan::Cell::handed_to(c, n),
                 Wait::Par(_) => false,
             }
         }
@@ -1070,23 +1356,36 @@ pub(crate) mod run {
         }
     }
 
-    /// Whether a live task waits on the host: only then does a decision
-    /// look at the poller (design 844).
-    fn host_waits() -> bool {
-        world().board.host_waits()
-    }
-
     /// Waits on the poller until it reports something or the clock
-    /// reaches `until` (no bound with `None`). A failed wait marks the
-    /// poller broken, which wakes every host waiter.
-    fn wait_host(until: Option<i64>) {
-        let Some(p) = crate::poll::existing() else {
-            return;
-        };
+    /// reaches `until` (no bound with `None`), with the lock let go. A failed
+    /// wait marks the poller broken, which wakes every host waiter. One
+    /// worker at a time waits.
+    fn wait_host(mut w: Guard, until: Option<i64>) -> Guard {
         let left = until.map(|t| t.saturating_sub(cap::agl_rt_clock_now()).max(0));
-        if !p.broken && !p.wait(left) {
-            p.broken = true;
-            world().board.rescan();
+        let Some(mut look) = w.poller.as_mut().and_then(|p| p.begin(left)) else {
+            return w;
+        };
+        loop {
+            drop(w);
+            look.wait();
+            w = lock();
+            let world = &mut *w;
+            let Some(p) = world.poller.as_mut() else {
+                return w;
+            };
+            if p.record(&mut look) {
+                continue;
+            }
+            if p.broken {
+                world.board.rescan();
+            }
+            // What the jobs given up left goes without the lock.
+            while let Some(gone) = w.poller.as_mut().and_then(Poller::given_up) {
+                drop(w);
+                gone.drop();
+                w = lock();
+            }
+            return w;
         }
     }
 
@@ -1100,11 +1399,28 @@ pub(crate) mod run {
     const POLL_GAP: i64 = 1_000_000;
 
     /// Looks at the poller without waiting.
-    fn poll_now(now: i64) {
-        let w = world();
+    fn poll_now(mut w: Guard, now: i64) -> Guard {
         w.since_poll = 0;
         w.last_poll = now;
-        wait_host(Some(0));
+        wait_host(w, Some(0))
+    }
+
+    /// Sleeps until the last helper has left a `par_map` whose caller is
+    /// parked: nothing can run before, and there is nothing on the host to
+    /// wait for.
+    fn await_helpers(mut w: Guard) -> Guard {
+        w.asleep = Asleep::Gate;
+        ROUSED.store(false, Ordering::Relaxed);
+        drop(w);
+        {
+            let gate = ROUSE.lock();
+            while !ROUSED.load(Ordering::Relaxed) {
+                gate.wait();
+            }
+        }
+        let mut w = lock();
+        w.asleep = Asleep::No;
+        w
     }
 
     /// One scheduling decision (`World::decide`): the next task to run.
@@ -1115,32 +1431,30 @@ pub(crate) mod run {
     /// 844); while tasks are ready the poller is looked at without
     /// waiting once [`POLL_EVERY`] decisions or [`POLL_GAP`] have passed,
     /// not at each decision, since each look is a system call (AR-82).
-    /// The turn of the task picked starts here.
-    fn decide() -> *mut Task {
+    /// The turn of the task picked starts here. The lock is let go only while
+    /// the worker sleeps or asks the host.
+    fn decide(mut w: Guard) -> (*mut Task, Guard) {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
         let _mine = races::mine();
         loop {
             let mut now = cap::agl_rt_clock_now();
-            let due = {
-                let w = world();
-                w.since_poll = w.since_poll.saturating_add(1);
-                w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP
-            };
-            if due && host_waits() {
-                poll_now(now);
+            w.since_poll = w.since_poll.saturating_add(1);
+            let due = w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP;
+            if due && w.board.host_waits() {
+                w = poll_now(w, now);
                 now = cap::agl_rt_clock_now();
             }
-            fire_timers(now);
-            par::latch();
-            let w = world();
-            let next = match super::decide(&mut Records, &mut w.board, now, &mut w.rng) {
+            let world = &mut *w;
+            fire_timers(world, now);
+            let mut records = Records(world.poller.as_ref());
+            let next = match super::decide(&mut records, &mut world.board, now, &mut world.rng) {
                 Ok(next) => next,
                 Err(wrong) => internal(wrong),
             };
             match next {
                 Next::Run(k, n) => {
-                    let Some(picked) = w.board.ready_at(k) else {
+                    let Some(picked) = world.board.ready_at(k) else {
                         internal(b"a decision picked no task");
                     };
                     if n > 1 && crate::simulated() {
@@ -1148,34 +1462,37 @@ pub(crate) mod run {
                         // (design 715, "The trace").
                         // SAFETY: a ready task is a record.
                         let ran = unsafe { (*picked).id };
-                        crate::trace::task(since_epoch(now), w.board.ready_ids(), ran);
+                        crate::trace::task(since_epoch(now), world.board.ready_ids(), ran);
                     }
-                    w.board.take(k);
-                    w.turn.start(now);
-                    return task_of(picked);
+                    world.board.take(k);
+                    // SAFETY: the calling worker's own.
+                    unsafe { (*own()).turn.start(now) };
+                    return (task_of(picked), w);
                 }
                 Next::Idle(wake) => {
                     crate::pool::waits(&worker().heap);
-                    let until = earlier(wake, next_timer());
-                    // The host waiters are looked at again: what ran
-                    // since the round began may have left none, and then a
-                    // round with no instant to wait for is a deadlock.
-                    if par::waits_for() {
-                        // A helper that ends it interrupts the poller, and
-                        // wakes this worker where there is none to wait on.
-                        let bounded = until.is_some() || host_waits();
-                        match bounded.then(crate::poll::global).flatten() {
-                            Some(p) if !p.broken => par::polled(|| wait_host(until)),
-                            _ => par::await_end(),
-                        }
-                    } else if host_waits() {
-                        w.since_poll = 0;
-                        w.last_poll = now;
-                        wait_host(until);
+                    let until = earlier(wake, world.next_timer());
+                    let hosts = world.board.host_waits();
+                    // Where a caller is parked, the last helper of its
+                    // `par_map` interrupts the poller, or wakes this worker
+                    // where there is nothing on the host to wait for.
+                    let helped = par::waits_for();
+                    let polls = hosts
+                        || (helped && until.is_some() && world.poller().is_some_and(|p| !p.broken));
+                    if polls {
+                        world.since_poll = 0;
+                        world.last_poll = now;
+                        world.asleep = Asleep::Host;
+                        w = wait_host(w, until);
+                        w.asleep = Asleep::No;
+                    } else if helped {
+                        w = await_helpers(w);
                     } else if let Some(t) = until {
+                        drop(w);
                         cap::sleep_until(t);
+                        w = lock();
                     } else {
-                        deadlock();
+                        deadlock(world);
                     }
                 }
             }
@@ -1189,54 +1506,20 @@ pub(crate) mod run {
 
     /// Delivers each `after` timer due at `now` (`World::fire_timers`;
     /// TK-4). One whose last `Receiver` went left the heap then (TK-18).
-    fn fire_timers(now: i64) {
+    fn fire_timers(w: &mut World, now: i64) {
         // As in `decide`.
         let _mine = races::mine();
-        chan::fire_due(&mut world().timers, now);
+        chan::fire_due(&mut w.timers, now);
         #[cfg(agl_audit)]
-        if seen_timer() != next_timer() {
+        if w.seen_timer() != w.next_timer() {
             internal(b"the next timer is wrong");
         }
-    }
-
-    /// The earliest instant at which an `after` timer fires, asked after
-    /// [`fire_timers`], which left only timers after its `now`. `i64::MAX`
-    /// is an instant one can fire at.
-    fn next_timer() -> Option<i64> {
-        world().timers.first().map(|(_, (at, _))| at)
-    }
-
-    /// What [`next_timer`] gives, found by looking at every channel given
-    /// a timer; those whose timer went are let go of.
-    #[cfg(agl_audit)]
-    fn seen_timer() -> Option<i64> {
-        let timed = &mut world().timed;
-        let (mut kept, mut best) = (0, None);
-        for i in 0..timed.len() {
-            let Some(&c) = timed.as_slice().get(i) else {
-                break;
-            };
-            // SAFETY: the list holds the record.
-            match unsafe { (*c).seen_timer() } {
-                Some(at) => {
-                    best = super::earlier(best, Some(at));
-                    if let Some(slot) = timed.as_mut_slice().get_mut(kept) {
-                        *slot = c;
-                    }
-                    kept += 1;
-                }
-                None => chan::unhold(c),
-            }
-        }
-        timed.truncate(kept);
-        best
     }
 
     /// No task can run and nothing is pending (DOC-SPEC 11 Scheduling;
     /// TK-9, BK-37): the report `agl run` writes, one line per blocked
     /// task in id order, then exit 101 at once, nothing unwound.
-    fn deadlock() -> ! {
-        let w = world();
+    fn deadlock(w: &World) -> ! {
         let mut put = |b: &[u8]| err(b);
         put(crate::sys::loc(w.main.at));
         put(b": deadlock: no task can run\n");
@@ -1276,7 +1559,7 @@ pub(crate) mod run {
 
     /// A fresh channel id.
     pub(crate) fn new_chan_id() -> u64 {
-        let w = world();
+        let mut w = lock();
         let id = w.next_chan;
         w.next_chan += 1;
         id
@@ -1284,7 +1567,7 @@ pub(crate) mod run {
 
     /// Gives channel `c` a timer that fires at `at`.
     pub(crate) fn add_timer(c: *mut Chan, at: i64) {
-        let w = world();
+        let w = &mut *lock();
         w.board.clocked();
         chan::start_timer(c, &raw mut w.timers, at);
         #[cfg(agl_audit)]
@@ -1297,69 +1580,126 @@ pub(crate) mod run {
     /// `main` returned: the timers still pending never fire, and the heap
     /// lets go of their channels.
     pub(crate) fn drop_timers() {
-        let w = world();
+        let w = &mut *lock();
         chan::stop_timers(&mut w.timers);
         #[cfg(agl_audit)]
         {
             // Every timer went, so this lets go of every channel.
-            seen_timer();
+            w.seen_timer();
             w.timed.free();
         }
     }
 
-    /// One draw among `n` ready choices (TK-16): none below 2.
-    pub(crate) fn draw(n: usize) -> usize {
-        if n < 2 { 0 } else { world().rng.index(n) }
+    impl World {
+        /// One draw among `n` ready choices (TK-16): none below 2.
+        pub(crate) fn draw(&mut self, n: usize) -> usize {
+            if n < 2 { 0 } else { self.rng.index(n) }
+        }
     }
 
-    /// The running task blocks on channels in `wait` through `scope`, at
-    /// `site`, until a decision picks it again.
-    pub(crate) fn block(wait: Wait, scope: *mut Scope, site: i32) {
-        let me = world().running;
+    /// The running task blocks on what `wait` says through `scope`, at
+    /// `site`, until a decision picks it again. The lock it comes with is held
+    /// until the task is parked, and again from when it is picked: what it was
+    /// woken for is still there (BK-115).
+    #[must_use]
+    pub(crate) fn block(w: Guard, wait: Wait, scope: *mut Scope, site: i32) -> Guard {
+        let me = me();
         // SAFETY: the running task's record.
         unsafe {
             (*me).wait = wait;
             (*me).at = site;
         }
-        pause(State::Chan, scope);
+        let w = pause(w, State::Chan, scope);
         // SAFETY: as above.
         unsafe { (*me).wait = Wait::None };
         chan::left(wait);
+        w
+    }
+
+    /// [`block`] on host I/O that the poller remembers until the running task
+    /// takes it, so that what came before the call is not missed.
+    pub(crate) fn block_on_host(h: HostWait, scope: *mut Scope, site: i32) {
+        drop(block(lock(), Wait::Host(h), scope, site));
+    }
+
+    /// The run's poller, under the lock for each use.
+    pub(crate) struct LockedHost;
+
+    impl crate::poll::Host for LockedHost {
+        fn with<R>(&mut self, f: impl FnOnce(&mut Poller) -> R) -> R {
+            f(lock().host())
+        }
+    }
+
+    /// [`Poller::submit`] for the running task, with the lock let go while the
+    /// helper thread is made.
+    pub(crate) fn submit(run: extern "C" fn(*mut u8), arg: *mut u8) -> Option<u64> {
+        let job = lock().host().make(run, arg)?;
+        // The poller has it until it is back, so `job` is not read once the
+        // thread runs.
+        let id = job.id();
+        if job.start() {
+            return Some(id);
+        }
+        lock().host().unmake(job);
+        None
+    }
+
+    /// [`Poller::take`] for the running task.
+    pub(crate) fn take_job(j: u64) -> Option<*mut u8> {
+        lock().host().take(j)
+    }
+
+    /// [`Poller::abandon`] for the running task.
+    pub(crate) fn abandon(j: u64, drop: extern "C" fn(*mut u8)) {
+        let gone = lock().host().abandon(j, drop);
+        if let Some(gone) = gone {
+            gone.drop();
+        }
+    }
+
+    /// Whether a wait on the host failed: what waits on it then stops the run
+    /// (design 844).
+    pub(crate) fn host_broke() -> bool {
+        lock().host().broken
     }
 
     /// The running task waits for the helpers of its `par_map`, as `wait`
     /// says; no cancellation or deadline ends that.
-    pub(crate) fn wait_for_job(wait: Wait) {
-        let me = world().running;
+    #[must_use]
+    pub(crate) fn wait_for_job(w: Guard, wait: Wait) -> Guard {
+        let me = me();
         // SAFETY: the running task's record.
         unsafe { (*me).wait = wait };
-        pause(State::Par, null_mut());
+        let w = pause(w, State::Par, null_mut());
         // SAFETY: as above.
         unsafe { (*me).wait = Wait::None };
+        w
     }
 
     /// The running task's node.
     pub(crate) fn running_node() -> *mut Node {
         // SAFETY: the running task's record.
-        unsafe { &raw mut (*world().running).node }
+        unsafe { &raw mut (*me()).node }
     }
 
     /// Gives back the stack of a task that ended, now that it no longer
     /// runs, and frees its record if nothing can reach it.
-    fn reap() {
+    fn reap(w: &mut World) {
         let z = {
             let _mine = races::mine();
-            core::mem::replace(&mut world().zombie, Zombie::NONE)
+            // SAFETY: the calling worker's own.
+            core::mem::replace(unsafe { &mut (*own()).zombie }, Zombie::NONE)
         };
         if !z.stack.is_null() {
             z.fiber.gone();
-            if !world().stacks.give(z.stack) {
+            if !w.stacks.give(z.stack) {
                 internal(b"a task's stack could not be given back");
             }
         }
         if !z.task.is_null() {
             // SAFETY: [`finish`] took the record out of its group.
-            unsafe { forget(z.task) };
+            unsafe { forget(w, z.task) };
         }
     }
 
@@ -1368,11 +1708,10 @@ pub(crate) mod run {
     ///
     /// # Safety
     /// `next` is a live record with a stack.
-    unsafe fn resume(next: *mut Task) {
-        let w = world();
-        w.running = next;
+    unsafe fn resume(w: &World, next: *mut Task) {
         // SAFETY: the caller's; `lay` wrote the head of its stack.
         unsafe {
+            (*own()).task = next;
             (*next).state = State::Running;
             let (stack, len) = ((*next).stack, w.stacks.len());
             (*head::head_at(stack.addr(), len - 1))
@@ -1383,28 +1722,48 @@ pub(crate) mod run {
     }
 
     /// Runs `next` in place of `me`, which is ready or blocked; returns
-    /// when `me` is picked again.
-    fn switch_to(me: *mut Task, next: *mut Task) {
+    /// when `me` is picked again. The lock stays held over the switch, and
+    /// whoever arrives has it, so no worker resumes a task whose registers are
+    /// not saved yet, or sees one ended that is still on its stack.
+    fn switch_to(w: Guard, me: *mut Task, next: *mut Task) -> Guard {
         if next == me {
             // SAFETY: `me` is the running task's record.
             unsafe { (*me).state = State::Running };
-            return;
+            return w;
         }
         // SAFETY: `me` and `next` are live records; `next.sp` was saved by
         // `switch` or made by `init_stack`.
         unsafe {
-            resume(next);
+            resume(&w, next);
+            core::mem::forget(w);
             (*next).fiber.switch();
             arch::switch(&raw mut (*me).sp, (*next).sp);
         }
         fiber::arrive();
-        reap();
+        // SAFETY: just switched to.
+        unsafe { arrive() }
+    }
+
+    /// The lock that the task left behind had, now the running one's, once
+    /// what that task left is given back if it ended.
+    ///
+    /// # Safety
+    /// The calling task was just switched to, by [`switch_to`] or [`finish`].
+    unsafe fn arrive() -> Guard {
+        // SAFETY: the caller's: the same thread took it, and forgot it.
+        let mut w = Guard(unsafe { SCHED.adopt() });
+        reap(&mut w);
+        w
     }
 
     /// The running task, after a decision: waits in `state` (or stays
     /// ready) while the task picked runs.
-    fn pause(state: State, waits_in: *mut Scope) {
-        let me = world().running;
+    #[must_use]
+    fn pause(mut w: Guard, state: State, waits_in: *mut Scope) -> Guard {
+        if cfg!(agl_audit) && super::held() {
+            internal(b"a task switched in a `with` body or a constant's initializer");
+        }
+        let me = me();
         // SAFETY: the running task's record, whose node is in no list but
         // the live tasks'.
         unsafe {
@@ -1413,16 +1772,17 @@ pub(crate) mod run {
             let _mine = races::mine();
             let n = &raw mut (*me).node;
             if state == State::Ready {
-                world().board.step_aside(n);
+                w.board.step_aside(n);
             } else {
-                let host = link(n, state, (*me).wait);
-                world().board.park(n, host);
+                let host = link(&mut w, n, state, (*me).wait);
+                w.board.park(n, host);
             }
         }
-        let next = decide();
-        switch_to(me, next);
+        let (next, w) = decide(w);
+        let w = switch_to(w, me, next);
         // SAFETY: the task's own record, which runs again.
         unsafe { (*me).waits_in = null_mut() };
+        w
     }
 
     /// Links node `n`, of the running task about to park in `state`, to
@@ -1432,7 +1792,7 @@ pub(crate) mod run {
     /// # Safety
     /// `n` is in no wait list, and what the task waits for lives while it
     /// waits.
-    unsafe fn link(n: *mut Node, state: State, wait: Wait) -> bool {
+    unsafe fn link(w: &mut World, n: *mut Node, state: State, wait: Wait) -> bool {
         // SAFETY: the caller's.
         unsafe {
             match state {
@@ -1447,11 +1807,12 @@ pub(crate) mod run {
                         Node::wait_on_each(n, k, |i| chan::arm_waiters(a.add(i)));
                     }
                     Wait::Host(h) => {
-                        if let Some(p) = crate::poll::existing() {
+                        if let Some(p) = w.poller.as_mut() {
                             Node::wait_on(n, p.waiters(h));
                         }
                         return true;
                     }
+                    Wait::Cell(c) => Node::wait_on(n, chan::Cell::waiters(c)),
                     Wait::None | Wait::Par(_) => {}
                 },
                 State::Par => {
@@ -1460,7 +1821,7 @@ pub(crate) mod run {
                     }
                 }
                 // The clock, or a cancellation, wakes it.
-                State::Sleep(_) => world().board.clocked(),
+                State::Sleep(_) => w.board.clocked(),
                 State::Ready | State::Running | State::Done => {}
             }
         }
@@ -1469,30 +1830,33 @@ pub(crate) mod run {
 
     /// A switch point where the running task could go on (TK-3). With no
     /// other task alive the decision is the running task, unseen.
-    pub(crate) fn yield_now() {
-        if world().board.live_len() > 1 {
-            pause(State::Ready, null_mut());
-        } else {
-            // The decision `agl run` makes here still fires timers.
-            let now = cap::agl_rt_clock_now();
-            fire_timers(now);
-            world().turn.start(now);
+    #[must_use]
+    fn yield_now(mut w: Guard) -> Guard {
+        if w.board.live_len() > 1 {
+            return pause(w, State::Ready, null_mut());
         }
+        // The decision `agl run` makes here still fires timers.
+        let now = cap::agl_rt_clock_now();
+        fire_timers(&mut w, now);
+        // SAFETY: the calling worker's own.
+        unsafe { (*own()).turn.start(now) };
+        w
     }
 
     /// The switch point of a channel `send`, `recv` or `select`, or of a
     /// socket read or write (BK-112): simulated, [`yield_now`]; else the running task
     /// may keep its turn ([`super::Turn`]), and the caller parks if its
-    /// call then cannot complete.
-    pub(crate) fn soft_yield() {
-        if crate::simulated() {
-            return yield_now();
-        }
-        let w = world();
+    /// call then cannot complete. The call goes on in the hold it gives.
+    #[must_use]
+    pub(crate) fn soft_yield() -> Guard {
+        let w = lock();
         // A decision looks at the poller, wakes sleepers and fires timers.
-        if !w.turn.keep(w.board.timely().then(now)) {
-            yield_now();
+        let timely = w.board.timely();
+        // SAFETY: the calling worker's own.
+        if !crate::simulated() && unsafe { (*own()).turn.keep(timely.then(now)) } {
+            return w;
         }
+        yield_now(w)
     }
 
     /// The preemption flag (GT-3), which a loop with no switch point loads
@@ -1505,8 +1869,8 @@ pub(crate) mod run {
     pub static agl_rt_preempt_flag: AtomicU8 = AtomicU8::new(0);
 
     /// Sets the flag anew, after a task or a `par_map` began or ended.
-    pub(crate) fn flag_loops() {
-        let on = super::asks(&world().board, crate::simulated()) || par::asks();
+    pub(crate) fn flag_loops(w: &World) {
+        let on = super::asks(&w.board, crate::simulated()) || par::asks();
         agl_rt_preempt_flag.store(u8::from(on), Ordering::Relaxed);
     }
 
@@ -1520,8 +1884,9 @@ pub(crate) mod run {
         if par::given_up() {
             return true;
         }
-        if !par::helps() && !super::held() && world().turn.is_over(now()) {
-            yield_now();
+        // SAFETY: the calling worker's own.
+        if !par::helps() && !super::held() && unsafe { (*own()).turn.is_over(now()) } {
+            drop(yield_now(lock()));
         }
         false
     }
@@ -1529,14 +1894,15 @@ pub(crate) mod run {
     /// `main`'s `Io`: the root scope.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_root() -> *mut Scope {
-        &raw mut world().main.scope
+        // SAFETY: the state lasts, and `main` with it.
+        unsafe { &raw mut (*world()).main.scope }
     }
 
     /// The switch point of a blocking call through `scope` (`Console`,
     /// `checkpoint`): true when the call then gives `Err(Cancelled)`.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_io_point(scope: *mut Scope) -> bool {
-        yield_now();
+        drop(yield_now(lock()));
         blocked(scope)
     }
 
@@ -1553,16 +1919,18 @@ pub(crate) mod run {
         // Under the real `Io` a sleep that has to wait parks at once
         // (BK-112). One check decides it, so that each sleep is a switch
         // point even when its instant comes meanwhile.
-        if crate::simulated() || super::sleep_check(blocked(scope), now(), wake).is_some() {
-            yield_now();
-        } else {
-            pause(State::Sleep(wake), scope);
-        }
+        let w = lock();
+        let mut w =
+            if crate::simulated() || super::sleep_check(blocked(scope), now(), wake).is_some() {
+                yield_now(w)
+            } else {
+                pause(w, State::Sleep(wake), scope)
+            };
         loop {
             if let Some(code) = super::sleep_check(blocked(scope), cap::agl_rt_clock_now(), wake) {
                 return code;
             }
-            pause(State::Sleep(wake), scope);
+            w = pause(w, State::Sleep(wake), scope);
         }
     }
 
@@ -1594,22 +1962,23 @@ pub(crate) mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_group_end(g: *mut Group, trapped: i32) -> bool {
         let trapped = trapped != 0;
+        let mut w = lock();
         // SAFETY: `g` is the open group's record, freed only here.
         unsafe {
             if trapped {
-                cancel_group(g);
+                cancel_group(&mut w, g);
             } else {
                 for t in (*g).records() {
                     if !(*t).settled {
-                        cancel_task(t);
+                        cancel_task(&mut w, t);
                     }
                 }
             }
             while !all_done(g) {
-                (*world().running).at = (*g).opened;
+                (*me()).at = (*g).opened;
                 // It waits in the scope the group was opened through,
                 // whose deadline the clock may stop at.
-                pause(State::GroupEnd(g), (*g).scope.parent);
+                w = pause(w, State::GroupEnd(g), (*g).scope.parent);
             }
             let failure = (*g).failure;
             let raise = !trapped && !failure.is_null();
@@ -1621,7 +1990,7 @@ pub(crate) mod run {
                 if cfg!(agl_audit) && t != failure {
                     internal(b"a task was left in a group that ended");
                 }
-                forget(t);
+                forget(&w, t);
             }
             let _mine = races::mine();
             free(g.cast());
@@ -1644,14 +2013,7 @@ pub(crate) mod run {
         drop: Drop,
         site: i32,
     ) -> *mut Task {
-        let size = usize::try_from(size).unwrap_or(0);
-        let t = new_task(g, entry, func, env, size, drop, site);
-        if !t.is_null() {
-            // The environment crosses to the task (GT-8).
-            crate::count::cross_env(env);
-            races::give(t.cast());
-        }
-        t
+        spawn(g, body(entry, func, env, size, drop), 1, site, |_| {})
     }
 
     /// [`agl_rt_spawn`] of a `()` body, no handle to the task given out:
@@ -1667,12 +2029,7 @@ pub(crate) mod run {
         size: i64,
         site: i32,
     ) -> *mut Task {
-        let t = agl_rt_spawn(g, entry, func, env, size, None, site);
-        if !t.is_null() {
-            // SAFETY: a fresh record.
-            unsafe { (*t).handles = 0 };
-        }
-        t
+        spawn(g, body(entry, func, env, size, None), 0, site, |_| {})
     }
 
     /// `net.serve`'s task for one connection (design 736): as
@@ -1688,33 +2045,83 @@ pub(crate) mod run {
         conn: *mut u8,
         site: i32,
     ) -> *mut Task {
-        let t = agl_rt_spawn_detached(g, entry, func, env, 8, site);
-        if !t.is_null() {
-            // SAFETY: a fresh record with an 8-byte slot.
-            unsafe { (*t).slot.cast::<*mut u8>().write(conn) };
-            races::give(t.cast());
-        }
-        t
+        // SAFETY: the 8-byte slot of a task that is not yet there to see.
+        let hold = |slot: *mut u8| unsafe { slot.cast::<*mut u8>().write(conn) };
+        spawn(g, body(entry, func, env, 8, None), 0, site, hold)
     }
 
-    /// A ready task in `g` running `entry(task, func, env, slot)` with a
-    /// `size`-byte slot, `drop` releasing a value left in it; null, with
-    /// the `OutOfMemory` report at `site` written, when it cannot start.
-    fn new_task(
-        g: *mut Group,
+    /// What a new task runs: `entry(task, func, env, slot)` with a `size`-byte
+    /// slot, `drop` releasing a value left in it.
+    #[derive(Clone, Copy)]
+    struct Body {
         entry: Entry,
         func: *mut u8,
         env: *mut u8,
         size: usize,
         drop: Drop,
+    }
+
+    fn body(entry: Entry, func: *mut u8, env: *mut u8, size: i64, drop: Drop) -> Body {
+        Body {
+            entry,
+            func,
+            env,
+            size: usize::try_from(size).unwrap_or(0),
+            drop,
+        }
+    }
+
+    /// [`new_task`] of a body whose environment crosses to it alone (GT-8).
+    fn spawn(
+        g: *mut Group,
+        body: Body,
+        handles: u32,
         site: i32,
+        fill: impl FnOnce(*mut u8),
     ) -> *mut Task {
-        let w = world();
+        // Before the task is there, which another worker may run at once.
+        crate::count::cross_env(body.env);
+        new_task(g, body, handles, site, fill)
+    }
+
+    /// A ready task in `g` that runs `body`, named by `handles` handles, its
+    /// slot written by `fill`; null, with the `OutOfMemory` report at `site`
+    /// written, when it cannot start. The task is whole before another sees
+    /// it, but for what the lock guards.
+    fn new_task(
+        g: *mut Group,
+        body: Body,
+        handles: u32,
+        site: i32,
+        fill: impl FnOnce(*mut u8),
+    ) -> *mut Task {
+        let t: *mut Task = alloc(core::mem::size_of::<Task>()).cast();
+        // SAFETY: a fresh record, and a slot of `size` bytes.
+        unsafe {
+            t.write(task(&raw mut (*g).scope, g));
+            (*t).entry = Some(body.entry);
+            (*t).func = body.func;
+            (*t).env = body.env;
+            (*t).slot = alloc(body.size);
+            (*t).size = body.size;
+            (*t).drop = body.drop;
+            (*t).handles = handles;
+            (*t).spawned = site;
+            fill((*t).slot);
+        }
         // SAFETY: a constant the emitted module defines.
         let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
+        let mut held = lock();
+        let w = &mut *held;
         let stack = match super::admit(w.board.live_len(), &mut w.stacks, heap) {
             Ok(p) => p,
             Err(why) => {
+                drop(held);
+                // SAFETY: made above, and named nowhere.
+                unsafe {
+                    free((*t).slot);
+                    free(t.cast());
+                }
                 let mut text = [0u8; 64];
                 let msg: &[u8] = match why {
                     super::Refused::Heap => super::heap_passed(heap, &mut text),
@@ -1724,29 +2131,22 @@ pub(crate) mod run {
                 return null_mut();
             }
         };
-        let t: *mut Task = alloc(core::mem::size_of::<Task>()).cast();
         // SAFETY: a fresh record and a stack nothing runs on.
         unsafe {
-            t.write(task(&raw mut (*g).scope, g));
             (*t).stack = stack;
             (*t).fiber = races::Fiber::made();
-            (*t).entry = Some(entry);
-            (*t).func = func;
-            (*t).env = env;
-            (*t).slot = alloc(size);
-            (*t).size = size;
-            (*t).drop = drop;
             let h = head::lay(stack, w.stacks.len(), table::program_seed());
             (*t).sp = arch::init_stack(h.cast(), start, t.cast());
             (*t).node.id = w.next_task;
-            (*t).spawned = site;
             w.next_task += 1;
             (*g).tasks.add(&raw mut (*t).node);
             w.board.add(&raw mut (*t).node);
+            // The record, what is in its slot, and the head of its stack.
+            races::give(t.cast());
             w.board.go(&raw mut (*t).node);
         }
-        flag_loops();
         crate::count::task_made();
+        flag_loops(w);
         t
     }
 
@@ -1793,32 +2193,42 @@ pub(crate) mod run {
         // A task that could not start: its `OutOfMemory` report is the
         // running task's.
         let mut oom = false;
+        let body = Body {
+            entry,
+            func,
+            env,
+            size: item.max(size),
+            drop,
+        };
         // SAFETY: `g` is the record opened above, freed at the end; its
         // tasks are records until then, each slot `item.max(size)` bytes;
         // `items` holds `n` items and `out` room for `n` results.
         let failed = unsafe {
+            let mut w = lock();
             loop {
                 while !oom
                     && (*g).failure.is_null()
                     && (*g).tasks.len().saturating_sub((*g).ended) < limit
                     && next < n
                 {
-                    let t = new_task(g, entry, func, env, item.max(size), drop, site);
+                    core::mem::drop(w);
+                    let from = items.add(next * item);
+                    let fill = |slot| core::ptr::copy_nonoverlapping(from, slot, item);
+                    let t = new_task(g, body, 1, site, fill);
+                    w = lock();
                     if t.is_null() {
                         oom = true;
-                        cancel_group(g);
+                        cancel_group(&mut w, g);
                         break;
                     }
-                    core::ptr::copy_nonoverlapping(items.add(next * item), (*t).slot, item);
-                    races::give(t.cast());
                     next += 1;
                 }
                 if oom {
                     // As `agl-interp`'s `each` after a failed start: the
                     // group's end, one wait for every body (BK-42).
                     while !all_done(g) {
-                        (*world().running).at = (*g).opened;
-                        pause(State::GroupEnd(g), (*g).scope.parent);
+                        (*me()).at = (*g).opened;
+                        w = pause(w, State::GroupEnd(g), (*g).scope.parent);
                     }
                     break;
                 }
@@ -1827,24 +2237,31 @@ pub(crate) mod run {
                 if (*g).tasks.len() == seen && (oom || !(*g).failure.is_null() || next == n) {
                     break;
                 }
-                (*world().running).at = site;
-                pause(State::AnyDone(g, seen), io);
+                (*me()).at = site;
+                w = pause(w, State::AnyDone(g, seen), io);
             }
             let failure = (*g).failure;
             let failed = oom || !failure.is_null();
             // Every body has ended; task `k` ran item `k`: the call holds
-            // each task's handle, so none left before.
+            // each task's handle, so none left before, and nothing else can
+            // reach them now.
+            core::mem::drop(w);
             races::take(g.cast());
             for (k, t) in (*g).records().enumerate() {
                 if failed {
-                    drop_value(t);
+                    if let Some(v) = take_value(t) {
+                        v.release();
+                    }
                 } else if (*t).outcome == Outcome::Value {
                     core::ptr::copy_nonoverlapping((*t).slot, out.add(k * size), size);
                 }
                 if !oom && t == failure {
                     raise_again(t);
                 }
-                forget(t);
+            }
+            let w = lock();
+            for t in (*g).records() {
+                forget(&w, t);
             }
             let _mine = races::mine();
             free(g.cast());
@@ -1868,7 +2285,8 @@ pub(crate) mod run {
         fiber::arrive();
         races::starts();
         races::take(arg);
-        reap();
+        // SAFETY: a task's first code is what a switch to it runs.
+        drop(unsafe { arrive() });
         let t: *mut Task = arg.cast();
         // SAFETY: the record `agl_rt_spawn` made.
         let trapped = unsafe {
@@ -1887,10 +2305,10 @@ pub(crate) mod run {
 
     /// Task `t` has ended, in a trap when `trapped`, its value or report
     /// kept for `join` and the group's end (`Interp::finish`), or, when
-    /// neither can want it ([`done_with`]), released here. A trap cancels
-    /// the group at once and is its failure if the first.
+    /// neither can want it ([`done_with`]), released here, before anyone sees
+    /// the task ended: what the value held is gone once its group ends. A trap
+    /// cancels the group at once and is its failure if the first.
     fn finish(t: *mut Task, trapped: bool) -> ! {
-        let w = world();
         // Those a trap left. A body that returned has freed its own, or the
         // check below finds them.
         if trapped {
@@ -1903,15 +2321,34 @@ pub(crate) mod run {
         unsafe {
             races::give((*t).group.cast());
             (*t).report = head().end();
+        }
+        let mut w = lock();
+        // SAFETY: as above.
+        unsafe {
             let g = (*t).group;
             if trapped {
                 (*t).outcome = Outcome::Failed;
                 if (*g).failure.is_null() {
                     (*g).failure = t;
                 }
-                cancel_group(g);
+                cancel_group(&mut w, g);
             } else {
                 (*t).outcome = Outcome::Value;
+            }
+            let mut emptied = false;
+            if (*t).outcome == Outcome::Value && done_with(t) {
+                // Those that wait for the task are judged before those that
+                // the release wakes (BK-111). It has not ended yet, so what
+                // judges them meanwhile lets them wait on.
+                (*t).joiner.wake();
+                (*g).waiter.wake();
+                let v = take_value(t);
+                drop(w);
+                if let Some(v) = v {
+                    v.release();
+                }
+                w = lock();
+                emptied = true;
             }
             (*t).state = State::Done;
             (*g).ended += 1;
@@ -1921,25 +2358,32 @@ pub(crate) mod run {
                 let _mine = races::mine();
                 w.board.end(&raw mut (*t).node);
             }
-            flag_loops();
-            w.zombie = Zombie {
+            flag_loops(&w);
+            let zombie = &raw mut (*own()).zombie;
+            zombie.write(Zombie {
                 stack: (*t).stack,
                 fiber: (*t).fiber,
                 task: null_mut(),
-            };
+            });
             (*t).stack = null_mut();
-            if done_with(t) {
-                empty(t);
+            // A handle may have gone since, or a cancellation come: neither
+            // finds a value left to take.
+            if emptied || done_with(t) {
+                if empty(t).is_some() {
+                    internal(b"an ended task left a value that nothing can take");
+                }
                 if (*t).handles == 0 {
-                    w.zombie.task = t;
+                    (*zombie).task = t;
                 }
             }
         }
-        let next = decide();
+        let (next, w) = decide(w);
         let mut gone = null_mut();
-        // SAFETY: `next` is a live record whose `sp` was saved or made.
+        // SAFETY: `next` is a live record whose `sp` was saved or made. The
+        // lock stays held over the switch, as in `switch_to`.
         unsafe {
-            resume(next);
+            resume(&w, next);
+            core::mem::forget(w);
             races::ends();
             (*next).fiber.switch();
             arch::switch(&raw mut gone, (*next).sp);
@@ -1954,17 +2398,16 @@ pub(crate) mod run {
     /// handle's [`agl_rt_task_release`].
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_join(t: *mut Task, out: *mut u8, site: i32) -> i32 {
-        yield_now();
+        let mut w = yield_now(lock());
         // SAFETY: the caller's handle keeps the record; `out` holds the
         // task's `size`-byte value.
         unsafe {
             while !done(t) {
-                let me = world().running;
-                (*me).at = site;
+                (*me()).at = site;
                 // It waits in the scope it runs in, whose deadline the
                 // clock may stop at and whose cancellation it forwards
                 // (BK-48): a `within` literal may capture the task.
-                pause(State::Join(t), running_scope());
+                w = pause(w, State::Join(t), running_scope());
             }
             races::take(t.cast());
             let code = match (*t).outcome {
@@ -2012,20 +2455,20 @@ pub(crate) mod run {
     /// of the program's.
     #[cfg(agl_counts)]
     pub(crate) fn check_ledgers() {
-        check_ledger(&raw mut world().main, false);
+        check_ledger(me(), false);
         ledger::PROGRAM.check(|| {}, || err(b"the program"));
     }
 
     /// Where the running task's views start.
     pub(crate) fn views() -> *mut *mut View {
         // SAFETY: the running task's record.
-        unsafe { &raw mut (*world().running).views }
+        unsafe { &raw mut (*me()).views }
     }
 
     /// The scope the running task runs in (TK-3, BK-48): its innermost
     /// `group`, `within`, `shielded` or `isolate` body's, else its own.
     pub(crate) fn running_scope() -> *mut Scope {
-        let me = world().running;
+        let me = me();
         // SAFETY: the running task's record.
         unsafe {
             if (*me).runs_in.is_null() {
@@ -2042,17 +2485,15 @@ pub(crate) mod run {
     /// out of it reaches.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_enter(s: *mut Scope) -> *mut Scope {
-        let me = world().running;
         // SAFETY: the running task's record.
-        unsafe { core::mem::replace(&mut (*me).runs_in, s) }
+        unsafe { core::mem::replace(&mut (*me()).runs_in, s) }
     }
 
     /// Restores the scope [`agl_rt_enter`] gave.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_leave(s: *mut Scope) {
-        let me = world().running;
         // SAFETY: the running task's record.
-        unsafe { (*me).runs_in = s };
+        unsafe { (*me()).runs_in = s };
     }
 
     /// `task.cancel()`: cancels the task's scope; the group's end still
@@ -2061,13 +2502,20 @@ pub(crate) mod run {
     /// [`agl_rt_task_release`].
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_cancel(t: *mut Task) {
-        cancel_task(t);
-        // SAFETY: the handle names a live record.
-        unsafe {
+        let mut w = lock();
+        cancel_task(&mut w, t);
+        // SAFETY: the handle names a live record, and keeps it.
+        let left = unsafe {
             (*t).settled = true;
             if done(t) && done_with(t) {
-                empty(t);
+                empty(t)
+            } else {
+                None
             }
+        };
+        drop(w);
+        if let Some(v) = left {
+            v.release();
         }
     }
 
@@ -2076,6 +2524,7 @@ pub(crate) mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_task_retain(t: *mut Task) {
         if !t.is_null() {
+            let _held = lock();
             // SAFETY: the handle names a live record.
             unsafe { (*t).handles += 1 };
         }
@@ -2091,8 +2540,10 @@ pub(crate) mod run {
         if t.is_null() {
             return;
         }
+        let mut w = lock();
         // SAFETY: the handle names a live record. A task that ended is not
-        // the zombie: a switch since reaped its stack.
+        // the zombie: a switch since reaped its stack. One that no handle
+        // names and no group lists is this call's alone, to release and free.
         unsafe {
             (*t).handles = match (*t).handles.checked_sub(1) {
                 Some(n) => n,
@@ -2102,10 +2553,15 @@ pub(crate) mod run {
                 return;
             }
             if done(t) && done_with(t) {
-                empty(t);
+                let left = empty(t);
+                drop(w);
+                if let Some(v) = left {
+                    v.release();
+                }
+                w = lock();
             }
             if (*t).group.is_null() {
-                forget(t);
+                forget(&w, t);
             }
         }
     }
@@ -2509,9 +2965,9 @@ mod tests {
         let c = crate::chan::agl_rt_locked((&raw const v).cast(), 8, None);
         let mut out = 0i64;
         let out = (&raw mut out).cast::<u8>();
-        crate::chan::take(c, true, out);
-        assert!(!held(), "a cancelled `with` opens nothing");
         crate::chan::take(c, false, out);
+        assert!(!held(), "a cancelled `with` opens nothing");
+        crate::chan::take(c, true, out);
         let seed = crate::table::seed_const();
         assert!(held());
         crate::table::seed_back(seed);

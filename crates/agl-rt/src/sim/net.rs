@@ -134,7 +134,7 @@ pub(crate) mod run {
     use crate::chan::{self, Chan, End, Wait, agl_rt_end_drop};
     use crate::count::{self, Drop, agl_rt_str_release, text_retain};
     use crate::sched::run::{
-        Scope, agl_rt_io_point, block, blocked, internal, new_chan_id, running_scope,
+        Scope, agl_rt_io_point, block, blocked, internal, lock, new_chan_id, running_scope,
     };
     use crate::stream::{
         FILL_ERR, FILL_NONE, Reader, Writer, agl_rt_reader_boxed, agl_rt_reader_package,
@@ -423,15 +423,17 @@ pub(crate) mod run {
     /// was cancelled and no one can take it: not a switch point.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_http_reply(i: *mut u8, b: *mut u8) {
+        let held = lock();
         // SAFETY: a live item holds its reply's sender, so the record.
         unsafe {
             let c = chan::chan_of((*i.cast::<Item>()).reply);
-            if (*c).no_receiver() {
-                count::release(b, Some(agl_rt_box_drop));
+            if !(*c).no_receiver() {
+                (*c).push((&raw const b).cast());
                 return;
             }
-            (*c).push((&raw const b).cast());
         }
+        core::mem::drop(held);
+        count::release(b, Some(agl_rt_box_drop));
     }
 
     /// Whether `url` is one `http.send` may send to (NH-1).
@@ -497,13 +499,14 @@ pub(crate) mod run {
         let c = Chan::make(new_chan_id(), 1, 8, Some(reply_drop));
         let rx = chan::end(c, false);
         let i: *mut Item = count::new_marked(core::mem::size_of::<Item>()).cast();
-        // SAFETY: a fresh block the size of an `Item`, its count written;
-        // a listed backlog is live.
+        // SAFETY: a fresh block the size of an `Item`, its count written.
         unsafe {
             (*i).req = req;
             (*i).reply = chan::end(c, true);
-            (*backlog).push((&raw const i).cast());
         }
+        let mut w = lock();
+        // SAFETY: a listed backlog is live.
+        unsafe { (*backlog).push((&raw const i).cast()) };
         let code = loop {
             // SAFETY: `rx` holds the record.
             let ch = unsafe { &mut *c };
@@ -513,11 +516,12 @@ pub(crate) mod run {
             if ch.no_sender() {
                 break super::RESET;
             }
-            block(Wait::Net(NetWait::Http, c), scope, site);
+            w = block(w, Wait::Net(NetWait::Http, c), scope, site);
             if blocked(scope) {
                 break CANCELLED;
             }
         };
+        core::mem::drop(w);
         release_end(rx);
         code
     }
@@ -707,8 +711,9 @@ pub(crate) mod run {
                 let server = new_conn(up_rx, down_tx);
                 // SAFETY: a listed backlog is live; `out` is a slot.
                 unsafe {
-                    (*e.backlog).push((&raw const server).cast());
                     out.write(new_conn(down_rx, up_tx));
+                    let _held = lock();
+                    (*e.backlog).push((&raw const server).cast());
                 }
                 OK
             }
@@ -741,12 +746,13 @@ pub(crate) mod run {
             internal(b"an accept on a closed listener");
         }
         let c = chan::chan_of(rx);
+        let mut w = lock();
         loop {
             // SAFETY: the listener's end holds the record.
             if unsafe { (*c).pop(out.cast()) } {
                 return OK;
             }
-            block(Wait::Net(NetWait::Accept, c), s, site);
+            w = block(w, Wait::Net(NetWait::Accept, c), s, site);
             if blocked(s) {
                 return CANCELLED;
             }
@@ -876,22 +882,23 @@ pub(crate) mod run {
                     return n;
                 }
                 let mut chunk = empty();
-                if (*c).pop((&raw mut chunk).cast()) {
-                    agl_rt_str_release((*inc).rest.ptr);
-                    (*inc).rest = chunk;
-                    (*inc).at = 0;
-                    continue;
+                let mut w = lock();
+                while !(*c).pop((&raw mut chunk).cast()) {
+                    if (*c).is_closed() {
+                        return FILL_NONE;
+                    }
+                    if (*c).no_sender() {
+                        return give(inc, eb, RESET, err);
+                    }
+                    w = block(w, Wait::Net(NetWait::Read, c), s, site);
+                    if blocked(s) {
+                        return give(inc, eb, STOPPED, err);
+                    }
                 }
-                if (*c).is_closed() {
-                    return FILL_NONE;
-                }
-                if (*c).no_sender() {
-                    return give(inc, eb, RESET, err);
-                }
-            }
-            block(Wait::Net(NetWait::Read, c), s, site);
-            if blocked(s) {
-                return give(inc, eb, STOPPED, err);
+                core::mem::drop(w);
+                agl_rt_str_release((*inc).rest.ptr);
+                (*inc).rest = chunk;
+                (*inc).at = 0;
             }
         }
     }
@@ -909,7 +916,13 @@ pub(crate) mod run {
         let c = chan::chan_of(tx);
         // SAFETY: the sink's end holds the record; `data` is a live `Str`.
         unsafe {
-            if (*c).no_receiver() {
+            // One worker runs the tasks of a simulated `Io`, so this holds
+            // until the push.
+            let unread = {
+                let _held = lock();
+                (*c).no_receiver()
+            };
+            if unread {
                 return give(o, eb, RESET, err);
             }
             let d = &*data;
@@ -920,6 +933,7 @@ pub(crate) mod run {
             text_retain(d.ptr);
             let p = d.ptr;
             count::cross(true, || agl_rt_str_release(p));
+            let _held = lock();
             (*c).push(data.cast());
         }
         0
@@ -935,13 +949,17 @@ pub(crate) mod run {
         let c = chan::chan_of(tx);
         let code = if agl_rt_io_point(running_scope()) {
             give(o, eb, STOPPED, err)
-        // SAFETY: the end holds the record.
-        } else if unsafe { (*c).no_receiver() } {
-            give(o, eb, RESET, err)
         } else {
-            // SAFETY: as above.
-            unsafe { (*c).close() };
-            0
+            let _held = lock();
+            // SAFETY: the end holds the record.
+            unsafe {
+                if (*c).no_receiver() {
+                    give(o, eb, RESET, err)
+                } else {
+                    (*c).close();
+                    0
+                }
+            }
         };
         release_end(tx);
         code
@@ -997,8 +1015,11 @@ pub(crate) mod run {
         size: i64,
     ) -> *mut Reader {
         let tx = take_half(c, false);
-        // SAFETY: the end holds the record.
-        unsafe { (*chan::chan_of(tx)).close() };
+        {
+            let _held = lock();
+            // SAFETY: the end holds the record.
+            unsafe { (*chan::chan_of(tx)).close() };
+        }
         release_end(tx);
         reader(take_half(c, true), reset, stopped, eb, size)
     }

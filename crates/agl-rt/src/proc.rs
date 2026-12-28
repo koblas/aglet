@@ -9,7 +9,9 @@
 //! Every path that spawned reaps the child, so no zombie outlives a call.
 
 use crate::grow::Grow;
-use crate::poll::{self, HostWait, Poller};
+#[cfg(test)]
+use crate::poll::Poller;
+use crate::poll::{self, Host, HostWait};
 use core::ptr::null;
 
 #[cfg(target_os = "macos")]
@@ -172,9 +174,9 @@ fn set_flags(fd: i32, nonblock: bool) -> bool {
 }
 
 /// Closes `*fd` if open, after it stops being watched.
-fn close_end(fd: &mut i32, p: &mut Poller) {
+fn close_end(fd: &mut i32, p: &mut impl Host) {
     if *fd >= 0 {
-        p.unwatch(*fd);
+        p.with(|p| p.unwatch(*fd));
         // SAFETY: a descriptor this run owns, closed once.
         unsafe { close(*fd) };
         *fd = -1;
@@ -278,7 +280,7 @@ impl Run {
         program: &'a [u8],
         args: impl Iterator<Item = &'a [u8]> + Clone,
         input: &[u8],
-        p: &mut Poller,
+        p: &mut impl Host,
     ) -> Result<Run, Fail> {
         if program.contains(&0) || args.clone().any(|a| a.contains(&0)) {
             return Err(Fail::Nul);
@@ -345,28 +347,28 @@ impl Run {
 
     /// Watches the three ends under one token; an input with nothing to
     /// write is closed at once.
-    fn register(&mut self, p: &mut Poller) -> bool {
-        let Some(w) = p.watch(self.stdout) else {
+    fn register(&mut self, p: &mut impl Host) -> bool {
+        let Some(w) = p.with(|p| p.watch(self.stdout)) else {
             return false;
         };
         self.token = Some(w);
-        if !p.watch_also(w, self.stderr, false) {
+        if !p.with(|p| p.watch_also(w, self.stderr, false)) {
             return false;
         }
         if self.input_len == 0 {
             close_end(&mut self.stdin, p);
             return true;
         }
-        p.watch_also(w, self.stdin, true)
+        p.with(|p| p.watch_also(w, self.stdin, true))
     }
 
     /// One step: writes and reads every open end until it would block,
     /// then parks while one is open; after that, reaps the child if it
     /// exited, else backs off. `Err(errno)` on a pipe or poller failure,
     /// after which the caller cancels the run.
-    pub(crate) fn step(&mut self, p: &mut Poller) -> Result<Step, i32> {
+    pub(crate) fn step(&mut self, p: &mut impl Host) -> Result<Step, i32> {
         if let Some(w) = self.token {
-            p.take_ready(w);
+            p.with(|p| p.take_ready(w));
         }
         self.pump(p)?;
         if self.stdin >= 0 || self.stdout >= 0 || self.stderr >= 0 {
@@ -374,7 +376,9 @@ impl Run {
             let Some(w) = self.token else {
                 return Err(EBADF);
             };
-            if !p.rearm(w) {
+            // What is ready by now is reported again, and noted until the next
+            // step if that comes before the park.
+            if !p.with(|p| p.rearm(w)) {
                 return Err(crate::poll::errno());
             }
             return Ok(Step::Park(HostWait::Fd(w)));
@@ -402,7 +406,7 @@ impl Run {
     /// Writes the rest of the input and reads both outputs, each until
     /// it would block. A child that stopped reading (`EPIPE`) has its
     /// input closed; an output at its end is closed.
-    fn pump(&mut self, p: &mut Poller) -> Result<(), i32> {
+    fn pump(&mut self, p: &mut impl Host) -> Result<(), i32> {
         while self.stdin >= 0 {
             let rest = self.input_len - self.written;
             if rest == 0 {
@@ -438,7 +442,7 @@ impl Run {
 
     /// Ends the run early: kills the child, closes every end without
     /// draining it, and reaps the child; what it wrote is dropped.
-    pub(crate) fn cancel(&mut self, p: &mut Poller) {
+    pub(crate) fn cancel(&mut self, p: &mut impl Host) {
         if !self.reaped {
             // SAFETY: our child, not yet reaped, so the pid is still its.
             unsafe { kill(self.pid, SIGKILL) };
@@ -455,7 +459,7 @@ impl Run {
         // Without a watch there is no token of ours to clear; token 0
         // may be another task's.
         if let Some(w) = self.token.take() {
-            p.take_ready(w);
+            p.with(|p| p.take_ready(w));
         }
         self.free();
     }
@@ -469,7 +473,7 @@ impl Run {
 
 /// Reads `*fd` into `buf` through `chunk` until it would block, closing
 /// it at its end.
-fn drain(fd: &mut i32, buf: &mut Grow<u8>, chunk: *mut u8, p: &mut Poller) -> Result<(), i32> {
+fn drain(fd: &mut i32, buf: &mut Grow<u8>, chunk: *mut u8, p: &mut impl Host) -> Result<(), i32> {
     while *fd >= 0 {
         let n = poll::read_fd(*fd, chunk, CHUNK);
         match usize::try_from(n) {
@@ -497,9 +501,9 @@ fn close_all(fds: &mut [i32]) {
 mod entry {
     use super::{Fail, Run, Step};
     use crate::Str;
-    use crate::chan::Wait;
-    use crate::poll;
-    use crate::sched::run::{Scope, agl_rt_sleep, block, blocked, internal};
+    use crate::sched::run::{
+        LockedHost, Scope, agl_rt_sleep, block_on_host, blocked, host_broke, internal,
+    };
     use crate::sys::bytes as view;
 
     /// What `agl_rt_proc_run` writes: on 0, the status, stdout and
@@ -526,9 +530,8 @@ mod entry {
         out: *mut ProcOut,
         site: i32,
     ) -> i32 {
-        let Some(p) = poll::global() else {
-            internal(b"the host poller could not be made")
-        };
+        // The lock is not held while the child is made, fed or waited for.
+        let p = &mut LockedHost;
         // SAFETY: the emitted code passes a slot holding a live list.
         let l = unsafe { *args };
         let es = core::mem::size_of::<Str>();
@@ -538,21 +541,15 @@ mod entry {
             Err(e) => return error(out, e, program),
         };
         loop {
-            let Some(p) = poll::global() else {
-                internal(b"the host poller could not be made")
-            };
-            if p.broken {
+            if host_broke() {
                 run.cancel(p);
                 internal(b"waiting on a program's pipes failed");
             }
             match run.step(p) {
-                Ok(Step::Park(h)) => block(Wait::Host(h), scope, site),
+                Ok(Step::Park(h)) => block_on_host(h, scope, site),
                 Ok(Step::Sleep(ns)) => {
-                    // No reference to the poller is held across the switch.
                     if agl_rt_sleep(scope, ns) == 1 {
-                        if let Some(p) = poll::global() {
-                            run.cancel(p);
-                        }
+                        run.cancel(p);
                         return 1;
                     }
                 }
@@ -572,9 +569,7 @@ mod entry {
                 }
             }
             if blocked(scope) {
-                if let Some(p) = poll::global() {
-                    run.cancel(p);
-                }
+                run.cancel(p);
                 return 1;
             }
         }

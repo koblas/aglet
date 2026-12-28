@@ -2,7 +2,11 @@
 //! which a thread that finds it held tries again for a moment, and then sleeps
 //! for on a gate. Letting go is one store into the word, after which the holder
 //! touches nothing that the lock guards. So what it guards may be freed by the
-//! next to hold it. Nothing may switch tasks inside.
+//! next to hold it. A switch of tasks inside carries the hold along: who
+//! leaves forgets it, and who arrives on the same thread has it
+//! ([`Lock::adopt`]).
+//!
+//! And the [`Word`] of a `Locked` cell, which tasks hold and not threads.
 
 use crate::gate::Gate;
 use core::sync::atomic::{
@@ -34,24 +38,41 @@ impl Lock {
         }
     }
 
+    #[inline]
     pub(crate) fn lock(&self) -> Held<'_> {
-        for _ in 0..TRIES {
-            if self.word.load(Relaxed) == FREE
-                && (self.word)
-                    .compare_exchange(FREE, HELD, Acquire, Relaxed)
-                    .is_ok()
-            {
-                return Held(self);
-            }
-            core::hint::spin_loop();
+        if !self.take() {
+            self.wait();
         }
-        self.sleep();
         Held(self)
     }
 
-    /// Takes the word as one that is awaited, since others may sleep too.
+    /// The hold that the calling thread has, but forgot with the stack that it
+    /// left.
+    ///
+    /// # Safety
+    /// The thread holds the lock, and nothing on it has the [`Held`].
+    #[inline]
+    pub(crate) unsafe fn adopt(&self) -> Held<'_> {
+        Held(self)
+    }
+
+    #[inline]
+    fn take(&self) -> bool {
+        (self.word)
+            .compare_exchange(FREE, HELD, Acquire, Relaxed)
+            .is_ok()
+    }
+
+    /// Tries for a moment, then sleeps for the word. It takes it as one that
+    /// is awaited, since others may sleep too.
     #[cold]
-    fn sleep(&self) {
+    fn wait(&self) {
+        for _ in 0..TRIES {
+            core::hint::spin_loop();
+            if self.word.load(Relaxed) == FREE && self.take() {
+                return;
+            }
+        }
         let gate = self.gate.lock();
         while self.word.swap(AWAITED, Acquire) != FREE {
             gate.wait();
@@ -67,11 +88,117 @@ impl Drop for Held<'_> {
     }
 }
 
+/// Who has a `Locked` cell (design 997, choice 3). While nobody waits, taking
+/// it and giving it back are one compare-and-swap each. The rest is under the
+/// scheduler's lock, which guards the list of those that wait: a task that
+/// finds the cell taken lists itself in the same hold as [`Word::want`], and
+/// whoever could not just give the cell back hands it to the first of them,
+/// the word never free, or [`Word::free`]s it when the list is empty.
+pub(crate) struct Word(AtomicU32);
+
+impl Word {
+    pub(crate) const fn new() -> Word {
+        Word(AtomicU32::new(FREE))
+    }
+
+    /// Takes the cell if it is free.
+    #[inline]
+    pub(crate) fn take(&self) -> bool {
+        (self.0)
+            .compare_exchange(FREE, HELD, Acquire, Relaxed)
+            .is_ok()
+    }
+
+    /// Takes the cell if it is free by now, else notes that someone waits: the
+    /// caller, who holds the lock. The note stays with a cell so taken, which
+    /// costs whoever gives it back a look at the list.
+    pub(crate) fn want(&self) -> bool {
+        self.0.swap(AWAITED, Acquire) == FREE
+    }
+
+    /// Gives the cell back, unless someone waits: then it is still taken.
+    #[inline]
+    pub(crate) fn give(&self) -> bool {
+        (self.0)
+            .compare_exchange(HELD, FREE, Release, Relaxed)
+            .is_ok()
+    }
+
+    /// The caller has the cell and the lock, and nobody waits.
+    pub(crate) fn free(&self) {
+        self.0.store(FREE, Release);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::worker::threads::at_once;
     use core::cell::UnsafeCell;
+    use core::sync::atomic::AtomicUsize;
+
+    /// Nobody waits for a cell that is free, and each who waited had it in the
+    /// order they came: no number is lost, and the program ends.
+    #[test]
+    fn a_cell_goes_from_one_thread_to_the_next_and_none_waits_in_vain() {
+        const THREADS: usize = 4;
+        const EACH: usize = 5_000;
+        /// The threads that wait, the longest first, and the number that the
+        /// cell guards. `mine[t]` says that the cell was handed to thread `t`.
+        struct Cell {
+            word: Word,
+            lock: Lock,
+            line: UnsafeCell<Vec<usize>>,
+            n: UnsafeCell<usize>,
+            mine: [AtomicUsize; THREADS],
+        }
+        // SAFETY: the lock guards the line, and the word the number.
+        unsafe impl Sync for Cell {}
+        let c = Cell {
+            word: Word::new(),
+            lock: Lock::new(),
+            line: UnsafeCell::new(Vec::with_capacity(THREADS)),
+            n: UnsafeCell::new(0),
+            mine: [const { AtomicUsize::new(0) }; THREADS],
+        };
+        let c = &c;
+        let taken = |t: usize| {
+            if c.word.take() {
+                return true;
+            }
+            let _held = c.lock.lock();
+            if c.word.want() {
+                return true;
+            }
+            // SAFETY: under the lock.
+            unsafe { (*c.line.get()).push(t) };
+            false
+        };
+        at_once(THREADS, |t| {
+            for _ in 0..EACH {
+                if !taken(t) {
+                    while c.mine[t].swap(0, Acquire) == 0 {
+                        core::hint::spin_loop();
+                    }
+                }
+                // SAFETY: this thread has the cell.
+                unsafe { *c.n.get() += 1 };
+                if !c.word.give() {
+                    let _held = c.lock.lock();
+                    // SAFETY: under the lock.
+                    let line = unsafe { &mut *c.line.get() };
+                    if line.is_empty() {
+                        c.word.free();
+                    } else {
+                        c.mine[line.remove(0)].store(1, Release);
+                    }
+                }
+            }
+        });
+        // SAFETY: every thread has ended.
+        assert_eq!(unsafe { *c.n.get() }, THREADS * EACH);
+        assert!(c.word.take(), "the last to have it left it free");
+    }
 
     #[test]
     fn what_four_threads_add_under_the_lock_is_all_there() {

@@ -585,6 +585,7 @@ fn give_up<'a>(p: *mut u8, drop: Drop) -> Option<&'a Worker> {
     if p.is_null() {
         return None;
     }
+    crate::sched::unlocked(b"an owner was dropped under the scheduler's lock");
     let me = worker();
     if me.counts.visiting.load(Ordering::Relaxed) {
         reach(&me.counts, p, drop);
@@ -889,8 +890,8 @@ pub extern "C" fn agl_rt_release_env(env: *mut u8) {
     release(env, drop);
 }
 
-/// Serializes the unit tests that touch the freed-block note or the `live`
-/// count, which is summed over the threads of all tests.
+/// Serializes the unit tests that touch the `live` count, which is summed over
+/// the threads of all tests.
 /// Every test that makes or frees a counted object holds it, so a test
 /// comparing `live` before and after sees only its own objects (#888).
 /// [`new_obj`] and [`free_obj`] check that the calling thread holds it.
@@ -1085,7 +1086,7 @@ mod tests {
     }
 
     fn last_freed() -> *mut u8 {
-        sys::LAST_FREED.load(Ordering::Relaxed)
+        sys::LAST_FREED.get()
     }
 
     #[test]
@@ -1093,7 +1094,7 @@ mod tests {
         let _g = serial();
         let (q, h) = (Quarantine::new(), pool::Heap::new());
         let ps: Vec<*mut u8> = (0..5).map(|_| obj(0)).collect();
-        sys::LAST_FREED.store(core::ptr::null_mut(), Ordering::Relaxed);
+        sys::LAST_FREED.set(core::ptr::null_mut());
         for p in ps.iter().take(4) {
             q.hold_back(&h, *p, 16, 4, usize::MAX);
         }
@@ -1110,7 +1111,7 @@ mod tests {
         let _g = serial();
         let (q, h) = (Quarantine::new(), pool::Heap::new());
         let ps: Vec<*mut u8> = (0..4).map(|_| obj(0)).collect();
-        sys::LAST_FREED.store(core::ptr::null_mut(), Ordering::Relaxed);
+        sys::LAST_FREED.set(core::ptr::null_mut());
         for p in ps.iter().take(3) {
             q.hold_back(&h, *p, 16, QUARANTINE_OBJECTS, 48);
         }

@@ -1,9 +1,11 @@
 //! Channels, `select`, `Clock.after` timers and `Locked` cells of a
 //! compiled program (DOC-SPEC 11 "Channels", "Select", "Timers", "Shared
 //! state"; design 711 part 2). Each operation ports `agl run`'s
-//! (`agl-interp` `natives/task.rs`, `select.rs`, `sched.rs`) onto the one
-//! worker of [`crate::sched`]: messages are queued, never handed off
-//! (BK-36), and one worker takes no lock. Under the real `Io` a `send` or
+//! (`agl-interp` `natives/task.rs`, `select.rs`, `sched.rs`) onto
+//! [`crate::sched`]: messages are queued, never handed off (BK-36). The
+//! scheduler's lock guards a record that more than one task has: an operation
+//! looks, takes or parks in one hold, and what it lets go of is released after
+//! ([`Left`], [`Gone`]). Under the real `Io` a `send` or
 //! `recv` that can complete may keep the turn (BK-112), and each side of a
 //! channel is a queue: a message, or a free place, goes to the task that
 //! has waited for one longest (BK-115).
@@ -15,8 +17,9 @@
 //! is left in its buffer when it goes.
 
 use crate::count::{self, Drop};
+use crate::lock::Word;
 use crate::wake::{Heap, NOWHERE, Node, Order, Timed, Waiters};
-use crate::{fiber, races, sys};
+use crate::{fiber, races, sched, sys};
 
 /// A channel (`agl-interp` `sched.rs` `Chan`). What may end a wait on it
 /// changes only here, where each change wakes the tasks it may let go on
@@ -81,6 +84,10 @@ pub(crate) enum Wait {
     Net(crate::sim::net::NetWait, *mut Chan),
     /// Host I/O under the real `Io` (design 844).
     Host(crate::poll::HostWait),
+    /// The value of a `Locked`, which another task has out.
+    // reason: as below.
+    #[cfg_attr(test, allow(dead_code))]
+    Cell(*mut Cell),
     /// The helpers of its `par_map`, in [`crate::sched::State::Par`].
     // reason: the unit tests build without the scheduler's entry points.
     #[cfg_attr(test, allow(dead_code))]
@@ -247,7 +254,7 @@ impl Chan {
     /// moved to its start in order. A size past memory is out of memory.
     fn grow(&mut self) {
         let _mine = races::mine();
-        let room = self.room.saturating_mul(2).min(self.cap);
+        let room = (self.room.saturating_mul(2)).clamp(1, self.cap);
         let Some(bytes) = room.checked_mul(self.size.max(1)) else {
             sys::out_of_memory();
         };
@@ -272,7 +279,7 @@ impl Chan {
         fiber::hide(free, (room - self.len) * self.size);
     }
 
-    /// Frees the ring buffer, whose messages were moved out or released.
+    /// Frees the ring buffer, whose messages were moved out.
     fn free_buf(&mut self) {
         fiber::show(self.buf, self.room * self.size);
         sys::free_raw(self.buf);
@@ -321,21 +328,80 @@ impl Chan {
         true
     }
 
-    /// Releases every queued message, oldest first; none is left. One may
-    /// hold a `Sender` of this channel, which goes after this returns: the
-    /// release that called here drains what it finds later (BK-21).
-    pub(crate) fn drop_queued(&mut self) {
+    /// Takes every queued message out, with the ring buffer they are in: the
+    /// channel is empty.
+    fn detach(&mut self) -> Left {
+        let _mine = races::mine();
+        let left = Left {
+            buf: core::mem::replace(&mut self.buf, core::ptr::null_mut()),
+            room: core::mem::take(&mut self.room),
+            head: core::mem::take(&mut self.head),
+            len: core::mem::take(&mut self.len),
+            size: self.size,
+            release: self.release,
+            keys: core::mem::replace(&mut self.keys, races::Keys::new()),
+        };
+        if left.len > 0 {
+            self.wake(true);
+        }
+        left
+    }
+}
+
+/// The messages that a channel's going left, the caller's alone: to be
+/// released without the scheduler's lock, as one may hold an end of any
+/// channel.
+#[must_use]
+struct Left {
+    buf: *mut u8,
+    room: usize,
+    head: usize,
+    len: usize,
+    size: usize,
+    release: Drop,
+    keys: races::Keys,
+}
+
+impl Left {
+    /// Releases every message, oldest first, and frees the buffer. One may
+    /// hold a `Sender` of the channel they were in, which goes after this
+    /// returns: the release that called here drains what it finds later
+    /// (BK-21).
+    fn go(mut self) {
+        self.release();
+        if !self.buf.is_null() {
+            fiber::show(self.buf, self.room * self.size);
+            sys::free_raw(self.buf);
+        }
+    }
+
+    fn release(&mut self) {
+        if self.release.is_some() {
+            sched::unlocked(b"a message was released under the scheduler's lock");
+        }
         while self.len > 0 {
-            let m = self.at(self.head);
+            // SAFETY: a slot of the buffer, which has a message, so room.
+            let m = unsafe { self.buf.add(self.head * self.size) };
             self.head = (self.head + 1) % self.room;
             self.len -= 1;
-            self.wake(true);
             self.keys.take();
             if let Some(r) = self.release {
                 r(m);
             }
             fiber::hide(m, self.size);
         }
+    }
+}
+
+/// A channel's record that nothing names any longer, and what was queued.
+#[must_use]
+pub(crate) struct Gone(*mut Chan, Left);
+
+impl Gone {
+    /// Releases what was queued and frees the record.
+    pub(crate) fn free(self) {
+        self.1.go();
+        count::free_obj(self.0.cast());
     }
 }
 
@@ -362,24 +428,32 @@ pub(crate) fn hold(c: *mut Chan) {
     unsafe { (*c).refs += 1 };
 }
 
-/// Drops a reference to channel `c`; at the last, the messages left in
-/// its buffer are released and the record freed.
-pub(crate) fn unhold(c: *mut Chan) {
-    // SAFETY: a live record, freed only here.
+/// Drops a reference to channel `c`; at the last, gives the record to free,
+/// once the lock is let go.
+#[must_use]
+fn unhold(c: *mut Chan) -> Option<Gone> {
+    // SAFETY: a live record, which its last reference frees.
     unsafe {
         (*c).refs = (*c).refs.saturating_sub(1);
         races::give(c.cast());
         if (*c).refs > 0 {
-            return;
+            return None;
         }
         races::take(c.cast());
-        (*c).drop_queued();
-        (*c).free_buf();
-        count::free_obj(c.cast());
+        Some(Gone(c, (*c).detach()))
     }
 }
 
-/// A new end of channel `c`, one owner, marked: ends cross tasks.
+/// [`unhold`] of a channel with a timer: its messages, instants, hold
+/// nothing, so the record may go in the same hold of the lock.
+pub(crate) fn unhold_timed(c: *mut Chan) {
+    if let Some(gone) = unhold(c) {
+        gone.free();
+    }
+}
+
+/// A new end of channel `c`, one owner, marked: ends cross tasks. The
+/// channel is as yet the caller's alone.
 pub(crate) fn end(c: *mut Chan, sender: bool) -> *mut End {
     let e: *mut End = count::new_marked(core::mem::size_of::<End>()).cast();
     hold(c);
@@ -414,6 +488,8 @@ pub(crate) fn chan_of(e: *const End) -> *mut Chan {
 pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
     let e: *mut End = e.cast();
     let c = chan_of(e);
+    let mut left = None;
+    let held = sched::lock();
     // SAFETY: the end's channel is live while the end is.
     unsafe {
         if (*e).sender {
@@ -426,11 +502,18 @@ pub extern "C" fn agl_rt_end_drop(e: *mut u8) {
             if (*c).no_receiver() {
                 (*c).wake(true);
                 stop_timer(c);
-                (*c).drop_queued();
+                left = Some((*c).detach());
             }
         }
     }
-    unhold(c);
+    let gone = unhold(c);
+    drop(held);
+    if let Some(left) = left {
+        left.go();
+    }
+    if let Some(gone) = gone {
+        gone.free();
+    }
 }
 
 /// Gives live channel `c` a timer that fires at `at`, pending in `timers`,
@@ -457,7 +540,7 @@ fn stop_timer(c: *mut Chan) {
             (*c).timer.take().is_some() && (*(*c).timers).remove(c)
         };
         if stopped {
-            unhold(c);
+            unhold_timed(c);
         }
     }
 }
@@ -475,7 +558,7 @@ pub(crate) fn fire_due(timers: &mut Heap<Chan>, now: i64) {
             // The push wakes the receivers, for the timer's going too.
             (*c).push((&raw const at).cast());
         }
-        unhold(c);
+        unhold_timed(c);
     }
 }
 
@@ -534,7 +617,7 @@ pub(crate) fn grant(wait: Wait, n: *mut Node) {
                 unsafe { Node::grant(n, i, arm_came(a, i, n)) };
             }
         }
-        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Par(_) => {}
+        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Cell(_) | Wait::Par(_) => {}
     }
 }
 
@@ -574,7 +657,7 @@ pub(crate) fn left(wait: Wait) {
                 pass(chan_of(arm.end), arm.send != 0);
             }
         }
-        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Par(_) => {}
+        Wait::None | Wait::Net(..) | Wait::Host(_) | Wait::Cell(_) | Wait::Par(_) => {}
     }
 }
 
@@ -622,6 +705,8 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
         Wait::Net(crate::sim::net::NetWait::Read, _) => put(b"to read from a connection"),
         Wait::Net(crate::sim::net::NetWait::Http, _) => put(b"for an HTTP response"),
         Wait::Host(_) => put(b"for host I/O"),
+        // Nor this, whose value a running task has.
+        Wait::Cell(_) => put(b"for a `Locked`"),
         // Never reported: with a `par_map` open there is no deadlock.
         Wait::Par(_) => put(b"for a `par_map`"),
     }
@@ -630,12 +715,82 @@ pub(crate) fn write_wait(wait: Wait, put: &mut impl FnMut(&[u8])) {
 /// A `Locked` cell (`agl-interp` `CellRec`): a counted object marked at
 /// creation, its value after this head. While `Locked.with` runs the
 /// value is out and the slot empty.
+///
+/// Its word is one task's from [`enter`] to [`leave`]: only it touches the
+/// value. A task that finds it taken waits in the cell's list, under the
+/// scheduler's lock, and the one that leaves hands the word to whoever has
+/// waited longest.
+///
+/// So no one ever borrows the whole of it: while one task has the lock,
+/// another may take the word, change the value or add an owner.
 #[repr(C)]
 pub struct Cell {
     count: i64,
     size: usize,
     release: Drop,
     full: bool,
+    word: Word,
+    /// The parked task that the word was handed to and that has not run yet.
+    /// The lock guards this and the list.
+    owner: *mut Node,
+    waiters: Waiters,
+}
+
+// reason: the unit tests build without the callers of some.
+#[cfg_attr(test, allow(dead_code))]
+impl Cell {
+    /// The list of the tasks that wait for `c`'s value.
+    pub(crate) fn waiters(c: *mut Cell) -> *mut Waiters {
+        // SAFETY: a live cell.
+        unsafe { &raw mut (*c).waiters }
+    }
+
+    /// Whether `c`'s word was handed to the task of `n`, which waits for it.
+    pub(crate) fn handed_to(c: *mut Cell, n: *mut Node) -> bool {
+        // SAFETY: a live cell, whose owner the lock guards.
+        unsafe { (*c).owner == n }
+    }
+
+    /// The task of `n` is back from its wait, and in no list: whether it has
+    /// `c`'s word, or none if it is to wait on. One that is `cancelled` has
+    /// not, and hands on what it was woken for.
+    fn arrived(c: *mut Cell, n: *mut Node, cancelled: bool) -> Option<bool> {
+        let has = Cell::handed_to(c, n);
+        if has {
+            // SAFETY: as in `handed_to`.
+            unsafe { (*c).owner = core::ptr::null_mut() };
+            if cancelled {
+                Cell::hand_on(c);
+            }
+        }
+        (has || cancelled).then_some(!cancelled)
+    }
+
+    /// Under the lock, the running task's word of `c` goes to the task that has
+    /// waited longest, or is free if none waits.
+    fn hand_on(c: *mut Cell) {
+        // SAFETY: a live cell, whose owner and list the lock guards.
+        unsafe {
+            match (*c).waiters.oldest() {
+                Some(n) => {
+                    (*c).owner = n;
+                    (*c).waiters.wake_first(1);
+                }
+                None => (*c).word.free(),
+            }
+        }
+    }
+}
+
+/// Lets go of cell `c`'s word. The lock is taken only where a task waits.
+fn leave(c: *mut Cell) {
+    // SAFETY: a live cell, whose word the running task has.
+    unsafe {
+        if !(*c).word.give() {
+            let _held = sched::lock();
+            Cell::hand_on(c);
+        }
+    }
 }
 
 fn value_of(c: *mut Cell) -> *mut u8 {
@@ -675,35 +830,47 @@ pub extern "C" fn agl_rt_locked(v: *const u8, size: i64, release: Drop) -> *mut 
             size,
             release,
             full: false,
+            word: Word::new(),
+            owner: core::ptr::null_mut(),
+            waiters: Waiters::new(),
         });
     }
     put_value(c, v);
     c
 }
 
-/// `Locked.read`: 0 when the value was copied to `out` (the caller adds
-/// its owner), 1 (`Err(Cancelled)`) when `cancelled` (TK-5).
-pub(crate) fn read(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
-    if cancelled {
-        return CANCELLED;
-    }
+/// Copies cell `c`'s value to `out`. The running task has the word.
+fn copy_out(c: *mut Cell, out: *mut u8) {
     races::take(hand_over(c));
     // SAFETY: a full slot of `size` bytes; `out` holds as many.
     unsafe { core::ptr::copy_nonoverlapping(value_of(c), out, (*c).size) };
     races::give(hand_over(c));
+}
+
+/// `Locked.read`: 0 when the value was copied to `out` (the caller adds
+/// its owner), 1 (`Err(Cancelled)`) unless the running task `has` the word,
+/// for it was cancelled before it got that (TK-5).
+fn read(c: *mut Cell, has: bool, out: *mut u8) -> i32 {
+    if !has {
+        return CANCELLED;
+    }
+    copy_out(c, out);
+    leave(c);
     OK
 }
 
-/// `Locked.with` takes the value out to `out`, leaving the slot empty: no
-/// other task runs until [`agl_rt_with_put`] fills it.
-pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
-    let st = read(c, cancelled, out);
-    if st == OK {
-        crate::sched::hold();
-        // SAFETY: a live cell.
-        unsafe { (*c).full = false };
+/// `Locked.with` takes the value out to `out`, as [`read`] does, leaving the
+/// slot empty and the word taken: no task has the value until
+/// [`agl_rt_with_put`] fills it.
+pub(crate) fn take(c: *mut Cell, has: bool, out: *mut u8) -> i32 {
+    if !has {
+        return CANCELLED;
     }
-    st
+    copy_out(c, out);
+    sched::hold();
+    // SAFETY: a live cell.
+    unsafe { (*c).full = false };
+    OK
 }
 
 /// `Locked.with`'s body returned or trapped: its value goes back into the
@@ -711,7 +878,8 @@ pub(crate) fn take(c: *mut Cell, cancelled: bool, out: *mut u8) -> i32 {
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_with_put(c: *mut Cell, v: *const u8) {
     put_value(c, v);
-    crate::sched::let_go();
+    sched::let_go();
+    leave(c);
 }
 
 /// The last owner of cell `c` went: its value, unless the slot is empty,
@@ -719,6 +887,7 @@ pub extern "C" fn agl_rt_with_put(c: *mut Cell, v: *const u8) {
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
     let c: *mut Cell = c.cast();
+    sched::unlocked(b"a cell's value was released under the scheduler's lock");
     // SAFETY: a cell whose last owner went.
     unsafe {
         if (*c).full
@@ -734,7 +903,7 @@ pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
 mod run {
     use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end};
     use crate::count::Drop;
-    use crate::sched::run::{Scope, block, blocked, draw, new_chan_id, soft_yield};
+    use crate::sched::run::{Scope, block, blocked, lock, new_chan_id, soft_yield};
     use crate::sched::run::{add_timer, now, running_node};
 
     /// `task.channel(io, capacity: cap)` of `size`-byte messages that
@@ -769,6 +938,7 @@ mod run {
     /// `Sender.close`: not a switch point.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_close(e: *mut End) {
+        let _held = lock();
         // SAFETY: a live end's channel.
         unsafe { (*chan_of(e)).close() };
     }
@@ -780,7 +950,7 @@ mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_send(e: *mut End, scope: *mut Scope, m: *const u8, site: i32) -> i32 {
         let c = chan_of(e);
-        soft_yield();
+        let mut w = soft_yield();
         let mut back = false;
         loop {
             if blocked(scope) {
@@ -795,7 +965,7 @@ mod run {
                 ch.push(m);
                 return OK;
             }
-            block(Wait::Send(c), scope, site);
+            w = block(w, Wait::Send(c), scope, site);
             back = true;
         }
     }
@@ -806,7 +976,7 @@ mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_recv(e: *mut End, scope: *mut Scope, out: *mut u8, site: i32) -> i32 {
         let c = chan_of(e);
-        soft_yield();
+        let mut w = soft_yield();
         let mut back = false;
         loop {
             if blocked(scope) {
@@ -817,7 +987,7 @@ mod run {
             if ch.takes(false, back) {
                 return if ch.pop(out) { OK } else { NONE };
             }
-            block(Wait::Recv(c), scope, site);
+            w = block(w, Wait::Recv(c), scope, site);
             back = true;
         }
     }
@@ -830,7 +1000,7 @@ mod run {
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_select(arms: *mut Arm, n: i64, site: i32) -> i64 {
         let n = usize::try_from(n).unwrap_or(0);
-        soft_yield();
+        let mut w = soft_yield();
         if n == 0 {
             return -1;
         }
@@ -843,7 +1013,7 @@ mod run {
             let ready = |(i, a): &(usize, &Arm)| super::arm_takes(a, *i, back);
             let k = live.iter().enumerate().filter(ready).count();
             if k > 0 {
-                let at = draw(k);
+                let at = w.draw(k);
                 let pick = live.iter().enumerate().filter(ready).nth(at);
                 let Some((i, _)) = pick else {
                     crate::sched::run::internal(b"a `select` drew past its arms");
@@ -866,23 +1036,50 @@ mod run {
                 };
                 return i as i64;
             }
-            block(Wait::Select(arms, n), core::ptr::null_mut(), site);
+            w = block(w, Wait::Select(arms, n), core::ptr::null_mut(), site);
             back = Some(running_node());
         }
     }
 
+    /// Takes cell `c`'s word for the running task, which waits through `scope`
+    /// while another has it; false once that is cancelled.
+    fn enter(c: *mut Cell, scope: *mut Scope) -> bool {
+        // SAFETY: a live cell.
+        !blocked(scope) && (unsafe { (*c).word.take() } || wait_for(c, scope))
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn wait_for(c: *mut Cell, scope: *mut Scope) -> bool {
+        let mut w = lock();
+        // SAFETY: a live cell, whose list the lock guards.
+        unsafe {
+            if (*c).word.want() {
+                return true;
+            }
+            loop {
+                // Never reported, so at no site: its owner runs.
+                w = block(w, Wait::Cell(c), scope, 0);
+                if let Some(has) = Cell::arrived(c, running_node(), blocked(scope)) {
+                    return has;
+                }
+            }
+        }
+    }
+
     /// `Locked.read` through `scope`: 0 with the value copied to `out`,
-    /// 1 `Err(Cancelled)`. Not a switch point.
+    /// 1 `Err(Cancelled)`. A switch point only where another worker's task has
+    /// the value.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_read(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
-        super::read(c, blocked(scope), out)
+        super::read(c, enter(c, scope), out)
     }
 
     /// `Locked.with` through `scope` takes the value out to `out`, as
     /// [`agl_rt_read`] reads it.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_with_take(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
-        super::take(c, blocked(scope), out)
+        super::take(c, enter(c, scope), out)
     }
 }
 
@@ -925,7 +1122,7 @@ mod tests {
         assert!(timers.first().is_none());
         // SAFETY: still held.
         assert_eq!(unsafe { (*c).len }, 0, "nothing queued");
-        unhold(c);
+        unhold_timed(c);
         for i in [2, 3] {
             // SAFETY: its `Receiver` holds it; an `Instant` was queued.
             assert_eq!(unsafe { ((*made[i].0).len, (*made[i].0).refs) }, (1, 1));
@@ -1004,7 +1201,7 @@ mod tests {
     }
 
     #[test]
-    fn drop_queued_releases_each_message_of_a_wrapped_ring_once() {
+    fn what_is_detached_releases_each_message_of_a_wrapped_ring_once() {
         let _serial = crate::count::serial();
         let c = Chan::make(0, 16, 8, Some(count_release));
         // SAFETY: a fresh record, kept until the `unhold` below.
@@ -1023,14 +1220,48 @@ mod tests {
         }
         assert_eq!(ch.room, FIRST_ROOM, "not grown");
         assert!(ch.head + ch.len > ch.room, "wrapped");
-        ch.drop_queued();
-        assert_eq!(COUNTED.load(core::sync::atomic::Ordering::Relaxed), 4);
+        let left = ch.detach();
         assert_eq!(ch.len, 0, "none left");
+        assert_eq!(COUNTED.load(core::sync::atomic::Ordering::Relaxed), 0);
+        left.go();
+        assert_eq!(COUNTED.load(core::sync::atomic::Ordering::Relaxed), 4);
         let v = 9i64;
         ch.push((&raw const v).cast());
         assert!(ch.pop((&raw mut out).cast()));
         assert_eq!(out, 9, "the ring still works");
-        unhold(c);
+        unhold(c).expect("its one reference").free();
+    }
+
+    /// A message that may drop a `Sender` is never released in a hold of the
+    /// lock, which that would take again.
+    #[test]
+    #[should_panic(expected = "a message was released under the scheduler's lock")]
+    fn a_message_released_under_the_lock_is_caught() {
+        let _serial = crate::count::serial();
+        let c = Chan::make(0, 1, 8, Some(release_none));
+        // SAFETY: a fresh record, never freed.
+        let ch = unsafe { &mut *c };
+        ch.push((&raw const c).cast());
+        let _held = sched::lock();
+        ch.detach().go();
+    }
+
+    /// Nor is any counted object, whether or not this is its last owner: the
+    /// drop function of the last may do the same.
+    #[test]
+    #[should_panic(expected = "an owner was dropped under the scheduler's lock")]
+    fn an_owner_dropped_under_the_lock_is_caught() {
+        let mut two_owners = 2i64;
+        let _held = sched::lock();
+        count::release((&raw mut two_owners).cast(), None);
+    }
+
+    /// Without the check this test would wait for itself.
+    #[test]
+    #[should_panic(expected = "the scheduler's lock was taken twice")]
+    fn a_lock_taken_twice_is_caught() {
+        let _held = sched::lock();
+        let _again = sched::lock();
     }
 
     /// Queues `queued` more messages of the channel, then takes `taken`,
@@ -1088,11 +1319,11 @@ mod tests {
                     pass(ch, &mut next, 5, 2);
                     assert_eq!(ch.room, 10);
                 }
-                ch.drop_queued();
+                ch.detach().go();
                 check_slots(ch);
                 next.1 = next.0;
                 pass(ch, &mut next, 1, 0);
-                unhold(c);
+                unhold(c).expect("its one reference").free();
             }
         }
     }
@@ -1124,7 +1355,8 @@ mod tests {
 
         #[test]
         fn seeded_load_of_a_dropped_message() {
-            read_after(|ch, _| ch.drop_queued());
+            // The buffer is freed after, by `Left::go`.
+            read_after(|ch, _| ch.detach().release());
         }
     }
 
@@ -1267,7 +1499,7 @@ mod tests {
         assert_eq!(woken(), [0]);
         assert!(ch().pop(p));
         assert_eq!(woken(), [1]);
-        ch().drop_queued();
+        ch().detach().go();
         assert_eq!(woken(), [1]);
         assert!(!ch().pop(p));
         assert_eq!(woken(), [], "nothing to take");
@@ -1311,7 +1543,10 @@ mod tests {
         // Marking the value as it goes in visits it once.
         let before = RELEASED_EMPTY.load(core::sync::atomic::Ordering::Relaxed);
         let mut out = 0i64;
-        assert_eq!(take(c, false, (&raw mut out).cast()), OK);
+        // SAFETY: a live cell, as below.
+        let word = unsafe { &(*c).word };
+        assert!(word.take());
+        assert_eq!(take(c, true, (&raw mut out).cast()), OK);
         assert_eq!(out, 5);
         agl_rt_cell_drop(c.cast());
         assert_eq!(
@@ -1319,12 +1554,15 @@ mod tests {
             before
         );
         out = 6;
+        assert!(!word.take(), "taken until the value is back");
         agl_rt_with_put(c, (&raw const out).cast());
         out = 0;
-        assert_eq!(read(c, true, (&raw mut out).cast()), CANCELLED);
+        assert_eq!(read(c, false, (&raw mut out).cast()), CANCELLED);
         assert_eq!(out, 0, "a cancelled read copies nothing");
-        assert_eq!(read(c, false, (&raw mut out).cast()), OK);
+        assert!(word.take());
+        assert_eq!(read(c, true, (&raw mut out).cast()), OK);
         assert_eq!(out, 6, "the value put back");
+        assert!(word.take(), "a read gives the cell back");
     }
 
     #[test]
@@ -1438,6 +1676,7 @@ mod tests {
                 || match t.wait {
                     Wait::Recv(c) => ch(c).turn_came(false, n),
                     Wait::Send(c) => ch(c).turn_came(true, n),
+                    Wait::Cell(c) => Cell::handed_to(c, n),
                     _ => (t.arms.iter().enumerate()).any(|(i, a)| arm_came(a, i, n)),
                 }
         }
@@ -1684,6 +1923,47 @@ mod tests {
             assert_eq!(l.pop(0), Some(7));
             assert_eq!(l.next(), None);
         }
+    }
+
+    /// Those that wait for a cell have it in turn, the word never free
+    /// between, and one cancelled as it is handed the word passes that on.
+    #[test]
+    fn a_cell_goes_from_one_waiter_to_the_next_past_one_cancelled() {
+        let _g = crate::count::serial();
+        let v = 5i64;
+        let c = agl_rt_locked((&raw const v).cast(), 8, None);
+        // SAFETY: never freed.
+        let word = unsafe { &(*c).word };
+        let mut l = Lab::new(Order::Oldest, 4, &[]);
+        assert!(word.take(), "task 0 has it");
+        for t in 1..4 {
+            assert!(!word.want());
+            // SAFETY: a running task's node, and the live cell.
+            unsafe { Node::wait_on(l.nodes[t], Cell::waiters(c)) };
+            l.park(t, Wait::Cell(c));
+        }
+        assert_eq!(l.next(), None, "nobody has given it back");
+        leave(c);
+        assert!(!word.take(), "a new call does not go before task 1");
+        // Task 1 is cancelled after it was handed the word.
+        l.tasks[1].cancelled = true;
+        l.b.rescan();
+        assert_eq!(l.next(), Some(1));
+        assert_eq!(l.next(), None);
+        assert_eq!(Cell::arrived(c, l.nodes[1], true), Some(false));
+        assert_eq!(l.next(), Some(2));
+        assert_eq!(Cell::arrived(c, l.nodes[2], false), Some(true));
+        assert_eq!(l.next(), None, "task 2 has it");
+        leave(c);
+        assert_eq!(l.next(), Some(3));
+        assert_eq!(Cell::arrived(c, l.nodes[3], false), Some(true));
+        // The last finds nobody and frees it.
+        leave(c);
+        assert!(word.take());
+        // One cancelled while another has the word takes nothing from it.
+        assert_eq!(Cell::arrived(c, l.nodes[1], true), Some(false));
+        assert!(!word.take());
+        assert_eq!(Cell::arrived(c, l.nodes[1], false), None, "waits on");
     }
 
     #[test]
