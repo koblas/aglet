@@ -1,0 +1,58 @@
+module app
+
+import std.collections
+
+// Copies of a `Heap` of three levels, in one task and in two: one is drained
+// and one is pushed to, and neither the other nor the original sees it.
+// Nothing is lost or left.
+fn text(n: Int) -> String { f"item {1000 + n * 37 % 1000}" }
+
+// The items left, those out of order, and the first and the last.
+fn drained(heap: collections.Heap<String>) -> String {
+  var left = heap
+  var count = 0
+  var bad = 0
+  var first = ""
+  var last = ""
+  while let Some(x) = left.pop() {
+    if count == 0 {
+      first = x
+    }
+    if x < last {
+      bad = bad + 1
+    }
+    last = x
+    count = count + 1
+  }
+  return f"{count} {bad} {first} {last}"
+}
+
+fn grown(heap: collections.Heap<String>; by: Int) -> collections.Heap<String> {
+  var more = heap
+  for n in 0..<by {
+    more.push(f"{text(n)} more")
+  }
+  return more
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let made = collections.Heap.from(Seq.range(from: 0, to: 1000).map(text).to_list())
+  io.console.print(f"{drained(made)} | {drained(grown(made, by: 500))} | {made.len()}")?
+
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let drains = g.spawn(fn(t) { drained(made) })
+    let pushes = g.spawn(fn(t) { drained(grown(made, by: 300)) })
+    return Ok((drains.join(), pushes.join()))
+  })?
+  io.console.print(f"{a} | {b}")?
+
+  // A push after a few pops, onto a heap whose copy keeps the front.
+  var tail = made
+  for _ in 0..<990 {
+    let _ = tail.pop()
+  }
+  let kept = tail
+  tail.push("item 0")
+  io.console.print(f"{drained(tail)} | {drained(kept)} | {drained(made)}")?
+  return Ok(())
+}

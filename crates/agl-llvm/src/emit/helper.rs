@@ -40,7 +40,7 @@ pub(super) enum Helper {
     /// `void (ptr object)`: what a `List`, `Map`, `Set` or tree buffer of
     /// the type holds, released before the runtime frees it.
     Drop,
-    /// `void (ptr node)`: a tree node's entry and children.
+    /// `void (ptr node)`: what a node of a tree or a `Heap` holds.
     NodeDrop,
     /// `void (ptr env)`: a closure environment's captures, the tuple type
     /// at byte 16, after the count and this function.
@@ -164,6 +164,7 @@ impl Module<'_> {
                 | ValTy::Set(_)
                 | ValTy::TreeMap(..)
                 | ValTy::TreeSet(_)
+                | ValTy::Heap(_)
                 | ValTy::Seq(_)
                 | ValTy::Fn(..)
                 | ValTy::Str
@@ -226,7 +227,9 @@ impl Module<'_> {
                 | ValTy::Memory
                 | ValTy::Listener
                 | ValTy::Conn => return true,
-                ValTy::List(e) | ValTy::Set(e) | ValTy::TreeSet(e) => todo.push((**e).clone()),
+                ValTy::List(e) | ValTy::Set(e) | ValTy::TreeSet(e) | ValTy::Heap(e) => {
+                    todo.push((**e).clone())
+                }
                 ValTy::Map(k, v) | ValTy::TreeMap(k, v) => {
                     todo.extend([(**k).clone(), (**v).clone()])
                 }
@@ -268,6 +271,7 @@ impl Fn<'_, '_> {
             | ValTy::Set(_)
             | ValTy::TreeMap(..)
             | ValTy::TreeSet(_)
+            | ValTy::Heap(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
@@ -334,6 +338,7 @@ impl Fn<'_, '_> {
             | ValTy::Set(_)
             | ValTy::TreeMap(..)
             | ValTy::TreeSet(_)
+            | ValTy::Heap(_)
             | ValTy::Sender(_)
             | ValTy::Receiver(_)
             | ValTy::Locked(_)
@@ -410,7 +415,8 @@ impl Fn<'_, '_> {
             | ValTy::Map(..)
             | ValTy::Set(_)
             | ValTy::TreeMap(..)
-            | ValTy::TreeSet(_) => {
+            | ValTy::TreeSet(_)
+            | ValTy::Heap(_) => {
                 let b = self.t();
                 self.line(&format!("{b} = load ptr, ptr {p}"));
                 let d = self.drop_fn(t);
@@ -527,7 +533,8 @@ impl Fn<'_, '_> {
                 self.start(&end);
             }
             _ if table::parts(t).is_some() => self.table_drop(t)?,
-            _ if tree::parts(t).is_some() => {
+            // The two have one header, its root at byte 8.
+            _ if tree::parts(t).is_some() || matches!(t, ValTy::Heap(_)) => {
                 let rp = self.t();
                 self.line(&format!("{rp} = getelementptr i8, ptr %p, i64 8"));
                 let root = self.t();
@@ -542,8 +549,12 @@ impl Fn<'_, '_> {
 
     /// The body of `NodeDrop` for tree type `t`: the node at `%p` is
     /// `{ count, left, right, height, size, entry }`, as `agl-rt`'s
-    /// `tree.rs` lays it out.
+    /// `tree.rs` lays it out. Of a `Heap`'s node only the runtime knows the
+    /// shape.
     fn node_drop_body(&mut self, t: &ValTy, k: usize) -> R<()> {
+        if let ValTy::Heap(e) = t {
+            return self.heap_node_drop(e, k);
+        }
         let Some((e, ..)) = tree::parts(t) else {
             return no("a node drop of a value that is no tree", None);
         };
@@ -612,6 +623,7 @@ fn direct(t: &ValTy) -> bool {
             | ValTy::Set(_)
             | ValTy::TreeMap(..)
             | ValTy::TreeSet(_)
+            | ValTy::Heap(_)
             | ValTy::Seq(_)
             | ValTy::Fn(..)
             | ValTy::Str
@@ -810,6 +822,11 @@ impl Fn<'_, '_> {
                 self.line(&format!("store i1 {q}, ptr %r"));
                 self.br(&done);
             }
+            ValTy::Heap(e) => {
+                let q = self.heap_eq(e)?;
+                self.line(&format!("store i1 {q}, ptr %r"));
+                self.br(&done);
+            }
             // Entries compared in key order.
             _ if let Some((e, ..)) = tree::parts(t) => {
                 let h = self.eq_fn(&e);
@@ -969,8 +986,9 @@ impl Fn<'_, '_> {
                 let x = self.table_hash(t)?;
                 self.line(&format!("store i64 {x}, ptr %r"));
             }
-            // A record of a tree has its tree's place.
-            _ if let Some(tree) = self.m.tree_under(t) => self.tree_hash(&tree)?,
+            // A record of a tree has its tree's place, and so has a `Heap`.
+            _ if let Some(tree) = self.m.sorted(t) => self.tree_hash(&tree)?,
+            _ if let Some(e) = self.m.heap(t) => self.heap_hash(&e)?,
             _ if let Some(ts) = self.m.deque(t) => self.deque_hash(t, &ts)?,
             _ if let Some(ts) = self.m.lru(t) => self.lru_hash(t, &ts)?,
             _ => {

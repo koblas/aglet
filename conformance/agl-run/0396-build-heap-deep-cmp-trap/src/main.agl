@@ -1,0 +1,51 @@
+module app
+
+import std.collections
+import std.task
+
+// A `cmp` that traps when it meets one item of a `Heap` of three levels, be
+// that at the top or at the bottom: the heap stays as it was (LNK-15).
+type Key = { n: Int, name: String, trap_at: Int }
+
+fn Key.cmp(self, other: Key) -> Ordering {
+  if self.n == other.trap_at {
+    let edge = 9223372036854775807
+    return (edge + self.n + 1).cmp(0)
+  }
+  return self.n.cmp(other.n)
+}
+
+impl Ord for Key
+
+fn good(n: Int) -> Key {
+  Key(n: n, name: f"k{n}", trap_at: -1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var start: collections.Heap<Key> = collections.Heap.empty()
+  for n in 0..<500 {
+    start.push(good(n * 37 % 500))
+  }
+  let items = start.seq().to_list()
+  let cell = task.locked(io, start)
+  var trapped = 0
+  var changed = 0
+  for n in 0..<500 {
+    let put = io.isolate(fn(inner) {
+      cell.with(inner, fn(mut h) { h.push(Key(n: n, name: f"bad {n}", trap_at: n)) })
+    })
+    if put.is_err() {
+      trapped = trapped + 1
+    }
+    let now = cell.read(io)?
+    if now != start || now.seq().to_list() != items {
+      changed = changed + 1
+    }
+  }
+  io.console.print(f"{trapped} {changed}")?
+
+  var h = cell.read(io)?
+  h.push(good(250))
+  io.console.print(f"{h.len()} {start.len()} {start.seq().to_list() == items}")?
+  return Ok(())
+}

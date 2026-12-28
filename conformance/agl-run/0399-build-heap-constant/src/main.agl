@@ -1,0 +1,34 @@
+module app
+
+import std.collections
+
+// A module constant that is a `Heap` of three levels: tasks read it, and each
+// changes a copy of its own.
+fn text(n: Int) -> String { f"c{1000 + n * 37 % 700}" }
+
+let stored: collections.Heap<String> = collections.Heap
+  .from(Seq.range(from: 0, to: 700).map(text).to_list())
+
+fn changed(add: String; pops: Int) -> String {
+  var mine = stored
+  mine.push(add)
+  for _ in 0..<pops {
+    let _ = mine.pop()
+  }
+  mine.push(add)
+  let first = mine.peek().or("")
+  return f"{mine.len()} {first} {mine.seq().count()}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (a, b) = io.group(fn(g) -> Result<(String, String), Cancelled> {
+    let one = g.spawn(fn(t) { changed("c0", pops: 0) })
+    let two = g.spawn(fn(t) { changed("c1500", pops: 650) })
+    return Ok((one.join(), two.join()))
+  })?
+  io.console.print(f"{a} | {b}")?
+  let last = changed("d", pops: 701)
+  let first = stored.peek().or("")
+  io.console.print(f"{last} | {stored.len()} {first}")?
+  return Ok(())
+}

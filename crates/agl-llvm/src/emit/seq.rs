@@ -913,9 +913,12 @@ impl Fn<'_, '_> {
 
     /// `seq()` of any collection: a traversal is an owner of it (BK-15).
     fn over(&mut self, xs: V) -> R<V> {
-        if let Some(ty) = self.m.tree_under(&xs.ty) {
+        if let Some(ty) = self.m.sorted(&xs.ty) {
             let op = self.part(&xs, 0)?;
             return self.over_ranks(V { op, ty }, None);
+        }
+        if let Some(e) = self.m.heap(&xs.ty) {
+            return self.over_heap(xs, e);
         }
         if let Some(ts) = self.m.lru(&xs.ty) {
             return self.over_lru(xs, ts);

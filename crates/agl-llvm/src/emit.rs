@@ -254,7 +254,9 @@ fn has_param(t: &ValTy) -> bool {
         ValTy::Tuple(ts) | ValTy::Union(ts) | ValTy::Named { args: ts, .. } => {
             ts.iter().any(has_param)
         }
-        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Seq(x) => has_param(x),
+        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Heap(x) | ValTy::Seq(x) => {
+            has_param(x)
+        }
         ValTy::Map(k, v) | ValTy::TreeMap(k, v) => has_param(k) || has_param(v),
         ValTy::Fn(ps, r) => ps.iter().any(|(_, p)| has_param(p)) || has_param(r),
         _ => false,
@@ -288,6 +290,7 @@ fn subst(t: &ValTy, args: &[ValTy]) -> ValTy {
         ValTy::Seq(x) => ValTy::Seq(Box::new(subst(x, args))),
         ValTy::Map(k, v) => ValTy::Map(Box::new(subst(k, args)), Box::new(subst(v, args))),
         ValTy::TreeSet(x) => ValTy::TreeSet(Box::new(subst(x, args))),
+        ValTy::Heap(x) => ValTy::Heap(Box::new(subst(x, args))),
         ValTy::TreeMap(k, v) => ValTy::TreeMap(Box::new(subst(k, args)), Box::new(subst(v, args))),
         ValTy::Fn(ps, r) => ValTy::Fn(
             ps.iter().map(|(m, x)| (*m, subst(x, args))).collect(),
@@ -525,6 +528,7 @@ impl<'p> Module<'p> {
             ValTy::Seq(x) => format!("Seq<{}>", self.show_ty(x)),
             ValTy::Map(k, v) => format!("Map<{}, {}>", self.show_ty(k), self.show_ty(v)),
             ValTy::TreeSet(x) => format!("a tree of {}", self.show_ty(x)),
+            ValTy::Heap(x) => format!("the items of a heap of {}", self.show_ty(x)),
             ValTy::TreeMap(k, v) => format!("a tree of ({}, {})", self.show_ty(k), self.show_ty(v)),
             ValTy::Bytes => "Bytes".into(),
             ValTy::Fn(ps, r) => {
@@ -722,6 +726,7 @@ impl<'p> Module<'p> {
             | ValTy::Set(_)
             | ValTy::TreeMap(..)
             | ValTy::TreeSet(_)
+            | ValTy::Heap(_)
             | ValTy::Io
             | ValTy::Test
             | ValTy::Group
@@ -1409,6 +1414,12 @@ declare i64 @agl_rt_deque_pop(ptr, i64, i1 zeroext, ptr, ptr, ptr)
 declare ptr @agl_rt_heap_from(ptr, ptr)
 declare void @agl_rt_heap_push(ptr, ptr, ptr)
 declare i1 @agl_rt_heap_pop(ptr, ptr, ptr)
+declare ptr @agl_rt_heap_peek(ptr, i64)
+declare ptr @agl_rt_heap_next(ptr, i64, ptr)
+declare ptr @agl_rt_heap_list(ptr, i64)
+declare i1 @agl_rt_heap_eq(ptr, ptr, i64, ptr)
+declare i64 @agl_rt_heap_hash(ptr, i64, i64, i64, ptr)
+declare void @agl_rt_heap_visit(ptr, i64, ptr, ptr)
 declare ptr @agl_rt_sorted_from(ptr, ptr)
 declare i64 @agl_rt_sorted_between(ptr, ptr, ptr, ptr, ptr)
 declare i64 @agl_rt_lru_find(ptr, ptr, i64, i64, ptr, ptr)
