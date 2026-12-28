@@ -14,7 +14,7 @@
 //! unfinished aborts the connection at once (`SO_LINGER` 0, close); a
 //! reader that goes before its end makes the last half's close an abort.
 
-use crate::poll::{Dir, Poller, Watch};
+use crate::poll::{Dir, Park, Poller, Watch};
 use core::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 
 /// The most one read takes (design 848).
@@ -487,10 +487,6 @@ impl Socket {
         }
     }
 
-    pub(crate) fn is_over(&self) -> bool {
-        self.over
-    }
-
     /// The running task begins a call in direction `d`, on the descriptor this
     /// gives, and [`Socket::leave`]s after; `None` once the socket is given up.
     pub(crate) fn enter(&mut self, d: Dir) -> Option<i32> {
@@ -533,6 +529,26 @@ impl Socket {
             unsafe { (*self.watch).wake_all() };
         }
         self.give_up(p)
+    }
+
+    /// What the running task does next whose call in direction `d` gave `got`
+    /// and was left, in the hold in which that is asked. A call made again has
+    /// begun, and one that parks does so in the same hold, so that no event
+    /// comes between unseen.
+    fn next<T>(&mut self, got: Result<T, i32>, d: Dir, p: &Poller) -> Then<T> {
+        match after(got, self.over) {
+            After::Done(v) => return Then::Done(v),
+            After::Over => return Then::Over,
+            After::Failed(e) => return Then::Failed(e),
+            After::Again => {}
+            // SAFETY: as in `enter`; the socket is open.
+            After::Wait => match unsafe { Watch::park(self.watch, p, d) } {
+                Park::Again => {}
+                Park::Wait => return Then::Park,
+                Park::Refused => return Then::Refused,
+            },
+        }
+        self.enter(d).map_or(Then::Over, Then::Call)
     }
 }
 
@@ -694,6 +710,21 @@ fn network_pending(_: i32) -> bool {
 
 /// What follows a host call on a socket.
 #[derive(Debug, PartialEq)]
+enum Then<T> {
+    Done(T),
+    /// The host's error number.
+    Failed(i32),
+    /// The socket was given up.
+    Over,
+    /// Makes the call again, on this descriptor.
+    Call(i32),
+    Park,
+    /// The kernel refused to watch the socket.
+    Refused,
+}
+
+/// What a host call on a socket came to.
+#[derive(Debug, PartialEq)]
 enum After<T> {
     /// It gave this.
     Done(T),
@@ -722,7 +753,7 @@ fn after<T>(got: Result<T, i32>, over: bool) -> After<T> {
 #[cfg(not(test))]
 pub(crate) mod run {
     use super::{
-        Addr, After, Fault, Lookup, READ_MAX, SHUT_WR, after, close_fd, close_reset, connected,
+        Addr, Fault, Lookup, READ_MAX, SHUT_WR, Then, close_fd, close_reset, connected,
         drop_lookup, failed_words, fault, in_use, literal, lookup_fault, lookup_job, next_address,
         open, recv, send, setup, shutdown, skipped,
     };
@@ -731,7 +762,8 @@ pub(crate) mod run {
     use crate::count::{self, Drop};
     use crate::grow::Grow;
     use crate::net::Socket;
-    use crate::poll::{self, Dir, HostWait, Park, Watch};
+    use crate::poll::{self, Dir, HostWait};
+    use crate::sched::Guard;
     use crate::sched::run::{
         Scope, abandon, agl_rt_io_point, agl_rt_sleep, block, block_on_host, blocked, host_broke,
         internal, lock, running_scope, soft_yield, submit, take_job,
@@ -817,57 +849,56 @@ pub(crate) mod run {
     /// given up during the call. A poller that broke stops the run (design
     /// 844).
     ///
+    /// `w` is the hold in which the caller chose to make the call, which the
+    /// first begins in. Each later one begins in the hold in which the one
+    /// before ended, or in which the task woke. None is held during a call.
+    ///
     /// # Safety
     /// `s` is a live record, which the caller keeps.
     unsafe fn host_call<T>(
+        mut w: Guard,
         s: *mut Socket,
         d: Dir,
         (scope, site): (*mut Scope, i32),
         closes: fn(i32),
         mut call: impl FnMut(i32) -> Result<T, i32>,
     ) -> Called<T> {
+        // SAFETY: the caller's.
+        let mut begun = unsafe { (*s).enter(d) };
         loop {
-            let begun = {
-                let _held = lock();
-                // SAFETY: the caller's.
-                unsafe { (*s).enter(d) }
-            };
             let Some(fd) = begun else {
                 return Called::Over;
             };
+            drop(w);
             let got = call(fd);
-            let mut w = lock();
+            w = lock();
             // SAFETY: the caller's.
-            let left = unsafe { (*s).leave() };
-            if let Some(fd) = left {
+            if let Some(fd) = unsafe { (*s).leave() } {
                 drop(w);
                 closes(fd);
                 w = lock();
             }
             // SAFETY: the caller's.
-            match after(got, unsafe { (*s).is_over() }) {
-                After::Done(v) => return Called::Done(v),
-                After::Again => {}
-                After::Over => return Called::Over,
-                After::Failed(e) => return Called::Failed(e),
-                After::Wait => {
-                    // SAFETY: the caller's; the socket is open.
-                    let watch = unsafe { (*s).watch };
-                    // SAFETY: as above.
-                    match unsafe { Watch::park(watch, w.host(), d) } {
-                        Park::Again => continue,
-                        Park::Refused => internal(b"watching a socket failed"),
-                        Park::Wait => {}
-                    }
-                    w = block(w, Wait::Host(HostWait::Sock(watch, d)), scope, site);
+            begun = match unsafe { (*s).next(got, d, w.host()) } {
+                Then::Done(v) => return Called::Done(v),
+                Then::Failed(e) => return Called::Failed(e),
+                Then::Over => None,
+                Then::Call(fd) => Some(fd),
+                Then::Refused => internal(b"watching a socket failed"),
+                Then::Park => {
+                    // SAFETY: the caller's.
+                    let on = HostWait::Sock(unsafe { (*s).watch }, d);
+                    w = block(w, Wait::Host(on), scope, site);
                     if w.host().broken {
                         internal(b"waiting on a socket failed");
                     }
                     if blocked(scope) {
                         return Called::Cancelled;
                     }
+                    // SAFETY: the caller's.
+                    unsafe { (*s).enter(d) }
                 }
-            }
+            };
         }
     }
 
@@ -1114,13 +1145,18 @@ pub(crate) mod run {
             let made = unsafe {
                 let (socket, reset) = (&raw mut (*s).socket, &raw mut (*s).reset);
                 let at = (scope, site);
-                host_call(socket, Dir::Write, at, close_fd, |fd| {
-                    match connected(fd, &mut *reset) {
+                host_call(
+                    lock(),
+                    socket,
+                    Dir::Write,
+                    at,
+                    close_fd,
+                    |fd| match connected(fd, &mut *reset) {
                         Ok(true) => Ok(()),
                         Ok(false) => Err(super::c::EAGAIN),
                         Err(e) => Err(e),
-                    }
-                })
+                    },
+                )
             };
             match made {
                 Called::Done(()) => {
@@ -1165,14 +1201,20 @@ pub(crate) mod run {
     }
 
     /// Up to `buf.len()` bytes from `s` into `buf`, parking through
-    /// `scope` at `site` while there are none.
-    pub(crate) fn sock_read(s: *mut Sock, buf: &mut [u8], scope: *mut Scope, site: i32) -> Moved {
+    /// `scope` at `site` while there are none. `w` is as in [`host_call`].
+    pub(crate) fn sock_read(
+        w: Guard,
+        s: *mut Sock,
+        buf: &mut [u8],
+        scope: *mut Scope,
+        site: i32,
+    ) -> Moved {
         // SAFETY: a live socket record, which the caller holds; no reference is
         // held across a park.
         let got = unsafe {
             let kept = (*s).reset;
             let socket = &raw mut (*s).socket;
-            host_call(socket, Dir::Read, (scope, site), close_reset, |fd| {
+            host_call(w, socket, Dir::Read, (scope, site), close_reset, |fd| {
                 // `buf` holds `buf.len()` bytes.
                 let n = recv(fd, buf.as_mut_ptr(), buf.len(), 0);
                 match usize::try_from(n) {
@@ -1195,25 +1237,35 @@ pub(crate) mod run {
     }
 
     /// Sends all of `data` on `s`, parking through `scope` at `site` while
-    /// the host's buffers are full: `End` once sent.
-    pub(crate) fn sock_write(s: *mut Sock, data: &[u8], scope: *mut Scope, site: i32) -> Moved {
-        let mut at = 0;
-        while at < data.len() {
-            let rest = data.get(at..).unwrap_or_default();
+    /// the host's buffers are full: `End` once sent. `w` is as in
+    /// [`host_call`].
+    pub(crate) fn sock_write(
+        mut w: Guard,
+        s: *mut Sock,
+        data: &[u8],
+        scope: *mut Scope,
+        site: i32,
+    ) -> Moved {
+        let mut rest = data;
+        while !rest.is_empty() {
             // SAFETY: a live socket record, which the caller holds.
             let sent = unsafe {
                 if (*s).reset {
                     return Moved::Failed;
                 }
                 let socket = &raw mut (*s).socket;
-                host_call(socket, Dir::Write, (scope, site), close_reset, |fd| {
+                host_call(w, socket, Dir::Write, (scope, site), close_reset, |fd| {
                     // `rest` holds `rest.len()` bytes.
                     let n = send(fd, rest.as_ptr(), rest.len(), super::c::MSG_NOSIGNAL);
                     usize::try_from(n).map_err(|_| poll::errno())
                 })
             };
             match sent {
-                Called::Done(n) => at += n,
+                Called::Done(n) if n < rest.len() => {
+                    rest = rest.get(n..).unwrap_or_default();
+                    w = lock();
+                }
+                Called::Done(_) => break,
                 Called::Failed(_) | Called::Over => return Moved::Failed,
                 Called::Cancelled => return Moved::Cancelled,
             }
@@ -1229,12 +1281,17 @@ pub(crate) mod run {
             let socket = &raw mut (*s).socket;
             // It never blocks, so it parks in no scope.
             let at = (null_mut(), 0);
-            let done = host_call(socket, Dir::Write, at, close_reset, |fd| {
-                match shutdown(fd, SHUT_WR) {
+            let done = host_call(
+                lock(),
+                socket,
+                Dir::Write,
+                at,
+                close_reset,
+                |fd| match shutdown(fd, SHUT_WR) {
                     0 => Ok(()),
                     _ => Err(poll::errno()),
-                }
-            });
+                },
+            );
             matches!(done, Called::Done(()))
         }
     }
@@ -1346,7 +1403,7 @@ pub(crate) mod run {
             // SAFETY: a live listener, which the caller keeps.
             let got = unsafe {
                 let socket = &raw mut (*l).socket;
-                host_call(socket, Dir::Read, (s, site), close_fd, |fd| {
+                host_call(lock(), socket, Dir::Read, (s, site), close_fd, |fd| {
                     let _no_child = poll::new_fds();
                     // The peer's address is not wanted.
                     match super::accept(fd, null_mut(), null_mut()) {
@@ -1510,10 +1567,6 @@ pub(crate) mod run {
         // SAFETY: the reader's live source.
         let eb = unsafe { (*inc).eb };
         let scope = running_scope();
-        drop(soft_yield());
-        if blocked(scope) {
-            return give(inc, eb, STOPPED_ERR, err);
-        }
         let want = usize::try_from(max).unwrap_or(0).clamp(1, READ_MAX);
         // SAFETY: the reader's live source and the socket it holds; the buffer
         // is `READ_MAX` bytes, this call's alone.
@@ -1525,7 +1578,12 @@ pub(crate) mod run {
         };
         // SAFETY: as above.
         let room = unsafe { core::slice::from_raw_parts_mut(buf, want) };
-        match sock_read(s, room, scope, site) {
+        let w = soft_yield();
+        if blocked(scope) {
+            drop(w);
+            return give(inc, eb, STOPPED_ERR, err);
+        }
+        match sock_read(w, s, room, scope, site) {
             Moved::Read(n) => {
                 let p = count::text_buf(n);
                 // SAFETY: `p` holds `n` bytes, `buf` as many read.
@@ -1559,11 +1617,12 @@ pub(crate) mod run {
         // SAFETY: the writer's live sink.
         let (s, eb) = unsafe { ((*o).sock, (*o).eb) };
         let scope = running_scope();
-        drop(soft_yield());
+        let w = soft_yield();
         if blocked(scope) {
+            drop(w);
             return give(o, eb, STOPPED_ERR, err);
         }
-        match sock_write(s, sys::bytes(data), scope, site) {
+        match sock_write(w, s, sys::bytes(data), scope, site) {
             Moved::Failed => stream_err(o, eb, err),
             Moved::Cancelled => give(o, eb, STOPPED_ERR, err),
             Moved::Read(_) | Moved::End => 0,
@@ -1767,6 +1826,67 @@ mod tests {
         ] {
             assert_eq!(after::<i32>(Err(e), false), open);
             assert_eq!(after::<i32>(Err(e), true), After::Over);
+        }
+    }
+
+    /// Another worker records an event while a read finds nothing: the read is
+    /// made again, begun in the hold in which that is seen, and only one with no
+    /// event since parks.
+    #[test]
+    fn a_call_that_an_event_came_during_is_made_again_and_the_next_parks() {
+        use std::os::fd::AsRawFd;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let ours = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+        let mut p = Poller::new().unwrap();
+        let fd = ours.as_raw_fd();
+        let w = p.watch_sock(fd).unwrap();
+        let mut s = Socket::new(fd, w);
+        let none = || Err::<usize, i32>(c::EAGAIN);
+        // SAFETY: a live watch, which this test never frees.
+        let event = || unsafe { (*w).wake_all() };
+        assert_eq!(s.enter(Dir::Read), Some(fd));
+        event();
+        assert_eq!(s.leave(), None);
+        assert_eq!(s.next(none(), Dir::Read, &p), Then::Call(fd));
+        assert_eq!(s.leave(), None, "the call made again had begun");
+        assert_eq!(s.next(none(), Dir::Read, &p), Then::Park);
+        // The task wakes, and calls in the hold in which it does.
+        event();
+        assert_eq!(s.enter(Dir::Read), Some(fd));
+        assert_eq!(s.leave(), None);
+        assert_eq!(s.next(none(), Dir::Read, &p), Then::Park, "it was seen");
+        // An interrupted call begins again too.
+        assert_eq!(s.enter(Dir::Read), Some(fd));
+        assert_eq!(s.leave(), None);
+        assert_eq!(
+            s.next(Err::<usize, _>(EINTR), Dir::Read, &p),
+            Then::Call(fd)
+        );
+        // The other half aborts the connection during it.
+        assert_eq!(s.abort(&p), None);
+        assert_eq!(s.leave(), Some(fd), "the call closes it");
+        assert_eq!(s.next(none(), Dir::Read, &p), Then::Over, "no park");
+        assert_eq!(s.next(Err::<usize, _>(EINTR), Dir::Read, &p), Then::Over);
+        assert_eq!(s.next(Ok(3), Dir::Read, &p), Then::Done(3));
+    }
+
+    /// Whoever gives a socket up during a call says so by `over` alone: no event
+    /// need come, and what the host says of a call then is no failure.
+    #[test]
+    fn a_call_whose_socket_was_given_up_meanwhile_neither_parks_nor_fails() {
+        use std::os::fd::IntoRawFd;
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        for got in [c::EAGAIN, c::ECONNRESET] {
+            let ours = std::net::TcpStream::connect(l.local_addr().unwrap()).unwrap();
+            let mut p = Poller::new().unwrap();
+            let fd = ours.into_raw_fd();
+            let mut s = Socket::new(fd, p.watch_sock(fd).unwrap());
+            assert_eq!(s.enter(Dir::Read), Some(fd));
+            assert_eq!(s.give_up(&p), None, "the call is under way");
+            assert_eq!(s.leave(), Some(fd), "the call closes it");
+            let then = s.next(Err::<usize, _>(got), Dir::Read, &p);
+            close_fd(fd);
+            assert_eq!(then, Then::Over, "error {got}");
         }
     }
 

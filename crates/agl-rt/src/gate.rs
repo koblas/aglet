@@ -10,6 +10,8 @@ unsafe extern "C" {
     fn pthread_cond_wait(c: *mut Cond, m: *mut Mutex) -> i32;
     fn pthread_cond_broadcast(c: *mut Cond) -> i32;
     #[cfg(target_os = "macos")]
+    fn pthread_cond_signal(c: *mut Cond) -> i32;
+    #[cfg(target_os = "macos")]
     fn pthread_cond_timedwait_relative_np(c: *mut Cond, m: *mut Mutex, rel: *const [i64; 2])
     -> i32;
     #[cfg(not(target_os = "macos"))]
@@ -112,6 +114,19 @@ impl Held<'_> {
             #[cfg(not(target_os = "macos"))]
             pthread_cond_timedwait(self.0.changed.get(), self.0.mutex.get(), &ts);
         }
+    }
+
+    /// Wakes one that waits, if any does. On Linux it wakes all, as every other
+    /// wake does: glibc before 2.41 can lose a signal, so that nobody wakes
+    /// (its bug 25847), and Ubuntu 24.04 has 2.39.
+    pub(crate) fn wake_one(&self) {
+        #[cfg(target_os = "macos")]
+        // SAFETY: as in `lock`.
+        unsafe {
+            pthread_cond_signal(self.0.changed.get());
+        }
+        #[cfg(not(target_os = "macos"))]
+        self.wake_all();
     }
 
     pub(crate) fn wake_all(&self) {

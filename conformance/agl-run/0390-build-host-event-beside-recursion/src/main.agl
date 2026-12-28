@@ -1,0 +1,87 @@
+module app
+
+import std.net
+import std.stream
+import std.task
+import std.time
+
+// Scheduling (DOC-SPEC 11): tasks that pass bytes over a socket go on at their
+// pace while another task is for long in calls that meet no switch point. The
+// worker that runs them has nothing to run between two events, and waits for
+// the next at once: it would otherwise sleep for 100 us each time. So the same
+// hundred rounds, at their quickest, take about as long beside the calls as
+// without them, on a slow machine too.
+fn spin(io: Io, start: time.Instant, ms: Int; n: Int) -> Int {
+  if n < 2 || io.clock.now().since(start) >= time.ms(ms) {
+    return 1
+  }
+  return spin(io, start, ms, n: n - 1) + spin(io, start, ms, n: n - 2)
+}
+
+fn hears(io: Io, r: take stream.Reader<net.Incoming>, told: Sender<Int>)
+  -> Result<(), stream.Error | Cancelled>
+{
+  io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
+    let input = g.chunks(take r, max: 16)
+    for {
+      match input.recv(g.io)? {
+        None => return Ok(()),
+        Some(Err(e)) => return Err(e),
+        Some(Ok(b)) => {
+          let _ = told.send(g.io, b.len()).is_ok()
+        },
+      }
+    }
+  })
+}
+
+// The quickest hundred rounds of those that begin before `ms` have passed since
+// `start`; a minute if none does.
+fn quickest(
+  io: Io,
+  w: stream.Writer<net.Outgoing>,
+  heard: Receiver<Int>,
+  start: time.Instant,
+  ms: Int,
+) -> Result<time.Duration, stream.Error | Cancelled> {
+  var best = time.seconds(60)
+  while io.clock.now().since(start) < time.ms(ms) {
+    let at = io.clock.now()
+    for _ in 0..<100 {
+      w.write_string("x")?
+      w.flush()?
+      let _ = heard.recv(io)?
+    }
+    let took = io.clock.now().since(at)
+    if took < best { best = took }
+  }
+  return Ok(best)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
+  let l = io.net.listen(host: "127.0.0.1", port: 0)?
+  let c = io.net.connect(host: "127.0.0.1", port: l.port())?
+  let there = l.accept()?
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  return io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
+    let (r, w) = c.split()
+    let reader = g.spawn(fn(t) {
+      let from = there.reader()
+      return hears(t, take from, tx)
+    })
+    let alone = quickest(g.io, w, rx, g.io.clock.now(), 200)?
+    let begun = g.io.clock.now()
+    let calls = g.spawn(fn(t) { spin(t, begun, 600, n: 80) })
+    g.io.clock.sleep(time.ms(20))?
+    let beside = quickest(g.io, w, rx, begun, 500)?
+    if args.len() > 0 {
+      g.io.console.print(f"{alone} alone, {beside} beside the calls")?
+    }
+    let even = beside < alone + alone + alone + alone
+    g.io.console.print(f"the rounds keep their pace beside the calls: {even}")?
+    let _ = calls.join()
+    w.finish()?
+    r.close()
+    return reader.join()
+  })
+}

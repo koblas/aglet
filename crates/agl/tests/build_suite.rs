@@ -481,7 +481,9 @@ fn only_tasks() -> bool {
 /// nothing wrong. A case whose `env` file says how many workers it has only
 /// runs under stress: one written for four then prints the same, and one that
 /// asks for one worker pins the order that tasks run in. One of the latter that
-/// has a limit counts on when its tasks end, and is not run at all.
+/// has a limit counts on when its tasks end, and is not run at all. One that
+/// asks for another number of workers compares times, which stress makes
+/// meaningless: only its status is to be the same there.
 fn on_four_workers(
     case: &Path,
     exe: &Path,
@@ -643,12 +645,15 @@ fn check(
         ]
     };
     failures.extend(compiled_files(case).iter().map(|w| format!("{name}: {w}")));
-    // What `compiled-*` holds of four workers, one does not do.
-    let one_of_four = stress_seeds().is_none() && want("env").contains("AGL_WORKERS=4\n");
+    // What `compiled-*` holds of several workers, one does not do.
+    let env = want("env");
+    let one_of_several = stress_seeds().is_none()
+        && env.contains("AGL_WORKERS=")
+        && !env.contains("AGL_WORKERS=1\n");
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
         let w = if differs {
             want(&format!("release-{file}"))
-        } else if one_of_four {
+        } else if one_of_several {
             want(file)
         } else {
             std::fs::read_to_string(case.join(format!("compiled-{file}")))

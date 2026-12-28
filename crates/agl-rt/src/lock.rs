@@ -94,7 +94,8 @@ impl Lock {
     }
 
     /// Tries for a moment, then sleeps for the word. It takes it as one that
-    /// is awaited, since others may sleep too.
+    /// is awaited, since others may sleep too: letting go wakes one of them
+    /// at least, and that one the next.
     #[cold]
     fn wait(&self) {
         for _ in 0..TRIES {
@@ -116,7 +117,7 @@ impl Drop for Held<'_> {
         if !shared() {
             self.0.word.store(FREE, Relaxed);
         } else if self.0.word.swap(FREE, Release) == AWAITED {
-            self.0.gate.lock().wake_all();
+            self.0.gate.lock().wake_one();
         }
     }
 }

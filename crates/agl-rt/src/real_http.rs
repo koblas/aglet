@@ -20,7 +20,7 @@ pub(crate) mod run {
         Conn, Listener, Moved, Sock, abort, agl_rt_real_conn_drop, agl_rt_real_net_serve_accept,
         conn_sock, connect_sock, release_sock, sock_finish, sock_read, sock_write, take_sock,
     };
-    use crate::sched::run::{Scope, agl_rt_scope_child, internal, running_scope};
+    use crate::sched::run::{Scope, agl_rt_scope_child, internal, lock, running_scope};
     use crate::sim::net::run::{empty, text};
     use crate::sim::net::{CANCELLED, DENIED, OK, PROTOCOL, RESET, decimal, url_target};
     use crate::sys;
@@ -98,7 +98,7 @@ pub(crate) mod run {
                 Step::More => {}
                 step => break Ok(step),
             }
-            match sock_read(s, chunk, scope, site) {
+            match sock_read(lock(), s, chunk, scope, site) {
                 Moved::Read(n) => buf.put(chunk.get(..n).unwrap_or_default()),
                 Moved::End => eof = true,
                 m => break Err(m),
@@ -122,7 +122,7 @@ pub(crate) mod run {
             let chunk = unsafe { core::slice::from_raw_parts_mut(tmp, READ_MAX) };
             let mut left = http1::MAX_DRAIN;
             while left > 0 {
-                match sock_read(s, chunk, waiting.as_mut_ptr(), site) {
+                match sock_read(lock(), s, chunk, waiting.as_mut_ptr(), site) {
                     Moved::Read(n) => left = left.saturating_sub(n),
                     _ => break,
                 }
@@ -196,7 +196,7 @@ pub(crate) mod run {
             head: m == Method::Head,
         });
         let (mut buf, mut got) = (Bytes::new(), Bytes::new());
-        let step = match sock_write(s, wire.as_slice(), scope, site) {
+        let step = match sock_write(lock(), s, wire.as_slice(), scope, site) {
             Moved::End => read_message(s, &mut r, (&mut buf, &mut got), scope, site),
             m => Err(m),
         };
@@ -335,7 +335,7 @@ pub(crate) mod run {
             (Ok(Step::Bad(f)), _) => {
                 let mut wire = Bytes::new();
                 http1::write_refusal(f.status(), &mut wire);
-                if let Moved::End = sock_write(s, wire.as_slice(), scope, site) {
+                if let Moved::End = sock_write(lock(), s, wire.as_slice(), scope, site) {
                     close_gracefully(take_sock(c), scope, site);
                 }
                 wire.free();
@@ -388,7 +388,7 @@ pub(crate) mod run {
         let scope = running_scope();
         // SAFETY: the task's live item.
         let c = unsafe { (*i).conn };
-        if let Moved::End = sock_write(conn_sock(c), wire.as_slice(), scope, site) {
+        if let Moved::End = sock_write(lock(), conn_sock(c), wire.as_slice(), scope, site) {
             close_gracefully(take_sock(c), scope, site);
         }
         wire.free();

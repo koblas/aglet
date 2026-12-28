@@ -36,6 +36,7 @@ use crate::stacks::Stacks;
 use crate::wake::{Board, Node, Order};
 #[cfg(any(agl_audit, test))]
 use crate::worker::worker;
+pub(crate) mod stay;
 
 static SCHED: Lock = Lock::new();
 
@@ -55,15 +56,22 @@ pub(crate) fn lock() -> Guard {
 }
 
 impl Drop for Guard {
-    #[inline]
+    #[inline(always)]
     fn drop(&mut self) {
         #[cfg(not(test))]
-        let rouse = run::before_let_go(self);
+        if run::may_wake(self) {
+            return run::let_go_and_wake(self);
+        }
+        self.let_go();
+    }
+}
+
+impl Guard {
+    #[inline(always)]
+    fn let_go(&mut self) {
         #[cfg(any(agl_audit, test))]
         (worker().locked).store(false, core::sync::atomic::Ordering::Relaxed);
         self.0.take();
-        #[cfg(not(test))]
-        rouse.send();
     }
 }
 
@@ -417,9 +425,14 @@ impl Turn {
         *self = Turn::new(now);
     }
 
+    /// How long the turn has gone on at `now`.
+    pub(crate) fn took(&self, now: i64) -> i64 {
+        now.saturating_sub(self.since)
+    }
+
     /// Whether the turn has had its time slice at `now`.
     pub(crate) fn is_over(&self, now: i64) -> bool {
-        now.saturating_sub(self.since) >= Turn::GAP
+        self.took(now) >= Turn::GAP
     }
 
     /// Whether the task goes on at one more call, which then counts. `now`
@@ -547,7 +560,7 @@ pub(crate) mod run {
     use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
 
     pub(crate) mod idle;
-    pub(crate) use idle::{before_let_go, rest};
+    pub(crate) use idle::{let_go_and_wake, may_wake, rest};
 
     type State = super::State<*mut Task, *mut Group>;
 
@@ -1355,12 +1368,16 @@ pub(crate) mod run {
     /// [`POLL_GAP`] have passed, not at each decision, since each look is a
     /// system call (AR-82). The turn of the task picked starts here. The lock
     /// is never let go: the task that paused may still be on the stack this
-    /// runs on, and must not be resumed yet.
-    fn pick(w: &mut World) -> Option<*mut Task> {
+    /// runs on, and must not be resumed yet. `ended` says that a turn did.
+    fn pick(w: &mut World, ended: bool) -> Option<*mut Task> {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
         let _mine = races::mine();
         let mut now = cap::agl_rt_clock_now();
+        if ended && w.crew.may_spread() {
+            // SAFETY: the calling worker's own.
+            w.crew.turn_took(unsafe { (*own()).turn.took(now) });
+        }
         w.since_poll = w.since_poll.saturating_add(1);
         let due = w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP;
         if due && w.board.host_waits() {
@@ -1404,7 +1421,7 @@ pub(crate) mod run {
         if w.poller.as_ref().is_some_and(Poller::has_given_up) {
             return idle::idle_stack(w);
         }
-        match pick(w) {
+        match pick(w, true) {
             Some(next) => next,
             None => idle::idle_stack(w),
         }
@@ -1692,7 +1709,16 @@ pub(crate) mod run {
                 w.board.step_aside(n);
             } else {
                 let host = link(&mut w, n, state, (*me).wait);
-                w.board.park(n, host);
+                if chan::has_nothing((*me).wait) {
+                    // Its call found that, and the scope not cancelled, in this
+                    // hold, so there is nothing to judge until a wake.
+                    let at = Records(w.poller.as_ref()).next_wake(n, i64::MIN);
+                    if let Some(at) = at {
+                        w.board.wake_at(n, at);
+                    }
+                } else {
+                    w.board.park(n, host);
+                }
             }
         }
         let next = next(&mut w);
