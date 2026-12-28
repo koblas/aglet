@@ -1663,7 +1663,7 @@ mod tests {
         assert_eq!(text(Wait::Net(NetWait::Http, d)), "for an HTTP response");
     }
 
-    use crate::sched::{Next, SplitMix64, State, Tasks, decide};
+    use crate::sched::{Moment, Next, SplitMix64, State, Tasks, decide};
     use crate::wake::Board;
 
     /// Channels and tasks under the real board, decisions and audit; the
@@ -1698,11 +1698,11 @@ mod tests {
             t.state = State::Ready;
         }
 
-        fn cancelled(&self, n: *mut Node, _: i64) -> bool {
+        fn cancelled(&self, n: *mut Node, _: &Moment) -> bool {
             self[at(n)].cancelled
         }
 
-        fn chan_ready(&self, n: *mut Node, _: i64) -> bool {
+        fn chan_ready(&self, n: *mut Node, _: &Moment) -> bool {
             let t = &self[at(n)];
             // SAFETY: a lab's channels are never freed.
             let ch = |c: *mut Chan| unsafe { &*c };
@@ -1731,7 +1731,7 @@ mod tests {
         fn ended_in(&self, _: usize) -> usize {
             0
         }
-        fn next_wake(&self, _: *mut Node, _: i64) -> Option<i64> {
+        fn next_wake(&self, _: *mut Node, _: &Moment) -> Option<i64> {
             None
         }
     }
@@ -1828,7 +1828,12 @@ mod tests {
         /// The task a decision picks, back from its wait; none when each
         /// waits.
         fn next(&mut self) -> Option<usize> {
-            let next = decide(&mut self.tasks, &mut self.b, 0, &mut self.rng);
+            let next = decide(
+                &mut self.tasks,
+                &mut self.b,
+                &Moment::known(0),
+                &mut self.rng,
+            );
             let Next::Run(k, _) = next.expect("the audit finds nothing") else {
                 return None;
             };

@@ -19,12 +19,41 @@ from memory into a package sink, or a read of a `Boxed` reader, whose refills th
 it (in `new_task`, which `task.each` uses too), and the end of a task clears it when only one is left. Under simulation it is never set. So a
 program with one task pays what it pays today.
 
-**What the check does.** `agl_rt_preempt` returns at once while a yield is held off (below), or
-while the clock is less than `Turn::GAP` (1 ms) past `turn.since`, the last decision. Otherwise it
+**What the check does.** `agl_rt_preempt` returns at once while a yield is held off (below), at a
+check that need not look (next), or while the clock is less than `Turn::GAP` (1 ms) past
+`turn.since`, where the slice began. Otherwise it
 calls `yield_now`, a full decision: it looks at the poller, wakes sleepers, fires timers, and puts
 the running task behind those it woke (BK-111). With nobody ready the task goes on and its turn
 starts again. The flag stays set, so the next strip asks again.
 The first turn starts when the world is made, not at 0.
+
+**When the clock is read (#1003).** A read takes about 20 ns. `net-pong` asks at every byte it goes
+over, and spent half its time on them. So an ask first reads the processor's counter (`arch::ticks`),
+which costs much less, and reads the clock only if `Turn::SHARE` (1/16 ms) or more has gone by since the
+worker last did, in the decision or at an ask. If the decision did not, the first ask does. The bound is one of time and not of asks: a
+loop asks once in 256 passes if it calls a function, so a count of asks says nothing about how long they
+take. A counter that went back or jumped, as it may when a thread changes processors, counts as time
+gone by. An AArch64 processor says how fast it counts. An x86-64 one does not, so 1 GHz is assumed: one
+that counts faster has the clock read more often, never less.
+
+What a loop can take past 1 ms is thus 1/16 ms and the strip in which that ends. The longest waits of
+another task, in ms, medians of 5 runs, with `72178b9d` as the base and `9863e002` letting up to 15 asks by:
+
+| Program | Base | 9863e002 | Now |
+| --- | --- | --- | --- |
+| 1,000 sorts of 2 items, then 40 of 100,001 | 7 | 49 | 7 |
+| 20,000 calls of a function that sorts, 8,000 of them on 2 items, then on 2,001 | 25 | 113 | 24 |
+| 5,000 such calls, all on 2,001 items | 24 | 48 | 25 |
+| The second one, beside a task that sleeps for 1 ms at a time | 24 | 89 | 24 |
+
+A decision reads the clock only when something first compares an instant with it (`Moment`): a timer or
+a parked task's instant in a heap, a sleep or a deadline of a task it judges, a host wait. With several
+workers it always does, for the length of the turn (design 997), also where the only live task goes on.
+When it read none, it notes the counter, and the first ask, or call that may keep its turn, works out
+from the clock and the counter of two readings when that was (`Reading::at`). So the slice begins at the
+decision either way. Where the counter went back, the slice begins at the last reading, the earliest
+it can have been. One that jumped ahead between the two readings, on a machine whose processors do not count
+together, can place the start too late, which gives one turn up to a slice more. Simulated, the time does not move in a decision, so nothing changes.
 
 This is not GT-4's monitor thread. The thread would save one clock read per strip while other tasks
 live, but would wake 1,000 times a second in every server, idle or not, and add a second thread to
@@ -41,7 +70,7 @@ exceptions here, both safe today only because nothing switches in them:
 Both already bracket the code with runtime calls that also run on a trap: `agl_rt_with_take` /
 `agl_rt_with_put` and `agl_rt_seed_const` / `agl_rt_seed_back`. Each opening that succeeds adds one to a count
 `held`, each close takes one off; a `with` that gives `Err(Cancelled)` opens nothing. No switch happens while it is above zero, so one count serves
-every task. The check after the close yields.
+every task. The first check after the close that reads the clock yields.
 
 Nothing else is exposed. Callbacks the runtime makes (`cmp`, `hash`, JSON hooks) work on data of
 the running task. A switch saves the shadow stack, the report and the pending flag (`Regs`). The one
@@ -96,8 +125,8 @@ None: no diagnostic, trap or trace changes.
 
 ## Spec gaps
 
-- **How long a slice is, and who measures it.** 1 ms (GT-4), read from the clock at a strip check
-  while another task lives. No monitor thread.
+- **How long a slice is, and who measures it.** 1 ms (GT-4), read from the clock at a strip check,
+  though not at each, while another task lives. No monitor thread.
 - **A long body of `Locked.with`.** It holds off every task, not only those that want the cell, as
   today. DOC-SPEC 11 makes a contended `with` a switch point; that needs a lock with a wait queue and
   matters once a worker can be shared. Recorded, not built.
@@ -118,6 +147,8 @@ slice), BK-35 (a loop yields) and BK-112 (order may hang on the clock with no ho
 | `agl-run/0279-build-pure-loop-lets-a-sleeper-wake` | accepts | A task loops until a `Locked` flag is set or a count of passes that takes many slices is done; a task that sleeps 1 ms sets it. `compiled-stdout` says it saw the flag, `stdout` (`agl run`) that it did not |
 | `agl-run/0281-build-short-loops-let-others-run` | accepts | The same with nested loops and with loops in called functions, none of which fills a strip (the program's count), and with one `fold` over a long list (its own strip) |
 | `agl-run/0286-build-costly-passes-let-others-run` | accepts | The same with a short range that sorts a list in each pass, with a loop that never reaches the `print` in its body, and with one `read_all` that asks a package source 600,000 times |
+| `agl-run/0391-build-slow-passes-let-others-run` | accepts | A task beside a loop that sorts a list of 0.7 ms in each of 90 passes gets a turn in 9 passes or fewer |
+| `agl-run/0392-build-loop-that-turns-slow` | accepts | A task beside 2,048 slow calls has as many turns after a quick loop as without one, and as many when nothing waits on the clock. At 9863e002 it had 37 and 60 in place of 107 |
 | `agl-run/0282-build-locked-body-is-not-interrupted` | accepts | Tasks add to one cell with a loop of several ms inside `with`: no update is lost |
 | `agl-run/0283-build-constant-made-once` | accepts | Tasks read a constant holding a list, whose initializer loops for several ms: a second run would leak the first list, which the suite counts |
 | `agl-run/0284-build-loop-yields-after-a-failed-with` | accepts | 0279 after a cancelled `with` and a trap caught in a `with` body. A constant that traps is refused by the checker |
@@ -126,7 +157,8 @@ slice), BK-35 (a loop yields) and BK-112 (order may hang on the clock with no ho
 | `run/0009-loop-no-yield` | accepts | Unchanged: no yield under simulation |
 
 There is no rejecting case: the rule refuses nothing. Unit tests: what a loop adds to the counter
-and the strip each kind of pass gets (`agl-llvm`); the flag over spawn and end, and `held` (`agl-rt`). The runtime that `sanitize.sh thread`
+and the strip each kind of pass gets (`agl-llvm`); the flag over spawn and end, `held`, when an ask reads the clock
+at each pace, and which decisions read the clock (`agl-rt`). The runtime that `sanitize.sh thread`
 builds has a slice of 0, so in that CI job every check yields: it finds a switch where none is safe,
 and any case whose output hangs on the clock (case 0128 did, in #988, and 0074 here: it now makes its two
 calls with no loop).
@@ -138,6 +170,25 @@ task, within 2% (sort +2.5% in one run, -0.3% in the next). A `Seq` pipeline who
 nothing is 6% slower, 0.3 ns an item, for the count in `filter`. Without it, a filter that lets nothing
 through would never ask.
 
+Fewer clock reads (#1003), medians of 11 alternating runs against main at 318e1a98 on an M-series Mac,
+`net-pong` in thousands of requests a second:
+
+| Clients | 1 worker | 10 workers |
+| --- | --- | --- |
+| 50, 16 in flight | 1,361 from 1,091 | 1,317 from 1,181 |
+| 1 | 34.3 from 33.3 | 34.3 from 33.0 |
+| 50 | 93 from 87 | 91 from 95 |
+| 1,000 | 88 from 84 | 91.1 from 90.9 |
+
+The Mac was busy: with 50 clients and 10 workers the runs of main alone go from 80 to 116. On a quieter day
+9863e002 answered 1,741 with 16 in flight at one worker, from 1,305. Beside each other, before #1051, it answered
+1,421 and the rule built 1,429.
+
+At one worker `tasks` takes 0.501 s from 0.551. `select-fan-in` is 0.6% slower and `dijkstra` 1.0%, `pipeline` is
+the same, and `par-map` and `sort` are 1.0% and 2.1% faster. With 50 clients and 10 workers, a worker
+leaves the poller to another (`sched/stay.rs`) in 2.1 to 2.6% of the times it lies down, with this change and
+without.
+
 ## Review
 
 - spec-reviewer (design, 8d1396e8): fix-then-ship; 4 MAJOR and 3 MINOR, all taken into this note
@@ -145,3 +196,6 @@ through would never ask.
 - rust-reviewer (review, fb98aa9d): fix-then-ship; 2 MAJOR, 1 MINOR fixed
 - spec-reviewer (review, ad43cf35): fix-then-ship; 1 MAJOR, the copy of a shared collection, recorded above
 - rust-reviewer (review, ad43cf35): ship
+- spec-reviewer (review, 9863e002): fix-then-ship; 1 MAJOR, 2 MINOR fixed
+- rust-reviewer (review, 9863e002): fix-then-ship; 1 MAJOR, 1 MINOR fixed
+- rust-reviewer (review 2, 355a9200): ship

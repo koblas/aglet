@@ -1,0 +1,77 @@
+module app
+
+import std.task
+import std.time
+
+// A loop that calls a function asks for the time once in 256 passes. When it
+// first asks is for the time it takes, not for how fast the loop before it
+// was, nor for whether anything waits on the clock: each 256 slow calls below
+// take longer than a slice, so another task has a turn after each.
+fn sleeps(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
+  var n = 0
+  while !over.read(io)? {
+    n = n + 1
+    io.clock.sleep(time.ms(1))?
+  }
+  return Ok(n)
+}
+
+fn passes(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
+  var n = 0
+  while !over.read(io)? {
+    n = n + 1
+    io.checkpoint()?
+  }
+  return Ok(n)
+}
+
+fn handle(xs: List<Int>) -> Int {
+  xs.sort().len()
+}
+
+// The turns that `other` has beside eight times 256 slow calls, after a loop of
+// quick passes that each ask for the time.
+fn turns(
+  io: Io,
+  quick: Int,
+  slow: List<Int>,
+  other: fn(Io, task.Locked<Bool>) -> Result<Int, Cancelled>,
+)
+  -> Result<Int, Cancelled>
+{
+  let over = task.locked(io, false)
+  return io.group(fn(g) -> Result<Int, Cancelled> {
+    let had = g.spawn(fn(t) { other(t, over) })
+    g.io.checkpoint()?
+    var n = 0
+    for _ in 0..<quick {
+      n = n + [2, 1].sort().len()
+    }
+    for _ in 0..<2048 {
+      n = n + handle(slow)
+    }
+    assert n > 0, "the lengths"
+    over.with(g.io, fn(mut o) { o = true })?
+    return had.join()
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var slow = [0]
+  for i in 0..<500 {
+    slow.push(i * 7919 % 503)
+  }
+  var alone = 0
+  var after = 0
+  var unwatched = 0
+  for i in 0..<6 {
+    alone = alone + turns(io, 0, slow, sleeps)?
+    after = after + turns(io, 1000 + i * 37, slow, sleeps)?
+    unwatched = unwatched + turns(io, 0, slow, passes)?
+  }
+  // Eight turns each time, and one before the loop; `agl run` gives two at most.
+  io.console.print(f"turns: {alone >= 30}")?
+  io.console.print(f"after a quick loop: {alone >= 30 && after * 10 >= alone * 7}")?
+  return io.console
+    .print(f"with nothing on the clock: {alone >= 30 && unwatched * 10 >= alone * 7}")
+}
