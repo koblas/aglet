@@ -1,0 +1,127 @@
+module app
+
+import std.json
+import std.string
+import std.time
+
+// DOC-SPEC 13 "List": `sort` puts items in the order of their `Ord`. A built
+// program sorts the built-in integers without calling `cmp` (BK-156): every
+// width, by its own sign, and `Char`, `Duration` and `Instant` give what
+// `agl run` gives; the list sorted stays as it was, shared or not; a package
+// type keeps the order it declares, and `sort_by` with an integer key keeps the
+// order of items whose keys are equal.
+type Percent = Int in 0..=100
+
+type Down = new Int
+
+fn Down.cmp(self, other: Down) -> Ordering {
+  other.value.cmp(self.value)
+}
+
+impl Ord for Down
+
+type Job = { rank: Int, name: String }
+
+// `sort` of a type it does not know: each instance sorts in its own way.
+fn sorted<T: Ord>(xs: List<T>) -> List<T> {
+  xs.sort()
+}
+
+// How many places of `xs` hold less than the place before.
+fn drops(xs: List<Int>) -> Int {
+  var n = 0
+  var last = Int.min_value
+  for x in xs {
+    if x < last {
+      n = n + 1
+    }
+    last = x
+  }
+  return n
+}
+
+fn total(xs: List<Int>) -> Int {
+  xs.fold(0, fn(a, x) { a + x })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let z = args.len()
+  let a: List<Int8> = [0, 127, -1, -128, Int8.truncate(z + 1), -127, 126, -1]
+  io.console.print(f"int8 {string.debug(a.sort())}")?
+  let b: List<Int16> = [0, 32767, -1, -32768, Int16.truncate(z + 256), 255, -256]
+  io.console.print(f"int16 {string.debug(b.sort())}")?
+  let c: List<Int32> = [0, 2147483647, -1, -2147483648, Int32.truncate(z + 65536), -65536]
+  io.console.print(f"int32 {string.debug(c.sort())}")?
+  let d: List<Int> = [0, Int.max_value, -1, Int.min_value, z + 4294967296, -4294967296]
+  io.console.print(f"int {string.debug(d.sort())}")?
+  let e: List<UInt8> = [128, 0, 255, 127, UInt8.truncate(z + 1), 129, 128]
+  io.console.print(f"uint8 {string.debug(e.sort())}")?
+  let f: List<UInt16> = [32768, 0, 65535, 32767, UInt16.truncate(z + 256), 255]
+  io.console.print(f"uint16 {string.debug(f.sort())}")?
+  let g: List<UInt32> = [2147483648, 0, 4294967295, 2147483647, UInt32.truncate(z + 65536)]
+  io.console.print(f"uint32 {string.debug(g.sort())}")?
+  let h: List<UInt64> = [
+    9223372036854775808,
+    0,
+    18446744073709551615,
+    9223372036854775807,
+    UInt64.truncate(z + 1),
+  ]
+  io.console.print(f"uint64 {string.debug(h.sort())}")?
+
+  let marks: List<Char> = ['é', '\u{10FFFF}', 'a', '\u{0}', '𝄞', 'Z']
+  io.console.print(f"char {string.debug(marks.sort())}")?
+  let waits = [time.seconds(z + 1), time.ms(1500), time.seconds(-2), time.ns(0)]
+  io.console.print(f"duration {string.debug(waits.sort())}")?
+  let days = "[\"2000-01-01T00:00:00Z\",\"1969-12-31T23:59:59Z\",\"1970-01-01T00:00:00Z\"]"
+  let at = json.decode<List<time.Instant>>(days).or([])
+  io.console.print(f"instant {string.debug(at.sort())}")?
+
+  // The list sorted is not changed, with one owner, two, or a part of a tuple.
+  var own = [3, z + 1, 2]
+  own.push(0)
+  let up = own.sort()
+  own.push(9)
+  io.console.print(f"own {string.debug(own)} {string.debug(up)}")?
+  let other = own
+  var again = other.sort()
+  again.push(-1)
+  io.console.print(f"shared {string.debug(own)} {string.debug(other)} {string.debug(again)}")?
+  let pair = (own, own.sort())
+  io.console.print(f"pair {string.debug(pair)}")?
+
+  let none: List<Int> = own.filter(fn(x) { x > 100 })
+  io.console.print(f"empty {string.debug(none.sort())} one {string.debug([z + 7].sort())}")?
+
+  let ps: List<Percent> = [100, 0, 50, 7]
+  io.console.print(f"percent {string.debug(ps.sort())}")?
+  let downs = [Down(z + 1), Down(3), Down(-5), Down(2)]
+  io.console.print(f"down {string.debug(downs.sort())}")?
+  io.console.print(f"generic {string.debug(sorted([z + 2, 1, 3]))} {string.debug(sorted(downs))}")?
+  let words = sorted(["b", "a"])
+  io.console.print(f"generic {string.debug(words)} {string.debug(sorted([1.5, -0.5]))}")?
+  let jobs = [
+    Job(rank: 2, name: "a"),
+    Job(rank: 1, name: "b"),
+    Job(rank: 2, name: "c"),
+    Job(rank: 1, name: "d"),
+  ]
+  let names = jobs.sort_by(fn(t) { t.rank })
+    .map(fn(t) { t.name })
+  io.console.print(f"sort_by {string.debug(names)}")?
+
+  // Long enough for each way the sort has of going on.
+  var random: List<Int> = []
+  var few: List<Int> = []
+  var x = 42 + z
+  for _ in 0..<5000 {
+    x = (x * 1103515245 + 12345) % 2147483648
+    random.push(x - 1073741824)
+    few.push(x / 65536 % 4)
+  }
+  for xs in [random, few, random.sort(), random.sort().reverse()] {
+    let ys = xs.sort()
+    io.console.print(f"long {ys.len()} {drops(ys)} {total(ys) == total(xs)}")?
+  }
+  return Ok(())
+}

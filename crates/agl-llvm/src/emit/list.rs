@@ -6,7 +6,7 @@
 //! `call_value` does; a member that builds a buffer from existing
 //! elements retains each.
 
-use super::helper::Helper;
+use super::helper::{Helper, int_order};
 use super::task::{CALL_STRIP, Passes};
 use super::{Fn, Loop, Module, R, V, no, record_names};
 use agl_ir::walk::read_root;
@@ -537,7 +537,9 @@ impl Fn<'_, '_> {
 
     /// Sorts buffer `l` of `e` by the `cmp` of `key` (`e` itself, or the
     /// first field of `e`) at `loc`: a new buffer, its elements retained,
-    /// or, with `moved`, bit copies that take over `l`'s counts.
+    /// or, with `moved`, bit copies that take over `l`'s counts. Items that
+    /// are integers in their built-in order go without a `cmp`: equal ones
+    /// cannot be told apart, so no order of theirs shows (BK-156).
     fn sort_buf(
         &mut self,
         l: &str,
@@ -547,9 +549,18 @@ impl Fn<'_, '_> {
         loc: Loc,
         moved: bool,
     ) -> R<String> {
+        let es = self.esize(e)?;
+        if ord == OrdBy::Builtin
+            && let Some(signed) = int_order(e)
+        {
+            let (out, unsigned) = (self.t(), i32::from(!signed));
+            self.line(&format!(
+                "{out} = call ptr @agl_rt_list_sort_ints(ptr {l}, i64 {es}, i32 {unsigned})"
+            ));
+            return Ok(out);
+        }
         let c = self.m.helper(Helper::Cmp(ord), key);
         let at = self.m.loc(loc);
-        let es = self.esize(e)?;
         let r = if moved {
             "null".into()
         } else {

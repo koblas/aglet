@@ -1415,6 +1415,7 @@ declare void @agl_rt_lru_touch(ptr, i64, i64, ptr, ptr)
 declare i64 @agl_rt_lru_add(ptr, i64, i64, ptr, ptr)
 declare void @agl_rt_lru_unlink(ptr, i64, i64)
 declare ptr @agl_rt_list_sort(ptr, i64, ptr, ptr, ptr)
+declare ptr @agl_rt_list_sort_ints(ptr, i64, i32)
 declare void @agl_rt_retain_n(ptr, i64, i64, ptr)
 declare i1 @agl_rt_str_eq(ptr, ptr)
 declare i64 @agl_rt_str_hash(ptr, i64)
@@ -5121,7 +5122,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                     ValTy::Char => chars::CODE,
                     _ => IntTy::Int,
                 };
-                let s = if signed(i) { "slt" } else { "ult" };
+                let s = if helper::int_order(&a.ty) == Some(true) {
+                    "slt"
+                } else {
+                    "ult"
+                };
                 let (lt, eq) = (self.t(), self.t());
                 self.line(&format!("{lt} = icmp {s} i{} {}, {}", bits(i), a.op, b.op));
                 self.line(&format!("{eq} = icmp eq i{} {}, {}", bits(i), a.op, b.op));
@@ -6279,6 +6284,50 @@ mod tests {
             Box::new(ValTy::Bool),
         );
         assert_eq!(m.show_ty(&mixed), "fn(String, mut List<Int>) -> Bool");
+    }
+
+    /// Only a list whose items are themselves integers in the built-in order
+    /// is sorted without a `cmp` (BK-156).
+    #[test]
+    fn a_sort_calls_no_cmp_for_integers_in_their_own_order() {
+        let decls = "type Low = Int in 0..=9\n\ntype Down = new Int\n\nfn Down.cmp(self, other: Down) -> Ordering {\n  other.value.cmp(self.value)\n}\n\nimpl Ord for Down\n\ntype P = { k: Int }\n\nfn sorted<T: Ord>(xs: List<T>) -> List<T> {\n  xs.sort()\n}";
+        for (t, sort, unsigned) in [
+            ("Int", "xs.sort()", Some(0)),
+            ("Int8", "xs.sort()", Some(0)),
+            ("UInt8", "xs.sort()", Some(1)),
+            ("UInt64", "xs.sort()", Some(1)),
+            ("Low", "xs.sort()", Some(0)),
+            ("Char", "xs.sort()", Some(1)),
+            ("time.Duration", "xs.sort()", Some(0)),
+            ("Int32", "sorted(xs)", Some(0)),
+            ("Down", "xs.sort()", None),
+            ("Down", "sorted(xs)", None),
+            ("Float", "xs.sort()", None),
+            ("String", "xs.sort()", None),
+            ("Int", "xs.sort_by(fn(x) { x })", None),
+            ("P", "xs.sort_by(fn(x) { x.k })", None),
+        ] {
+            let import = if t.starts_with("time.") {
+                "import std.time\n\n"
+            } else {
+                ""
+            };
+            let (_, ir) = emit(&format!(
+                "{import}{decls}\n\nfn run(n: Int) -> Int {{\n  let xs: List<{t}> = []\n  return {sort}.len() + n\n}}\n\n{MAIN}"
+            ));
+            let ir = ir.unwrap();
+            let ints: Vec<&str> = (ir.lines())
+                .filter(|l| l.contains("call ptr @agl_rt_list_sort_ints("))
+                .collect();
+            let by_cmp = ir.matches("call ptr @agl_rt_list_sort(").count();
+            match unsigned {
+                Some(u) => {
+                    assert!(ints.len() == 1 && by_cmp == 0, "{t}: {sort}");
+                    assert!(ints[0].ends_with(&format!(", i32 {u})")), "{ints:?}");
+                }
+                None => assert!(ints.is_empty() && by_cmp == 1, "{t}: {sort}"),
+            }
+        }
     }
 
     #[test]

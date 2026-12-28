@@ -126,6 +126,18 @@ pub(super) enum Helper {
     ParItems,
 }
 
+/// Whether the built-in order of `t`, a type held as one integer, is that of
+/// signed ones; `None` for a type held in another way.
+pub(super) fn int_order(t: &ValTy) -> Option<bool> {
+    match t {
+        ValTy::Int(i) => Some(super::signed(*i)),
+        ValTy::Char => Some(false),
+        // Nanoseconds in an `Int`.
+        ValTy::Instant | ValTy::Duration => Some(true),
+        _ => None,
+    }
+}
+
 impl Module<'_> {
     /// The name `@h<k>` of helper `kind` for type `t`, queued on first use.
     pub(super) fn helper(&mut self, kind: Helper, t: &ValTy) -> String {
@@ -1089,16 +1101,10 @@ impl Fn<'_, '_> {
             return Ok(());
         }
         let (lt, gt) = match t {
-            // `Instant` and `Duration` are nanoseconds in an `Int`.
-            ValTy::Int(_) | ValTy::Char | ValTy::Instant | ValTy::Duration => {
+            _ if let Some(signed) = int_order(t) => {
                 let (x, y) = (self.t(), self.t());
                 self.line(&format!("{x} = load {l}, ptr %a"));
                 self.line(&format!("{y} = load {l}, ptr %b"));
-                let signed = match t {
-                    ValTy::Int(i) => super::signed(*i),
-                    ValTy::Char => false,
-                    _ => true,
-                };
                 let s = if signed { "s" } else { "u" };
                 let (lt, gt) = (self.t(), self.t());
                 self.line(&format!("{lt} = icmp {s}lt {l} {x}, {y}"));

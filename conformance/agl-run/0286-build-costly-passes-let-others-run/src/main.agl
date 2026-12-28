@@ -60,9 +60,9 @@ fn drained() -> Int {
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  var big = [0]
+  var big = [0.0]
   for i in 0..<20000 {
-    big.push(i * 7919 % 20011)
+    big.push((i * 7919 % 20011).to_float())
   }
   let mixed = big
   during(io, "sorts", fn(_i) {

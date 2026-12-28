@@ -4,7 +4,7 @@ import std.task
 
 // A loop of short passes does not read the clock at each of them, but one of
 // slow passes does, so it gives up its turn after a time slice and little more.
-// Here each pass sorts a list for some 700 us, so the loop goes on for two
+// Here each pass sorts a list for some 700 us, by `cmp` as its items are floats, so the loop goes on for two
 // passes at a time, and one on a slower machine. The other task has one turn
 // each time, or many on a worker of its own.
 fn turns(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
@@ -17,9 +17,9 @@ fn turns(io: Io, over: task.Locked<Bool>) -> Result<Int, Cancelled> {
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  var mixed = [0]
+  var mixed = [0.0]
   for i in 0..<12000 {
-    mixed.push(i * 7919 % 12007)
+    mixed.push((i * 7919 % 12007).to_float())
   }
   let over = task.locked(io, false)
   return io.group(fn(g) -> Result<(), Cancelled> {
