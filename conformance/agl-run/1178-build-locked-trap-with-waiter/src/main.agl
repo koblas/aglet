@@ -1,0 +1,48 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// "A trap inside `with`" (DOC-SPEC 11): the cell is let go while another task
+// waits for it, which then has it, with the value as the body left it.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<10000000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn over(n: Int) -> Int {
+  9223372036854775807 + n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let none: List<Int> = []
+  let cell = task.locked(io, none)
+  let failed = io.group(fn(g) {
+    let waiter = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(2))?
+      return cell.with(t, fn(mut xs) { xs.push(2) })
+    })
+    g.io.checkpoint().or(())
+    let r = g.io
+      .isolate(fn(i) {
+        cell.with(i, fn(mut xs) {
+          if slow(1) >= 0 {
+            xs.push(1)
+          }
+          xs.push(over(xs.len()))
+        })
+      })
+    waiter.join().or(())
+    return r
+  })
+  io.console.print(string.debug(cell.read(io)?.sort()))?
+  match failed {
+    Ok(_) => io.console.print("no trap")?,
+    Err(t) => t.raise(),
+  }
+  return Ok(())
+}

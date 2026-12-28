@@ -1,0 +1,4 @@
+src/main.agl:13:7: trap OutOfMemory: the heap passed its limit of 4 MiB
+  src/main.agl:13:7
+  src/main.agl:10:15
+  src/main.agl:9:1

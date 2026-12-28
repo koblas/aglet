@@ -92,6 +92,13 @@ pub(crate) fn errno() -> i32 {
     unsafe { *errno_at() }
 }
 
+/// Puts back what [`errno`] gave.
+#[cfg(not(test))]
+pub(crate) fn set_errno(e: i32) {
+    // SAFETY: as in `errno`.
+    unsafe { *errno_at() = e }
+}
+
 #[cfg(target_os = "macos")]
 mod os {
     use core::ptr::null;
@@ -277,6 +284,7 @@ mod os {
         fn epoll_create1(flags: i32) -> i32;
         fn epoll_ctl(epfd: i32, op: i32, fd: i32, ev: *mut Event) -> i32;
         fn epoll_wait(epfd: i32, evs: *mut Event, max: i32, timeout: i32) -> i32;
+        fn ppoll(fds: *mut PollFd, n: u64, ts: *const [i64; 2], mask: *const u8) -> i32;
     }
 
     pub(super) fn create() -> i32 {
@@ -316,10 +324,30 @@ mod os {
         unsafe { epoll_ctl(q, EPOLL_CTL_DEL, fd, &mut ev) == 0 }
     }
 
-    /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds,
-    /// rounded up to whole milliseconds (`None`: no bound): how many, or
-    /// -1.
-    pub(super) fn wait(q: i32, evs: &mut [Event], timeout: Option<i64>) -> i32 {
+    /// `poll` tells time finer than `epoll_wait`, which a wait shorter than a
+    /// millisecond needs.
+    #[repr(C)]
+    struct PollFd {
+        fd: i32,
+        events: i16,
+        revents: i16,
+    }
+
+    /// Up to `evs.len()` events, waiting at most `timeout` nanoseconds, one of
+    /// a millisecond or more rounded up to whole ones (`None`: no bound): how
+    /// many, or -1.
+    pub(super) fn wait(q: i32, evs: &mut [Event], mut timeout: Option<i64>) -> i32 {
+        if let Some(ns @ 1..1_000_000) = timeout {
+            let mut at = PollFd {
+                fd: q,
+                events: 1,
+                revents: 0,
+            };
+            // SAFETY: one record, a 64-bit `struct timespec`, and no mask. If
+            // it fails, the call below is made as well.
+            unsafe { ppoll(&mut at, 1, &[0, ns], core::ptr::null()) };
+            timeout = Some(0);
+        }
         let ms = timeout.map_or(-1, |ns| {
             i32::try_from(ns.saturating_add(999_999) / 1_000_000).unwrap_or(i32::MAX)
         });
@@ -560,6 +588,7 @@ pub(crate) struct Poller {
 impl Poller {
     /// A poller and its wake pipe; `None` when the kernel gives neither.
     pub(crate) fn new() -> Option<Poller> {
+        let _no_child = new_fds();
         let q = os::create();
         let mut fds = [-1i32; 2];
         // SAFETY: room for two descriptors.
@@ -820,6 +849,11 @@ impl Poller {
             gone.drop();
         }
         !self.broken
+    }
+
+    /// Whether [`Poller::given_up`] gives one.
+    pub(crate) fn has_given_up(&self) -> bool {
+        self.given_up.len() > 0
     }
 
     /// The next record to drop of a job given up.
@@ -1129,6 +1163,14 @@ pub(crate) fn read_fd(fd: i32, buf: *mut u8, n: usize) -> isize {
 pub(crate) fn is_open(fd: i32) -> bool {
     // SAFETY: libc `fcntl`; a bad `fd` only fails.
     unsafe { fcntl(fd, F_GETFD) >= 0 }
+}
+
+/// Held while a descriptor is made and until it is marked to close on exec,
+/// and while a program is started: started in between on another worker, it
+/// would get the descriptor, and keep a connection open that this one closed.
+pub(crate) fn new_fds() -> crate::lock::Held<'static> {
+    static MAKING: crate::lock::Lock = crate::lock::Lock::new();
+    MAKING.lock()
 }
 
 /// Sets `FD_CLOEXEC` on `fd`: whether it took.

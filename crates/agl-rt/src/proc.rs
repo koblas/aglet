@@ -263,7 +263,10 @@ fn spawn(argv: *const *const u8, pipes: &[i32; 6]) -> Result<i32, i32> {
         ];
         let r = match set.iter().find(|r| **r != 0) {
             Some(e) => *e,
-            None => posix_spawnp(&mut pid, *argv, a, t, argv, os::environ()),
+            None => {
+                let _all_marked = crate::poll::new_fds();
+                posix_spawnp(&mut pid, *argv, a, t, argv, os::environ())
+            }
         };
         posix_spawnattr_destroy(t);
         posix_spawn_file_actions_destroy(a);
@@ -288,6 +291,7 @@ impl Run {
         let mut pipes = [-1i32; 6];
         for k in 0..3 {
             let mut two = [-1i32; 2];
+            let no_child = crate::poll::new_fds();
             // SAFETY: room for two descriptors.
             let made = unsafe { pipe(two.as_mut_ptr()) } == 0;
             if made && let Some(s) = pipes.get_mut(2 * k..2 * k + 2) {
@@ -297,8 +301,10 @@ impl Run {
             let [r, w] = two;
             let ours = if k == 0 { w } else { r };
             let ok = made && two.iter().all(|fd| set_flags(*fd, *fd == ours));
+            // Before the lock's calls, which may change it.
+            let e = if ok { 0 } else { crate::poll::errno() };
+            drop(no_child);
             if !ok {
-                let e = crate::poll::errno();
                 close_all(&mut pipes);
                 return Err(Fail::Os(e));
             }

@@ -1,0 +1,1 @@
+`agl run` runs one task at a time, so none runs before the calls end; a built program with several workers runs others meanwhile (design 997).

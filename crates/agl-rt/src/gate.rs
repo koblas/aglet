@@ -9,7 +9,19 @@ unsafe extern "C" {
     fn pthread_mutex_unlock(m: *mut Mutex) -> i32;
     fn pthread_cond_wait(c: *mut Cond, m: *mut Mutex) -> i32;
     fn pthread_cond_broadcast(c: *mut Cond) -> i32;
-    fn pthread_cond_signal(c: *mut Cond) -> i32;
+    #[cfg(target_os = "macos")]
+    fn pthread_cond_timedwait_relative_np(c: *mut Cond, m: *mut Mutex, rel: *const [i64; 2])
+    -> i32;
+    #[cfg(not(target_os = "macos"))]
+    fn pthread_cond_timedwait(c: *mut Cond, m: *mut Mutex, at: *const [i64; 2]) -> i32;
+    #[cfg(not(target_os = "macos"))]
+    fn pthread_cond_init(c: *mut Cond, attr: *const u8) -> i32;
+    #[cfg(not(target_os = "macos"))]
+    fn pthread_condattr_init(attr: *mut u8) -> i32;
+    #[cfg(not(target_os = "macos"))]
+    fn pthread_condattr_setclock(attr: *mut u8, clock: i32) -> i32;
+    #[cfg(not(target_os = "macos"))]
+    fn pthread_condattr_destroy(attr: *mut u8) -> i32;
 }
 
 /// `pthread_mutex_t`: 64 bytes on macOS; at most 48 on 64-bit Linux, where
@@ -46,6 +58,26 @@ impl Gate {
         }
     }
 
+    /// Readies it for [`Held::wait_for`], which on Linux goes by the clock the
+    /// condition was made with. Called once, before anyone uses it.
+    // reason: the unit tests build without the caller.
+    #[cfg_attr(test, allow(dead_code))]
+    pub(crate) fn begin(&self) {
+        #[cfg(not(target_os = "macos"))]
+        {
+            // `pthread_condattr_t` takes 4 bytes on 64-bit Linux.
+            let mut attr = [0u64; 2];
+            // SAFETY: room for the attributes, and a condition that nobody
+            // uses yet.
+            unsafe {
+                pthread_condattr_init(attr.as_mut_ptr().cast());
+                pthread_condattr_setclock(attr.as_mut_ptr().cast(), crate::cap::CLOCK_MONOTONIC);
+                pthread_cond_init(self.changed.get(), attr.as_ptr().cast());
+                pthread_condattr_destroy(attr.as_mut_ptr().cast());
+            }
+        }
+    }
+
     pub(crate) fn lock(&self) -> Held<'_> {
         // SAFETY: a mutex set up, in a static or a block that stays put
         // while anyone uses it.
@@ -62,12 +94,24 @@ impl Held<'_> {
         unsafe { pthread_cond_wait(self.0.changed.get(), self.0.mutex.get()) };
     }
 
-    /// Wakes one of those that wait, at least.
+    /// As [`Held::wait`], for `ns` nanoseconds at most, or about that.
+    /// [`Gate::begin`] readied the gate.
     // reason: the unit tests build without the caller.
     #[cfg_attr(test, allow(dead_code))]
-    pub(crate) fn wake_one(&self) {
-        // SAFETY: as in `lock`.
-        unsafe { pthread_cond_signal(self.0.changed.get()) };
+    pub(crate) fn wait_for(&self, ns: i64) {
+        const SEC: i64 = 1_000_000_000;
+        // Linux wants the instant.
+        #[cfg(not(target_os = "macos"))]
+        let ns = crate::cap::monotonic().saturating_add(ns);
+        let ts = [ns / SEC, ns % SEC];
+        // SAFETY: as in `lock`; this thread holds the mutex, and `ts` has the
+        // layout of a 64-bit `struct timespec`.
+        unsafe {
+            #[cfg(target_os = "macos")]
+            pthread_cond_timedwait_relative_np(self.0.changed.get(), self.0.mutex.get(), &ts);
+            #[cfg(not(target_os = "macos"))]
+            pthread_cond_timedwait(self.0.changed.get(), self.0.mutex.get(), &ts);
+        }
     }
 
     pub(crate) fn wake_all(&self) {

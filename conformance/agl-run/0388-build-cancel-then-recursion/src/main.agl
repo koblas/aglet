@@ -1,0 +1,45 @@
+module app
+
+import std.task
+import std.time
+
+// Scheduling and Cancellation (DOC-SPEC 11): a parked task that is cancelled
+// goes on while the task that cancelled it is in calls that meet no switch
+// point. The program has been idle long enough before that no worker looks for
+// ready tasks.
+fn spin(io: Io, start: time.Instant, ms: Int; n: Int) -> Int {
+  if n < 2 || io.clock.now().since(start) >= time.ms(ms) {
+    return 1
+  }
+  return spin(io, start, ms, n: n - 1) + spin(io, start, ms, n: n - 2)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let waiter = g.spawn(fn(t) {
+      let end = match rx.recv(t) {
+        Ok(_) => "a message",
+        Err(_) => "cancelled",
+      }
+      return (end, t.clock.now())
+    })
+    let seen = task.locked<Bool>(g.io, false)
+    let other = g.spawn(fn(t) {
+      let ended = rx.recv(t).is_err()
+      match t.shielded(time.seconds(5), fn(s) { seen.with(s, fn(mut w) { w = ended }) }) {
+        _ => {},
+      }
+    })
+    g.io.clock.sleep(time.ms(50))?
+    let begun = g.io.clock.now()
+    other.cancel()
+    let _ = spin(g.io, begun, 400, n: 80)
+    g.io.console.print(f"the cancelled task ran during the calls: {seen.read(g.io)?}")?
+    match tx.send(g.io, 1) {
+      _ => {},
+    }
+    let (end, _) = waiter.join()
+    return g.io.console.print(f"the other got {end}")
+  })
+}

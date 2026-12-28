@@ -1,0 +1,44 @@
+module app
+
+import std.task
+
+// Shared state (DOC-SPEC 11): `read` gives a shared copy. Another task's
+// `with` may let go of the cell's own value right after, so the copy is an
+// owner by the time that can happen.
+fn made(n: Int) -> List<String> {
+  return [f"{n}", f"{n + 1}", f"{n + 2}"]
+}
+
+fn change(io: Io, cell: task.Locked<List<String>>, rounds: Int) -> Result<(), Cancelled> {
+  for i in 0..<rounds {
+    cell.with(io, fn(mut xs) { xs = made(i) })?
+  }
+  return Ok(())
+}
+
+fn look(io: Io, cell: task.Locked<List<String>>, rounds: Int) -> Result<Int, Cancelled> {
+  var whole = 0
+  for _ in 0..<rounds {
+    let xs = cell.read(io)?
+    let n = xs.first()
+      .and_then(fn(x) { Int.parse(x) })
+      .or(-9)
+    if xs == made(n) {
+      whole = whole + 1
+    }
+  }
+  return Ok(whole)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, made(0))
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let one = g.spawn(fn(t) { change(t, cell, 2000) })
+    let two = g.spawn(fn(t) { change(t, cell, 2000) })
+    let three = g.spawn(fn(t) { look(t, cell, 2000) })
+    let whole = look(g.io, cell, 2000)? + three.join()?
+    one.join()?
+    two.join()?
+    return g.io.console.print(f"{whole} whole values")
+  })
+}

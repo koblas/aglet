@@ -15,6 +15,8 @@ fn nap(io: Io, name: String, ms: Int) -> Result<(), Cancelled> {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
     let slow = g.spawn(fn(t) { nap(t, "slow", 300) })
+    // On several workers either could be first to say that it sleeps.
+    g.io.clock.sleep(time.ms(50))?
     let quick = g.spawn(fn(t) { nap(t, "quick", 0) })
     slow.join()?
     quick.join()?

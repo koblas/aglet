@@ -1,0 +1,23 @@
+module app
+
+import std.time
+
+// Decision TK-13a (#916) and DOC-SPEC 9: each live spawned task is charged
+// 20 KiB against the heap limit. The cancellation does not reach the shielded
+// sleep of these, so all are alive when a spawn passes the limit, however many
+// workers run them.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let total = io.group(fn(g) -> Int {
+    var n = 0
+    for _ in 0..<1000 {
+      g.spawn(fn(t) {
+          t.shielded(time.seconds(10), fn(s) { s.clock.sleep(time.seconds(1)).is_ok() })
+        })
+        .cancel()
+      n = n + 1
+    }
+    return n
+  })
+  io.console.print(f"spawned {total}")?
+  return Ok(())
+}

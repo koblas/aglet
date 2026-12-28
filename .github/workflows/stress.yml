@@ -1,0 +1,45 @@
+name: stress
+
+# Every compiled agl-run case that starts tasks, on four workers, under as many
+# seeds of AGL_RT_STRESS as asked (design 997). `rust` runs three of each on
+# every pull request; this is started by hand.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: The first seed
+        type: number
+        default: 1
+      seeds:
+        description: How many seeds
+        type: number
+        default: 400
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v5
+      - id: pin
+        run: echo "version=$(grep -oE 'version = "[0-9.]+"' devenv.nix | head -1 | cut -d'"' -f2)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.pin.outputs.version }}
+      - uses: Swatinem/rust-cache@v2
+      - run: clang --version
+      - env:
+          FROM: ${{ inputs.from }}
+          SEEDS: ${{ inputs.seeds }}
+          AGL_SUITE_ONLY_TASKS: 1
+        run: |
+          AGL_STRESS_SEEDS=$(seq -s ' ' "$FROM" $((FROM + SEEDS - 1)))
+          export AGL_STRESS_SEEDS
+          cargo test --locked -p agl --test build_suite

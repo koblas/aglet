@@ -1,0 +1,37 @@
+module app
+
+import std.task
+import std.time
+
+// Scheduling (DOC-SPEC 11): a spawned task, and a receiver that a message
+// woke, run while the task that made them ready goes on for long in calls
+// that meet no switch point.
+fn spin(io: Io, start: time.Instant, ms: Int; n: Int) -> Int {
+  if n < 2 || io.clock.now().since(start) >= time.ms(ms) {
+    return 1
+  }
+  return spin(io, start, ms, n: n - 1) + spin(io, start, ms, n: n - 2)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let begun = g.io.clock.now()
+    let spawned = g.spawn(fn(t) { t.clock.now() })
+    let _ = spin(g.io, begun, 400, n: 80)
+    let ended = g.io.clock.now()
+    g.io.console.print(f"the spawned task ran during the calls: {spawned.join() < ended}")?
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let woken = g.spawn(fn(t) -> Result<time.Instant, Cancelled> {
+      let _ = rx.recv(t)?
+      return Ok(t.clock.now())
+    })
+    g.io.clock.sleep(time.ms(5))?
+    let again = g.io.clock.now()
+    match tx.send(g.io, 1) {
+      _ => {},
+    }
+    let _ = spin(g.io, again, 400, n: 80)
+    let after = g.io.clock.now()
+    return g.io.console.print(f"so did the receiver: {woken.join()? < after}")
+  })
+}

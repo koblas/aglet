@@ -1,0 +1,53 @@
+module app
+
+import std.task
+
+// Shared state (DOC-SPEC 11): a task that takes a cell again and again does
+// not keep it from another that waits: the cell goes to whoever has waited
+// longest.
+type State = { asked: Int, loops: Int }
+
+// Many times what the other task needs for its turns.
+let most: Int = 20000
+
+// Far longer than the cell is free between two turns, so that a task which only
+// tries for it, and is not handed it, seldom finds it so.
+fn work(seed: Int) -> Int {
+  var x = seed
+  for i in 0..<20000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+// The checkpoint is for a run with one worker, where the other task asks only
+// when this one gives way.
+fn often(io: Io, cell: task.Locked<State>) -> Result<(), Cancelled> {
+  while cell.with(io, fn(mut s) {
+    s.loops = s.loops + 1
+    return work(s.loops) >= 0 && s.asked < 20 && s.loops < most
+  })? {
+    io.checkpoint()?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, State(asked: 0, loops: 0))
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let loops = g.spawn(fn(t) { often(t, cell) })
+    while cell.read(g.io)?.loops == 0 {
+      g.io.checkpoint()?
+    }
+    // The other task has the cell back by when this one asks again.
+    var sum = 0
+    for i in 0..<20 {
+      cell.with(g.io, fn(mut s) { s.asked = s.asked + 1 })?
+      sum = sum + work(i)
+    }
+    assert sum > 0, "the work was done"
+    return loops.join()
+  })?
+  let s = cell.read(io)?
+  return io.console.print(f"{s.asked} turns, before the loop gave up: {s.loops < most}")
+}

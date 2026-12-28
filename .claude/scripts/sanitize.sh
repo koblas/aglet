@@ -12,8 +12,10 @@
 #
 # With the thread sanitizer those programs have one worker, whatever
 # AGL_WORKERS says, so that nothing but a hand-off orders two tasks (design 940).
-# The par-map cases then run again on the workers they ask for, with a runtime
-# that lets the sanitizer see what orders them (design 997).
+# The par-map cases then run again on the workers they ask for, and the agl-run
+# cases that start tasks on four (`tasks`), with a runtime that lets the
+# sanitizer see what orders them (design 997). With the address one build_suite
+# runs those on four workers itself.
 #
 # Prints one "<step> rc=<n>" line per step and exits 1 if any failed. A report
 # the sanitizer wrote fails it, whatever a suite's exit status. Everything goes
@@ -62,6 +64,7 @@ if [ -z "${DEVENV_ROOT:-}" ] && command -v devenv >/dev/null 2>&1; then
 fi
 # UPDATE_EXPECT would bless; the others would change what is built or reported.
 unset UPDATE_EXPECT AGL_SANITIZE_BUG ASAN_OPTIONS TSAN_OPTIONS RUSTFLAGS CARGO_ENCODED_RUSTFLAGS
+unset AGL_WORKERS AGL_RT_STRESS AGL_STRESS_SEEDS AGL_SUITE_ONLY_TASKS
 unset AGL_TEST_REUSE AGL_TEST_REUSE_LOG AGL_GEN_SEEDS AGL_GEN_WANT AGL_GEN_REPEAT AGL_GEN_REPORTS
 
 target=${CARGO_TARGET_DIR:-$root/target}
@@ -289,6 +292,7 @@ wrapper "$run/cc-gen" "$run/runtime.a"
 wrapper "$run/cc-planted" "$run/bug.a"
 wrapper "$run/cc-par" "$run/workers.a"
 wrapper "$run/cc-par-control" "$run/workers-bug.a"
+wrapper "$run/cc-tasks" "$run/workers.a"
 others=
 [ -n "$generated" ] || others='--test sim_suite --test build_suite'
 # shellcheck disable=SC2086 # the suites are words
@@ -566,12 +570,21 @@ if [ -z "$generated" ]; then
 	units=$!
 	AGL_CLANG=$run/cc-sim step sim_suite cargo test --locked -p agl --test sim_suite &
 	sim=$!
+	# One worker runs nothing new on four.
+	[ "$kind" = address ] || export AGL_STRESS_SEEDS=none
 	AGL_CLANG=$run/cc-build step build_suite cargo test --locked -p agl --test build_suite &
 	build=$!
+	unset AGL_STRESS_SEEDS
 	for job in $units $sim $build; do
 		wait "$job" || failed=1
 	done
 	step par_map par_map || failed=1
+	if [ "$kind" = thread ]; then
+		(
+			export AGL_SUITE_ONLY_TASKS=1 AGL_CLANG="$run/cc-tasks"
+			step tasks cargo test --locked -p agl --test build_suite
+		) || failed=1
+	fi
 fi
 step gen_suite generate cc-gen "$run/log" || failed=1
 grep '^gen_suite: ' "$run/gen_suite.log"
@@ -590,6 +603,10 @@ lines() {
 parts='sim build gen'
 [ -z "$generated" ] || parts=gen
 [ -n "$generated" ] || lines par_map-programs "$run/cc-par.linked" "linked with the sanitizer"
+if [ "$kind$generated" = thread ]; then
+	lines tasks-programs "$run/cc-tasks.linked" "linked with the sanitizer"
+	lines tasks-started "$run/cc-tasks.tasks" "runs started a task"
+fi
 for part in $parts; do
 	lines "${part}_suite-programs" "$run/cc-$part.linked" "linked with the sanitizer"
 	[ "$kind$seeds" != threadfull ] || lines "${part}_suite-tasks" "$run/cc-$part.tasks" "runs started a task"

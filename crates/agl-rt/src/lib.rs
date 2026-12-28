@@ -146,6 +146,7 @@ unsafe extern "C" {
     fn realloc(p: *mut u8, n: usize) -> *mut u8;
     fn exit(code: i32) -> !;
     fn _exit(code: i32) -> !;
+    fn pause() -> i32;
     fn signal(sig: i32, handler: usize) -> usize;
     fn sigaction(sig: i32, act: *const SigAction, old: *mut SigAction) -> i32;
     fn sigaltstack(ss: *const StackT, old: *mut StackT) -> i32;
@@ -261,6 +262,7 @@ fn utf8(bytes: &[u8]) -> bool {
 #[cfg(not(test))]
 mod sys {
     use super::*;
+    use core::sync::atomic::AtomicBool;
 
     /// The calling thread's `errno`.
     pub(super) fn errno() -> i32 {
@@ -301,11 +303,17 @@ mod sys {
     }
 
     /// Exits with `code`, writing the trace first under the simulated
-    /// `Io` (design 715).
+    /// `Io` (design 715). Of several workers that do, one exits, as libc's
+    /// `exit` asks, and the others wait for that.
     pub(super) fn die(code: i32) -> ! {
+        static DYING: AtomicBool = AtomicBool::new(false);
         if simulated() {
             // SAFETY: an emitted constant.
             crate::trace::write(unsafe { agl_trace_path });
+        }
+        while DYING.swap(true, Ordering::Relaxed) {
+            // SAFETY: libc `pause`.
+            unsafe { pause() };
         }
         races::exits();
         // SAFETY: libc `exit`; no unwinding (IMP-29).
@@ -542,10 +550,19 @@ pub extern "C" fn agl_rt_print(s: *const Str) {
         sim::script::entry::keep_printed(bytes(s));
         return;
     }
+    let _whole = lines();
     if !put(1, bytes(s)) || !put(1, b"\n") {
         err(b"agl: standard output closed\n");
         die(2);
     }
+}
+
+/// Held while a line for a standard stream is written in several parts, so
+/// that no other worker's comes between them.
+#[cfg(not(test))]
+fn lines() -> lock::Held<'static> {
+    static LINES: lock::Lock = lock::Lock::new();
+    LINES.lock()
 }
 
 /// The string `a` then `b`.
@@ -1538,7 +1555,7 @@ extern "C" fn run(_: *mut u8) -> ! {
         status
     };
     write_report();
-    par::rest();
+    sched::run::rest();
     #[cfg(agl_counts)]
     sched::run::check_ledgers();
     races::ends();

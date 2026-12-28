@@ -40,10 +40,8 @@ use crate::worker::worker;
 static SCHED: Lock = Lock::new();
 
 /// The scheduler's lock held, until this is dropped. In [`run`] it gives what
-/// the lock guards.
-// reason: it is there to be dropped.
-#[allow(dead_code)]
-pub(crate) struct Guard(Held<'static>);
+/// the lock guards. The hold is there until it is dropped.
+pub(crate) struct Guard(Option<Held<'static>>);
 
 /// Takes the scheduler's lock. A debug build ends the program where the
 /// caller has it already.
@@ -53,14 +51,19 @@ pub(crate) fn lock() -> Guard {
     let held = SCHED.lock();
     #[cfg(any(agl_audit, test))]
     (worker().locked).store(true, core::sync::atomic::Ordering::Relaxed);
-    Guard(held)
+    Guard(Some(held))
 }
 
 impl Drop for Guard {
     #[inline]
     fn drop(&mut self) {
+        #[cfg(not(test))]
+        let rouse = run::before_let_go(self);
         #[cfg(any(agl_audit, test))]
         (worker().locked).store(false, core::sync::atomic::Ordering::Relaxed);
+        self.0.take();
+        #[cfg(not(test))]
+        rouse.send();
     }
 }
 
@@ -128,6 +131,12 @@ impl SplitMix64 {
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
+    }
+
+    /// Where a stream for `seed` starts that goes on in steps of 2, never at 0:
+    /// far from that of any other seed.
+    pub(crate) fn start_of(seed: u64) -> u64 {
+        SplitMix64::new(seed).next() | 1
     }
 
     /// An index below `n` (`n >= 1`), as `agl run`'s `index(n)` draws
@@ -304,9 +313,16 @@ fn settle<W: Tasks>(w: &mut W, b: &mut Board, now: i64) {
 /// [`settle`] at `now`: what the lists of `b` missed, or `None`.
 fn audit<W: Tasks>(w: &W, b: &Board, now: i64) -> Option<&'static [u8]> {
     let (mut wake, mut ready): (Option<i64>, usize) = (None, 0);
+    let rescans = b.rescans();
     for n in b.live() {
         ready += usize::from(matches!(w.state(n), State::Ready));
         if !w.state(n).waits() {
+            continue;
+        }
+        if Board::is_queued(n) || rescans {
+            // Another worker woke it, or cancelled a task: it is yet to be
+            // judged in that worker's lane.
+            wake = earlier(wake, Board::due(n));
             continue;
         }
         if can_go(w, n, now) {
@@ -317,7 +333,7 @@ fn audit<W: Tasks>(w: &W, b: &Board, now: i64) -> Option<&'static [u8]> {
         }
         wake = earlier(wake, w.next_wake(n, now));
     }
-    if ready != b.ready_len() {
+    if ready != b.all_ready_len() {
         return Some(b"the ready set does not hold the ready tasks");
     }
     (wake != b.next_due()).then_some(b"the next instant to wake at is wrong")
@@ -514,14 +530,13 @@ pub(crate) mod run {
     use crate::count::Drop;
     #[cfg(agl_counts)]
     use crate::count::ledger;
-    use crate::gate::Gate;
     use crate::head::{self, Report, head};
     use crate::poll::{HostWait, Poller};
     use crate::sim::net::NetWait;
     use crate::stacks::Stacks;
     use crate::sys::{alloc, die, err};
     use crate::view::View;
-    use crate::wake::{Board, Heap, Node, Order, Siblings, Waiters};
+    use crate::wake::{Board, Heap, Lane, Node, Order, Siblings, Waiters};
     use crate::worker::worker;
     use crate::{
         agl_heap_bytes, agl_stack_mask, arch, cap, fiber, free, par, races, table, trap_with,
@@ -530,6 +545,9 @@ pub(crate) mod run {
     use core::ops::{Deref, DerefMut};
     use core::ptr::null_mut;
     use core::sync::atomic::{AtomicBool, AtomicPtr, AtomicU8, Ordering};
+
+    pub(crate) mod idle;
+    pub(crate) use idle::{before_let_go, rest};
 
     type State = super::State<*mut Task, *mut Group>;
 
@@ -660,6 +678,8 @@ pub(crate) mod run {
         at: i32,
         /// What it waits for in [`super::State::Chan`].
         wait: Wait,
+        /// The next idle stack to spare, of an idle stack ([`idle`]).
+        spare: *mut Task,
     }
 
     #[repr(C)]
@@ -703,7 +723,7 @@ pub(crate) mod run {
 
     /// What a worker has of its own here, and uses without the lock.
     struct Runs {
-        /// The task it runs; null for a helper of a `par_map`, and until the
+        /// The task it runs, or the record of its idle stack; null until the
         /// scheduler's state is made.
         task: *mut Task,
         turn: super::Turn,
@@ -726,6 +746,23 @@ pub(crate) mod run {
         }
     }
 
+    /// A worker's lane on the board.
+    pub(crate) struct OwnLane(UnsafeCell<Lane>);
+
+    // SAFETY: only who has the scheduler's lock uses it.
+    unsafe impl Sync for OwnLane {}
+
+    impl OwnLane {
+        pub(crate) const fn new() -> OwnLane {
+            OwnLane(UnsafeCell::new(Lane::new()))
+        }
+
+        #[inline]
+        pub(crate) fn get(&self) -> *mut Lane {
+            self.0.get()
+        }
+    }
+
     /// The calling worker's own. Never kept over a switch.
     #[inline]
     fn own() -> *mut Runs {
@@ -740,27 +777,12 @@ pub(crate) mod run {
         if t.is_null() { first_task() } else { t }
     }
 
-    /// `main`, which runs before the scheduler's state is made. A helper runs
-    /// no task.
+    /// `main`, which runs before the scheduler's state is made.
     #[cold]
     #[inline(never)]
     fn first_task() -> *mut Task {
-        #[cfg(agl_audit)]
-        if par::helps() {
-            internal(b"an item of a `par_map` used the scheduler");
-        }
         // SAFETY: made just now, by the one thread there is.
         unsafe { &raw mut (*world()).main }
-    }
-
-    /// How the worker that found nothing to run sleeps, and so what wakes it.
-    #[derive(Clone, Copy, PartialEq, Eq)]
-    enum Asleep {
-        No,
-        /// On the poller, for host events or the clock.
-        Host,
-        /// On [`ROUSE`].
-        Gate,
     }
 
     /// What the lock guards, with the records of tasks, groups and channels.
@@ -774,7 +796,7 @@ pub(crate) mod run {
         rng: SplitMix64,
         /// The host's events, from the first call that waits for one on.
         poller: Option<Poller>,
-        asleep: Asleep,
+        crew: idle::Crew,
         /// The ids the next task and the next channel get.
         next_task: u64,
         next_chan: u64,
@@ -829,36 +851,6 @@ pub(crate) mod run {
         }
     }
 
-    /// Where the worker sleeps that waits for the last helper of a `par_map`
-    /// and for nothing on the host, and whether one has left since.
-    static ROUSE: Gate = Gate::new();
-    static ROUSED: AtomicBool = AtomicBool::new(false);
-
-    /// How to wake the worker that sleeps, once the lock is let go: it
-    /// touches nothing that the lock guards.
-    #[must_use]
-    pub(crate) enum Rouse {
-        /// None sleeps, or its waking is under way.
-        Nobody,
-        /// An interrupt, to this descriptor.
-        Host(i32),
-        Gate,
-    }
-
-    impl Rouse {
-        pub(crate) fn send(self) {
-            match self {
-                Rouse::Nobody => {}
-                Rouse::Host(fd) => crate::poll::interrupt(fd),
-                Rouse::Gate => {
-                    let gate = ROUSE.lock();
-                    ROUSED.store(true, Ordering::Relaxed);
-                    gate.wake_all();
-                }
-            }
-        }
-    }
-
     impl World {
         /// The poller, made on first use; `None` when it cannot be made.
         pub(crate) fn poller(&mut self) -> Option<&mut Poller> {
@@ -874,18 +866,6 @@ pub(crate) mod run {
             match self.poller() {
                 Some(p) => p,
                 None => internal(b"the host poller could not be made"),
-            }
-        }
-
-        /// A task was queued by a thread that runs none. Whoever sleeps is to
-        /// look.
-        pub(crate) fn rouse(&mut self) -> Rouse {
-            match self.asleep {
-                Asleep::No => Rouse::Nobody,
-                Asleep::Host => (self.poller.as_mut())
-                    .and_then(Poller::interrupt_at)
-                    .map_or(Rouse::Nobody, Rouse::Host),
-                Asleep::Gate => Rouse::Gate,
             }
         }
 
@@ -938,7 +918,7 @@ pub(crate) mod run {
                 board: Board::new(Order::of_program()),
                 rng: SplitMix64::new(crate::seed()),
                 poller: None,
-                asleep: Asleep::No,
+                crew: idle::Crew::new(par::most()),
                 next_task: 1,
                 next_chan: 0,
                 timers: Heap::new(),
@@ -953,8 +933,10 @@ pub(crate) mod run {
             (*w).main.state = State::Running;
             (*w).main.stack = core::ptr::with_exposed_provenance_mut(arch::sp() & !mask);
             (*w).main.fiber = races::Fiber::running();
+            (*w).board.join(worker().lane.get());
             (*w).board.add(&raw mut (*w).main.node);
         }
+        idle::stress::begin();
         WORLD.store(w, Ordering::Relaxed);
         w
     }
@@ -986,6 +968,7 @@ pub(crate) mod run {
             spawned: -1,
             at: -1,
             wait: Wait::None,
+            spare: null_mut(),
         }
     }
 
@@ -1357,39 +1340,6 @@ pub(crate) mod run {
         }
     }
 
-    /// Waits on the poller until it reports something or the clock
-    /// reaches `until` (no bound with `None`), with the lock let go. A failed
-    /// wait marks the poller broken, which wakes every host waiter. One
-    /// worker at a time waits.
-    fn wait_host(mut w: Guard, until: Option<i64>) -> Guard {
-        let left = until.map(|t| t.saturating_sub(cap::agl_rt_clock_now()).max(0));
-        let Some(mut look) = w.poller.as_mut().and_then(|p| p.begin(left)) else {
-            return w;
-        };
-        loop {
-            drop(w);
-            look.wait();
-            w = lock();
-            let world = &mut *w;
-            let Some(p) = world.poller.as_mut() else {
-                return w;
-            };
-            if p.record(&mut look) {
-                continue;
-            }
-            if p.broken {
-                world.board.rescan();
-            }
-            // What the jobs given up left goes without the lock.
-            while let Some(gone) = w.poller.as_mut().and_then(Poller::given_up) {
-                drop(w);
-                gone.drop();
-                w = lock();
-            }
-            return w;
-        }
-    }
-
     /// While a task waits on the host and others are ready, the poller is
     /// looked at once this many decisions or this many nanoseconds have
     /// passed since the last look, whichever comes first (AR-82). A turn
@@ -1399,104 +1349,64 @@ pub(crate) mod run {
     const POLL_EVERY: u32 = 32;
     const POLL_GAP: i64 = 1_000_000;
 
-    /// Looks at the poller without waiting.
-    fn poll_now(mut w: Guard, now: i64) -> Guard {
-        w.since_poll = 0;
-        w.last_poll = now;
-        wait_host(w, Some(0))
-    }
-
-    /// Sleeps until the last helper has left a `par_map` whose caller is
-    /// parked: nothing can run before, and there is nothing on the host to
-    /// wait for.
-    fn await_helpers(mut w: Guard) -> Guard {
-        w.asleep = Asleep::Gate;
-        ROUSED.store(false, Ordering::Relaxed);
-        drop(w);
-        {
-            let gate = ROUSE.lock();
-            while !ROUSED.load(Ordering::Relaxed) {
-                gate.wait();
-            }
-        }
-        let mut w = lock();
-        w.asleep = Asleep::No;
-        w
-    }
-
-    /// One scheduling decision (`World::decide`): the next task to run.
-    /// With none ready it sleeps to the earliest wake; with none pending
-    /// every task waits for another, which no program this backend
-    /// compiles can reach. While a task waits on the host, the idle step
-    /// waits on the poller, bounded by the next wake, instead (design
-    /// 844); while tasks are ready the poller is looked at without
-    /// waiting once [`POLL_EVERY`] decisions or [`POLL_GAP`] have passed,
-    /// not at each decision, since each look is a system call (AR-82).
-    /// The turn of the task picked starts here. The lock is let go only while
-    /// the worker sleeps or asks the host.
-    fn decide(mut w: Guard) -> (*mut Task, Guard) {
+    /// One scheduling decision (`World::decide`): the next task to run, if one
+    /// is ready in the calling worker's lane. While tasks are ready the poller
+    /// is looked at without waiting once [`POLL_EVERY`] decisions or
+    /// [`POLL_GAP`] have passed, not at each decision, since each look is a
+    /// system call (AR-82). The turn of the task picked starts here. The lock
+    /// is never let go: the task that paused may still be on the stack this
+    /// runs on, and must not be resumed yet.
+    fn pick(w: &mut World) -> Option<*mut Task> {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
         let _mine = races::mine();
-        loop {
-            let mut now = cap::agl_rt_clock_now();
-            w.since_poll = w.since_poll.saturating_add(1);
-            let due = w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP;
-            if due && w.board.host_waits() {
-                w = poll_now(w, now);
-                now = cap::agl_rt_clock_now();
-            }
-            let world = &mut *w;
-            fire_timers(world, now);
-            let mut records = Records(world.poller.as_ref());
-            let next = match super::decide(&mut records, &mut world.board, now, &mut world.rng) {
-                Ok(next) => next,
-                Err(wrong) => internal(wrong),
-            };
-            match next {
-                Next::Run(k, n) => {
-                    let Some(picked) = world.board.ready_at(k) else {
-                        internal(b"a decision picked no task");
-                    };
-                    if n > 1 && crate::simulated() {
-                        // Two or more were ready, so the pick drew
-                        // (design 715, "The trace").
-                        // SAFETY: a ready task is a record.
-                        let ran = unsafe { (*picked).id };
-                        crate::trace::task(since_epoch(now), world.board.ready_ids(), ran);
-                    }
-                    world.board.take(k);
-                    // SAFETY: the calling worker's own.
-                    unsafe { (*own()).turn.start(now) };
-                    return (task_of(picked), w);
-                }
-                Next::Idle(wake) => {
-                    crate::pool::waits(&worker().heap);
-                    let until = earlier(wake, world.next_timer());
-                    let hosts = world.board.host_waits();
-                    // Where a caller is parked, the last helper of its
-                    // `par_map` interrupts the poller, or wakes this worker
-                    // where there is nothing on the host to wait for.
-                    let helped = par::waits_for();
-                    let polls = hosts
-                        || (helped && until.is_some() && world.poller().is_some_and(|p| !p.broken));
-                    if polls {
-                        world.since_poll = 0;
-                        world.last_poll = now;
-                        world.asleep = Asleep::Host;
-                        w = wait_host(w, until);
-                        w.asleep = Asleep::No;
-                    } else if helped {
-                        w = await_helpers(w);
-                    } else if let Some(t) = until {
-                        drop(w);
-                        cap::sleep_until(t);
-                        w = lock();
-                    } else {
-                        deadlock(world);
-                    }
-                }
-            }
+        let mut now = cap::agl_rt_clock_now();
+        w.since_poll = w.since_poll.saturating_add(1);
+        let due = w.since_poll >= POLL_EVERY || now.saturating_sub(w.last_poll) >= POLL_GAP;
+        if due && w.board.host_waits() {
+            w.glance(now);
+            now = cap::agl_rt_clock_now();
+        }
+        // It looks its lane up once.
+        w.board.act_on(worker().lane.get());
+        fire_timers(w, now);
+        let mut records = Records(w.poller.as_ref());
+        let next = match super::decide(&mut records, &mut w.board, now, &mut w.rng) {
+            Ok(next) => next,
+            Err(wrong) => internal(wrong),
+        };
+        let Next::Run(k, n) = next else {
+            w.board.act_on(null_mut());
+            return None;
+        };
+        let Some(picked) = w.board.ready_at(k) else {
+            internal(b"a decision picked no task");
+        };
+        if n > 1 && crate::simulated() {
+            // Two or more were ready, so the pick drew (design 715, "The
+            // trace").
+            // SAFETY: a ready task is a record.
+            let ran = unsafe { (*picked).id };
+            crate::trace::task(since_epoch(now), w.board.ready_ids(), ran);
+        }
+        w.board.take(k);
+        w.board.act_on(null_mut());
+        w.crew.turned();
+        // SAFETY: the calling worker's own.
+        unsafe { (*own()).turn.start(now) };
+        Some(task_of(picked))
+    }
+
+    /// What the worker goes on with whose task paused or ended: the next task,
+    /// or an idle stack, which waits for one. That also has the jobs to drop
+    /// that were given up, for which the lock is let go.
+    fn next(w: &mut World) -> *mut Task {
+        if w.poller.as_ref().is_some_and(Poller::has_given_up) {
+            return idle::idle_stack(w);
+        }
+        match pick(w) {
+            Some(next) => next,
+            None => idle::idle_stack(w),
         }
     }
 
@@ -1628,7 +1538,13 @@ pub(crate) mod run {
 
     impl crate::poll::Host for LockedHost {
         fn with<R>(&mut self, f: impl FnOnce(&mut Poller) -> R) -> R {
-            f(lock().host())
+            let mut w = lock();
+            let r = f(w.host());
+            // Letting go may wake a worker, and `f`'s caller reads why it failed.
+            let e = crate::poll::errno();
+            drop(w);
+            crate::poll::set_errno(e);
+            r
         }
     }
 
@@ -1752,7 +1668,7 @@ pub(crate) mod run {
     /// The calling task was just switched to, by [`switch_to`] or [`finish`].
     unsafe fn arrive() -> Guard {
         // SAFETY: the caller's: the same thread took it, and forgot it.
-        let mut w = Guard(unsafe { SCHED.adopt() });
+        let mut w = Guard(Some(unsafe { SCHED.adopt() }));
         reap(&mut w);
         w
     }
@@ -1779,7 +1695,7 @@ pub(crate) mod run {
                 w.board.park(n, host);
             }
         }
-        let (next, w) = decide(w);
+        let next = next(&mut w);
         let w = switch_to(w, me, next);
         // SAFETY: the task's own record, which runs again.
         unsafe { (*me).waits_in = null_mut() };
@@ -1879,14 +1795,14 @@ pub(crate) mod run {
     /// had its time slice (DOC-SPEC 11 Scheduling; BK-122), unless the loop
     /// runs in code that must end first ([`super::hold`]). True when the loop
     /// is in an item of a `par_map` that is given up: the caller raises. A
-    /// helper has no task to yield to.
+    /// helper's item yields as a task does.
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_preempt() -> bool {
         if par::given_up() {
             return true;
         }
         // SAFETY: the calling worker's own.
-        if !par::helps() && !super::held() && unsafe { (*own()).turn.is_over(now()) } {
+        if !super::held() && unsafe { (*own()).turn.is_over(now()) } {
             drop(yield_now(lock()));
         }
         false
@@ -2114,6 +2030,7 @@ pub(crate) mod run {
         let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
         let mut held = lock();
         let w = &mut *held;
+        idle::keep_a_stack(w);
         let stack = match super::admit(w.board.live_len(), &mut w.stacks, heap) {
             Ok(p) => p,
             Err(why) => {
@@ -2378,7 +2295,7 @@ pub(crate) mod run {
                 }
             }
         }
-        let (next, w) = decide(w);
+        let next = next(&mut w);
         let mut gone = null_mut();
         // SAFETY: `next` is a live record whose `sp` was saved or made. The
         // lock stays held over the switch, as in `switch_to`.
@@ -2580,6 +2497,15 @@ mod tests {
     }
 
     #[test]
+    fn each_seed_starts_a_stream_of_its_own() {
+        let mut starts: Vec<u64> = (0..2000).map(SplitMix64::start_of).collect();
+        assert!(starts.iter().all(|s| s % 2 == 1), "never at 0");
+        starts.sort_unstable();
+        // Further apart than the draws of a run.
+        assert!(starts.windows(2).all(|s| s[1] - s[0] > 1 << 32));
+    }
+
+    #[test]
     fn index_draws_again_above_the_last_whole_multiple() {
         // A power of two never draws again.
         let mut a = SplitMix64::new(0);
@@ -2743,6 +2669,50 @@ mod tests {
         // The join's deadline cancels task 1, whose sleep ends at once.
         assert_eq!(go(&mut w, 20), Ok(Choice::Run(0, 1)));
         assert_eq!(w.states, [GroupEnd(1), Ready, Join(1)]);
+    }
+
+    #[test]
+    fn an_audit_leaves_to_another_worker_what_it_has_yet_to_judge() {
+        let mut w = Fake::new(&[Sleep(9), Join(2), Ready]);
+        let (mut b, n) = w.ordered(Order::Oldest);
+        let theirs = Box::into_raw(Box::new(crate::wake::Lane::new()));
+        b.join(theirs);
+        let mut rng = SplitMix64::new(0);
+        let run = Ok(Choice::Run(0, 1));
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), run);
+        // Another worker wakes the joiner, and has not looked at it yet.
+        w.states[2] = Done;
+        b.act_on(theirs);
+        b.park(n[1], false);
+        b.act_on(core::ptr::null_mut());
+        b.take(0);
+        let idle = Ok(Choice::Idle(Some(9)));
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), idle);
+        b.act_on(theirs);
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), run);
+        assert_eq!(b.ready_at(0), Some(n[1]));
+    }
+
+    #[test]
+    fn an_audit_leaves_to_another_worker_those_it_cancelled() {
+        let mut w = Fake::new(&[Sleep(9), Ready]);
+        let (mut b, n) = w.ordered(Order::Oldest);
+        let theirs = Box::into_raw(Box::new(crate::wake::Lane::new()));
+        b.join(theirs);
+        let mut rng = SplitMix64::new(0);
+        let run = Ok(Choice::Run(0, 1));
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), run);
+        b.take(0);
+        w.states[1] = Running;
+        w.cancelled[0] = true;
+        b.act_on(theirs);
+        b.rescan();
+        b.act_on(core::ptr::null_mut());
+        let idle = Ok(Choice::Idle(Some(9)));
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), idle);
+        b.act_on(theirs);
+        assert_eq!(super::decide(&mut w, &mut b, 0, &mut rng), run);
+        assert_eq!(b.ready_at(0), Some(n[0]));
     }
 
     #[test]

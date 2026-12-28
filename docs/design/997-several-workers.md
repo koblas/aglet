@@ -116,6 +116,36 @@ Each worker has its own queue of candidates as well as its line, so a task goes 
 
 With one worker the order is BK-111's, unchanged. With several, it holds within a line.
 
+As PR 5 built it (`sched/run/idle.rs`, whose head explains the parts), and what PR 6 must know:
+
+- **An idle stack is no worker's own.** A pausing task decides on its own stack and keeps the lock for that. If nothing is ready, its worker goes to an *idle stack*, a record like a task's but on no board, and only there lets the lock go. A worker takes any spare one. Each worker brings one, the first when the first task is spawned: once tasks have used up what the host maps, a wait would find none. A worker that comes to one does not repeat the decision that sent it there.
+- **Four ways to sleep.** One worker, the keeper, waits on the poller. One watches. One of the sleepers has promised to see to the first timer. The rest are parked. With `AGL_WORKERS` unset or 1, `lie_down` takes the old path: no watcher, no gate, an unbounded wait on the poller.
+- **Who wakes the watcher.** Whoever lets the lock go while nobody watches (`Guard::drop`). `Crew::quiet` says whether that is so and a worker could come, so that it costs one load and a branch. Workers are made one at a time, off the lock.
+- **A cancellation is work too.** `Task.cancel` may end any wait, and the caller may go on for long in calls. It marks the canceller's lane (`Lane::rescan`), which is not empty then, and whoever next looks after that lane judges every live task there. So the task goes to the canceller's line, as a woken one does (BK-149).
+- **What is old** is a mark in each lane: the watcher counts what it leaves ready there, and takes only a task that was ready at its last look.
+- **A worker that goes on leaves nothing unseen.** If nobody watches then and a lane has a task, it sets `Crew::more`, so that the next to let the lock go wakes another. That holds for one that never watched: while a worker is being made nobody else is woken, all count on it, and it may go straight to an item of a `par_map`. If the thread is refused, whoever asked for it does the same, and the keeper has to look.
+- **`rest()`** is the end: `main` waits until every other worker sleeps, and none looks for work again. No worker exits before the process.
+- **`par_map`'s helpers are these workers** and run items on their idle stack. `helps()` is gone from `agl_rt_preempt`. An item may yield, and `par.rs` has no threads or sleep of its own.
+- **`lock::share()` comes before `pthread_create`** in `make_worker`, the one place that makes a thread which takes a lock. The poller's job threads take none. Whoever gives one a lock must call it in `Made::start` too.
+- **Descriptors.** `poll::new_fds()` is held from the call that makes one until it is marked close-on-exec, and around `posix_spawnp`. Without it a child started by another worker would inherit it, where the host has no call that does both.
+- **A listener cannot close during its `accept`**: it is a resource, `accept` borrows it, and it has no `close` (SL-17). So the internal error for that stays.
+- **`die` is for one worker.** libc's `exit` may not be called twice, so the second waits in `pause`. Two workers that fail at once may both write their line.
+- **Stress.** With `AGL_RT_STRESS=<seed>` in a debug build, half of the ready tasks are taken at once, the watcher naps 1 µs, and one unlock in 8 is followed by `sched_yield`. Each seed has a stream of its own (`SplitMix64::start_of`). `build_suite` runs each case that starts tasks or calls `par_map` on four workers, and then under three seeds, or those in `AGL_STRESS_SEEDS`. The `stress` workflow, started by hand, runs as many as asked. Under stress a case is judged by its whole output if its `env` says `AGL_WORKERS=4`, else by its status, its counts and the debug checks.
+- **Under the thread sanitizer** `build_suite` stays at one worker, and the step `tasks` runs the same cases on four with real ordering visible.
+- **At 10 workers** all bars are met, medians of 11 runs on an M-series Mac: `pipeline` 0.23 s, `tasks` 0.58, `select-fan-in` 0.52, `par-map` 0.37. `net-pong` in thousands of requests a second (6 rounds twice, 11 at 1,000 clients):
+
+  | Clients | Go | 1 worker | 10 workers |
+  | --- | --- | --- | --- |
+  | 1 | 34.5 | 34.2 | 33.9 |
+  | 50 | 80 | 128 | 90 |
+  | 50, 16 in flight | 1,148 | 1,317 | 1,234 |
+  | 1,000 | 80 | 124 | 87 |
+
+- **More workers make `net-pong` slower, by 30% at 50 and at 1,000 clients.** Its handlers do almost nothing, so spreading them buys nothing, and `redis-benchmark` has one thread. PR 6 makes this the default, so it should look at this first.
+- **The choice of one lock is due for another look (choice 3's 10%).** In a build that counts each use of a runtime lock, those for lines and descriptors too, all workers together waited for one 23% of the time in `net-pong` at 1,000 clients, 1.7% at 50 with 16 in flight, 0.4% at 50, and 1.5% in `pipeline`. A request takes it 10 times (0.6 with 16 in flight), a message of `tasks` twice, one of `select-fan-in` 7 times. A host call takes it before and after itself, and again to park: joining the end of one with the start of the next would be the first thing to try.
+- **#1003**: with 16 in flight the median latency is 0.57 ms at one worker, against Go's 0.39, while more requests are answered. The one thread is busy all the time, so 50 clients wait in line for it. At 10 workers it is 0.39 too.
+- **At one worker** against 456a4a0d: `tasks` 0.547 s from 0.529, 3.5% slower, over the bar of 3%; `dijkstra` 3.0% and in CPU time 2.0%, `word-count` 2.0%, `par-map` 1.3%, `select-fan-in` 2.9% faster, the other programs within 1.2%. Against `main` with `lock::share`, `par-map` is even, and `tasks` and `select-fan-in` are 3.4% slower. A ring pass retires 10% more instructions. The code that judges a candidate has two callers now, the decision and the watcher, so the compiler no longer inlines it all. Forcing that, and a plainer `Guard`, gained nothing.
+
 *Rejected: waking at each ready task, as Go does.* Go then takes 1.01 s on `select-fan-in`, against 0.54 s on one core.
 
 ### 5. The pool: a heap per worker
@@ -255,6 +285,8 @@ Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or
 | `build-task-limit-tasks-alive` | rejects | 1,000 waiting tasks under 4 MiB trap at any worker count | 5 |
 | `build-deadlock-many-workers` | rejects | BK-37's report, 100 times | 5 |
 | `build-print-lines-whole` | accepts | No torn line from 8 tasks | 5 |
+| `build-cancel-then-recursion` | accepts | A parked task that is cancelled goes on while the canceller is in calls | 5 |
+| `build-log-lines-whole` | accepts | No torn log line from 8 tasks, each line written in two parts | 5 |
 
 **Cases that rest on one worker** get an `env` file with `AGL_WORKERS=1`, which `build_suite.rs` reads already:
 
@@ -264,6 +296,11 @@ Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or
 | `0071` | Its lines come from three tasks in turn |
 | `1067`, `0186`, `1084`, `1099` | Short tasks could end, and give back their charge, before the loop reaches the limit |
 | `1081` | As those, and its bodies must not run before the group is cancelled |
+| `1095` | As `1099`; found in PR 5 |
+| `1076` | The body that sleeps has to start before the other traps: with several workers the trap may come first, and `each` then starts no more (BK-42). Under the thread sanitizer on a loaded machine that was so in 30 of 50 runs |
+| `0005`, `0057`, `0072` to `0075`, `0077`, `0124`, `0178`, `0193`, `0376`, `1069`, `1093`, `1098` | Found in PR 5, nearly all under stress: they pin the order in which one worker prints the lines of several tasks |
+| `0096`, `0127`, `0275`, `0356`, `0358`, `1068` | Found when the thread sanitizer failed on GitHub (`0127`: the reader may have sent its first line by when the group ends), and by 17,000 runs of all such cases with 20 to 24 programs at once: each pins which of two tasks comes first |
+| `0197`, `0325` | `0197` failed on GitHub: two connections' handlers trap, and either may log first. `0325` has the same shape, found by reading every server case; no Mac run showed it |
 
 `1079` keeps several workers: its bodies sleep a minute in place of 1 ms, so all are alive at the limit and the cancel ends them. `0184` and `0185` fit their limits however tasks run. `0005`, `0056`, `0059`, `0303` and the BK-122 cases (`0279`, `0281`, `0284`, `0286`) run 200 times at 4 workers in PR 5; one that varies gets the file only if it pins an order, else it is rewritten.
 
@@ -325,3 +362,15 @@ PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
   - `chan::Cell`'s functions borrowed the whole record. They go through the pointer now; `tasks` and `select-fan-in` are even over 11 alternating runs
   - The batch test gives up a watch before each batch is recorded, and the `Socket` test sees `enter` clear the ready bit
   - `a_watch_freed_during_a_wait_outlives_its_events` could read what another test's thread freed. The note of the last freed block is now one per thread
+- spec-reviewer (review, 99394eb2): fix-then-ship — 2 MAJOR and 1 MINOR, fixed in the commit after it:
+  - MAJOR, `Task.cancel` woke no worker: `Lane::rescan` counts as work in the canceller's lane (`agl-run/0388`)
+  - MAJOR, a lane was left unwatched when a newly made worker went straight to a `par_map`, or could not be made: `leave_lanes` sets `Crew::more` whenever nobody watches (two tests in `workers.rs`, with a host that is slow to make a thread and one that refuses the third)
+  - MINOR, nothing pinned that a log line is whole: `agl-run/0389`, torn in 34 of 40 runs without the lock
+- rust-reviewer (review, 99394eb2): fix-then-ship — 1 BLOCKER, 3 MAJOR and 3 MINOR, fixed in the commit after it:
+  - BLOCKER, no Linux build: `mod os` in `poll.rs` names `core::ptr::null` in full
+  - MAJOR, `clock_gettime` declared twice: `gate.rs` uses `cap::monotonic`. The runtime and its unit tests, compiled on a Mac with the systems' `cfg`s swapped, give no error or lint
+  - MAJOR, seeds 2n and 2n+1 were one: `SplitMix64::start_of`. The cases ran under 96 seeds, all clean
+  - MAJOR, `par_map` cases never ran under stress: `starts_tasks` looks for `.par_map(`
+  - MINOR, a wait could end the program for want of a stack: `keep_a_stack` makes the first idle stack before the first task (a test in `workers.rs`, with a host that maps 64 stacks)
+  - MINOR, a `Worker` was not aligned: `worker::room` asks `posix_memalign`
+  - MINOR, `errno` was read after the lock's calls when `pipe` failed: it is read before. `LockedHost::with` keeps it across the unlock for `register` and `rearm`
