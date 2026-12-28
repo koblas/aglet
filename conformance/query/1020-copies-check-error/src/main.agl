@@ -1,0 +1,12 @@
+module app
+
+// A package with an error prints it, and no list.
+fn grow(xs: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<10 {
+    var out = xs
+    out.push(i)
+    n = n + out.len()
+  }
+  return n > 0
+}

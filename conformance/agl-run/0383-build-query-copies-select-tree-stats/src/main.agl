@@ -1,0 +1,88 @@
+module app
+
+import std.collections
+import std.task
+
+// Each loop here copies a collection on every pass, or on all but the first.
+// `agl-run/0383-build-query-copies-select-tree-stats` counts the copies.
+
+fn in_a_select_arm(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  var n = 0
+  for i in 0..<1000 {
+    match tx.send(io, i) {
+      Ok(_) => {},
+      Err(_) => return Ok(n),
+    }
+    select {
+      m = rx.recv(io) => {
+        var out = xs
+        out.push(m.or(0))
+        n = n + out.len()
+      },
+    }?
+  }
+  return Ok(n)
+}
+
+// Every arm stores the state.
+fn stored_by_each_arm(io: Io) -> Result<Int, Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  var state = [1]
+  var history: List<List<Int>> = []
+  for i in 0..<1000 {
+    state.push(i)
+    match tx.send(io, i) {
+      Ok(_) => {},
+      Err(_) => return Ok(0),
+    }
+    select {
+      _ = rx.recv(io) if i % 2 == 0 => history.push(state),
+      _ = rx.recv(io) => history.push(state),
+    }?
+  }
+  return Ok(history.len())
+}
+
+fn stored_in_a_tree() -> Int {
+  var state = [1]
+  var tree: collections.SortedMap<Int, List<Int>> = collections.SortedMap.empty()
+  for i in 0..<1000 {
+    state.push(i)
+    tree.insert(i, state)
+  }
+  return tree.len()
+}
+
+// `pop` and `update_all` write the whole collection too.
+fn popped(m: Map<Int, Int>, s: Set<Int>) -> Int {
+  var n = 0
+  for _ in 0..<1000 {
+    var fewer = m
+    let _ = fewer.pop()
+    var less = s
+    let _ = less.pop()
+    n = n + fewer.len() + less.len()
+  }
+  return n
+}
+
+fn all_changed(xs: List<Int>, m: Map<Int, Int>) -> Int {
+  var n = 0
+  for _ in 0..<1000 {
+    var ones = xs
+    ones.update_all(fn(mut x) { x = 1 })
+    var keys = m
+    keys.update_all(fn(k, mut v) { v = k })
+    n = n + ones.len() + keys.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = in_a_select_arm(io, [1])?
+  let b = stored_by_each_arm(io)?
+  let m = Map.from([(1, 1), (2, 2)])
+  let c = popped(m, Set.from([1, 2]))
+  return io.console.print(f"{a} {b} {stored_in_a_tree()} {c} {all_changed([1, 2], m)}")
+}

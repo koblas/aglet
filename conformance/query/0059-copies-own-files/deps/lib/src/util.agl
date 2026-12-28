@@ -1,0 +1,11 @@
+module lib
+
+pub fn grown(xs: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<10 {
+    var out = xs
+    out.push(i)
+    n = n + out.len()
+  }
+  return n
+}

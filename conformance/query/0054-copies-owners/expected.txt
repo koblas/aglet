@@ -1,0 +1,27 @@
+src/main.agl:15:5 push copies `out` each time the loop at 13:3 reaches it
+  also held by: `xs`, the parameter at 11:15
+src/main.agl:27:5 push copies `xs` each time the loop at 25:3 reaches it
+  also held by: `old`, bound at 26:9
+src/main.agl:38:5 push copies `xs` each time the loop at 36:3 reaches it
+  also held by: `old`, bound at 37:9
+src/main.agl:48:5 push copies `state` each time the loop at 47:3 reaches it
+  also held by: `history`, bound at 46:7
+src/main.agl:62:5 push copies `state` each time the loop at 58:3 reaches it
+  also held by: `history`, bound at 57:7
+src/main.agl:77:5 push copies `g` each time the loop at 72:3 reaches it
+  also held by: `m`, bound at 70:7
+  also held by: `x`, bound at 73:20
+src/main.agl:91:5 push copies `g` each time the loop at 86:3 reaches it
+  also held by: `x`, bound at 87:20
+src/main.agl:103:5 push copies `xs` each time the loop at 101:3 reaches it
+  also held by: `f`, bound at 102:9
+src/main.agl:115:5 push copies `s.items` each time the loop at 113:3 reaches it
+  also held by: `old.items`, bound at 114:9
+src/main.agl:127:7 push copies `g` each time the loop at 124:3 reaches it
+  also held by: `m`, bound at 123:7, when the key is present
+src/main.agl:140:7 push copies `r` each time the loop at 138:5 reaches it
+  also held by: `row`, bound at 138:9
+src/main.agl:152:5 push copies `items` each time the loop at 150:3 reaches it
+  also held by: `s.items`, bound at 149:7
+src/main.agl:164:5 push copies `acc` each time the loop at 162:3 reaches it
+  also held by: `before`, bound at 161:7

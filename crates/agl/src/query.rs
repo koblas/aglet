@@ -3,7 +3,8 @@
 //! the answer, one result a line (with `--json`, one object a line, QY-6).
 
 use agl_check::build::Build;
-use agl_check::query::{Entry, EntryId, Index, Kind, Loc, query_find, query_index};
+use agl_check::query::{Entry, EntryId, Index, Kind, Loc};
+use agl_check::query::{query_copies, query_find, query_index};
 use serde_json::{Value, json};
 use std::io::Write as _;
 use std::path::Path;
@@ -71,6 +72,60 @@ pub(crate) fn run(root: &Path, ask: Ask, name: &str, json: bool) -> u8 {
     };
     for l in lines {
         outln!("{l}");
+    }
+    OK
+}
+
+/// `agl query copies` (DOC-SPEC 10, "Copies in loops", and 14; design
+/// 1000): each write of the package found to copy a whole collection when
+/// a loop reaches it, with the other owners (with `json`, one object a
+/// line). A package that does not check prints its diagnostics. With
+/// `func`, a usage error: the list for one function is not built.
+pub(crate) fn run_copies(root: &Path, func: Option<&str>, json: bool) -> u8 {
+    if let Some(f) = func {
+        errln!(
+            "agl: `agl query copies {f}` is not supported yet (#669); `agl query copies` lists \
+             the copies made in a loop"
+        );
+        return USAGE;
+    }
+    let build = match load(root) {
+        Ok(b) => b,
+        Err(status) => return status,
+    };
+    let (report, found) = query_copies(build);
+    let Some(found) = found else {
+        let status = print_report(&report, json);
+        return if status == OK { REPORTED } else { status };
+    };
+    for c in found {
+        if json {
+            let held: Vec<Value> = (c.held_by.iter())
+                .map(|h| {
+                    json!({
+                        "name": h.name,
+                        "line": h.line,
+                        "col": h.col,
+                        "param": h.param,
+                        "when": h.when,
+                    })
+                })
+                .collect();
+            outln!(
+                "{}",
+                json!({
+                    "path": c.path,
+                    "line": c.line,
+                    "col": c.col,
+                    "op": c.op,
+                    "place": c.place,
+                    "loop": { "line": c.loop_line, "col": c.loop_col },
+                    "held_by": held,
+                })
+            );
+        } else {
+            outln!("{c}");
+        }
     }
     OK
 }

@@ -1,0 +1,44 @@
+module app
+
+// `agl check` reports this get, change, put back, so the query leaves out the
+// change.
+fn reported(m: mut Map<Int, List<Int>>, keys: List<Int>) {
+  for k in keys {
+    var g = m.get(k).or([])
+    g.push(k)
+    m.insert(k, g)
+  }
+}
+
+// A test between the get and the put: only the query sees the copy.
+fn tested(m: mut Map<Int, List<Int>>, keys: List<Int>) {
+  for k in keys {
+    var g = m.get(k).or([])
+    if g.len() < 5 {
+      g.push(k)
+    }
+    m.insert(k, g)
+  }
+}
+
+// `agl check` reports the inner shape, whose change is `cell.push`. Putting the
+// cell back copies the row, which the grid holds: the query lists that.
+fn nested(grid: mut Map<Int, Map<Int, List<Int>>>, keys: List<Int>) {
+  for k in keys {
+    var row = grid.get(k).or(Map.from([]))
+    var cell = row.get(k).or([])
+    cell.push(k)
+    row.insert(k, cell)
+    grid.insert(k, row)
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var m: Map<Int, List<Int>> = Map.from([])
+  var grid: Map<Int, Map<Int, List<Int>>> = Map.from([])
+  let keys = [1, 2, 1, 2]
+  reported(mut m, keys)
+  tested(mut m, keys)
+  nested(mut grid, keys)
+  return io.console.print(f"{m.len()} {grid.len()}")
+}

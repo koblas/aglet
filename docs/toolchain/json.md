@@ -274,6 +274,7 @@ Printed by `agl api --diff <REV>`: one object.
 | `refs` | A place: `path`, `line`, `col` |
 | `callers` | A place, with `from`: the function that holds the call, or `null` at top level |
 | `overflow` | A place, with `op`: the operator |
+| `copies` | A place, with `op`: the method that writes, `place`: the collection it writes, `loop`: the `line` and `col` where the loop starts, and `held_by`: the other owners, each with `name`, `param` (whether it is a parameter), the `line` and `col` where it is bound, and `when`: `key` or `item` when it is an owner only if that is present, else `null` |
 | `interval` | One object: `span`, `expr`, `known` and `because`, as in a diagnostic about an interval |
 
 An item's `kind` is `fn`, `method`, `assoc_fn`, `field`, `const`, `type` or

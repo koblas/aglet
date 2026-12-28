@@ -1,0 +1,40 @@
+module app
+
+// Each loop here copies its list on every pass, and the query prints nothing:
+// the only other owner is a constant or a value with no name, so there is
+// nothing for `also held by:` to name.
+
+type Bag = { items: List<Int>, n: Int }
+
+let base: List<Int> = [1, 2, 3]
+
+fn from_a_constant() -> Int {
+  var n = 0
+  for i in 0..<1000 {
+    var out = base
+    out.push(i)
+    n = n + out.len()
+  }
+  return n
+}
+
+fn size(bag: Bag; more: Int) -> Int {
+  bag.items.len() + bag.n + more
+}
+
+// `old` ends as the record takes its list, and the record is an argument of
+// the call that `pop` runs inside.
+fn in_an_argument() -> Int {
+  var xs = [1]
+  var n = 0
+  for i in 0..<1000 {
+    xs.push(i)
+    let old = xs
+    n = n + size(Bag(items: old, n: 0), more: xs.pop().or(0))
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{from_a_constant()} {in_an_argument()}")
+}

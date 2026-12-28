@@ -1,0 +1,80 @@
+module app
+
+// `r` is shared when a pass of the outer loop first reaches the write, and has
+// one owner after that: one line, which names the outer loop.
+fn outer(base: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<100 {
+    var r = base
+    for j in 0..<10 {
+      r.push(i + j)
+    }
+    n = n + r.len()
+  }
+  return n
+}
+
+// Shared on each pass of the inner loop: the line names that one.
+fn inner(base: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<100 {
+    while n < 10 * i {
+      var r = base
+      r.push(i)
+      n = n + r.len()
+    }
+  }
+  return n
+}
+
+// Stored once a pass of the outer loop, after the inner one.
+fn stored_outside() -> Int {
+  var state = [1]
+  var history: List<List<Int>> = []
+  for i in 0..<100 {
+    for j in 0..<10 {
+      state.push(i + j)
+    }
+    history.push(state)
+  }
+  return history.len()
+}
+
+// The first pass of the inner loop gives `r` a value of its own, so none of
+// its writes copies.
+fn renewed_inside(base: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<100 {
+    var r = base
+    for j in 0..<10 {
+      if j == 0 {
+        r = []
+        continue
+      }
+      r.push(i + j)
+    }
+    n = n + r.len()
+  }
+  return n
+}
+
+// `continue rows` goes round the outer loop from the inner one.
+fn labelled() -> Int {
+  var state = [1]
+  var history: List<List<Int>> = []
+  rows: for i in 0..<100 {
+    for j in 0..<10 {
+      if j > i % 3 {
+        state.push(j)
+        history.push(state)
+        continue rows
+      }
+    }
+  }
+  return history.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = outer([1]) + inner([1]) + stored_outside() + renewed_inside([1]) + labelled()
+  return io.console.print(f"{n}")
+}

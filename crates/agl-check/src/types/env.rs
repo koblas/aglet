@@ -171,6 +171,8 @@ pub(crate) struct Env<'a> {
     pub(crate) bound_members: std::cell::RefCell<std::collections::HashMap<usize, MemberSeen>>,
     /// The unit and byte offset `agl query interval` asks about.
     pub(crate) interval_at: Option<(usize, u32)>,
+    /// Whether `agl query copies` asks for [`super::Facts::item_changes`].
+    pub(crate) copies: bool,
 }
 
 /// Member diagnostics already reported in one file: (type, member,

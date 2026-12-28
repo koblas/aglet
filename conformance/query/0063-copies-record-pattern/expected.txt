@@ -1,0 +1,4 @@
+src/main.agl:14:5 push copies `s.items` each time the loop at 12:3 reaches it
+  also held by: `items`, bound at 13:13
+src/main.agl:27:9 push copies `s.items` each time the loop at 23:3 reaches it
+  also held by: `old`, bound at 25:18

@@ -3,7 +3,7 @@
 `agl query` answers a question about the package in the current directory from
 the checked code, not from its text: a comment, a string or a shadowed name
 does not mislead it. It covers the package, the prelude, the standard library
-and the public interface of each dependency. It writes nothing. Eight
+and the public interface of each dependency. It writes nothing. Nine
 questions are built.
 
 A writer who knows what it has and what it wants, and not what AGL calls the
@@ -14,7 +14,7 @@ costs one call.
 ## Synopsis
 
 ```text
-agl query [--json] <QUESTION> <ARGUMENT>
+agl query [--json] <QUESTION> [ARGUMENT]
 ```
 
 | Question | Answers |
@@ -25,6 +25,7 @@ agl query [--json] <QUESTION> <ARGUMENT>
 | [`agl query refs <name>`](#agl-query-refs) | Every use of a function, method or constant |
 | [`agl query callers <fn>`](#agl-query-callers) | Every call of a function or method |
 | [`agl query impls <name>`](#agl-query-impls) | The types that implement an interface, or the interfaces a type implements |
+| [`agl query copies`](#agl-query-copies) | Each write found to copy a whole collection when a loop reaches it |
 | [`agl query overflow <fn>`](#agl-query-overflow) | Each integer operation of a function that keeps its overflow check |
 | [`agl query interval <place>`](#agl-query-interval) | What the checker knows about an integer expression, and why |
 
@@ -224,6 +225,60 @@ Json  src/pricing/price.agl:5:1
 `Show` is the `impl` line, line 9. `Data` and `Json` are derived from the
 record on line 5.
 
+## `agl query copies`
+
+Lists each write to a collection that has a second owner every time a loop
+reaches the write. A write changes a collection in place when it has one owner,
+and copies all of it first when something else holds it too. In a loop that
+turns a pass into as much work as the collection has items.
+
+With this file added to the package as `src/history.agl`:
+
+<!-- agl: file src/history.agl -->
+```rust title="AGL" linenums="1"
+module app
+
+/// The prices seen so far, after each one.
+pub fn seen_after_each(prices: List<Int>) -> List<List<Int>> {
+  var seen: List<Int> = []
+  var history: List<List<Int>> = []
+  for price in prices {
+    seen.push(price)
+    history.push(seen)
+  }
+  return history
+}
+```
+
+<!-- agl: exit 0 -->
+```text title="agl query copies"
+src/history.agl:8:5 push copies `seen` each time the loop at 7:3 reaches it
+  also held by: `history`, bound at 6:7
+```
+
+The first pass copies nothing. From the second on, `history` holds the list
+that `push` is about to change. How to read the list:
+
+1. A line is not an error. This program keeps every version of `seen`, so it
+   needs each copy. One that needs only the last version stores it after the
+   loop.
+2. "When the key is present" after an owner means that the write follows
+   `m.get(k).or(d)`: a missing key gives `d`, which `m` does not hold.
+3. A write that finds nothing to change copies nothing, and is listed all the
+   same: `remove` of an absent key, or `insert` of an item that the set has.
+4. A copy made once, such as that of a list shared before the loop starts, is
+   not listed.
+5. A `get`, a change and a put that `agl check` reports as
+   [`format-element-copy-redundant`](diagnostics/format.md#format-element-copy-redundant)
+   are not listed again.
+6. The query covers the files under `src/`, without tests and the examples in
+   doc comments. It follows neither calls nor the body of a function literal,
+   so an empty list is not a proof that no loop copies.
+7. It describes the program that `agl build` makes. `agl run` can hold a value
+   for longer, and copy at more lines.
+
+<!-- agl: restore shop -->
+
 ## `agl query overflow`
 
 Lists each integer operation of a function that keeps its overflow check at
@@ -273,8 +328,8 @@ prove a refinement.
 
 `members`, `find`, `def`, `refs`, `callers` and `impls` need the package's
 files to parse and its declarations to resolve; they answer when a body has a
-type error. `overflow` and `interval` read the checked bodies, so they print
-the package's diagnostics and exit with status 1. With the call on line 7 of
+type error. `copies`, `overflow` and `interval` read the checked bodies, so
+they print the package's diagnostics and exit with status 1. With the call on line 7 of
 `src/main.agl` given a third argument:
 
 <!-- agl: replace src/main.agl:7 `, 10)` with `, 10, 3)` -->
@@ -308,7 +363,7 @@ src/main.agl:7:31-7:52: error[call-arguments-mismatch] this call does not match 
 | --- | --- |
 | 0 | The question was answered, with any number of lines, none included |
 | 1 | The package has diagnostics that stop the question, or `find` has no match and nothing close |
-| 2 | The current directory is not a package; the name is unknown, ambiguous or of the wrong kind; the shape, place or module is not valid; the question is not one of the eight |
+| 2 | The current directory is not a package; the name is unknown, ambiguous or of the wrong kind; the shape, place or module is not valid; the question is not one of the nine |
 
 ## With `--json`
 
@@ -337,7 +392,8 @@ answer. `refs` and `callers` print places:
 {"col":37,"from":"main","line":7,"path":"src/main.agl"}
 ```
 
-`overflow` prints a place and its `op`. `interval` prints one object with the
+`overflow` prints a place and its `op`. `copies` prints a place, its `op`, the
+`place` written, the `loop` and what it is `held_by`. `interval` prints one object with the
 `span`, the `expr`, what is `known` and `because`, in the shape a diagnostic
 uses for an interval:
 
@@ -357,10 +413,18 @@ Every shape is listed under [JSON output](json.md#query-answers).
 agl: refs of a type is not supported yet (#640)
 ```
 
+- `agl query copies` of one function, which lists every place in it where a
+  buffer can be copied:
+
+<!-- agl: exit 2 -->
+```text title="agl query copies total"
+agl: `agl query copies total` is not supported yet (#669); `agl query copies` lists the copies made in a loop
+```
+
 - The other questions of the specification are not in the binary:
   `type-at`, `callees`, `reaches`, `errors`, `tests`, `untested`, `wildcards`,
-  `todos`, `copies`, `package` and `foreign`. Each is an unrecognised
-  subcommand, with status 2:
+  `todos`, `package` and `foreign`. Each is an unrecognised subcommand, with
+  status 2:
 
 <!-- agl: exit 2 -->
 ```text title="agl query wildcards"

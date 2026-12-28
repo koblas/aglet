@@ -1,0 +1,4 @@
+src/main.agl:18:7 push copies `g` each time the loop at 15:3 reaches it
+  also held by: `m`, the parameter at 14:11, when the key is present
+src/main.agl:31:5 insert copies `row` each time the loop at 27:3 reaches it
+  also held by: `grid`, the parameter at 26:11, when the key is present

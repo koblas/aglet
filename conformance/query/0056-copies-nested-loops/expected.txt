@@ -1,0 +1,8 @@
+src/main.agl:10:7 push copies `r` each time the loop at 7:3 reaches it
+  also held by: `base`, the parameter at 5:10
+src/main.agl:23:7 push copies `r` each time the loop at 21:5 reaches it
+  also held by: `base`, the parameter at 18:10
+src/main.agl:36:7 push copies `state` each time the loop at 34:3 reaches it
+  also held by: `history`, bound at 33:7
+src/main.agl:68:9 push copies `state` each time the loop at 65:3 reaches it
+  also held by: `history`, bound at 64:7

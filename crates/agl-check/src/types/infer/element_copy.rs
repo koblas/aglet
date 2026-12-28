@@ -115,9 +115,10 @@ struct Uses {
 }
 
 impl Walk<'_, '_> {
-    /// Reports each get, change, put back of the file.
+    /// Reports each get, change, put back of the file, or for `agl query
+    /// copies` notes the changes in each that would be reported.
     pub(super) fn element_copies(&mut self) {
-        if !self.env.format {
+        if !self.env.format && !self.env.copies {
             return;
         }
         let ast = self.ast;
@@ -135,6 +136,14 @@ impl Walk<'_, '_> {
             }
         }
         let Some(uses) = uses else { return };
+        if self.env.copies {
+            let changes: Vec<Span> = (found.iter())
+                .flat_map(|f| &f.shape.changes)
+                .map(|&c| ast.span(c))
+                .collect();
+            self.facts.item_changes = changes;
+            return;
+        }
         self.keep_readers(&mut found, &uses);
         let mut starts: Vec<u32> = found.iter().map(|f| f.shape.span.start).collect();
         starts.sort_unstable();

@@ -1,0 +1,17 @@
+module app
+
+// `agl query copies <fn>` is not built: a usage error, and no list that could
+// be taken for a complete one.
+fn grow(xs: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<10 {
+    var out = xs
+    out.push(i)
+    n = n + out.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{grow([1])}")
+}

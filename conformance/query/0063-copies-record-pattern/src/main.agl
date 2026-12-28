@@ -1,0 +1,61 @@
+module app
+
+// A name that a record's pattern binds holds what the field does, to the end
+// of its block. The first two functions copy on every pass, the others do not.
+// `agl-run/0384-build-query-copies-record-pattern-stats` counts the copies.
+
+type Bag = { items: List<Int>, n: Int }
+
+fn by_let(b: Bag) -> Int {
+  var s = b
+  var n = 0
+  for i in 0..<1000 {
+    let Bag(items, n: k) = s
+    s.items.push(i)
+    n = n + items.len() + k
+  }
+  return n
+}
+
+fn by_match(b: Bag) -> Int {
+  var s = b
+  var n = 0
+  for i in 0..<1000 {
+    match s {
+      Bag(items: old, n: k) => {
+        n = n + old.len() + k
+        s.items.push(i)
+      },
+    }
+  }
+  return n
+}
+
+fn other_field(b: Bag) -> Int {
+  var s = b
+  var n = 0
+  for i in 0..<1000 {
+    let Bag(items, n: k) = s
+    s.n = i
+    n = n + items.len() + k
+  }
+  return n
+}
+
+fn new_value_first(b: Bag) -> Int {
+  var s = b
+  var n = 0
+  for i in 0..<1000 {
+    let Bag(items, n: k) = s
+    s.items = [i]
+    s.items.push(i)
+    n = n + items.len() + k
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let b = Bag(items: [1], n: 0)
+  let a = f"{by_let(b)} {by_match(b)} {other_field(b)}"
+  return io.console.print(f"{a} {new_value_first(b)}")
+}

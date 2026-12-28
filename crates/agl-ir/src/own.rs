@@ -1,5 +1,6 @@
-//! The ownership facts the emitter reads before it emits a body (design
-//! 714; DOC-SPEC 10 rules 1 to 3, DOC-SPEC 15 lowering row Counts): which
+//! The ownership facts the emitter reads before it emits a body, and `agl
+//! query copies` to say what the emitted code does (design 714 and 1000;
+//! DOC-SPEC 10 rules 1 to 3, DOC-SPEC 15 lowering row Counts): which
 //! slots a body can change, so a `for` over one that cannot takes no
 //! traversal count, and where a `let` slot is used for the last time, so
 //! its value is moved or released there rather than at its scope's end

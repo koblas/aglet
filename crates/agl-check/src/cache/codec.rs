@@ -856,17 +856,22 @@ reach! {
     19 Proved(item);
 }
 
-/// Codes [`Facts`]. `interval` is `agl query`'s, which keeps nothing.
+/// Codes [`Facts`]. `interval` and `item_changes` are `agl query`'s, which
+/// keeps nothing.
 macro_rules! facts {
     ($($f:ident),* $(,)?) => {
         impl Code for Facts {
             fn put(&self, w: &mut Writer<'_>) {
-                let Facts { interval, $($f),* } = self;
-                w.failed |= interval.is_some();
+                let Facts { interval, item_changes, $($f),* } = self;
+                w.failed |= interval.is_some() || !item_changes.is_empty();
                 $($f.put(w);)*
             }
             fn get(r: &mut Reader<'_>) -> Option<Self> {
-                Some(Facts { interval: None, $($f: Code::get(r)?),* })
+                Some(Facts {
+                    interval: None,
+                    item_changes: Vec::new(),
+                    $($f: Code::get(r)?),*
+                })
             }
         }
     };

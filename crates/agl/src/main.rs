@@ -135,6 +135,12 @@ enum QueryKind {
         /// The function: its qualified name, or the end of one after a `.`.
         func: String,
     },
+    /// List the writes found to copy a whole collection when a loop
+    /// reaches them, with what else holds it.
+    Copies {
+        /// A function, to list each copy it may make: not built yet.
+        func: Option<String>,
+    },
     /// Say what the checker knows about an integer expression, and why.
     Interval {
         /// The place: `path:line:col`, as diagnostics print it.
@@ -225,6 +231,9 @@ fn run(cli: Cli) -> u8 {
         Command::Query {
             kind: QueryKind::Overflow { func },
         } => query_overflow(Path::new("."), &func, cli.json),
+        Command::Query {
+            kind: QueryKind::Copies { func },
+        } => query::run_copies(Path::new("."), func.as_deref(), cli.json),
         Command::Query {
             kind: QueryKind::Interval { place },
         } => query_interval(Path::new("."), &place, cli.json),

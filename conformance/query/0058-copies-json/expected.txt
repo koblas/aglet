@@ -1,0 +1,8 @@
+{"col":5,"held_by":[{"col":9,"line":6,"name":"xs","param":true,"when":null},{"col":9,"line":10,"name":"kept","param":false,"when":null}],"line":11,"loop":{"col":3,"line":8},"op":"push","path":"src/main.agl","place":"out"}
+{"col":5,"held_by":[{"col":9,"line":26,"name":"m2","param":false,"when":null}],"line":31,"loop":{"col":3,"line":25},"op":"insert","path":"src/main.agl","place":"m"}
+{"col":5,"held_by":[{"col":9,"line":27,"name":"s2","param":false,"when":null}],"line":32,"loop":{"col":3,"line":25},"op":"insert","path":"src/main.agl","place":"s"}
+{"col":5,"held_by":[{"col":9,"line":28,"name":"d2","param":false,"when":null}],"line":33,"loop":{"col":3,"line":25},"op":"push_back","path":"src/main.agl","place":"d"}
+{"col":13,"held_by":[{"col":9,"line":29,"name":"t2","param":false,"when":null}],"line":34,"loop":{"col":3,"line":25},"op":"insert","path":"src/main.agl","place":"t"}
+{"col":13,"held_by":[{"col":9,"line":30,"name":"u2","param":false,"when":null}],"line":35,"loop":{"col":3,"line":25},"op":"insert","path":"src/main.agl","place":"u"}
+{"col":5,"held_by":[{"col":10,"line":18,"name":"rows","param":true,"when":"item"}],"line":38,"loop":{"col":3,"line":25},"op":"push","path":"src/main.agl","place":"row"}
+{"col":5,"held_by":[{"col":14,"line":46,"name":"s","param":true,"when":null}],"line":50,"loop":{"col":3,"line":48},"op":"insert","path":"src/main.agl","place":"t"}

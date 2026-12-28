@@ -2061,8 +2061,7 @@ fn test_here(t: Test) {
 -->
 
 `Test` may be named only in a `_test.agl` file (`test-type-forbidden`), and no other file may use
-an item a test file declares. `agl test` checks the package first: a package with diagnostics
-runs no tests.
+an item a test file declares.
 
 ## Commands
 
@@ -2072,7 +2071,7 @@ runs no tests.
 | `agl fix` | Applies every `safe` fix; `agl fix --review` also applies `review` fixes |
 | `agl fmt [paths]` | Rewrites files into the canonical layout; changes no code (`agl fix` does) |
 | `agl test [filter]` | Checks the package, then runs its tests; flags `--seed n`, `--explore n` |
-| `agl run [-- args]` | Checks the package, then runs `main` with the real `Io`; `args` reach `main` |
+| `agl run [-- args]` | Checks the package, then runs `main` with the real `Io` |
 | `agl explain <name>` | Prints the rule, an example and the fix for one diagnostic |
 | `agl guide` | Prints this guide |
 | `agl query <kind> ...` | Answers from the checked code, not its text; see below |
@@ -2082,6 +2081,9 @@ language: `members <type>` lists fields, methods and interfaces; `find "String, 
 lists functions by signature shape (order and labels ignored, `T` stands for any type, `...`
 for any result, `--in <module>` narrows) and the closest ones when none fits; `def <name>`,
 `refs <name>`, `callers <fn>` and `impls <name>` locate declarations and uses.
+
+Once the tests pass, run `agl query copies`: it lists lines that copy a whole collection when a
+loop reaches them.
 
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or
 internal error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on
@@ -2093,7 +2095,6 @@ write a test for what `main` should do and use `agl run` only to try it.
 
 ```sh
 agl --json check
-agl --json test
 ```
 
 A diagnostic object has `code` (the name), `severity` (`error` or `note`), `message`, `span`
