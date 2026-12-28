@@ -1574,12 +1574,11 @@ mod tests {
         let b = sink_box();
         let w = new_writer(b, None, Some((note_drain, refuse_finish)), 8, kept);
         let live = count::stats()[0];
-        crate::sys::LAST_FREED.store(core::ptr::null_mut(), core::sync::atomic::Ordering::Relaxed);
+        crate::sys::LAST_FREED.set(core::ptr::null_mut());
         let mut err = [0u8; 8];
         assert_eq!(agl_rt_writer_finish(w, err.as_mut_ptr(), 0), ERR);
         assert_eq!(i64::from_ne_bytes(err), 78);
-        let freed = crate::sys::LAST_FREED.load(core::sync::atomic::Ordering::Relaxed);
-        assert_eq!(freed, b);
+        assert_eq!(crate::sys::LAST_FREED.get(), b);
         assert_eq!(count::stats()[0], live - 1);
         count::release(w.cast(), Some(agl_rt_writer_drop));
     }

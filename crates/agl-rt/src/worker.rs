@@ -1,7 +1,7 @@
 //! What a worker thread has of its own (design 997, choice 5): the heap it
-//! allocates from, its counters, and what its releases and crossing walks
-//! have yet to do. The head of the task it runs names it ([`worker`]), which
-//! the scheduler writes each time a task resumes.
+//! allocates from, its counters, what its releases and crossing walks have
+//! yet to do, and which task it runs. The head of that task names it
+//! ([`worker`]), which the scheduler writes each time a task resumes.
 //!
 //! Only the worker itself uses these, but for the blocks others free into
 //! its heap and the counters, which are summed at exit. They are atomics,
@@ -9,6 +9,8 @@
 //! which each task is a thread of its own.
 
 use crate::head::head;
+#[cfg(not(test))]
+use crate::sched;
 use crate::{count, pool};
 use core::ptr::null_mut;
 use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
@@ -22,6 +24,11 @@ pub(crate) struct Worker {
     #[cfg_attr(any(agl_sanitize, agl_sanitize_thread), allow(dead_code))]
     pub(crate) heap: pool::Heap,
     pub(crate) counts: count::Own,
+    #[cfg(not(test))]
+    pub(crate) runs: sched::run::Own,
+    /// Whether it holds the scheduler's lock, which a debug build asks.
+    #[cfg(any(agl_audit, test))]
+    pub(crate) locked: core::sync::atomic::AtomicBool,
     /// The thread it is.
     thread: AtomicUsize,
     /// The one that began before it.
@@ -42,6 +49,10 @@ impl Worker {
         Worker {
             heap: pool::Heap::new(),
             counts: count::Own::new(),
+            #[cfg(not(test))]
+            runs: sched::run::Own::new(),
+            #[cfg(any(agl_audit, test))]
+            locked: core::sync::atomic::AtomicBool::new(false),
             thread: AtomicUsize::new(0),
             next: AtomicPtr::new(null_mut()),
             #[cfg(all(agl_sanitize, not(test)))]

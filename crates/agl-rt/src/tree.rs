@@ -56,14 +56,16 @@ pub struct Desc {
 
 #[repr(C)]
 struct Head {
-    count: i64,
+    /// Other workers may change it while this one reads the rest.
+    count: AtomicI64,
     root: *mut u8,
     len: i64,
 }
 
 #[repr(C)]
 struct Node {
-    count: i64,
+    /// As [`Head::count`].
+    count: AtomicI64,
     left: *mut u8,
     right: *mut u8,
     height: i64,
@@ -77,13 +79,25 @@ const NODE: usize = core::mem::size_of::<Node>();
 /// The deepest an AVL tree of `i64::MAX` entries gets.
 const MAX_HEIGHT: usize = 96;
 
-fn node<'a>(n: *mut u8) -> &'a mut Node {
+fn node<'a>(n: *mut u8) -> &'a Node {
     // SAFETY: callers pass a live, non-null node.
+    unsafe { &*n.cast::<Node>() }
+}
+
+/// A node that the caller alone owns.
+fn node_mut<'a>(n: *mut u8) -> &'a mut Node {
+    // SAFETY: a live node, which nobody else reads.
     unsafe { &mut *n.cast::<Node>() }
 }
 
-fn head<'a>(h: *mut u8) -> &'a mut Head {
+fn head<'a>(h: *mut u8) -> &'a Head {
     // SAFETY: the emitted code passes a live tree header.
+    unsafe { &*h.cast::<Head>() }
+}
+
+/// The header of a tree that the caller alone owns.
+fn head_mut<'a>(h: *mut u8) -> &'a mut Head {
+    // SAFETY: a live header, which nobody else reads.
     unsafe { &mut *h.cast::<Head>() }
 }
 
@@ -254,7 +268,7 @@ fn made_writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
         // An unmarked tree can hold marked nodes, once shared with a tree
         // that is gone: no other task reaches this one now.
         if !marked && count::marked(n) {
-            node(n).count = 1;
+            *node_mut(n).count.get_mut() = 1;
         }
         return n;
     }
@@ -268,8 +282,8 @@ fn made_writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     };
     // SAFETY: both hold `size` bytes, the count first.
     unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
+    *node_mut(c).count.get_mut() = one(c, marked);
     let nc = node(c);
-    nc.count = one(c, marked);
     inc(nc.left);
     inc(nc.right);
     if let Some(r) = d.retain {
@@ -290,8 +304,8 @@ fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
     let n = count::new_obj(NODE + esize(d));
     // SAFETY: `n` holds an entry after the node fields.
     unsafe { core::ptr::copy_nonoverlapping(e, entry(n), esize(d)) };
-    let nn = node(n);
-    nn.count = one(n, marked);
+    let nn = node_mut(n);
+    *nn.count.get_mut() = one(n, marked);
     nn.left = core::ptr::null_mut();
     nn.right = core::ptr::null_mut();
     nn.height = 1;
@@ -300,7 +314,7 @@ fn fresh(d: &Desc, e: *const u8, marked: bool) -> *mut u8 {
 }
 
 fn fix(n: *mut u8) {
-    let nn = node(n);
+    let nn = node_mut(n);
     nn.height = 1 + height(nn.left).max(height(nn.right));
     nn.size = 1 + size(nn.left) + size(nn.right);
 }
@@ -308,8 +322,8 @@ fn fix(n: *mut u8) {
 /// `n`, writable, turned right: its left child, made writable, on top.
 fn rotate_right(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     let l = writable(node(n).left, d, marked);
-    node(n).left = node(l).right;
-    node(l).right = n;
+    node_mut(n).left = node(l).right;
+    node_mut(l).right = n;
     fix(n);
     fix(l);
     l
@@ -317,8 +331,8 @@ fn rotate_right(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
 
 fn rotate_left(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     let r = writable(node(n).right, d, marked);
-    node(n).right = node(r).left;
-    node(r).left = n;
+    node_mut(n).right = node(r).left;
+    node_mut(r).left = n;
     fix(n);
     fix(r);
     r
@@ -332,14 +346,14 @@ fn balance(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
     if bf > 1 {
         if height(node(l).left) < height(node(l).right) {
             let l = writable(l, d, marked);
-            node(n).left = rotate_left(l, d, marked);
+            node_mut(n).left = rotate_left(l, d, marked);
         }
         return rotate_right(n, d, marked);
     }
     if bf < -1 {
         if height(node(r).right) < height(node(r).left) {
             let r = writable(r, d, marked);
-            node(n).right = rotate_right(r, d, marked);
+            node_mut(n).right = rotate_right(r, d, marked);
         }
         return rotate_left(n, d, marked);
     }
@@ -354,9 +368,9 @@ fn insert_at(n: *mut u8, d: &Desc, i: i64, e: *const u8, marked: bool) -> *mut u
     let n = writable(n, d, marked);
     let l = size(node(n).left);
     if i <= l {
-        node(n).left = insert_at(node(n).left, d, i, e, marked);
+        node_mut(n).left = insert_at(node(n).left, d, i, e, marked);
     } else {
-        node(n).right = insert_at(node(n).right, d, i - l - 1, e, marked);
+        node_mut(n).right = insert_at(node(n).right, d, i - l - 1, e, marked);
     }
     balance(n, d, marked)
 }
@@ -369,9 +383,9 @@ fn replace_at(n: *mut u8, d: &Desc, i: i64, e: *const u8, marked: bool) -> *mut 
     let n = writable(n, d, marked);
     let l = size(node(n).left);
     if i < l {
-        node(n).left = replace_at(node(n).left, d, i, e, marked);
+        node_mut(n).left = replace_at(node(n).left, d, i, e, marked);
     } else if i > l {
-        node(n).right = replace_at(node(n).right, d, i - l - 1, e, marked);
+        node_mut(n).right = replace_at(node(n).right, d, i - l - 1, e, marked);
     } else {
         let off = d.voff.clamp(0, d.esize.max(0)) as usize;
         // The stored key stays, so the new one goes; the new value
@@ -402,7 +416,7 @@ fn remove_min(n: *mut u8, d: &Desc, dst: *mut u8, marked: bool) -> *mut u8 {
         count::free_obj(n);
         return right;
     }
-    node(n).left = remove_min(node(n).left, d, dst, marked);
+    node_mut(n).left = remove_min(node(n).left, d, dst, marked);
     balance(n, d, marked)
 }
 
@@ -414,9 +428,9 @@ fn remove_at(n: *mut u8, d: &Desc, i: i64, out: *mut u8, marked: bool) -> *mut u
     let n = writable(n, d, marked);
     let l = size(node(n).left);
     if i < l {
-        node(n).left = remove_at(node(n).left, d, i, out, marked);
+        node_mut(n).left = remove_at(node(n).left, d, i, out, marked);
     } else if i > l {
-        node(n).right = remove_at(node(n).right, d, i - l - 1, out, marked);
+        node_mut(n).right = remove_at(node(n).right, d, i - l - 1, out, marked);
     } else {
         // SAFETY: both entries hold `esize` bytes.
         unsafe { core::ptr::copy_nonoverlapping(entry(n), out, esize(d)) };
@@ -426,7 +440,7 @@ fn remove_at(n: *mut u8, d: &Desc, i: i64, out: *mut u8, marked: bool) -> *mut u
             count::free_obj(n);
             return if l.is_null() { r } else { l };
         }
-        node(n).right = remove_min(r, d, entry(n), marked);
+        node_mut(n).right = remove_min(r, d, entry(n), marked);
     }
     balance(n, d, marked)
 }
@@ -441,8 +455,8 @@ fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
 
 fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
     let h = count::new_obj(core::mem::size_of::<Head>());
-    let hh = head(h);
-    hh.count = 1;
+    let hh = head_mut(h);
+    *hh.count.get_mut() = 1;
     hh.root = root;
     hh.len = len;
     h
@@ -509,7 +523,7 @@ fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Found) {
         Found::At(_, i) => (replace_at(root, d, i, e, marked), false),
         Found::Gap(i) => (insert_at(root, d, i, e, marked), true),
     };
-    let hh = head(h);
+    let hh = head_mut(h);
     hh.root = root;
     if added {
         hh.len += 1;
@@ -563,7 +577,7 @@ pub extern "C" fn agl_rt_tree_at(slot: *mut *mut u8, d: *const Desc, i: i64) -> 
     // SAFETY: the emitted code passes a live descriptor.
     let d = unsafe { &*d };
     let h = unique(slot);
-    let (mut link, marked, mut i) = (&mut head(h).root, count::marked(h), i);
+    let (mut link, marked, mut i) = (&mut head_mut(h).root, count::marked(h), i);
     while !link.is_null() {
         let n = writable(*link, d, marked);
         *link = n;
@@ -572,10 +586,10 @@ pub extern "C" fn agl_rt_tree_at(slot: *mut *mut u8, d: *const Desc, i: i64) -> 
             return n;
         }
         if i < l {
-            link = &mut node(n).left;
+            link = &mut node_mut(n).left;
         } else {
             i -= l + 1;
-            link = &mut node(n).right;
+            link = &mut node_mut(n).right;
         }
     }
     core::ptr::null_mut()
@@ -618,7 +632,7 @@ pub extern "C" fn agl_rt_tree_remove(
 fn take(slot: *mut *mut u8, d: &Desc, i: i64, out: *mut u8) {
     let h = unique(slot);
     let root = remove_at(head(h).root, d, i, out, count::marked(h));
-    let hh = head(h);
+    let hh = head_mut(h);
     hh.root = root;
     hh.len -= 1;
 }
@@ -634,7 +648,7 @@ fn from_sorted(ns: &[*mut u8]) -> *mut u8 {
     };
     let l = from_sorted(left);
     let r = from_sorted(right);
-    let nn = node(n);
+    let nn = node_mut(n);
     nn.left = l;
     nn.right = r;
     fix(n);
@@ -1057,7 +1071,7 @@ mod tests {
         let mut seen = HashSet::new();
         let mut stack = Vec::new();
         for h in heads.iter().copied().collect::<HashSet<_>>() {
-            assert!(head(h).count >= heads.iter().filter(|x| **x == h).count() as i64);
+            assert!(count::owners(h) >= heads.iter().filter(|x| **x == h).count() as i64);
             stack.push(head(h).root);
         }
         for r in stack.clone() {
@@ -1075,9 +1089,9 @@ mod tests {
         for (n, r) in refs {
             if !n.is_null() {
                 assert!(
-                    node(n).count >= r,
+                    count::owners(n) >= r,
                     "a node with {r} owners counts {}",
-                    node(n).count
+                    count::owners(n)
                 );
             }
         }
@@ -1351,7 +1365,7 @@ mod tests {
             let i = rnd(slots.len() as u64) as usize;
             match rnd(20) {
                 0 if slots.len() < 8 => {
-                    head(slots[i]).count += 1;
+                    inc(slots[i]);
                     slots.push(slots[i]);
                     models.push(models[i].clone());
                 }
@@ -1441,7 +1455,7 @@ mod tests {
             match rnd(20) {
                 0 if slots.len() < 8 => {
                     // `let snap = m`: one more owner of the same header.
-                    head(slots[i]).count += 1;
+                    inc(slots[i]);
                     slots.push(slots[i]);
                     models.push(models[i].clone());
                 }
@@ -1523,7 +1537,7 @@ mod tests {
         let _g = count::serial();
         let d = box_map();
         let (marked, plain) = (agl_rt_tree_new(), agl_rt_tree_new());
-        head(marked).count |= count::SHARED;
+        *head_mut(marked).count.get_mut() |= count::SHARED;
         let (mut slot, mut other) = (marked, plain);
         let mut boxes = Vec::new();
         for k in [2i64, 1, 3] {
@@ -1702,7 +1716,7 @@ mod tests {
             ..int_map()
         };
         let h = agl_rt_tree_new();
-        head(h).count |= count::SHARED;
+        *head_mut(h).count.get_mut() |= count::SHARED;
         let mut slot = h;
         for k in [1i64, 2, 3] {
             agl_rt_tree_insert(&mut slot, &d, [k, k].as_ptr().cast());
@@ -1734,7 +1748,7 @@ mod tests {
         for (owners, marked) in [(1, false), (2, false), (1, true), (2, true)] {
             let mut slot = agl_rt_tree_new();
             if marked {
-                head(slot).count |= count::SHARED;
+                *head_mut(slot).count.get_mut() |= count::SHARED;
             }
             for k in 1..=5i64 {
                 agl_rt_tree_insert(&mut slot, &d, [k, boxed() as i64].as_ptr().cast());
@@ -1836,7 +1850,7 @@ mod tests {
         // The root crossed tasks through a tree that has since gone; a leaf
         // has another owner still.
         for n in nodes(slot) {
-            node(n).count |= count::SHARED;
+            *node_mut(n).count.get_mut() |= count::SHARED;
         }
         let leaf = node(head(slot).root).left;
         inc(leaf);

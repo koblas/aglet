@@ -174,6 +174,12 @@ impl Waiters {
         !self.first.is_null() || self.kept > 0
     }
 
+    /// The parked task that has waited longest, if one is parked.
+    pub(crate) fn oldest(&self) -> Option<*mut Node> {
+        // SAFETY: a listed link is live.
+        unsafe { self.first.as_ref() }.map(|l| l.node)
+    }
+
     /// Queues every parked task in the list: each whose wait can end is
     /// ready at the next decision.
     pub(crate) fn wake(&self) {
@@ -183,6 +189,7 @@ impl Waiters {
     /// As [`Waiters::wake`], for the `most` that have waited longest: no
     /// other can go on ([`Node::among`]).
     pub(crate) fn wake_first(&self, most: usize) {
+        crate::sched::locked();
         let _mine = crate::races::mine();
         let mut l = self.first;
         let most = match most {

@@ -19,7 +19,7 @@ use crate::count;
 use crate::grow::Grow;
 use crate::hash::{self, after, full, probe};
 use crate::list::{self, Retain};
-use core::sync::atomic::{AtomicU64, Ordering};
+use core::sync::atomic::{AtomicI64, AtomicU64, Ordering};
 
 /// The `H` of the key at the pointer, under the seed.
 pub type Hash = extern "C" fn(*const u8, u64) -> u64;
@@ -49,7 +49,8 @@ pub struct Desc {
 
 #[repr(C)]
 struct Head {
-    count: i64,
+    /// Other workers may change it while this one reads the rest.
+    count: AtomicI64,
     len: i64,
     log2: u32,
     /// How many slots the pops of a table of this shape looked at
@@ -64,8 +65,14 @@ const HEAD: usize = core::mem::size_of::<Head>();
 /// The bytes of a slot's hash.
 const WORD: usize = 8;
 
-fn head<'a>(h: *mut u8) -> &'a mut Head {
+fn head<'a>(h: *mut u8) -> &'a Head {
     // SAFETY: the emitted code passes a live table.
+    unsafe { &*h.cast::<Head>() }
+}
+
+/// The head of a table that the caller alone owns.
+fn head_mut<'a>(h: *mut u8) -> &'a mut Head {
+    // SAFETY: a live table, which nobody else reads.
     unsafe { &mut *h.cast::<Head>() }
 }
 
@@ -206,10 +213,10 @@ fn new(log2: u32, seed: u64, esize: i64, marked: bool) -> *mut u8 {
         count::new_marked(size)
     } else {
         let h = count::new_obj(size);
-        head(h).count = 1;
+        *head_mut(h).count.get_mut() = 1;
         h
     };
-    let hh = head(h);
+    let hh = head_mut(h);
     hh.len = 0;
     hh.log2 = log2;
     hh.looks = 0;
@@ -239,7 +246,7 @@ fn writable(slot: *mut *mut u8, d: &Desc, seed: u64, log2: u32) -> *mut u8 {
         unsafe {
             core::ptr::copy_nonoverlapping(from.first, to.first, from.count() * from.stride());
         }
-        head(c).looks = head(h).looks;
+        head_mut(c).looks = head(h).looks;
     } else {
         for (x, e) in walk(h, d.esize) {
             let x = if reseeded {
@@ -250,7 +257,7 @@ fn writable(slot: *mut *mut u8, d: &Desc, seed: u64, log2: u32) -> *mut u8 {
             to.add(x, e);
         }
     }
-    head(c).len = head(h).len;
+    head_mut(c).len = head(h).len;
     if shared {
         if let Some(r) = d.retain {
             entries(c, d.esize).for_each(|e| r(e));
@@ -342,7 +349,7 @@ fn put(slot: *mut *mut u8, d: &Desc, seed: u64, e: *mut u8) -> bool {
         }
         Err(p) => {
             t.put_at(p, x, e);
-            head(c).len += 1;
+            head_mut(c).len += 1;
             true
         }
     }
@@ -387,7 +394,7 @@ fn move_out(h: *mut u8, d: &Desc, i: usize, out: *mut u8) {
     // SAFETY: `out` has room for an entry.
     unsafe { core::ptr::copy_nonoverlapping(t.entry(i), out, t.esize) };
     t.close(i);
-    head(h).len -= 1;
+    head_mut(h).len -= 1;
 }
 
 /// Moves the entry [`hash::pick`] names out of the table in `slot` to
@@ -401,7 +408,7 @@ fn pop(slot: *mut *mut u8, d: &Desc, seed: u64, out: *mut u8) -> bool {
     }
     let c = writable(slot, d, seed, hash::fewer(len, head(h).log2));
     let t = Slots::of(c, d.esize);
-    let i = hash::pick(t.log2, &mut head(c).looks, |i| t.at(i));
+    let i = hash::pick(t.log2, &mut head_mut(c).looks, |i| t.at(i));
     move_out(c, d, i, out);
     true
 }

@@ -14,8 +14,10 @@
 //! ([`Head::past`](crate::head::Head::past)). The emitted loop then goes on as
 //! `map` from *stop*, which traps again, now with its report.
 //!
-//! The other workers, the *helpers*, run nothing else. They never touch the
-//! scheduler, and of a job only until they leave it. A `par_map` in an item of
+//! The other workers, the *helpers*, run nothing else. They have no task; of
+//! the scheduler they take the lock, which guards the open jobs too, and queue
+//! a parked caller as the last of them leaves its job. A helper touches nothing
+//! of a job once it has left. A `par_map` in an item of
 //! another, in a `with` body or in a constant's initializer runs as `map`:
 //! the first would wait for workers that are busy, and nothing may switch in
 //! the others. Under a simulated `Io` one worker runs everything.
@@ -195,7 +197,8 @@ impl Made {
     }
 }
 
-/// What a caller waits on once it has no chunk left. Its worker's alone.
+/// What a caller waits on once it has no chunk left. The scheduler's lock
+/// guards it.
 // reason: the unit tests build without the callers.
 #[cfg_attr(test, allow(dead_code))]
 pub(crate) struct Parked {
@@ -213,7 +216,7 @@ impl Parked {
         }
     }
 
-    /// Whether every helper has left the job, as a decision saw.
+    /// Whether every helper has left the job.
     pub(crate) fn over(&self) -> bool {
         self.over.get()
     }
@@ -225,16 +228,13 @@ impl Parked {
 
     /// Every helper has left: the caller can go on.
     fn end(&self) {
-        if !self.over.replace(true) {
-            self.waiter.wake();
-        }
+        self.over.set(true);
+        self.waiter.wake();
     }
 }
 
 #[cfg(not(test))]
-pub(crate) use run::{
-    asks, await_end, count_workers, given_up, helps, latch, polled, rest, waits_for,
-};
+pub(crate) use run::{asks, count_workers, given_up, helps, rest, waits_for};
 
 /// The calls, the helpers and what they share.
 #[cfg(not(test))]
@@ -244,15 +244,13 @@ pub(crate) mod run {
     use crate::count::{self, Drop};
     use crate::gate::Gate;
     use crate::head::{self, Report, head};
-    use crate::lock::Lock;
+    use crate::sched::Guard;
+    use crate::sched::run::{Rouse, flag_loops, lock, wait_for_job};
     use crate::worker::Worker;
-    use crate::{arch, cap, cstr, fiber, getenv, list, poll, pool, sched, stacks};
+    use crate::{arch, cap, cstr, fiber, getenv, list, pool, sched, stacks};
     use core::cell::{Cell, UnsafeCell};
     use core::ptr::{from_ref, null, null_mut};
-    use core::sync::atomic::{
-        AtomicBool, AtomicI64, AtomicPtr, AtomicUsize,
-        Ordering::{Relaxed, SeqCst},
-    };
+    use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering::Relaxed};
 
     unsafe extern "C" {
         fn pthread_create(
@@ -312,19 +310,20 @@ pub(crate) mod run {
         depth: usize,
         base: usize,
         seed: u64,
-        /// What [`SCHED`] guards: the turns in the job, the results made, and
-        /// the next open job.
+        /// What the scheduler's lock guards: the turns in the job, the results
+        /// made, the next open job, and whether the caller is parked.
         turns: Cell<*const Turn>,
         made: UnsafeCell<Made>,
         next: Cell<*const Job>,
-        /// The caller has parked ([`SCHED`]); the last to leave says so.
         parked: Cell<bool>,
         waits: UnsafeCell<Parked>,
     }
 
-    /// The open jobs, and what of them is not atomic.
-    static SCHED: Lock = Lock::new();
+    /// The open jobs. The scheduler's lock guards this and the next two: how
+    /// many are open, and how many callers are parked.
     static JOBS: AtomicPtr<Job> = AtomicPtr::new(null_mut());
+    static OPEN: AtomicUsize = AtomicUsize::new(0);
+    static PARKED: AtomicUsize = AtomicUsize::new(0);
 
     /// How many workers the program may have, the first included.
     static WORKERS: AtomicUsize = AtomicUsize::new(1);
@@ -339,19 +338,6 @@ pub(crate) mod run {
     static CALLED: AtomicUsize = AtomicUsize::new(0);
     static ASLEEP: AtomicUsize = AtomicUsize::new(0);
     static RESTING: AtomicBool = AtomicBool::new(false);
-
-    /// Whether the last left a job whose caller is parked, since
-    /// [`latch`]; and where the first worker sleeps for it.
-    static ENDED: AtomicBool = AtomicBool::new(false);
-    static END: Gate = Gate::new();
-    /// Whether the first worker is about to wait on the poller, which then has
-    /// to be interrupted ([`polled`]).
-    static POLLED: AtomicBool = AtomicBool::new(false);
-
-    /// How many jobs are open, and how many callers are parked. The first
-    /// worker's alone.
-    static OPEN: AtomicUsize = AtomicUsize::new(0);
-    static PARKED: AtomicUsize = AtomicUsize::new(0);
 
     /// Reads `AGL_WORKERS`: 1 to 256 workers. Anything else is ignored, and
     /// there is one.
@@ -496,23 +482,26 @@ pub(crate) mod run {
         };
         let turn = Turn::new(&job.stop, false, &h.frames.cap);
         {
-            let _held = SCHED.lock();
+            let w = lock();
             job.join(&turn);
             job.next.set(JOBS.load(Relaxed));
             JOBS.store(from_ref(&job).cast_mut(), Relaxed);
+            OPEN.store(OPEN.load(Relaxed) + 1, Relaxed);
+            flag_loops(&w);
         }
-        OPEN.store(OPEN.load(Relaxed) + 1, Relaxed);
-        sched::run::flag_loops();
         job.call(each);
         job.work(&turn);
-        if !job.leave(&turn, true) {
-            PARKED.store(PARKED.load(Relaxed) + 1, Relaxed);
-            sched::run::wait_for_job(Wait::Par(job.waits.get()));
-            PARKED.store(PARKED.load(Relaxed) - 1, Relaxed);
-        }
         {
-            let _held = SCHED.lock();
+            let mut w = lock();
+            if !job.leave(&w, &turn) {
+                job.parked.set(true);
+                PARKED.store(PARKED.load(Relaxed) + 1, Relaxed);
+                w = wait_for_job(w, Wait::Par(job.waits.get()));
+                PARKED.store(PARKED.load(Relaxed) - 1, Relaxed);
+            }
             unlink(&job);
+            OPEN.store(OPEN.load(Relaxed) - 1, Relaxed);
+            flag_loops(&w);
         }
         {
             let _held = IDLE.lock();
@@ -521,8 +510,6 @@ pub(crate) mod run {
                 Relaxed,
             );
         }
-        OPEN.store(OPEN.load(Relaxed) - 1, Relaxed);
-        sched::run::flag_loops();
         let stop = job.stop.load(Relaxed);
         let trapped = stop != i64::MAX;
         // SAFETY: every other has left the job.
@@ -539,7 +526,7 @@ pub(crate) mod run {
         (if trapped { stop } else { call.n }, trapped)
     }
 
-    /// Takes `job` off the open ones, under [`SCHED`].
+    /// Takes `job` off the open ones, under the scheduler's lock.
     fn unlink(job: &Job) {
         let me = from_ref(job);
         if core::ptr::eq(JOBS.load(Relaxed), me) {
@@ -558,7 +545,8 @@ pub(crate) mod run {
     }
 
     impl Job {
-        /// Adds `turn` to the job, under [`SCHED`], for the calling task.
+        /// Adds `turn` to the job, under the scheduler's lock, for the calling
+        /// task.
         fn join(&self, turn: &Turn) {
             turn.next.set(self.turns.get());
             self.turns.set(turn);
@@ -609,7 +597,7 @@ pub(crate) mod run {
                 }
             }
             if made.0.len() > 0 {
-                let _held = SCHED.lock();
+                let _held = lock();
                 // SAFETY: under the lock.
                 let all = unsafe { &mut *self.made.get() };
                 (made.0.as_slice().iter()).for_each(|(from, to)| all.add(*from, *to));
@@ -620,7 +608,7 @@ pub(crate) mod run {
         /// Item `i` raised. Unless it was given up, `map` reaches none after
         /// it, and whoever runs one is to look.
         fn stop_at(&self, i: i64) {
-            let _held = SCHED.lock();
+            let _held = lock();
             if i > self.stop.load(Relaxed) {
                 return;
             }
@@ -628,12 +616,11 @@ pub(crate) mod run {
             stop_after(&self.stop, i, self.turns.get());
         }
 
-        /// The calling task is done with the job. For the caller of the
-        /// `par_map`, whether all are; else it is to park. A helper touches
-        /// nothing of the job after this, for the caller may free it.
-        fn leave(&self, turn: &Turn, caller: bool) -> bool {
+        /// The calling task is done with the job, in the hold it gives: whether
+        /// all are. A helper touches nothing of the job after that hold, for the
+        /// caller may free it.
+        fn leave(&self, _held: &Guard, turn: &Turn) -> bool {
             let h = head();
-            let held = SCHED.lock();
             let me = from_ref(turn);
             if core::ptr::eq(self.turns.get(), me) {
                 self.turns.set(turn.next.get());
@@ -650,63 +637,23 @@ pub(crate) mod run {
             }
             h.turn.set(null());
             h.set_room(h.room());
-            let last = self.turns.get().is_null();
-            if caller {
-                self.parked.set(!last);
-                return last;
+            self.turns.get().is_null()
+        }
+
+        /// The calling helper is done with the job. If it is the last, and the
+        /// caller is parked, that is queued, and a worker woken that sleeps.
+        fn helped(&self, turn: &Turn) {
+            let mut w = lock();
+            let mut rouse = Rouse::Nobody;
+            if self.leave(&w, turn) && self.parked.get() {
+                // SAFETY: under the lock; the caller frees it once it runs,
+                // for which it needs the lock.
+                unsafe { &*self.waits.get() }.end();
+                rouse = w.rouse();
             }
-            let ends = last && self.parked.get();
-            drop(held);
-            if ends {
-                ended();
-            }
-            last
+            drop(w);
+            rouse.send();
         }
-    }
-
-    /// The last left a job whose caller is parked: wakes the first worker.
-    fn ended() {
-        ENDED.store(true, SeqCst);
-        if POLLED.load(SeqCst) {
-            poll::interrupt();
-        }
-        END.lock().wake_all();
-    }
-
-    /// The first worker decides what runs next: queues the callers whose jobs
-    /// are over.
-    pub(crate) fn latch() {
-        if !ENDED.load(Relaxed) || !ENDED.swap(false, SeqCst) {
-            return;
-        }
-        let _held = SCHED.lock();
-        let mut at = JOBS.load(Relaxed).cast_const();
-        // SAFETY: open jobs, closed on this worker alone.
-        while let Some(j) = unsafe { at.as_ref() } {
-            if j.parked.get() && j.turns.get().is_null() {
-                // SAFETY: this worker's alone.
-                unsafe { &*j.waits.get() }.end();
-            }
-            at = j.next.get();
-        }
-    }
-
-    /// Nothing can run before a job ends: sleeps until one may have.
-    pub(crate) fn await_end() {
-        let held = END.lock();
-        while !ENDED.load(SeqCst) {
-            held.wait();
-        }
-    }
-
-    /// Runs `wait`, which waits on the poller, unless a job ended already. One
-    /// that ends meanwhile interrupts it.
-    pub(crate) fn polled(wait: impl FnOnce()) {
-        POLLED.store(true, SeqCst);
-        if !ENDED.load(SeqCst) {
-            wait();
-        }
-        POLLED.store(false, SeqCst);
     }
 
     /// How many helpers the program may have.
@@ -737,6 +684,7 @@ pub(crate) mod run {
             }
             HELPERS.store(there + 1, Relaxed);
         }
+        crate::lock::share();
         let mut thread = 0usize;
         // SAFETY: libc `pthread_create` with default attributes, and a detach
         // of the thread it made.
@@ -811,7 +759,7 @@ pub(crate) mod run {
     /// Takes part in an open job with items left; false when there is none.
     fn help() -> bool {
         let h = head();
-        let held = SCHED.lock();
+        let held = lock();
         let mut at = JOBS.load(Relaxed).cast_const();
         // SAFETY: open jobs, closed under the lock.
         let job = loop {
@@ -830,7 +778,7 @@ pub(crate) mod run {
         job.work(&turn);
         #[cfg(agl_counts)]
         (h.ledger).check(|| {}, || crate::err(b"a worker of a `par_map`"));
-        job.leave(&turn, false);
+        job.helped(&turn);
         h.end().drop();
         true
     }

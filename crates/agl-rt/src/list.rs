@@ -12,6 +12,7 @@
 
 use crate::count::{self, Drop};
 use crate::sys::out_of_memory;
+use core::sync::atomic::AtomicI64;
 
 /// The header's size: count, len and cap.
 pub(crate) const HEAD: usize = 24;
@@ -25,13 +26,20 @@ pub(crate) type Cmp = extern "C" fn(*mut u8, *const u8, *const u8) -> i32;
 
 #[repr(C)]
 pub(crate) struct Head {
-    pub(crate) count: i64,
+    /// Other workers may change it while this one reads the rest.
+    pub(crate) count: AtomicI64,
     pub(crate) len: i64,
     pub(crate) cap: i64,
 }
 
-fn head<'a>(l: *mut u8) -> &'a mut Head {
+fn head<'a>(l: *mut u8) -> &'a Head {
     // SAFETY: the emitted code passes a live list buffer.
+    unsafe { &*l.cast::<Head>() }
+}
+
+/// The head of a list that the caller alone owns.
+fn head_mut<'a>(l: *mut u8) -> &'a mut Head {
+    // SAFETY: a live list buffer, which nobody else reads.
     unsafe { &mut *l.cast::<Head>() }
 }
 
@@ -48,7 +56,7 @@ pub(crate) fn len(l: *mut u8) -> usize {
 
 /// Sets the length of list `l`, whose first `n` elements are written.
 pub(crate) fn set_len(l: *mut u8, n: usize) {
-    head(l).len = n as i64;
+    head_mut(l).len = n as i64;
 }
 
 /// The bytes a buffer of `cap` elements of `esize` bytes takes, or `None`
@@ -65,8 +73,8 @@ pub(crate) fn new(cap: usize, esize: usize) -> *mut u8 {
         out_of_memory();
     };
     let l = count::new_obj(bytes);
-    let h = head(l);
-    h.count = 1;
+    let h = head_mut(l);
+    *h.count.get_mut() = 1;
     h.len = 0;
     h.cap = cap as i64;
     l
@@ -78,7 +86,7 @@ fn copy(l: *mut u8, esize: usize, cap: usize, retain: Retain) -> *mut u8 {
     let out = new(cap.max(len), esize);
     // SAFETY: both buffers hold `len` elements of `esize` bytes.
     unsafe { core::ptr::copy_nonoverlapping(at(l, esize, 0), at(out, esize, 0), len * esize) };
-    head(out).len = len as i64;
+    head_mut(out).len = len as i64;
     if let Some(r) = retain {
         for i in 0..len {
             r(at(out, esize, i));
@@ -294,7 +302,7 @@ pub extern "C" fn agl_rt_list_sort(
                 out += 1;
             },
         );
-        head(dst).len = n as i64;
+        head_mut(dst).len = n as i64;
         core::mem::swap(&mut src, &mut dst);
         width = width.saturating_mul(2);
     }
@@ -363,7 +371,7 @@ pub extern "C" fn agl_rt_args() -> *mut u8 {
         // SAFETY: element `i` is within the capacity.
         unsafe { at(l, es, i).cast::<crate::Str>().write(s) };
     }
-    head(l).len = n as i64;
+    head_mut(l).len = n as i64;
     l
 }
 
@@ -408,14 +416,14 @@ mod tests {
     fn a_push_onto_a_shared_list_copies_once_to_the_grown_capacity() {
         let _g = crate::count::serial();
         let l = ints(&[1, 2, 3]);
-        head(l).count = 2;
+        *head_mut(l).count.get_mut() = 2;
         let mut slot = l;
         agl_rt_list_reserve(&mut slot, 8, 1, None, None);
         assert_ne!(slot, l);
-        assert_eq!((head(slot).count, head(slot).cap), (1, 6));
+        assert_eq!((count::owners(slot), head(slot).cap), (1, 6));
         assert_eq!(read(slot), [1, 2, 3]);
         // The copy replaced this owner's reference to the original.
-        assert_eq!(head(l).count, 1);
+        assert_eq!(count::owners(l), 1);
         let grown = slot;
         agl_rt_list_reserve(&mut slot, 8, 1, None, None);
         assert_eq!(slot, grown);
@@ -611,7 +619,7 @@ mod tests {
     fn a_grown_buffer_of_marked_storage_is_marked() {
         let _g = crate::count::serial();
         let l = ints(&[1, 2, 3]);
-        head(l).count = 1 | count::SHARED;
+        *head_mut(l).count.get_mut() = 1 | count::SHARED;
         let cap = head(l).cap;
         let mut slot = l;
         agl_rt_list_reserve(&mut slot, 8, cap - 3 + 1, None, None);
@@ -637,6 +645,6 @@ mod tests {
         want.sort_by_key(|x| x / 10);
         assert_eq!(read(sorted), want);
         assert_eq!(read(l), xs);
-        assert_eq!(head(sorted).count, 1);
+        assert_eq!(count::owners(sorted), 1);
     }
 }

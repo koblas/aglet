@@ -84,6 +84,26 @@ Lock order: cell word, then `SCHED`, then the pool's page lock. Stream locks are
 
 *Rejected for now: a lock per channel.* It needs the select order, and a protocol between channel locks and the lines. One lock is enough at a few µs of work between uses, `pipeline`'s shape and, we expect, `net-pong`'s. It is bad at 0.4 µs, traffic that choice 4 keeps on one worker. It is reopened if workers in PR 5 wait for `SCHED` over 10% of their time on any suite program.
 
+As PR 4 built it, and what PR 5 must know:
+
+- **The lock is a value.** `sched::run::lock()` gives a `Guard`, and only a `Guard` reaches the `World` (board, stacks, timers, random draws, poller). `pause`, `block`, `yield_now` and `soft_yield` take or give one, so a call goes on in the hold in which it was picked. A switch forgets the guard and `arrive` adopts it on the other stack. What one worker alone uses (the running task, its turn, the task that just ended) is `Own`, reached from the `Worker`.
+- **A debug build stops** when a counted owner goes, a task's value is released or a message is dropped with the lock held (`sched::unlocked`, first in `count::give_up`), when a wait list is woken without it (`sched::locked`), and when `pause` starts with `held()` true. The last was planned for PR 5. Unit tests pin the checks at a counted owner and at a message, and the one in `lock` that a worker does not take the lock twice. No test pins the others: at a task's value, a cell's value and a job's record, at a wait list, and in `pause`. The unit tests leave out `sched::run`, with a task's value and `pause`, and `locked`, as they wake lists without the lock.
+- **A release leaves the lock as a value too**: `chan::Left` (messages of a closed channel), `chan::Gone` (a channel nobody holds), `sched::Value` (a task's result), `poll::GivenUp` (an abandoned job). Each is made under the lock and released after it.
+- **`finish` wakes the joiner and the group's end before it releases the value** that nobody can take, and again when it publishes `Done`. Without the first wake, a task that the release wakes would run before them, which is not today's order (BK-111; `agl-run/0376`). A waiter judged in between stays in its list.
+- **`par.rs` has no lock of its own.** The last helper to leave queues the parked caller itself and wakes the worker that sleeps (`World::rouse`): an interrupt of the poller if it waits there, else the gate. `latch`, `ENDED` and `END` are gone.
+- **A socket is not shut down on an abort**, against the plan above. A `shutdown` sends FIN, and the peer would read the end of the stream where NS-4 wants `Reset`. Descriptors never block, so the last call to leave closes soon after, with a reset.
+- **A host call runs without the lock** (`net::run::host_call`): it clears the ready bit under the lock, calls, and a park that finds the bit set again calls again. Exceptions: `stdin` reads a ready descriptor under the lock, and `net::accept` on a listener that closed during the call stops the program as an internal error. One worker reaches neither problem. Nor does it reach two branches of `host_call`, which PR 5's cases must cover: `closes(fd)` after `leave`, and the `is_over()` arm after a host error.
+- **`Poller::begin` answers `None` while another worker waits**, and `decide` then looks again at once. With several idle workers that spins: all but one must sleep on the gate.
+- **`World::asleep` is one field**, for one worker that sleeps. PR 5 needs one per worker, and `rouse` a choice between them. A worker that sleeps to a timer with nothing on the host (`cap::sleep_until`) cannot be woken at all.
+- **An interrupt is sent once until it is seen.** `Poller::interrupted` is set under the lock, before the write. The pipe's write end blocks, so where the pipe is full the sender waits for a `drain`, and until then no other interrupt is sent.
+- **The poller is made at its first use**, for `std.proc` now after the child is spawned, not before. One that cannot be made stops the program with that child running.
+- **Nobody borrows a whole `Locked` cell.** `chan::Cell`'s functions take the pointer, since another worker may take the word or add an owner while one has the lock.
+- **What several owners share is read through `&Head`**, whose count is atomic: `head()` in `list.rs`, `table.rs` and `tree.rs` gave a `&mut` before, even to read. `head_mut()` is for the caller that alone owns the object. `slots.rs` had the same fault in one call.
+- **What it costs at one worker**, medians of 11 alternating runs against main: `tasks` 0.532 s from 0.503, `select-fan-in` 0.501 from 0.458; `net-pong`, `pipeline`, `groups`, `file-io`, `binary-trees`, `fib` and `par-map` even, the last at 10 workers too. A `Locked` value is 11% slower with the plain loads and stores of the next point: 80 million uncontended `with` calls take 1.29 s from 1.16, 1.6 ns a call.
+- **Until a second thread is made, the lock and a cell's word use plain loads and stores** (`lock::share`, called before the thread is created). Two read-modify-writes for each use cost far more on x86-64 than on the Mac: `select-fan-in` was 32% slower on GitHub's Intel 6973P and 9% on the Mac. Without them it is 2% slower on the Mac. With several workers the cost is back, so count the uses for each message.
+- **Not done here, as one worker cannot reach it**: the retain helper for `agl_rt_read` (`emit/chan.rs`), a lock for a whole printed line, and the listeners of a simulated network, which `sim/net.rs` keeps in a static.
+- **A thread that runs tasks calls `races::starts()` before it takes the lock.** The thread sanitizer then does not see the lock's own order, so it still finds a hand-off that only the lock covers.
+
 ### 4. A worker is woken for a task that has waited, not for a task that is ready
 
 Each worker has its own queue of candidates as well as its line, so a task goes to the worker that woke it, whoever judges it.
@@ -270,7 +290,7 @@ Each passes `verify.sh`, both sanitizers and the fourteen programs, none over 3%
 
 PR 3 comes first so that marking, heaps and stacks meet real threads early. In PRs 3 and 4 the extra threads run `par_map` helpers only, whose strip checks look for a give-up and never read the board or yield. From PR 5 a helper yields like any task.
 
-PR 5 also adds a debug check in `pause` that `held()` is false. `hold` stops `agl_rt_preempt` alone, not `pause` or `yield_now`; what keeps an initializer from switching is that it has no `Io`. For the same reason it cannot park on a `Locked` cell, since every operation on one takes an `io`. So no deadlock can form between a cell and a constant.
+PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `agl_rt_preempt` alone, not `pause` or `yield_now`; what keeps an initializer from switching is that it has no `Io`. For the same reason it cannot park on a `Locked` cell, since every operation on one takes an `io`. So no deadlock can form between a cell and a constant.
 
 ## Open risks
 
@@ -298,3 +318,10 @@ PR 5 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
 - rust-reviewer (review, 7c6f7ed5, round 2): fix-then-ship — 1 MAJOR fixed: after some 500 quick items the caller took all the rest as one chunk, slow ones too, and no job opened. A step is now a sixteenth of the items left, or 250 ns of work where that is more, and never over half of them. 1,000 quick items and then 100 of 4 ms take 0.08 s at 10 workers, from 0.41
 - Found after the merge with `main`: `some_at` (`update` on `Lru` and `Slots`) called `agl_rt_box_unique` without the drop function it takes here, which nothing said. It is read only when another worker drops the last other owner during the copy. A debug build now compares each runtime call it emits with the `declare` (`miscalled`)
 - `nbody` ran 22.5% slower in one run on GitHub: the longer argument list of `agl_rt_list_unique` cost each write more. The copy is out of the function now, and `nbody` takes 0.194 s on an M-series Mac, from 0.239, and 0.242 on `main`
+- spec-reviewer (review, 10b82136): ship
+- spec-reviewer (9d5c3aa3 against main, run on both): ship. 1,200 fuzz programs, 1,500 simulated runs and 37 socket and stdin cases show no difference
+- rust-reviewer (review, 10b82136): fix-then-ship — 1 MAJOR and 3 MINOR, fixed in bf7a7a48:
+  - MAJOR, the debug checks against a release under the lock and against taking it twice could go with every unit test passing. Two tests pin the checks in `count::give_up` and `lock` now. Those that still have none are named under choice 3
+  - `chan::Cell`'s functions borrowed the whole record. They go through the pointer now; `tasks` and `select-fan-in` are even over 11 alternating runs
+  - The batch test gives up a watch before each batch is recorded, and the `Socket` test sees `enter` clear the ready bit
+  - `a_watch_freed_during_a_wait_outlives_its_events` could read what another test's thread freed. The note of the last freed block is now one per thread

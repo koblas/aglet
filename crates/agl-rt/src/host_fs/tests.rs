@@ -488,7 +488,8 @@ fn an_abandoned_job_drops_its_result_unlinking_the_temporary_file() {
         );
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
-    p.abandon(j, drop_job);
+    let gone = p.abandon(j, drop_job);
+    assert!(gone.is_none(), "no wait has seen it back");
     while !names(&t.0).is_empty() {
         assert!(p.wait(Some(10_000_000_000)));
     }

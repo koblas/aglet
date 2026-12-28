@@ -14,11 +14,10 @@ use super::{
     CUT, Done, Fault, Fd, Staged, Work, drop_job, failed, fault, finish_job, job, run_job,
 };
 use crate::Str;
-use crate::chan::Wait;
 use crate::count::Drop;
 use crate::list;
-use crate::poll::{self, HostWait, Poller};
-use crate::sched::run::{Scope, agl_rt_io_point, block, blocked, internal, running_scope};
+use crate::poll::HostWait;
+use crate::sched::run::{self, Scope, agl_rt_io_point, blocked, internal, running_scope};
 use crate::sim::fs::Shape;
 use crate::sim::fs::entry::{boxed, err_at, give, write_entry};
 use crate::stream::{
@@ -49,17 +48,10 @@ pub(crate) struct SinkErrs {
     pub(crate) ed: Drop,
 }
 
-fn poller<'a>() -> &'a mut Poller {
-    match poll::global() {
-        Some(p) => p,
-        None => internal(b"the host poller could not be made"),
-    }
-}
-
 /// Starts `work` on a helper thread: its job.
 fn submit(work: Work) -> u64 {
     let rec = job(work);
-    match poller().submit(run_job, rec.cast()) {
+    match run::submit(run_job, rec.cast()) {
         Some(j) => j,
         None => {
             drop_job(rec.cast());
@@ -73,17 +65,16 @@ fn submit(work: Work) -> u64 {
 /// the job still running. A failed poller stops the run (INV-11).
 fn park(j: u64, scope: *mut Scope, site: i32) -> Option<Done> {
     loop {
-        let p = poller();
-        if p.broken {
+        if run::host_broke() {
             internal(b"waiting on the host failed");
         }
-        if let Some(rec) = p.take(j) {
+        if let Some(rec) = run::take_job(j) {
             return match finish_job(rec) {
                 Some(d) => Some(d),
                 None => internal(b"a host job gave nothing"),
             };
         }
-        block(Wait::Host(HostWait::Job(j)), scope, site);
+        run::block_on_host(HostWait::Job(j), scope, site);
         if blocked(scope) {
             return None;
         }
@@ -96,7 +87,7 @@ fn run(work: Work, scope: *mut Scope, site: i32) -> Option<Done> {
     let j = submit(work);
     let d = park(j, scope, site);
     if d.is_none() {
-        poller().abandon(j, drop_job);
+        run::abandon(j, drop_job);
     }
     d
 }
@@ -312,7 +303,7 @@ extern "C" fn host_in_drop(b: *mut u8) {
     // SAFETY: the box `open` made; nothing uses its source after this.
     let head = unsafe { b.add(8).cast::<HostIn>().read() };
     if let Some(j) = head.pending {
-        poller().abandon(j, drop_job);
+        run::abandon(j, drop_job);
     }
     drop(head);
 }
@@ -453,7 +444,7 @@ extern "C" fn host_drain(v: *mut u8, data: *const Str, err: *mut u8, site: i32) 
     });
     match park(j, scope, site) {
         None => {
-            poller().abandon(j, drop_job);
+            run::abandon(j, drop_job);
             give_stopped(o, eb, er, err)
         }
         Some(Done::Drain(s, Ok(()))) => {
