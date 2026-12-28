@@ -114,7 +114,7 @@ pub fn children<'a>(e: &'a Expr, out: &mut Vec<&'a Expr>) {
 pub fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<&'a Expr>) {
     match s {
         Stmt::Let(_, e) | Stmt::Assign(_, e) | Stmt::Defer(e) | Stmt::Expr(e) => out.push(e),
-        Stmt::While { cond, body } => {
+        Stmt::While { cond, body, .. } => {
             out.push(cond);
             out.push(body);
         }

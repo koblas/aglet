@@ -5,20 +5,20 @@
 //! its value is moved or released there rather than at its scope's end
 //! (BK-18). Walks with an explicit stack, as every consumer of the IR does.
 
-use agl_ir::walk::{children, mutated, stmt_children};
-use agl_ir::{Arg, Expr, Lambda, Pat, Slot, Stmt, TypeId, TypeInfo, ValTy};
+use crate::walk::{children, mutated, stmt_children};
+use crate::{Arg, Expr, Lambda, Pat, Slot, Stmt, TypeId, TypeInfo, ValTy};
 use std::collections::{HashMap, HashSet};
 
 /// The last uses of the slots a body binds with a plain `let`.
 #[derive(Debug, Default)]
-pub(crate) struct LastUses {
+pub struct LastUses {
     /// `Expr::Local` reads that are their slot's last use and its only
     /// use in their statement, outside any loop or lambda of it: in an
     /// owning position the value moves and the slot is zeroed.
-    pub(crate) moves: HashSet<*const Expr>,
+    pub moves: HashSet<*const Expr>,
     /// For a statement, the slots no path reads after it: released and
     /// zeroed once it ends.
-    pub(crate) after: HashMap<*const Stmt, Vec<Slot>>,
+    pub after: HashMap<*const Stmt, Vec<Slot>>,
 }
 
 /// The last uses of every slot `body` binds with `let x = …`, a slot no
@@ -27,7 +27,7 @@ pub(crate) struct LastUses {
 /// unless the block's tail does. Lambda bodies are separate functions; a
 /// closure mentions the slots it captures. Each block's statements are
 /// walked once, for all its `let` slots together.
-pub(crate) fn last_uses(
+pub fn last_uses(
     body: &Expr,
     lambdas: &[Lambda],
     slot_tys: &[ValTy],
@@ -125,7 +125,7 @@ pub(crate) fn last_uses(
 /// parameter or a type left for emission to fill in, which count as
 /// value types. `Io` is a capability, not a value. A function value's
 /// type does not show its captures: [`slot_releases`] decides a slot.
-pub(crate) fn releases_at_last_use(ty: &ValTy, types: &[TypeInfo]) -> bool {
+pub fn releases_at_last_use(ty: &ValTy, types: &[TypeInfo]) -> bool {
     !any_part(ty, types, is_handle)
 }
 
@@ -322,7 +322,7 @@ impl<'a> Walker<'a, '_> {
                             self.mention(m, p.root, None);
                             todo.push((Node::E(x), looped));
                         }
-                        Stmt::While { cond, body } => {
+                        Stmt::While { cond, body, .. } => {
                             todo.push((Node::E(cond), true));
                             todo.push((Node::E(body), true));
                         }
@@ -391,7 +391,7 @@ impl<'a> Walker<'a, '_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use agl_ir::Mode;
+    use crate::Mode;
 
     fn block(stmts: Vec<Stmt>) -> Expr {
         Expr::Block { stmts, tail: None }
@@ -411,13 +411,13 @@ mod tests {
 
     #[test]
     fn only_a_type_lowering_knows_is_released_at_its_last_use() {
-        let int = ValTy::Int(agl_ir::IntTy::Int32);
+        let int = ValTy::Int(crate::IntTy::Int32);
         let list = ValTy::List(Box::new(ValTy::Str));
         let map = ValTy::Map(Box::new(int.clone()), Box::new(list.clone()));
         let f = ValTy::Fn(vec![(Mode::Read, list.clone())], Box::new(ValTy::Bytes));
-        let record = |fields: Vec<ValTy>| agl_ir::TypeInfo {
+        let record = |fields: Vec<ValTy>| crate::TypeInfo {
             name: "R".into(),
-            shape: agl_ir::Shape::Record(vec!["x".into(); fields.len()]),
+            shape: crate::Shape::Record(vec!["x".into(); fields.len()]),
             field_tys: vec![fields],
         };
         // Type 0 holds a `Sender` in a field; type 1 only a list.
@@ -527,6 +527,7 @@ mod tests {
             high: Expr::Unit,
             inclusive: false,
             body: block(vec![Stmt::Let(Pat::Bind(2), Expr::Local(1))]),
+            at: crate::Loc::default(),
         };
         let body = block(vec![Stmt::Let(Pat::Bind(1), Expr::Unit), looped]);
         let l = last(&body, &[]);
@@ -568,7 +569,7 @@ mod tests {
     #[test]
     fn a_capture_or_a_mut_argument_is_a_use_that_never_moves() {
         let lam = Lambda {
-            loc: agl_ir::Loc::default(),
+            loc: crate::Loc::default(),
             params: Vec::new(),
             captures: vec![(1, 0)],
             takes: Vec::new(),
@@ -591,10 +592,10 @@ mod tests {
 
     #[test]
     fn a_function_value_stays_unless_a_literal_captures_no_handle() {
-        let int = ValTy::Int(agl_ir::IntTy::Int32);
+        let int = ValTy::Int(crate::IntTy::Int32);
         let f = ValTy::Fn(vec![(Mode::Read, int.clone())], Box::new(ValTy::Bool));
         let lam = |captures: Vec<(Slot, Slot)>| Lambda {
-            loc: agl_ir::Loc::default(),
+            loc: crate::Loc::default(),
             params: Vec::new(),
             captures,
             takes: Vec::new(),

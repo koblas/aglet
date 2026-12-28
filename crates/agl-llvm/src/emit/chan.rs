@@ -285,7 +285,7 @@ impl Fn<'_, '_> {
 
     /// `task.locked(io, v)`: the cell takes an owner of `v`.
     fn locked(&mut self, v: &V, loc: Loc) -> R<V> {
-        if !crate::own::releases_at_last_use(&v.ty, &self.m.prog.types) {
+        if !agl_ir::own::releases_at_last_use(&v.ty, &self.m.prog.types) {
             return no("a `Locked` value holding a handle", Some(loc));
         }
         self.retain(v)?;

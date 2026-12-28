@@ -1743,7 +1743,7 @@ impl<'p> Interp<'p> {
                 let v = self.eval(e)?;
                 self.write_place(place, v)
             }
-            Stmt::While { cond, body } => {
+            Stmt::While { cond, body, .. } => {
                 while self.truth(cond)? {
                     if !self.loop_body(body)? {
                         break;
@@ -1751,7 +1751,9 @@ impl<'p> Interp<'p> {
                 }
                 Ok(())
             }
-            Stmt::WhileSome { pat, value, body } => {
+            Stmt::WhileSome {
+                pat, value, body, ..
+            } => {
                 let out = self.while_some(pat, value, body);
                 let released = self.release(pat);
                 merge(out, released)
@@ -1762,6 +1764,7 @@ impl<'p> Interp<'p> {
                 high,
                 inclusive,
                 body,
+                ..
             } => {
                 let (Value::Int(lo, ty), Value::Int(hi, _)) = (self.eval(low)?, self.eval(high)?)
                 else {
@@ -1783,6 +1786,7 @@ impl<'p> Interp<'p> {
                 body,
                 loc,
                 release,
+                ..
             } => {
                 let out = self.for_each(pat, items, body, *loc, *release);
                 let released = self.release(pat);
