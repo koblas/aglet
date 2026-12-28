@@ -317,3 +317,13 @@ Later the same day, two more suites left the gate's bill:
 | --- | --- |
 | `gen_suite` (about 200 CPU seconds) runs in CI only: in `test`, and with the full set of seeds in both sanitizer jobs. By hand: `cargo nextest run -p agl --test gen_suite` | `verify.sh` |
 | The safe-fix property calls the fixer in its own process, and only on the 128 of 1,085 check cases whose `diagnostics.json` has a safe fix. It started `agl` for every case before | `crates/agl/src/fix.rs`, `fix_suite.rs` |
+
+## 2026-12-27: the environment hook replaces its file
+
+The SessionStart hook in `settings.json` writes `$CLAUDE_ENV_FILE` with `>`, not `>>`. The hook
+runs again when a session resumes or its history is condensed, and the file is kept. With `>>`
+one long session held 28 copies of the environment, 1.2 MB, and every Bash command failed to
+start with `E2BIG`: the file is part of each command line, and macOS allows 1 MB.
+
+A session that is already in that state: keep one copy in
+`~/.claude/session-env/<session>/sessionstart-hook-1.sh`, then restart the app.
