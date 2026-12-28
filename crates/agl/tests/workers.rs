@@ -1,8 +1,9 @@
 //! How many workers a built program has and asks the host for, and what it does when
 //! the host is slow to give one, or has no thread or stack to give (design 997,
 //! choices 4 and 8 and "Errors and recovery"; BK-146, BK-149). None of it can be
-//! brought about by a program alone, so each is linked with a `pthread_create`
-//! or `mmap` of the test's own: clang is a wrapper (`AGL_CLANG`) that adds it.
+//! brought about by a program alone, so each is linked with a `pthread_create`,
+//! `mmap` or `mprotect` of the test's own: clang is a wrapper (`AGL_CLANG`)
+//! that adds it.
 
 // reason: a test harness; a failed setup step should stop the test.
 #![allow(clippy::panic, clippy::expect_used, clippy::unwrap_used)]
@@ -134,6 +135,52 @@ void *mmap(void *p, size_t n, int prot, int flags, int fd, off_t at) {
 }
 ";
 
+/// Refuses to open the third stack of the first 64, which the runtime reserves
+/// at once, and says so. The first of them is for a worker with nothing to run,
+/// and the next are tasks'.
+const SHUT_ONCE: &str = "#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <sys/mman.h>
+#include <unistd.h>
+typedef void *map(void *, size_t, int, int, int, off_t);
+typedef int protect(void *, size_t, int);
+static char *slab;
+static size_t len;
+void *mmap(void *p, size_t n, int prot, int flags, int fd, off_t at) {
+  char *got = ((map *)dlsym(RTLD_NEXT, \"mmap\"))(p, n, prot, flags, fd, at);
+  if (prot == PROT_NONE && n >> 30 > 64 && !slab) {
+    slab = got;
+    len = n;
+  }
+  return got;
+}
+int mprotect(void *p, size_t n, int prot) {
+  static int opened;
+  if (slab && (char *)p >= slab && (char *)p < slab + len && prot != PROT_NONE
+      && __atomic_add_fetch(&opened, 1, __ATOMIC_RELAXED) == 3) {
+    if (write(2, \"refused\\n\", 8) != 8)
+      _exit(3);
+    errno = ENOMEM;
+    return -1;
+  }
+  return ((protect *)dlsym(RTLD_NEXT, \"mprotect\"))(p, n, prot);
+}
+";
+
+/// Takes 5 ms to open a stack.
+const SLOW_STACKS: &str = "#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <sys/mman.h>
+#include <unistd.h>
+typedef int protect(void *, size_t, int);
+int mprotect(void *p, size_t n, int prot) {
+  if (n >> 20 == 1023)
+    usleep(5000);
+  return ((protect *)dlsym(RTLD_NEXT, \"mprotect\"))(p, n, prot);
+}
+";
+
 /// A read that finds nothing comes back 50 ms later, so that what other workers
 /// do meanwhile falls between that and the task's park. It says when the 50 ms
 /// begin and end.
@@ -222,9 +269,14 @@ fn prints(name: &str, text: &str, host: &str, workers: &str) -> (String, String)
 
 /// `program`, built with `host`.
 fn built(name: &str, program: &str, host: &str) -> PathBuf {
+    limited(name, "", program, host)
+}
+
+/// As [`built`], with `limits` at the end of its `agl.toml`.
+fn limited(name: &str, limits: &str, program: &str, host: &str) -> PathBuf {
     let dir = dir(name);
     let package = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n";
-    std::fs::write(dir.join("agl.toml"), package).unwrap();
+    std::fs::write(dir.join("agl.toml"), format!("{package}{limits}")).unwrap();
     std::fs::write(dir.join("src/main.agl"), program).unwrap();
     std::fs::write(dir.join("stdin-hold"), "").unwrap();
     linked(name, &dir, host)
@@ -567,4 +619,75 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 ";
     let (out, _) = prints("stacks", text, ONE_SLAB, "1");
     assert_eq!(out, "could not start a task\n");
+}
+
+/// The host refuses to open a new task's stack, once. The task starts all the
+/// same, on that stack.
+#[test]
+fn a_stack_that_the_host_opens_at_the_second_try_serves() {
+    let text = "
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = io.group(fn(g) -> Int {
+    let a = g.spawn(fn(t) { 1 })
+    let b = g.spawn(fn(t) { 2 })
+    let c = g.spawn(fn(t) { 4 })
+    return a.join() + b.join() + c.join()
+  })
+  return io.console.print(f\"{n}\")
+}
+";
+    let (out, err) = prints("shut-once", text, SHUT_ONCE, "4");
+    assert_eq!((&*out, &*err), ("7\n", "refused\n"));
+}
+
+/// Two tasks start others at once, up to the heap limit, while the host takes
+/// its time over each stack. 1 MiB holds 51 charges of 20 KiB, one of which
+/// stays free, and the two hold one each. The last to start may have been let by
+/// when the other's was not there yet, so it is asked again.
+#[test]
+fn no_more_tasks_start_than_the_limit_allows_while_stacks_are_opened() {
+    let program = "module app
+
+import std.task
+import std.time
+
+// Starts tasks that wait, each in a group in the last one's, until one is
+// refused: how many started. Both callers are refused before any task ends.
+fn climb(io: Io, refused: task.Locked<Int>) -> Int {
+  let above = io.isolate(fn(i) {
+    i.group(fn(g) -> Int {
+      let waits = g.spawn(fn(t) { stay(t, refused) })
+      let n = climb(g.io, refused)
+      return if waits.join().is_ok() { n + 1 } else { n }
+    })
+  })
+  return match above {
+    Ok(n) => n,
+    Err(_) => match refused.with(io, fn(mut n) { n = n + 1 }) {
+      _ => 0,
+    },
+  }
+}
+
+fn stay(io: Io, refused: task.Locked<Int>) -> Result<(), Cancelled> {
+  while refused.read(io)? < 2 {
+    io.clock.sleep(time.ms(1))?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let refused = task.locked(io, 0)
+  let n = io.group(fn(g) -> Int {
+    let a = g.spawn(fn(t) { climb(t, refused) })
+    let b = g.spawn(fn(t) { climb(t, refused) })
+    return a.join() + b.join()
+  })
+  return io.console.print(f\"{n} started\")
+}
+";
+    let limits = "\n[bootstrap.limits]\nheap_mib = 1\n";
+    let exe = limited("heap-limit", limits, program, SLOW_STACKS);
+    let (out, _) = writes("heap-limit", &exe, "4");
+    assert_eq!(out, "48 started\n");
 }

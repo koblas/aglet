@@ -1517,7 +1517,8 @@ fn build_keeps_each_math_call() {
 }
 
 /// `main` itself, then a task on the stack that an earlier one left: its
-/// guard is still there.
+/// guard is still there. With one worker it is that stack, and not one that
+/// another worker had ready.
 #[test]
 fn a_built_program_says_when_its_native_stack_runs_out() {
     native_overflow(
@@ -1547,7 +1548,10 @@ fn native_overflow(name: &str, body: &str, out: &str) {
     let exe = d.join("prog");
     let o = agl_build(&["-o", exe.to_str().expect("utf-8 path")], &d);
     assert_eq!(code(&o), 0, "{o:?}");
-    let ran = Command::new(&exe).output().expect("run the build");
+    let ran = Command::new(&exe)
+        .env("AGL_WORKERS", "1")
+        .output()
+        .expect("run the build");
     assert_eq!(code(&ran), 101, "{ran:?}");
     assert_eq!(String::from_utf8_lossy(&ran.stdout), out);
     assert_eq!(

@@ -61,6 +61,8 @@ The address never changes, so LLVM may keep it across a switch; `worker` is an o
 
 `SCHED` guards the board, lines, channels, wait lists, groups, joins, cancellation, timers and the poller's records. It is a word of our own: an acquiring swap, a short spin, then a sleep on a gate (a pthread mutex and condition used only by sleepers and never held across a switch). A pthread mutex would be released on another task's stack, a foreign unlock to the thread sanitizer.
 
+On Linux a worker may own it (`bias.rs`, #1056). One that took it 1,000 times in a row then takes it with plain stores: it says that it is inside, and looks whether it still is the owner. Another that wants it takes the word, which the owner no longer does, ends the ownership, has the host order the stores of every thread (`membarrier`), and waits until the owner is out. Whether a worker is inside is noted with the worker and not with the lock. Else one that was the owner long ago, and goes on only now, could say of the next owner that it left. Without `membarrier`, which macOS does not have and a sandbox may refuse, nobody owns the lock. The host's calls for a task's stack run without it: opening a new one, and emptying those of ended tasks, up to 16 at a time.
+
 No user code and no counted release runs under it, since a release can drop a `Sender`, which takes the lock. Each place that releases today detaches the value under the lock, unlocks, then releases:
 
 - `drop_queued`, and the poller's `drain` for an abandoned job;
@@ -304,7 +306,28 @@ These are from 34097c16, with nothing since that bears on them:
 - **The mark tests and atomic counts** (W-7), against a runtime built without them, both on one worker. Cycles: `inventory` 4.6%, `dijkstra` 4.2%, `lru` 3.3%, `word-count` and `tasks` 2.5%, `file-io` 1.8%, `strings` 1.4%, the others under 1%, `par-map` aside, where the address of the loop hides it. Instructions: `dijkstra` 8.6%, `inventory` 6.4%, `word-count` 4.5%, `lru` 4.2%, the others under 2%, and none for `par-map`.
 - **`par_map` with few items** (quickest of 200 calls, `map` then `par_map`): 2 of 0.4 ms, 805 and 805 µs; 3, 1,236 and 836; 4, 1,615 and 859; 10, 4,027 and 1,010. With 10 items of 40 µs, 403 and 138. With 10 of 0.4 µs, 3 and 4.
 
-Not run: anything on a Linux machine. The Linux half of `cores.rs` was compiled with the systems swapped, and its walk of the files run on the Mac. Nor was the turn time under which short tasks stay with one worker (`SHORT`, 7 µs) measured there, or the 400 stress seeds of each spawning case run, which CI does when started by hand.
+Not run at 892a5290: anything on a Linux machine. The Linux half of `cores.rs` was compiled with the systems swapped, and its walk of the files run on the Mac. Nor was the turn time under which short tasks stay with one worker (`SHORT`, 7 µs) measured there, or the 400 stress seeds of each spawning case run, which CI does when started by hand.
+
+On Linux (#1056), `tasks` and `select-fan-in` lost more to the default than on the Mac: 22% and 19% on a Xeon 6973P-C. GitHub's machines have four cores. What it was:
+
+- **`select-fan-in`: the locked instructions of the lock.** 2.3 million messages take it 5 times each. With one worker, but the lock's words changed atomically, it is already as slow as with four: 4% on an EPYC 7763, 17% on a Xeon 8370C, 18% on a 6975P-C. Naps, steals and wakes add nothing that shows. The other workers sleep.
+- **`tasks`: that, and sleeps for the lock.** While a task starts or ends, the host opens or empties its stack. That was done under the lock, so that starting 4,000 tasks beside other workers made 3,000 to 5,400 sleeps for it, 12,000 to 20,000 switches between threads, and 57% to 113% more CPU time for that part. Watchers that woke for nothing are some 700 of those.
+
+So the lock may be owned, and the host's calls for stacks run without it (choice 3). Neither is enough alone. Moving only one of the two calls out of the lock gains little. The three together, medians of 15 alternating runs, against `main` with its one worker:
+
+  | Machine | `tasks` wall before, now | CPU before, now | `select-fan-in` wall before, now | CPU before, now |
+  | --- | --- | --- | --- | --- |
+  | Xeon 6973P-C | +22%, 0% | +38%, +12% | +19%, +8% | +20%, +9% |
+  | Xeon 8573C | +27%, -2% | +40%, +10% | +23%, +7% | +24%, +8% |
+  | Xeon 8370C | +11%, +1% | +24%, +11% | +17%, +3% | +18%, +5% |
+  | EPYC 9V45 | +15%, -7% | +32%, +4% | +26%, +4% | +27%, +5% |
+  | EPYC 9V74 | +3%, -8% | +21%, +2% | +5%, +5% | +6%, +5% |
+  | EPYC 7763 | +10%, -3% | +31%, +7% | +5%, +8% | +6%, +9% |
+  | Neoverse N2 (ARM) | +14%, -5% | +25%, +5% | +14%, +6% | +14%, +6% |
+
+  The first and the last row are of a build that asked for the worker's seat at each hold, on one worker too, which cost that one 3%. The code since then does not, and one worker is as fast as before. `pipeline` and `par-map` are within 1% of what they were, peak memory within 1 MiB. `net-pong` answers as many requests as with four workers before, within what the rounds differ by. Against one worker it still answers fewer at 1,000 clients, 3% in the median of eleven runs and 13% at most. That is of the build before the last change, and no Xeon was among the machines. On an EPYC 7763 `select-fan-in` is 1% to 3% slower than before in three runs of five, as a locked instruction costs little there.
+
+A debug build takes ownership after 20 holds and not 1,000, so that the task cases under stress change owners all the time. They ran on Linux under 60 seeds, and with both sanitizers. On a Mac nobody owns the lock, so what passes there says nothing about it.
 
 ## Errors and recovery
 
@@ -412,7 +435,7 @@ PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
 - One lock may be too slow for servers with many cores. `net-pong` in PR 5 decides; a lock per channel is the way out.
 - `rescan` after a cancellation looks at every live task under the lock.
 - Storage marked by one `par_map` keeps atomic counts for good (GT-7). In PR 6's table nothing shows it: `par-map` is the one program with a `par_map`, and it counts next to nothing.
-- `SHORT` (choice 4) was set on a Mac. On Linux a wake costs something else.
+- `SHORT` (choice 4) was set on a Mac. On Linux a wake costs something else. It has no part in `tasks` or `select-fan-in`, which wait on nothing of the host's, so #1056 did not measure it either. `net-pong` would show it.
 - The ratios to Go here (5.7 and 11.7) are above those first reported (4.3 and 6.8). Run `bench/compare.py` before PR 3.
 
 ## Review

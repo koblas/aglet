@@ -32,6 +32,9 @@ use head::{Head, Report, head};
 // which every task touches by design (design 940).
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod arch;
+// reason: the unit tests build without the callers.
+#[cfg_attr(test, allow(dead_code))]
+mod bias;
 mod cap;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod chan;

@@ -1047,11 +1047,14 @@ impl Board {
     }
 
     /// How many live tasks are ready in all lanes: a worker's part in a
-    /// `par_map` is none.
+    /// `par_map` is none, and one that stepped aside is ready.
     pub(crate) fn all_ready_len(&self) -> usize {
         // SAFETY: a listed node is live.
         let task = |n: &*mut Node| unsafe { !(**n).board.is_null() };
-        self.all_ready().filter(task).count()
+        // SAFETY: a lane lasts.
+        let aside = self.lanes().map(|l| unsafe { (*l).aside });
+        let aside = aside.filter(|n| !n.is_null());
+        self.all_ready().chain(aside).filter(task).count()
     }
 
     /// The ready tasks of all lanes.
@@ -1246,6 +1249,10 @@ mod tests {
         let part = Box::into_raw(Box::new(Node::new(0)));
         b.go(part);
         assert_eq!((b.ready_len(), b.all_ready_len()), (2, 2));
+        // Nor is one that gave up its turn.
+        let part = Box::into_raw(Box::new(Node::new(0)));
+        b.step_aside(part);
+        assert_eq!(b.all_ready_len(), 2);
     }
 
     #[test]

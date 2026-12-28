@@ -45,6 +45,7 @@ pub(crate) struct Worker {
     pub(crate) lane: sched::run::OwnLane,
     #[cfg(not(test))]
     pub(crate) bed: sched::run::idle::Bed,
+    pub(crate) seat: crate::bias::Seat,
     /// Whether it holds the scheduler's lock, which a debug build asks.
     #[cfg(any(agl_audit, test))]
     pub(crate) locked: core::sync::atomic::AtomicBool,
@@ -74,6 +75,7 @@ impl Worker {
             lane: sched::run::OwnLane::new(),
             #[cfg(not(test))]
             bed: sched::run::idle::Bed::new(),
+            seat: crate::bias::Seat::new(),
             #[cfg(any(agl_audit, test))]
             locked: core::sync::atomic::AtomicBool::new(false),
             thread: AtomicUsize::new(0),

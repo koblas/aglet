@@ -570,7 +570,7 @@ fi
 
 if [ -z "$generated" ]; then
 	threaded=
-	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: heap:: deque:: lock:: par::'
+	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: heap:: deque:: lock:: bias:: par::'
 	# shellcheck disable=SC2086 # the filters are words
 	step unit-tests unit "$run/log" '' $threaded &
 	units=$!

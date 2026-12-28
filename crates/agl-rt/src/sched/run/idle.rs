@@ -26,8 +26,8 @@
 //! [`WINDOW`] with nothing to do, so that costs a busy program few wakes.
 
 use super::{
-    Guard, Records, SplitMix64, State, Task, World, arrive, deadlock, earlier, lock, own, pick,
-    switch_to, task, task_of,
+    Guard, Records, SplitMix64, State, Task, World, arrive, deadlock, earlier, lock,
+    not_given_back, own, pick, switch_to, task, task_of,
 };
 use crate::gate::Gate;
 use crate::poll::Poller;
@@ -526,6 +526,18 @@ fn idle(mut w: Guard, mut decided: bool) -> ! {
             w = lock();
             decided = false;
         }
+        // One batch a turn, so that tasks that end meanwhile keep none that is
+        // ready waiting.
+        if w.stacks.has_spent() {
+            let mut some = w.stacks.spent();
+            drop(w);
+            if !some.empty() {
+                not_given_back();
+            }
+            w = lock();
+            w.stacks.emptied(&some);
+            decided = false;
+        }
         // Else its decision found nothing, and would again.
         let looks = !core::mem::take(&mut decided);
         let mut next = if looks { pick(&mut w, false) } else { None };
@@ -566,7 +578,9 @@ fn idle(mut w: Guard, mut decided: bool) -> ! {
             decided = true;
             continue;
         }
-        w = lie_down(w, &mut stint);
+        if !w.stacks.has_spent() {
+            w = lie_down(w, &mut stint);
+        }
     }
 }
 
@@ -766,7 +780,9 @@ impl World {
 /// long as the process, a stack like a task's, and the thread. If one cannot
 /// be made, the program goes on with those there are, and asks for no more.
 fn make_worker() {
-    crate::lock::share();
+    if crate::lock::share() {
+        crate::bias::offer();
+    }
     // SAFETY: a constant the emitted module defines.
     let len = unsafe { agl_stack_mask } as usize + 1;
     let (new, stack) = (room(), stacks::map_stack(len));
