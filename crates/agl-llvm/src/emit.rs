@@ -1362,6 +1362,7 @@ declare i64 @agl_rt_bytes_get(ptr, i64)
 declare void @agl_rt_bytes_zeroed(ptr, i64)
 declare i1 @agl_rt_bytes_utf8(ptr)
 declare void @agl_rt_str_join(ptr, ptr, ptr)
+declare void @agl_rt_str_parts(ptr, ptr, i64)
 declare void @agl_rt_bytes_debug(ptr, ptr)
 declare ptr @agl_rt_tree_new()
 declare i64 @agl_rt_tree_len(ptr)
@@ -1489,6 +1490,19 @@ struct Block {
 /// A pending temporary ([`Fn::hold`]): its spill slot, the slot's LLVM
 /// type and the value's type.
 type Held = (String, String, ValTy);
+
+/// Whose the text [`Fn::shown`] gives is.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum TextOf {
+    /// The place's that was read, which holds it until the expression ends:
+    /// nothing beside a place that is read may change it
+    /// (`call-arguments-overlapping`).
+    Place,
+    /// The caller's; it may be a view of a longer text.
+    Made,
+    /// The caller's, made for a value that holds no text, or static.
+    New,
+}
 
 /// One function being emitted.
 struct Fn<'m, 'p> {
@@ -2323,18 +2337,63 @@ impl<'m, 'p> Fn<'m, 'p> {
         Ok(out)
     }
 
-    /// The built-in `Show` text of `x`, owned. Also whether `x` holds no text
-    /// itself, so that this one is made for it or static: an `f` literal of
-    /// `x` alone is then that text, with nothing joined (CH-9). Of a `String`
-    /// it is a copy, a buffer of its own (DOC-SPEC 10, Copies), so that a
-    /// short view does not keep its long source.
-    fn shown(&mut self, x: &Expr) -> R<(V, bool)> {
-        let v = self.expr(x, None)?;
-        let made = self.made(x, &v);
-        if v.ty == ValTy::Str && made {
-            return Ok((v, false));
+    /// An `f` literal: its parts evaluated in order, then joined in one new
+    /// buffer (BK-154). One part alone is its own text when that is made for
+    /// it or static (CH-9); of a `String` it is a copy, a buffer of its own
+    /// (DOC-SPEC 10, Copies), so that a short view does not keep its long
+    /// source.
+    fn format(&mut self, parts: &[Expr]) -> R<V> {
+        let n = parts.len();
+        if n == 0 {
+            return Ok(self.lit(b""));
         }
-        let own = matches!(
+        let l = format!("[{n} x %str]");
+        let array = self.take(&l);
+        let mut held = Vec::new();
+        for (i, p) in parts.iter().enumerate() {
+            let (s, of) = match p {
+                Expr::Str(s) => (self.lit(s.as_bytes()), TextOf::Place),
+                Expr::Show(x) => self.shown(x, None)?,
+                _ => self.shown(p, Some(&ValTy::Str))?,
+            };
+            if n == 1 && of == TextOf::New {
+                self.give(l, array);
+                return Ok(s);
+            }
+            // In the entry block, as a cleanup pad reads it.
+            let at = self.t();
+            let _ = writeln!(
+                self.allocas,
+                "  {at} = getelementptr {l}, ptr {array}, i32 0, i32 {i}"
+            );
+            self.line(&format!("store %str {}, ptr {at}", s.op));
+            if of != TextOf::Place {
+                // Pending while the later parts run, as in [`Fn::hold`].
+                self.own_place(at.clone(), ValTy::Str);
+                self.temps.insert(at.clone());
+                held.push(at);
+            }
+        }
+        let args = format!("ptr {array}, i64 {n}");
+        let out = self.text_call("agl_rt_str_parts", &args, ValTy::Str)?;
+        for at in held.iter().rev() {
+            self.disown(at);
+            self.temps.remove(at);
+            self.release_at(at, &ValTy::Str)?;
+        }
+        self.give(l, array);
+        Ok(out)
+    }
+
+    /// The built-in `Show` text of `x`, evaluated for a value of type `want`,
+    /// and whose it is.
+    fn shown(&mut self, x: &Expr, want: Option<&ValTy>) -> R<(V, TextOf)> {
+        let v = self.expr(x, want)?;
+        let made = self.made(x, &v);
+        if v.ty == ValTy::Str {
+            return Ok((v, if made { TextOf::Made } else { TextOf::Place }));
+        }
+        let new = matches!(
             v.ty,
             ValTy::Char
                 | ValTy::Int(_)
@@ -2347,7 +2406,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         if made {
             self.release(&v)?;
         }
-        Ok((s, own))
+        Ok((s, if new { TextOf::New } else { TextOf::Made }))
     }
 
     /// `Show` text of an `Int`, `Bool` or `String`, owned; `v` is read.
@@ -3406,32 +3465,14 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 self.load_slot(*s, &t)
             }
-            Expr::Format(parts) => {
-                let mut acc = self.lit(b"");
-                if let [Expr::Show(x)] = parts.as_slice() {
-                    let (s, own) = self.shown(x)?;
-                    return if own { Ok(s) } else { self.concat(&acc, &s) };
+            Expr::Format(parts) => self.format(parts),
+            Expr::Show(x) => {
+                let (s, of) = self.shown(x, None)?;
+                if of == TextOf::Place {
+                    self.retain(&s)?;
                 }
-                for p in parts {
-                    // The text so far is pending while the part runs.
-                    let h = self.hold(&acc)?;
-                    let v = self.expr(p, Some(&ValTy::Str))?;
-                    self.unhold(h, false)?;
-                    let made = self.made(p, &v);
-                    let s = if v.ty == ValTy::Str && made {
-                        v
-                    } else {
-                        let s = self.show(&v, None)?;
-                        if made {
-                            self.release(&v)?;
-                        }
-                        s
-                    };
-                    acc = self.concat(&acc, &s)?;
-                }
-                Ok(acc)
+                Ok(s)
             }
-            Expr::Show(x) => Ok(self.shown(x)?.0),
             Expr::Call {
                 func,
                 args,
@@ -6968,10 +7009,30 @@ mod tests {
         let (_, ir) = emit(&format!(
             "fn run(n: Int) -> String {{\n  let a = f\"{parts}\"\n  let b = f\"{parts}\"\n  return f\"{{a}}{{b}}\"\n}}\n\n{MAIN}"
         ));
-        // 160 concatenations, each of two spilled strings; the bound
-        // counts the locals and `main`'s slots too.
-        let slots = ir.unwrap().matches("= alloca %str").count();
+        // The 40 texts made for a literal are held in its array of parts, not
+        // in slots; the bound counts the locals and `main`'s slots too.
+        let ir = ir.unwrap();
+        let slots = ir.matches("= alloca %str").count();
         assert!(slots <= 12, "{slots} string slots");
+        assert_eq!(ir.matches("= alloca [80 x %str]").count(), 1);
+    }
+
+    #[test]
+    fn an_f_literal_joins_its_parts_once_and_only_borrows_a_place() {
+        let (_, ir) = emit(&format!(
+            "fn run(n: Int) -> String {{\n  var s = f\"{{n}}\"\n  s = f\"<{{s}}-{{s}}>\"\n  return f\"[{{s}}+{{n}}]\"\n}}\n\n{MAIN}"
+        ));
+        let ir = ir.unwrap();
+        let run = ir
+            .split("\n; ")
+            .find(|f| f.lines().next().is_some_and(|l| l.ends_with("run")))
+            .and_then(|f| f.split("\n}\n").next())
+            .expect("`run` is emitted");
+        assert_eq!(run.matches("call void @agl_rt_str_parts(").count(), 2);
+        assert_eq!(run.matches("@agl_rt_concat(").count(), 0);
+        assert_eq!(run.matches("@agl_rt_str_retain(").count(), 0, "{run}");
+        // Two literals of five parts, one array.
+        assert_eq!(run.matches("alloca [5 x %str]").count(), 1);
     }
 
     #[test]
