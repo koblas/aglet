@@ -30,7 +30,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "cd \"$CLAUDE_PROJECT_DIR\" && command -v direnv >/dev/null && direnv export bash >> \"$CLAUDE_ENV_FILE\" 2>/dev/null || true",
+            "command": "cd \"$CLAUDE_PROJECT_DIR\" && command -v direnv >/dev/null && direnv export bash > \"$CLAUDE_ENV_FILE\" 2>/dev/null || true",
             "timeout": 120,
             "statusMessage": "Loading devenv environment..."
           }
