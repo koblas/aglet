@@ -8,8 +8,6 @@ import std.time
 // longest.
 type State = { asked: Int, loops: Int }
 
-let most: Int = 400
-
 // Far longer than the cell is free between two turns, so that a task which only
 // tries for it, and is not handed it, seldom finds it so.
 fn work(seed: Int) -> Int {
@@ -20,17 +18,24 @@ fn work(seed: Int) -> Int {
   return x
 }
 
-fn often(io: Io, cell: task.Locked<State>) -> Result<(), Cancelled> {
-  while cell.with(io, fn(mut s) {
-    s.loops = s.loops + 1
-    return work(s.loops) >= 0 && s.asked < 20 && s.loops < most
-  })? {}
-  return Ok(())
+// Whether the other task had all its turns before two seconds were over.
+fn often(io: Io, cell: task.Locked<State>) -> Result<Bool, Cancelled> {
+  let start = io.clock.now()
+  while io.clock.now().since(start) < time.seconds(2) {
+    let done = cell.with(io, fn(mut s) {
+      s.loops = s.loops + 1
+      return work(s.loops) >= 0 && s.asked == 20
+    })?
+    if done {
+      return Ok(true)
+    }
+  }
+  return Ok(false)
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let cell = task.locked(io, State(asked: 0, loops: 0))
-  io.group(fn(g) -> Result<(), Cancelled> {
+  let in_time = io.group(fn(g) -> Result<Bool, Cancelled> {
     let loops = g.spawn(fn(t) { often(t, cell) })
     while cell.read(g.io)?.loops == 0 {
       g.io.clock.sleep(time.ms(1))?
@@ -45,5 +50,5 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     return loops.join()
   })?
   let s = cell.read(io)?
-  return io.console.print(f"{s.asked} turns, before the loop gave up: {s.loops < most}")
+  return io.console.print(f"{s.asked} turns, before the loop gave up: {in_time}")
 }

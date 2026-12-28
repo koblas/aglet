@@ -11,7 +11,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     var n = 0
     for _ in 0..<1000 {
       g.spawn(fn(t) {
-          t.shielded(time.seconds(10), fn(s) { s.clock.sleep(time.ms(300)).is_ok() })
+          t.shielded(time.seconds(10), fn(s) { s.clock.sleep(time.seconds(1)).is_ok() })
         })
         .cancel()
       n = n + 1
