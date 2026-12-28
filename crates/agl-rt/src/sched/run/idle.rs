@@ -150,10 +150,11 @@ pub(super) struct Crew {
 }
 
 impl Crew {
-    /// The one worker there is, of `most`.
-    pub(super) const fn new(most: usize) -> Crew {
+    /// The one worker there is. It may have others once a task or a `par_map`
+    /// could use one ([`Crew::grow`]).
+    pub(super) const fn new() -> Crew {
         Crew {
-            most,
+            most: 1,
             made: 1,
             awake: 1,
             wanted: 0,
@@ -165,12 +166,23 @@ impl Crew {
             by: null(),
             turn: 0,
             promised: i64::MAX,
-            quiet: most > 1,
+            quiet: false,
             more: false,
             turns: 0,
             marked: 0,
             ending: null(),
             spares: null_mut(),
+        }
+    }
+
+    /// A second worker may be wanted from here on: there may be as many as the
+    /// program may have.
+    #[inline]
+    fn grow(&mut self) {
+        let most = par::most();
+        if self.most != most {
+            self.most = most;
+            self.hush();
         }
     }
 
@@ -347,6 +359,7 @@ impl World {
     /// are missing.
     pub(crate) fn call(&mut self, k: usize) -> Rouse {
         let crew = &mut self.crew;
+        crew.grow();
         let mut rouse = Rouse::NOBODY;
         let mut left = k;
         while left > 0
@@ -438,13 +451,14 @@ pub(super) fn idle_stack(w: &mut World) -> *mut Task {
     t
 }
 
-/// A task is about to be made: before the first, the first worker gets an idle
-/// stack, so that a wait does not fail for want of one once tasks have used up
-/// what the host maps. Each other worker brings its own, so there is a spare one
-/// from then on whenever a task runs. A program with no task goes without, for
-/// it costs 0.2 ms.
+/// A task is about to be made: from the first on there may be other workers.
+/// Before it, the first worker gets an idle stack, so that a wait does not fail
+/// for want of one once tasks have used up what the host maps. Each other
+/// worker brings its own, so there is a spare one from then on whenever a task
+/// runs. A program with no task goes without, for it costs 0.2 ms.
 #[inline]
-pub(super) fn keep_a_stack(w: &mut World) {
+pub(super) fn before_a_task(w: &mut World) {
+    w.crew.grow();
     if w.crew.spares.is_null() {
         w.crew.spares = new_idle_stack(w);
     }

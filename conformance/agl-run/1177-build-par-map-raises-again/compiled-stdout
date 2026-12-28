@@ -1,0 +1,2 @@
+other workers help: true
+src/main.agl:19:3 0 is small ["src/main.agl:19:3", "src/main.agl:71:30", "src/main.agl:71:11", "src/main.agl:68:1"]

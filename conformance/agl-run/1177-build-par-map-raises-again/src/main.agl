@@ -1,10 +1,12 @@
 module app
 
 import std.string
+import std.time
 
 // DOC-SPEC 13 and 11 Data parallelism: an item that raises a trap caught
 // before is one that traps. The report is that of the first such item, written
-// once, with the location and the trace that the trap has.
+// once, with the location and the trace that the trap has. That others than the
+// caller run items shows in the time that a call takes in which none traps.
 fn spin(rounds: Int) -> Int {
   var x = 1
   for i in 0..<rounds {
@@ -18,12 +20,49 @@ fn small(n: Int) -> Int {
   return n
 }
 
-fn work(traps: List<Trap>, n: Int) -> Int {
-  let x = spin(if n == 2 { 900000 } else { 300000 })
+fn work(traps: List<Trap>, n: Int; rounds: Int) -> Int {
+  let x = spin(if n == 2 { 3 * rounds } else { rounds })
   return match traps.get(n - 2) {
     Some(trap) => trap.raise(),
     None => x + n,
   }
+}
+
+// Whether the quickest `par_map` of some took less than three quarters of the
+// time of the quickest `map`.
+// The test sets `AGL_TEST_HELPED` where others are to help: a busy machine then
+// gets 10 s to show it.
+fn is_quicker(io: Io, traps: List<Trap>) -> Bool {
+  let ns = Seq.range(from: 0, to: 40)
+    .map(fn(n) { n % 2 })
+    .to_list()
+  let start = io.clock.now()
+  var map = time.seconds(60)
+  var par = time.seconds(60)
+  var rounds = 0
+  let most = if io.env.get("AGL_TEST_HELPED") == None { time.ms(300) } else { time.seconds(10) }
+  while rounds < 3 ||
+    io.clock.now().since(start) < time.ms(300) ||
+    !is_less(par, map: map) && io.clock.now().since(start) < most {
+    let from = io.clock.now()
+    let one = ns.map(fn(n) { work(traps, n, rounds: 20000) })
+    let between = io.clock.now()
+    let other = ns.par_map(fn(n) { work(traps, n, rounds: 20000) })
+    let (mapped, helped) = (between.since(from), io.clock.now().since(between))
+    assert one == other, "the results are the same"
+    if mapped < map {
+      map = mapped
+    }
+    if helped < par {
+      par = helped
+    }
+    rounds = rounds + 1
+  }
+  return is_less(par, map: map)
+}
+
+fn is_less(par: time.Duration; map: time.Duration) -> Bool {
+  par + par + par + par < map + map + map
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -36,13 +75,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       },
     }
   }
+  io.console.print(f"other workers help: {is_quicker(io, traps)}")?
   let ns = [0, 1, 2, 3, 4, 5, 6]
   match io.isolate(fn(t) {
-    ns.par_map(fn(n) { work(traps, n) })
+    ns.par_map(fn(n) { work(traps, n, rounds: 300000) })
   }) {
     Ok(xs) => io.console.print(f"no trap: {xs.len()}")?,
     Err(trap) => io.console.print(f"{trap.location} {trap.message} {string.debug(trap.trace)}")?,
   }
-  let xs = ns.par_map(fn(n) { work(traps, n) })
+  let xs = ns.par_map(fn(n) { work(traps, n, rounds: 300000) })
   return io.console.print(f"no trap: {xs.len()}")
 }

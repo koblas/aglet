@@ -32,6 +32,12 @@ const fn call(text: &'static str, gives: &'static str) -> Call {
     Call { text, gives }
 }
 
+/// Enough items that what they take is worth a helper.
+pub static SHARES: Call = call(
+    "Seq.range(from: 0, to: 200).to_list().par_map({fn(Int) -> U})",
+    "List<U>",
+);
+
 pub const CALLS: &[Call] = &[
     // The program's own helpers.
     call("twin({D})", "(D, D)"),

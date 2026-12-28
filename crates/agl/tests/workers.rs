@@ -1,4 +1,4 @@
-//! How many workers a built program asks the host for, and what it does when
+//! How many workers a built program has and asks the host for, and what it does when
 //! the host is slow to give one, or has no thread or stack to give (design 997,
 //! choices 4 and 8 and "Errors and recovery"; BK-146, BK-149). None of it can be
 //! brought about by a program alone, so each is linked with a `pthread_create`
@@ -15,6 +15,70 @@ use common::output_within;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// A host of `TEST_CORES` cores, that says so when it is asked how many it has.
+/// On Linux only the first question that the runtime asks says so, and the host
+/// has the quota that the file at `TEST_QUOTA` holds, or none.
+const CORES: &str = "#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <errno.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static int cores(void) {
+  if (write(2, \"counted\\n\", 8) != 8)
+    _exit(3);
+  return atoi(getenv(\"TEST_CORES\"));
+}
+#ifdef __APPLE__
+long sysconf(int name) {
+  if (name == _SC_NPROCESSORS_ONLN)
+    return cores();
+  return ((long (*)(int))dlsym(RTLD_NEXT, \"sysconf\"))(name);
+}
+#else
+long sysconf(int name) {
+  if (name == _SC_NPROCESSORS_ONLN)
+    return atoi(getenv(\"TEST_CORES\"));
+  return ((long (*)(int))dlsym(RTLD_NEXT, \"sysconf\"))(name);
+}
+int sched_getaffinity(int pid, size_t size, void *mask) {
+  (void)pid;
+  memset(mask, 0, size);
+  for (int i = 0, n = cores(); i < n; i++)
+    ((unsigned long *)mask)[i / 64] |= 1ul << i % 64;
+  return 0;
+}
+int openat(int dir, const char *at, int flags, ...) {
+  va_list more;
+  va_start(more, flags);
+  int mode = va_arg(more, int);
+  va_end(more);
+  if (strncmp(at, \"/sys/fs/cgroup\", 14) == 0) {
+    const char *quota = getenv(\"TEST_QUOTA\");
+    if (!quota || strcmp(at, \"/sys/fs/cgroup/cpu.max\")) {
+      errno = ENOENT;
+      return -1;
+    }
+    at = quota;
+  }
+  return ((int (*)(int, const char *, int, ...))dlsym(RTLD_NEXT, \"openat\"))(dir, at, flags, mode);
+}
+#endif
+";
+
+/// Makes each thread, and says so.
+const SAY: &str = "#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <unistd.h>
+typedef int make(void *, const void *, void *(*)(void *), void *);
+int pthread_create(void *t, const void *a, void *(*f)(void *), void *x) {
+  if (write(2, \"made\\n\", 5) != 5)
+    _exit(3);
+  return ((make *)dlsym(RTLD_NEXT, \"pthread_create\"))(t, a, f, x);
+}
+";
 
 /// Refuses each thread, as `EAGAIN` does, and says so.
 const REFUSE: &str = "#include <errno.h>
@@ -187,34 +251,114 @@ fn a_program_asks_for_workers_as_told_and_goes_on_without() {
 }
 
 fn asks(name: &str) {
-    let exe = linked(name, &case(name), REFUSE);
+    let exe = linked(name, &case(name), &format!("{CORES}{REFUSE}"));
     let printed = std::fs::read_to_string(case(name).join("stdout")).unwrap();
-    for (workers, asked) in [
+    for (workers, cores, says) in [
         // Once refused it does not ask again, though it has more calls.
-        (Some("4"), 1),
-        (Some("256"), 1),
-        (Some("1"), 0),
-        // Not a number of workers it may have: one.
-        (Some("0"), 0),
-        (Some("257"), 0),
-        (Some("x"), 0),
-        (Some(""), 0),
-        (None, 0),
+        (Some("4"), "1", "asked\n"),
+        (Some("256"), "1", "asked\n"),
+        (Some("1"), "8", ""),
+        // As many as cores: not told, or told what it may not have.
+        (None, "8", "counted\nasked\n"),
+        (None, "2", "counted\nasked\n"),
+        (None, "1", "counted\n"),
+        (None, "0", "counted\n"),
+        (Some("0"), "8", "counted\nasked\n"),
+        (Some("257"), "8", "counted\nasked\n"),
+        (Some("x"), "1", "counted\n"),
+        (Some(""), "8", "counted\nasked\n"),
     ] {
-        let mut program = Command::new(&exe);
-        program.env_remove("AGL_RT_STATS").env_remove("AGL_WORKERS");
-        if let Some(n) = workers {
-            program.env("AGL_WORKERS", n);
-        }
-        let out = output_within(program, None).expect("the program ends in time");
-        assert!(out.status.success(), "AGL_WORKERS={workers:?}: {out:?}");
-        assert_eq!(String::from_utf8_lossy(&out.stdout), printed);
-        assert_eq!(
-            String::from_utf8_lossy(&out.stderr),
-            "asked\n".repeat(asked),
-            "{name}, AGL_WORKERS={workers:?}"
-        );
+        let (out, err) = on(&exe, workers, &[("TEST_CORES", cores)]);
+        assert_eq!(out, printed);
+        assert_eq!(err, says, "{name}, AGL_WORKERS={workers:?}, {cores} cores");
     }
+}
+
+/// What `exe` prints on both streams, told of `workers` or not, with `more` in
+/// its environment.
+fn on(exe: &Path, workers: Option<&str>, more: &[(&str, &str)]) -> (String, String) {
+    let mut program = Command::new(exe);
+    program.env_remove("AGL_RT_STATS").env_remove("AGL_WORKERS");
+    program.envs(workers.map(|n| ("AGL_WORKERS", n)));
+    program.envs(more.iter().copied());
+    let out = output_within(program, None).expect("the program ends in time");
+    assert!(out.status.success(), "AGL_WORKERS={workers:?}: {out:?}");
+    let [stdout, stderr] = [out.stdout, out.stderr].map(|s| String::from_utf8(s).unwrap());
+    (stdout, stderr)
+}
+
+/// Forty items of a few milliseconds are work for each worker there may be. One
+/// that the host is slow to run may find none left, so the most of some runs
+/// count; none makes more.
+#[test]
+fn a_program_makes_a_worker_for_each_core_at_most() {
+    let text = "
+fn fib(n: Int) -> Int {
+  if n < 2 {
+    return n
+  }
+  return fib(n - 1) + fib(n - 2)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let xs = Seq.range(from: 0, to: 40).map(fn(n) { 27 + n % 2 }).to_list().par_map(fib)
+  return io.console.print(f\"{xs.len()} items\")
+}
+";
+    let exe = built(
+        "cores",
+        &format!("module app\n{text}"),
+        &format!("{CORES}{SAY}"),
+    );
+    let quota = dir("cores").join("quota");
+    let quota_at = quota.to_str().unwrap();
+    let made = |cores: &str, text: &str, want: usize| {
+        std::fs::write(&quota, text).unwrap();
+        let most = (0..20)
+            .map(|_| {
+                let more = [("TEST_CORES", cores), ("TEST_QUOTA", quota_at)];
+                let (out, err) = on(&exe, None, &more);
+                assert_eq!(out, "40 items\n");
+                let made = err.matches("made\n").count();
+                assert!(made < want, "{made} threads for {cores} cores and {text:?}");
+                made + 1
+            })
+            .find(|n| *n == want);
+        assert_eq!(most, Some(want), "{cores} cores and {text:?}");
+    };
+    made("1", "max 100000\n", 1);
+    made("3", "max 100000\n", 3);
+    if cfg!(target_os = "linux") {
+        made("8", "150000 100000\n", 2);
+        made("8", "50000 100000\n", 1);
+        made("3", "800000 100000\n", 3);
+        made("3", "no quota\n", 3);
+    }
+}
+
+/// `main` alone, which waits and has nothing to share out, needs one worker. So
+/// it does not even ask how many it could have.
+#[test]
+fn a_program_with_no_task_neither_counts_the_cores_nor_makes_a_thread() {
+    let text = "module app
+
+import std.task
+import std.time
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  for i in 0..<20 {
+    io.clock.sleep(time.ms(1))?
+    let _ = tx.send(io, i).is_ok()
+    let _ = rx.recv(io)?
+  }
+  let one = [300000].par_map(fn(n) { Seq.range(from: 0, to: n).fold(0, fn(a, b) { a + b % 7 }) })
+  return io.console.print(f\"{one.len()} item\")
+}
+";
+    let exe = built("alone", text, &format!("{CORES}{SAY}"));
+    let (out, err) = on(&exe, None, &[("TEST_CORES", "8")]);
+    assert_eq!((out.as_str(), err.as_str()), ("1 item\n", ""));
 }
 
 /// While the third worker is being made for the `par_map`, `busy` spawns a

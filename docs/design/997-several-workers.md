@@ -247,7 +247,7 @@ As PR 3 built it (`par.rs`, `lock.rs`, `emit/par.rs`), and what PRs 4 and 5 must
 - **An exited worker strands its remote list.** No worker exits yet. If PR 5 lets one end, another has to take over its pages first.
 - **`pause` needs the check that `held()` is false** (see "Pull requests"). `agl_rt_par` asks `held()` itself before it opens a job, and that is all that keeps the caller from parking there.
 - **Memory and native stack are not given back.** An item above *stop* that uses up either before it is given up ends the program, where `map` would have trapped. A `calls` limit below what the stack holds rules out the second.
-- **Several items hold memory at once**, so where no item traps the program can still need more than under `map`: eight items that each build 20,000,000 Ints have a peak of 431 MB at 1 worker, 1.7 to 1.9 GB at 4 and 3.0 GB at 8. Whether that may end a program that `map` would not is open to a ruling (#1037), which PR 6 waits for.
+- **Several items hold memory at once**, so where no item traps the program can still need more than under `map`: eight items that each build 20,000,000 Ints have a peak of 431 MB at 1 worker, 1.7 to 1.9 GB at 4 and 3.0 GB at 8. It may end a program that `map` would not (ruled 28 Dec 2026, #1037; BK-145), and the docs say so.
 
 *Rejected:* one spawned task per chunk (stacks for work no worker is free to do); passing the report between tasks; letting a helper outlive the call (it would hold a captured `Sender`).
 
@@ -255,7 +255,56 @@ As PR 3 built it (`par.rs`, `lock.rs`, `emit/par.rs`), and what PRs 4 and 5 must
 
 The cores the process may use: `sched_getaffinity` and the cgroup quota on Linux, online cores on macOS. `AGL_WORKERS=n` overrides it, from 1 to 256; anything else is ignored. Simulated `Io` always has one.
 
-As PR 3 built it: unset is 1, and only `par_map` uses the others. Helper threads start when a job first calls for them, each making the next, and last as long as the process. PR 6 counts the cores.
+As PR 6 built it, second half (`cores.rs`, `par.rs`, `sched/run/idle.rs`; BK-146):
+
+- **What is counted.** On Linux the CPUs in the affinity mask, but no more than the CPU quota pays for, rounded up, 1 at least. The quota is the least of those of the process's control group and of each group above it: `cpu.max`, and in version 1 `cpu.cfs_quota_us` over `cpu.cfs_period_us`. The walk ends at the mount's own group, which is the container's where the path in `/proc/self/cgroup` is the host's. A file that cannot be read or holds something else is no quota. On macOS the cores online. 256 at most.
+- **When.** Before the first task is made, and in a `par_map` once its items have run for 20 µs and there are others left. Until then `Crew::most` is 1, so a program with neither goes the way of one worker, asks the host nothing and makes no thread. Each count comes before there is a second worker, so nothing guards it. A quota changed later is not seen.
+- **What runs where in the tests.** `build_suite` gives a case one worker unless its `env` says how many, so that the result is the same on every machine; `AGL_WORKERS=` with nothing after it, which the runtime ignores, stands for the default. A case that may start tasks runs on 4 as well, and there under the stress seeds. `sim_suite`, `test_build_suite` and `leaks` run under the simulated `Io`, with one worker always. `workers` sets the cores that the host seems to have. The others (`cli`, `counts`, `hash_suite`, `constant_trap`) run a program as a user does, by default. `gen_suite` builds each program for the real `Io` too, and runs it on one worker, by default, and by default under stress. All three must end well with their counts right, and a program that starts no task and has no deadline must print the same. Few such programs call `par_map` by chance, so each gets three calls of 200 items, work enough for helpers. `sanitize.sh address` does all of that; `sanitize.sh thread` leaves the last out, as its runtime there has one worker, and runs the task cases on 4 with another. `bench/run.py` measures the default.
+- **Cases.** `0393` shows a spawned task that runs beside its spawner's calls, and a `par_map` quicker than `map`, both by default; `0394` shows neither with `AGL_WORKERS=1`. `0395` counts to 40,000 with two tasks that read and change a cell in one `with`; with the read before the `with` the count is short on several workers. `0373` and `1177` now time a `par_map` too, for they passed if no other worker ever took an item: on one worker they are red. Each compares the quickest of many alternating calls and asks for a quarter less, so that a busy machine with three cores does not fail it. `0373`, `1177` and `0393` go on for 10 s at most until they see it, but only where the test says that others are to help (`AGL_TEST_HELPED`), so that `agl run` and one worker give their `false` after 300 ms. Under stress the line is not compared.
+- **`par_map`'s first item still runs alone**, so 2 items of 50 ms take 100 ms on ten cores. A call loses the time of one item at most. No fix is both small and a help to such a call, and most cost something where calls are cheap:
+  - *Waking a worker as the call begins* costs a wake, about 2 µs, or a thread, about 20, for a call that may take 100 ns. That is what the 20 µs of BK-145 are there to avoid.
+  - *Having the watcher look for a first item that goes on for long* needs somebody who watches. So each program that calls `par_map` makes a thread, and each call puts itself on a list and takes itself off: two holds of the lock, about 13 ns each, on the shortest calls. The watcher cannot open the job either: it may not mark what the running item owns, so it has to have that item do it at its next call or loop check.
+  - *Opening the job from the first item's own loop checks* costs least. But the flag that makes loops ask is one for the program, so it would be up in every short call. Each strip of those would then read the clock, and a loop whose passes call a function asks at every pass (#1003). The job has to move out of the frame that opens it now, and an item that recurses, like `fib`, is not helped.
+
+  - *Remembering how long the last item of each function took*, and opening the job at once when that was a millisecond or more, is small and costs next to nothing. But it helps only a program that calls the same `par_map` again, not the single call above.
+
+  The third is worth a try if a program shows up that has a few long items with loops. Until then the docs say what the first item costs.
+- **To compare two runs under the real `Io`**, a debug build takes the seed of its tables from `AGL_RT_SEED`. Else each process walks a set in an order of its own (HM-2).
+- **A turn is timed only while a task waits on the host.** The mean turn has one use: to choose who waits on the poller (`Crew::leaves`). There the decision reads the clock anyway. #1003 read it at each decision once there might be several workers, which by default is in every program with a task. Without that `tasks` takes 0.499 s in place of 0.549. `select-fan-in` stays as it was. Where the decision that began a turn read no clock, the turn's length comes from the processor's counter, as its time slice does (BK-122).
+
+Measured at 892a5290, which has the #1003 fix, on the Mac with ten cores: release builds, runs in turn, medians of 7 (11 for the last four, 9 for `net-pong`). Time is wall time, memory the peak.
+
+  | Program | Default | `AGL_WORKERS=1` | Go | Default over Go | Memory: default, one, Go (MiB) |
+  | --- | --- | --- | --- | --- | --- |
+  | `word-count` | 0.792 s | 0.785 s | 0.395 s | 2.01 | 13, 13, 16 |
+  | `strings` | 0.601 s | 0.603 s | 0.375 s | 1.60 | 199, 199, 180 |
+  | `sort` | 0.855 s | 0.847 s | 0.413 s | 2.07 | 257, 257, 103 |
+  | `jsonl` | 1.509 s | 1.511 s | 1.756 s | 0.86 | 448, 448, 409 |
+  | `exprs` | 0.535 s | 0.534 s | 0.499 s | 1.07 | 2, 2, 11 |
+  | `inventory` | 0.406 s | 0.407 s | 0.508 s | 0.80 | 3, 3, 12 |
+  | `lru` | 0.751 s | 0.750 s | 0.481 s | 1.56 | 3, 3, 5 |
+  | `dijkstra` | 0.873 s | 0.863 s | 0.506 s | 1.73 | 351, 351, 97 |
+  | `file-io` | 0.529 s | 0.529 s | 0.446 s | 1.19 | 2, 2, 11 |
+  | `net-pong`, 50 clients | 120,800/s | 126,100/s | 79,800/s | 0.66 | 61, 59, 18 |
+  | `net-pong`, 1,000 clients | 118,300/s | 123,800/s | 78,700/s | 0.66 | as above |
+  | `tasks` | 0.493 s | 0.483 s | 0.580 s | 0.85 | 162, 176, 83 |
+  | `select-fan-in` | 0.514 s | 0.486 s | 1.005 s | 0.51 | 2, 2, 5 |
+  | `pipeline` | 0.224 s | 1.852 s | 0.323 s | 0.69 | 4, 3, 13 |
+  | `par-map` | 0.360 s | 2.915 s | 0.256 s | 1.41 | 9, 9, 10 |
+
+- **Two of the three bars hold.** The four parallel programs take at most 1.41 times as long as Go's, and peak memory is 0.78 times Go's in the geometric mean. The third is that no other program is over 2% slower than with one worker. The nine without tasks hold it: they are within 1.2% and run as many instructions either way, to 0.2%. **`net-pong` misses it**, with 4% fewer requests at 50 and at 1,000 clients. Rounds overlap, but at 1,000 clients four runs in a row showed 4 to 7% fewer.
+- **Its slowest 1% at 1,000 clients** takes 17.6 ms by default (13.4 to 21.4 over the rounds), 17.2 with one worker (9.3 to 19.4), and 19.3 in Go (16.3 to 22.5). So this Mac shows no difference in it. At 50 clients it is 0.61 ms either way.
+- **`tasks` is 2% and `select-fan-in` 6% slower than on one worker.** Both pass values between tasks that do next to nothing, so other workers have nothing to give.
+- **CPU time rises with the workers**: 2.17 s against 1.85 for `pipeline`, 3.48 against 2.91 for `par-map`. That is 17% and 19%, more than the 15% that `bench/compare.py` allows. The PR that makes this the default has a base with one worker, so its check compares the two. Run here on 318e1a98 against c87a1d58 with ten workers it fails, on those two rows alone. Later PRs compare like with like. With 4 workers `pipeline` took 1.96 s of CPU time and `par-map` 3.57.
+- **Where a loop lies in memory moves `par-map` by 17%.** 34097c16 and c87a1d58 needed 3.4 s on one worker, 318e1a98 and 892a5290 2.9, for the same instructions. With functions added that never run, which move the hot loop, the program of c87a1d58 takes 14 to 15% fewer cycles at each of four other addresses. The slow one has the loop across a 4 KiB boundary. So the 3.57 above is of the slow kind.
+
+These are from 34097c16, with nothing since that bears on them:
+
+- **A program with no task pays nothing**: `hello` takes 3.2 ms either way, one task that is joined 3.4 ms either way. 1,000 tiny tasks under `task.each` take 10.7 ms against 9.8.
+- **The mark tests and atomic counts** (W-7), against a runtime built without them, both on one worker. Cycles: `inventory` 4.6%, `dijkstra` 4.2%, `lru` 3.3%, `word-count` and `tasks` 2.5%, `file-io` 1.8%, `strings` 1.4%, the others under 1%, `par-map` aside, where the address of the loop hides it. Instructions: `dijkstra` 8.6%, `inventory` 6.4%, `word-count` 4.5%, `lru` 4.2%, the others under 2%, and none for `par-map`.
+- **`par_map` with few items** (quickest of 200 calls, `map` then `par_map`): 2 of 0.4 ms, 805 and 805 µs; 3, 1,236 and 836; 4, 1,615 and 859; 10, 4,027 and 1,010. With 10 items of 40 µs, 403 and 138. With 10 of 0.4 µs, 3 and 4.
+
+Not run: anything on a Linux machine. The Linux half of `cores.rs` was compiled with the systems swapped, and its walk of the files run on the Mac. Nor was the turn time under which short tasks stay with one worker (`SHORT`, 7 µs) measured there, or the 400 stress seeds of each spawning case run, which CI does when started by hand.
 
 ## Errors and recovery
 
@@ -313,8 +362,11 @@ Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or
 | `build-print-lines-whole` | accepts | No torn line from 8 tasks | 5 |
 | `build-cancel-then-recursion` | accepts | A parked task that is cancelled goes on while the canceller is in calls | 5 |
 | `build-log-lines-whole` | accepts | No torn log line from 8 tasks, each line written in two parts | 5 |
+| `build-many-workers-by-default` | accepts | With no count given, a spawned task runs beside its spawner's calls and `par_map` beats `map`; neither on a machine with one core | 6 |
+| `build-one-worker-when-told` | accepts | The same program under `AGL_WORKERS=1` does neither | 6 |
+| `build-locked-read-and-change` | accepts | Two tasks that read and change a cell in one `with` lose no change (BK-149) | 6 |
 
-**Cases that rest on one worker** get an `env` file with `AGL_WORKERS=1`, which `build_suite.rs` reads already:
+**Cases that rest on one worker** get an `env` file with `AGL_WORKERS=1`, which `build_suite.rs` reads already. Since PR 6 the plain run has one worker anyway, and the file keeps the case out of the runs on 4:
 
 | Cases | Why |
 | --- | --- |
@@ -359,7 +411,8 @@ PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
 
 - One lock may be too slow for servers with many cores. `net-pong` in PR 5 decides; a lock per channel is the way out.
 - `rescan` after a cancellation looks at every live task under the lock.
-- Storage marked by one `par_map` keeps atomic counts for good (GT-7). Watch it in PR 6's table.
+- Storage marked by one `par_map` keeps atomic counts for good (GT-7). In PR 6's table nothing shows it: `par-map` is the one program with a `par_map`, and it counts next to nothing.
+- `SHORT` (choice 4) was set on a Mac. On Linux a wake costs something else.
 - The ratios to Go here (5.7 and 11.7) are above those first reported (4.3 and 6.8). Run `bench/compare.py` before PR 3.
 
 ## Review
@@ -402,3 +455,5 @@ PR 4 also adds a debug check in `pause` that `held()` is false. `hold` stops `ag
   - MINOR, `errno` was read after the lock's calls when `pipe` failed: it is read before. `LockedHost::with` keeps it across the unlock for `register` and `rearm`
 - spec-reviewer (review, 72178b9d): fix-then-ship, 2 MAJOR
 - rust-reviewer (review, 72178b9d): fix-then-ship, 2 MAJOR and 2 MINOR handled here
+- spec-reviewer (review, 0eaae571): fix-then-ship; 1 MAJOR, 3 MINOR fixed
+- rust-reviewer (review, 0eaae571): fix-then-ship; 1 MAJOR, 3 MINOR fixed

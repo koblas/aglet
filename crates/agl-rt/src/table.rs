@@ -468,11 +468,26 @@ fn seed() -> u64 {
 pub(crate) fn start() {
     let s = if crate::simulated() {
         hash::sim_seed(crate::seed())
+    } else if let Some(told) = told() {
+        told
     } else {
         let clock = || hash::mix(crate::cap::moment(), (&raw const SEED).addr() as u64);
         crate::rand::entropy().unwrap_or_else(clock)
     };
     SEED.store(s, Ordering::Relaxed);
+}
+
+/// The seed in `AGL_RT_SEED`, which a debug build takes so that a test can
+/// compare what two runs under the real `Io` print.
+#[cfg(not(test))]
+fn told() -> Option<u64> {
+    if !cfg!(agl_audit) {
+        return None;
+    }
+    // SAFETY: libc `getenv` with a NUL-terminated name, whose value is
+    // NUL-terminated.
+    let p = unsafe { crate::getenv(c"AGL_RT_SEED".as_ptr().cast()) };
+    core::str::from_utf8(crate::cstr(p)).ok()?.parse().ok()
 }
 
 /// The current seed: what an `Lru` made now hashes its keys under.

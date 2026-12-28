@@ -259,6 +259,14 @@ limit, as in `agl run`. If the native stack runs out first, the executable
 prints `agl: stack overflow: the program ran out of native stack` and exits
 101.
 
+## Cores
+
+The executable runs its tasks, and the items of a `par_map`, on every core it may
+use. Set `AGL_WORKERS` in its environment, from 1 to 256, for another number of
+threads: `AGL_WORKERS=1 ./target/app` keeps it on one.
+[Cores](../language/concurrency.md#cores) says how the number is found and what
+running on several changes.
+
 ## Memory
 
 A compiled program counts references to each list, map, set, string and
@@ -276,7 +284,8 @@ The `heap_mib` limit applies in full to `agl run`, `agl test` and the
 constants of `agl check`. A compiled program counts only its tasks against it:
 each live spawned task is charged 20 KiB, and a spawn past the limit raises
 `OutOfMemory` in the spawning task, so the default 512 MiB holds about 26,000
-tasks. Its values have no limit: when an allocation fails, it prints
+tasks. Its values have no limit, and the items of a `par_map` that run at once
+[add up](../language/concurrency.md#cores): when an allocation fails, it prints
 `agl: out of memory` and exits 101.
 
 The executable of a plain build checks its own memory: when a task ends, every

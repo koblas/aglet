@@ -5,7 +5,8 @@ import std.time
 
 // DOC-SPEC 11 Data parallelism: several tasks are in a `par_map` at once, and
 // one that began later may end first. Each gets the results of `map`, or the
-// trap of its own first item that has one, whoever runs the items.
+// trap of its own first item that has one, whoever runs the items. That others
+// than the caller do shows in the time that one call takes.
 fn spin(rounds: Int) -> Int {
   var x = 1
   for i in 0..<rounds {
@@ -56,8 +57,44 @@ fn job(io: Io, id: Int, base: List<String>; rounds: Int) -> Result<Int, Cancelle
   return Ok(n)
 }
 
+// Whether the quickest `par_map` of some took less than three quarters of the
+// time of the quickest `map`.
+// The test sets `AGL_TEST_HELPED` where others are to help: a busy machine then
+// gets 10 s to show it.
+fn is_quicker(io: Io, base: List<String>) -> Bool {
+  let items = Seq.range(from: 0, to: 40).to_list()
+  let start = io.clock.now()
+  var map = time.seconds(60)
+  var par = time.seconds(60)
+  var rounds = 0
+  let most = if io.env.get("AGL_TEST_HELPED") == None { time.ms(300) } else { time.seconds(10) }
+  while rounds < 3 ||
+    io.clock.now().since(start) < time.ms(300) ||
+    !is_less(par, map: map) && io.clock.now().since(start) < most {
+    let from = io.clock.now()
+    let one = items.map(fn(i) { work(i, base: base) })
+    let between = io.clock.now()
+    let other = items.par_map(fn(i) { work(i, base: base) })
+    let (mapped, helped) = (between.since(from), io.clock.now().since(between))
+    assert one == other, "the results are the same"
+    if mapped < map {
+      map = mapped
+    }
+    if helped < par {
+      par = helped
+    }
+    rounds = rounds + 1
+  }
+  return is_less(par, map: map)
+}
+
+fn is_less(par: time.Duration; map: time.Duration) -> Bool {
+  par + par + par + par < map + map + map
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let base = ["a", f"b{args.len()}"]
+  io.console.print(f"other workers help: {is_quicker(io, base)}")?
   let right = io.group(fn(g) -> Result<List<Int>, Cancelled> {
     let t1 = g.spawn(fn(t) { job(t, 1, base, rounds: 6) })
     let t2 = g.spawn(fn(t) { job(t, 2, base, rounds: 6) })

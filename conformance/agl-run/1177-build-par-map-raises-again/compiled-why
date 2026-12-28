@@ -1,0 +1,1 @@
+`agl run` has one worker, so no other takes items of a `par_map`; a built program with several shares them out (design 997).

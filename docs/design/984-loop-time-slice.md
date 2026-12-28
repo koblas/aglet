@@ -47,8 +47,9 @@ another task, in ms, medians of 5 runs, with `72178b9d` as the base and `9863e00
 | The second one, beside a task that sleeps for 1 ms at a time | 24 | 89 | 24 |
 
 A decision reads the clock only when something first compares an instant with it (`Moment`): a timer or
-a parked task's instant in a heap, a sleep or a deadline of a task it judges, a host wait. With several
-workers it always does, for the length of the turn (design 997), also where the only live task goes on.
+a parked task's instant in a heap, a sleep or a deadline of a task it judges, a host wait. So it is with
+several workers too: the length of a turn (design 997) counts only while a task waits on the host, and
+then the clock is read anyway.
 When it read none, it notes the counter, and the first ask, or call that may keep its turn, works out
 from the clock and the counter of two readings when that was (`Reading::at`). So the slice begins at the
 decision either way. Where the counter went back, the slice begins at the last reading, the earliest

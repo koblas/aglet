@@ -504,19 +504,22 @@ on_workers() {
 }
 
 # par_map: each par-map case, on the workers its `env` asks for, 10 times. What
-# it prints, its status and what it leaves live are those of the case.
+# it prints, its status and what it leaves live are those of the case. One that
+# times the help of other workers gets the longer time for it.
 par_map() {
 	wrong=0
 	for case in conformance/agl-run/*-build-par-map-*; do
 		grep -q '^AGL_WORKERS=' "$case/env" || continue
 		program=${case##*/}
 		(cd "$case" && AGL_CLANG=$run/cc-par "$target/debug/agl" build -o "$run/$program") || return 1
+		out=$case/compiled-stdout
+		[ -f "$out" ] || out=$case/stdout
 		for n in 1 2 3 4 5 6 7 8 9 10; do
 			rm -f "$run/par.stats"
 			# shellcheck disable=SC2046 # a variable a word
-			(cd "$case" && env -i PATH="$PATH" $(cat env) AGL_RT_STATS="$run/par.stats" "$run/$program" >"$run/par.out" 2>"$run/par.err")
+			(cd "$case" && env -i PATH="$PATH" $(cat env) AGL_RT_STATS="$run/par.stats" AGL_TEST_HELPED=1 "$run/$program" >"$run/par.out" 2>"$run/par.err")
 			status=$?
-			if [ "$status" -eq "$(cat "$case/status")" ] && cmp "$run/par.out" "$case/stdout" &&
+			if [ "$status" -eq "$(cat "$case/status")" ] && cmp "$run/par.out" "$out" &&
 				cmp "$run/par.err" "$case/stderr" && grep -qx 'live 0' "$run/par.stats"; then
 				continue
 			fi
@@ -531,6 +534,8 @@ par_map() {
 # generate <wrapper> <directory for reports>: the generated programs. The suite
 # takes the reports of a program away and fails with them.
 generate() {
+	# One worker says nothing of several.
+	[ "$kind" = address ] || export AGL_STRESS_SEEDS=none
 	AGL_CLANG=$run/$1 AGL_GEN_REPORTS=$2 AGL_GEN_SEEDS=$seeds \
 		AGL_GEN_REPEAT=".claude/scripts/sanitize.sh $kind generated {}" \
 		cargo test --locked -p agl --test gen_suite gen_suite -- --exact --nocapture

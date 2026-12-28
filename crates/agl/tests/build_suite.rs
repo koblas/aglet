@@ -24,8 +24,12 @@
 //! that; an unlisted case must have none. clang (`$AGL_CLANG`, else `clang`) must be present: without it
 //! the test fails rather than skips (BK-8).
 //!
-//! A case that may start tasks also runs on four workers, and there under
-//! three seeds of `AGL_RT_STRESS` ([`on_four_workers`]).
+//! A program has as many workers as the machine has cores, so what a case shows
+//! would depend on the machine. The suite gives it one worker, unless its `env`
+//! says how many: a number, or `AGL_WORKERS=` with nothing after it, which the
+//! runtime ignores, so that the case shows what a program does by default. A
+//! case that may start tasks also runs on four workers, and there under three
+//! seeds of `AGL_RT_STRESS` ([`on_four_workers`]).
 //!
 //! The cases of [`RELEASE`] are also built with `agl build --release` and
 //! held to the same files, for a release prints and traps as a plain build
@@ -441,6 +445,14 @@ fn run_built(
     if let Some(s) = &scratch {
         run.current_dir(&s.0);
     }
+    if !workers_told(case) {
+        run.env("AGL_WORKERS", "1");
+    }
+    // A case that times what other workers save it waits longer for that.
+    let stressed = more.iter().any(|(name, _)| *name == "AGL_RT_STRESS");
+    if on_several(case) && stress_seeds().is_some() && !one_core() && !stressed {
+        run.env("AGL_TEST_HELPED", "1");
+    }
     // `with_env` clears the environment; the counters go to a file, never
     // stdout or stderr (BK-20).
     run.env("AGL_RT_STATS", &stats)
@@ -458,6 +470,31 @@ fn run_built(
         String::from_utf8_lossy(&ran.stderr).into_owned(),
         format!("{}\n", ran.status.code().unwrap_or(-1)),
     ])
+}
+
+/// Whether the `env` file of `case` says how many workers it has.
+fn workers_told(case: &Path) -> bool {
+    std::fs::read_to_string(case.join("env")).is_ok_and(|env| env.contains("AGL_WORKERS="))
+}
+
+/// Whether the `env` file of `case` asks for more than one worker, or for the
+/// default.
+fn on_several(case: &Path) -> bool {
+    let env = std::fs::read_to_string(case.join("env")).unwrap_or_default();
+    env.contains("AGL_WORKERS=") && !env.contains("AGL_WORKERS=1\n")
+}
+
+/// Whether the host has one core, as far as `std` can say.
+fn one_core() -> bool {
+    std::thread::available_parallelism().is_ok_and(|n| n.get() == 1)
+}
+
+/// `stdout` without the lines that say whether other workers saved time.
+fn untimed(stdout: &str) -> String {
+    let lines = stdout.split_inclusive('\n');
+    lines
+        .filter(|line| !line.starts_with("other workers help: "))
+        .collect()
 }
 
 /// The seeds that [`on_four_workers`] runs a case under: those that
@@ -479,11 +516,12 @@ fn only_tasks() -> bool {
 /// `AGL_RT_STRESS`, which moves tasks about so much that lines of several come
 /// in any order: only its status is to be the same, and the runtime is to find
 /// nothing wrong. A case whose `env` file says how many workers it has only
-/// runs under stress: one written for four then prints the same, and one that
-/// asks for one worker pins the order that tasks run in. One of the latter that
+/// runs under stress: one written for four then prints the same, but for the
+/// line that says whether other workers saved time, and one that asks for one
+/// worker pins the order that tasks run in. One of the latter that
 /// has a limit counts on when its tasks end, and is not run at all. One that
-/// asks for another number of workers compares times, which stress makes
-/// meaningless: only its status is to be the same there.
+/// asks for another number of workers, or for the default, compares times, which
+/// stress makes meaningless: only its status is to be the same there.
 fn on_four_workers(
     case: &Path,
     exe: &Path,
@@ -495,7 +533,7 @@ fn on_four_workers(
         return;
     };
     let env = std::fs::read_to_string(case.join("env")).unwrap_or_default();
-    if !env.contains("AGL_WORKERS=") {
+    if !workers_told(case) {
         let four = run_built(case, exe, name, &[("AGL_WORKERS", "4")], "", failures);
         if let Some(four) = four.filter(|four| four != ran) {
             failures.push(format!(
@@ -511,7 +549,7 @@ fn on_four_workers(
             continue;
         };
         let differs = if env.contains("AGL_WORKERS=4\n") {
-            got != *ran
+            untimed(&got[0]) != untimed(&ran[0]) || got[1..] != ran[1..]
         } else {
             got[2] != ran[2]
         };
@@ -645,21 +683,24 @@ fn check(
         ]
     };
     failures.extend(compiled_files(case).iter().map(|w| format!("{name}: {w}")));
-    // What `compiled-*` holds of several workers, one does not do.
-    let env = want("env");
-    let one_of_several = stress_seeds().is_none()
-        && env.contains("AGL_WORKERS=")
-        && !env.contains("AGL_WORKERS=1\n");
+    // What `compiled-*` holds of several workers, one does not do, and several
+    // on one core save no time. Where `std` says there is one core, a quota may
+    // pay for more than one, and then the runtime has two: either is right.
+    let either = one_core() && on_several(case);
+    let one_of_several = on_several(case) && (stress_seeds().is_none() || either);
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
+        let compiled = || {
+            std::fs::read_to_string(case.join(format!("compiled-{file}")))
+                .unwrap_or_else(|_| want(file))
+        };
         let w = if differs {
             want(&format!("release-{file}"))
         } else if one_of_several {
             want(file)
         } else {
-            std::fs::read_to_string(case.join(format!("compiled-{file}")))
-                .unwrap_or_else(|_| want(file))
+            compiled()
         };
-        if w != got {
+        if w != got && !(either && got == compiled()) {
             failures.push(format!(
                 "{name}: {file} differs\n--- expected\n{w}--- actual\n{got}"
             ));

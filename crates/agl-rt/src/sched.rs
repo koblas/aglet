@@ -212,17 +212,6 @@ impl Moment {
         }
     }
 
-    /// The time of a decision at which a turn may end. With several workers,
-    /// `spreads`, it is read at once, since the length of each turn counts
-    /// there ([`run::idle::Crew::turn_took`]).
-    pub(crate) fn of_decision(spreads: bool, clock: fn() -> i64) -> Moment {
-        let now = Moment::of(clock);
-        if spreads {
-            now.get();
-        }
-        now
-    }
-
     /// The time of a decision whose caller read the clock.
     pub(crate) const fn known(now: i64) -> Moment {
         Moment {
@@ -552,9 +541,18 @@ impl Turn {
         }
     }
 
-    /// How long the turn has gone on at `now`, as far as anyone looked.
-    pub(crate) fn took(&self, now: i64) -> i64 {
-        now.saturating_sub(self.since.unwrap_or(now))
+    /// When the turn began, by the clock, which shows `now`. A clock that went
+    /// back starts it again.
+    fn start_by(&self, now: Reading) -> i64 {
+        match self.since {
+            Some(since) => since.min(now.clock),
+            None => self.seen.at(self.began, now),
+        }
+    }
+
+    /// How long the turn has gone on at `now`.
+    pub(crate) fn length(&self, now: Reading) -> i64 {
+        now.clock.saturating_sub(self.start_by(now))
     }
 
     /// Whether a loop that asks at `tick` goes on with no look at the clock,
@@ -568,14 +566,8 @@ impl Turn {
 
     /// Whether the turn has had its time slice at `now`.
     pub(crate) fn is_over(&mut self, now: Reading) -> bool {
-        let since = match self.since {
-            // A clock that went back starts the slice again.
-            Some(since) if since <= now.clock => since,
-            Some(_) => now.clock,
-            None => self.seen.at(self.began, now),
-        };
-        (self.since, self.seen) = (Some(since), now);
-        self.took(now.clock) >= Turn::GAP
+        (self.since, self.seen) = (Some(self.start_by(now)), now);
+        self.length(now) >= Turn::GAP
     }
 
     /// Whether the task goes on at one more call, which then counts. `now`
@@ -1074,7 +1066,7 @@ pub(crate) mod run {
                 board: Board::new(Order::of_program()),
                 rng: SplitMix64::new(crate::seed()),
                 poller: None,
-                crew: idle::Crew::new(par::most()),
+                crew: idle::Crew::new(),
                 next_task: 1,
                 next_chan: 0,
                 timers: Heap::new(),
@@ -1507,10 +1499,16 @@ pub(crate) mod run {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
         let _mine = races::mine();
-        let mut now = Moment::of_decision(w.crew.may_spread(), self::now);
-        if ended && w.crew.may_spread() {
+        let mut now = Moment::of(self::now);
+        // The mean turn decides who waits on the poller. While a task waits on
+        // the host the poller needs the time anyway.
+        if ended && w.crew.may_spread() && w.board.host_waits() {
+            let at = Reading {
+                clock: now.get(),
+                tick: crate::arch::ticks(),
+            };
             // SAFETY: the calling worker's own.
-            w.crew.turn_took(unsafe { (*own()).turn.took(now.get()) });
+            w.crew.turn_took(unsafe { (*own()).turn.length(at) });
         }
         w.since_poll = w.since_poll.saturating_add(1);
         if super::poll_due(w.board.host_waits(), w.since_poll, w.last_poll, &now) {
@@ -1924,7 +1922,7 @@ pub(crate) mod run {
             return pause(w, State::Ready, null_mut());
         }
         // The decision `agl run` makes here still fires timers.
-        let now = Moment::of_decision(w.crew.may_spread(), self::now);
+        let now = Moment::of(self::now);
         fire_timers(&mut w, &now);
         // SAFETY: the calling worker's own.
         unsafe { (*own()).turn.start(now.seen()) };
@@ -2206,7 +2204,7 @@ pub(crate) mod run {
         let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
         let mut held = lock();
         let w = &mut *held;
-        idle::keep_a_stack(w);
+        idle::before_a_task(w);
         let stack = match super::admit(w.board.live_len(), &mut w.stacks, heap) {
             Ok(p) => p,
             Err(why) => {
@@ -2893,12 +2891,6 @@ mod tests {
     }
 
     #[test]
-    fn a_decision_reads_the_clock_at_once_with_several_workers() {
-        assert_eq!(Moment::of_decision(true, || 7).seen(), Some(7));
-        assert_eq!(Moment::of_decision(false, || 7).seen(), None);
-    }
-
-    #[test]
     fn the_poller_is_due_by_time_or_decisions_while_a_task_waits_on_it() {
         let due = |waits, decisions, now| {
             let m = Moment::of(now);
@@ -3229,7 +3221,7 @@ mod tests {
         for at in [2_000_000, 7_000_000] {
             t.start_at(None, read(at).tick);
         }
-        assert_eq!(t.took(9_000_000), 0);
+        assert!((1_999_000..=2_001_000).contains(&t.length(read(9_000_000))));
         assert!(!t.lets_by(read(7_000_010).tick, SHARE));
         assert!(!t.is_over(read(7_999_000)));
         assert!(t.lets_by(read(7_999_010).tick, SHARE));
@@ -3254,7 +3246,7 @@ mod tests {
             t.start_at(None, began);
             let clock = 1_900_000;
             assert!(!t.is_over(Reading { clock, tick }));
-            assert_eq!(t.took(clock), 900_000);
+            assert_eq!(t.length(Reading { clock, tick }), 900_000);
         }
     }
 
