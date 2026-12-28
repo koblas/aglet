@@ -1,1 +1,0 @@
-One worker, as `agl run` has, does not leave a task for another at a `with` that need not wait, so the loop ends before the other task asks; with several the two run at once (design 997).

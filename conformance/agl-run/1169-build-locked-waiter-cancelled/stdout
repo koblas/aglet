@@ -1,2 +1,2 @@
-second: timed out
+second timed out: true
 ["new", "first", "third"]

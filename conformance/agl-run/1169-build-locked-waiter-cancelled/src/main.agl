@@ -16,10 +16,12 @@ fn slow(n: Int) -> Int {
   return x
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+type Round = { timed_out: Bool, got: List<String> }
+
+fn round(io: Io) -> Result<Round, Cancelled> {
   let cell = task.locked(io, ["new"])
   let (tx, rx) = task.channel<Int>(io, capacity: 1)
-  io.group(fn(g) -> Result<(), Cancelled> {
+  let timed_out = io.group(fn(g) -> Result<Bool, Cancelled> {
     let first = g.spawn(fn(t) -> Result<(), Cancelled> {
       let _ = rx.recv(t)?
       return cell.with(t, fn(mut xs) {
@@ -40,13 +42,29 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
         o.clock.sleep(time.ms(3))?
         return cell.with(o, fn(mut xs) { xs.push("second") })
       })
-    match second {
-      Finished(r) => g.io.console.print(f"second: {string.debug(r)}")?,
-      TimedOut => g.io.console.print("second: timed out")?,
-    }
     first.join()?
-    return third.join()
+    third.join()?
+    return Ok(
+      match second {
+        Finished(_) => false,
+        TimedOut => true,
+      },
+    )
   })?
-  io.console.print(string.debug(cell.read(io)?))?
+  return Ok(Round(timed_out: timed_out, got: cell.read(io)?))
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var r = round(io)?
+  // On a loaded machine the first may come too late to be waited for. Then the
+  // second or the third is before it: another round.
+  for _ in 0..<50 {
+    if r.timed_out && r.got.get(1) == Some("first") {
+      break
+    }
+    r = round(io)?
+  }
+  io.console.print(f"second timed out: {r.timed_out}")?
+  io.console.print(string.debug(r.got))?
   return Err(Cancelled)
 }

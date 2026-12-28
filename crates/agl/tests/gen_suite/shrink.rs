@@ -7,7 +7,8 @@ use std::time::{Duration, Instant};
 
 /// The most programs tried, and the time after which no other is.
 const TRIES: usize = 400;
-const TIME: Duration = Duration::from_secs(60);
+/// Far more than it takes, but for a slow machine: one of GitHub's was stopped by 60 s.
+const TIME: Duration = Duration::from_secs(300);
 
 /// The smallest program found that `fails`, starting from `program`. It
 /// asks about as many at once as there are `workers`, two or more, and says
