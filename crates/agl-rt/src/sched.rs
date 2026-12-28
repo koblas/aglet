@@ -862,6 +862,7 @@ pub(crate) mod run {
     impl World {
         /// The poller, made on first use; `None` when it cannot be made.
         pub(crate) fn poller(&mut self) -> Option<&mut Poller> {
+            let _mine = races::mine();
             if self.poller.is_none() {
                 self.poller = Poller::new();
             }

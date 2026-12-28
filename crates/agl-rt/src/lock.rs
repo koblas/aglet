@@ -10,14 +10,46 @@
 
 use crate::gate::Gate;
 use core::sync::atomic::{
-    AtomicU32,
-    Ordering::{Acquire, Relaxed, Release},
+    AtomicBool, AtomicU32,
+    Ordering::{self, Acquire, Relaxed, Release},
 };
 
 const FREE: u32 = 0;
 const HELD: u32 = 1;
 /// Held, and someone may sleep.
 const AWAITED: u32 = 2;
+
+/// Whether the program has made a second thread that may take a lock. Until
+/// then the words below are changed by plain loads and stores: one that no
+/// other thread can write between the two needs no more, and a
+/// read-modify-write costs about 20 cycles on x86-64. The words hold the same
+/// as they would, so it may be set while a lock is held.
+static SHARED: AtomicBool = AtomicBool::new(false);
+
+/// Before the first such thread is made: what is then written, the new thread
+/// sees, as making it orders the two.
+pub(crate) fn share() {
+    SHARED.store(true, Relaxed);
+}
+
+/// Unit tests make threads of their own.
+#[inline(always)]
+fn shared() -> bool {
+    cfg!(test) || SHARED.load(Relaxed)
+}
+
+/// Puts `to` in `word` if it holds `from`: whether it did.
+#[inline]
+fn change(word: &AtomicU32, from: u32, to: u32, order: Ordering) -> bool {
+    if shared() {
+        return word.compare_exchange(from, to, order, Relaxed).is_ok();
+    }
+    let was = word.load(Relaxed) == from;
+    if was {
+        word.store(to, Relaxed);
+    }
+    was
+}
 
 /// How often a thread tries before it sleeps.
 const TRIES: u32 = 100;
@@ -58,9 +90,7 @@ impl Lock {
 
     #[inline]
     fn take(&self) -> bool {
-        (self.word)
-            .compare_exchange(FREE, HELD, Acquire, Relaxed)
-            .is_ok()
+        change(&self.word, FREE, HELD, Acquire)
     }
 
     /// Tries for a moment, then sleeps for the word. It takes it as one that
@@ -81,8 +111,11 @@ impl Lock {
 }
 
 impl Drop for Held<'_> {
+    #[inline]
     fn drop(&mut self) {
-        if self.0.word.swap(FREE, Release) == AWAITED {
+        if !shared() {
+            self.0.word.store(FREE, Relaxed);
+        } else if self.0.word.swap(FREE, Release) == AWAITED {
             self.0.gate.lock().wake_all();
         }
     }
@@ -104,9 +137,7 @@ impl Word {
     /// Takes the cell if it is free.
     #[inline]
     pub(crate) fn take(&self) -> bool {
-        (self.0)
-            .compare_exchange(FREE, HELD, Acquire, Relaxed)
-            .is_ok()
+        change(&self.0, FREE, HELD, Acquire)
     }
 
     /// Takes the cell if it is free by now, else notes that someone waits: the
@@ -119,9 +150,7 @@ impl Word {
     /// Gives the cell back, unless someone waits: then it is still taken.
     #[inline]
     pub(crate) fn give(&self) -> bool {
-        (self.0)
-            .compare_exchange(HELD, FREE, Release, Relaxed)
-            .is_ok()
+        change(&self.0, HELD, FREE, Release)
     }
 
     /// The caller has the cell and the lock, and nobody waits.

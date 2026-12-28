@@ -684,6 +684,7 @@ pub(crate) mod run {
             }
             HELPERS.store(there + 1, Relaxed);
         }
+        crate::lock::share();
         let mut thread = 0usize;
         // SAFETY: libc `pthread_create` with default attributes, and a detach
         // of the thread it made.
