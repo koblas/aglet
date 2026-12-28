@@ -300,6 +300,7 @@ Numbers come from `next-case.sh` at build time. Until PR 6 each case for PR 3 or
 | `1076` | The body that sleeps has to start before the other traps: with several workers the trap may come first, and `each` then starts no more (BK-42). Under the thread sanitizer on a loaded machine that was so in 30 of 50 runs |
 | `0005`, `0057`, `0072` to `0075`, `0077`, `0124`, `0178`, `0193`, `0376`, `1069`, `1093`, `1098` | Found in PR 5, nearly all under stress: they pin the order in which one worker prints the lines of several tasks |
 | `0096`, `0127`, `0275`, `0356`, `0358`, `1068` | Found when the thread sanitizer failed on GitHub (`0127`: the reader may have sent its first line by when the group ends), and by 17,000 runs of all such cases with 20 to 24 programs at once: each pins which of two tasks comes first |
+| `0197`, `0325` | `0197` failed on GitHub: two connections' handlers trap, and either may log first. `0325` has the same shape, found by reading every server case; no Mac run showed it |
 
 `1079` keeps several workers: its bodies sleep a minute in place of 1 ms, so all are alive at the limit and the cancel ends them. `0184` and `0185` fit their limits however tasks run. `0005`, `0056`, `0059`, `0303` and the BK-122 cases (`0279`, `0281`, `0284`, `0286`) run 200 times at 4 workers in PR 5; one that varies gets the file only if it pins an order, else it is rewritten.
 
