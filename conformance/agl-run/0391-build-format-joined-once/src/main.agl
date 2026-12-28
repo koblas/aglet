@@ -1,0 +1,121 @@
+module app
+
+import std.list
+import std.string
+
+// An `f` literal's parts run in order, then join in one new buffer (DOC-SPEC
+// 10, Copies: "The result is a new buffer"; BK-154): the 1,000 passes of
+// `grow` add 1,000 to `allocs`. What the parts hold
+// goes on every way out: the end, a `?` and a trap in a
+// middle part. The run ends with no live allocation (BK-20).
+pub type Size = | Small | Large
+
+pub type Name = { text: String }
+
+pub fn Name.show(self) -> String {
+  assert self.text != "bad", "no name"
+  return f"<{self.text}>"
+}
+
+impl Show for Name
+
+pub fn Size.show(self) -> String {
+  match self {
+    Small => "small",
+    Large => "large",
+  }
+}
+
+impl Show for Size
+
+fn say(io: Io, n: Int) -> Result<String, Cancelled> {
+  io.console.print(f"part {n}")?
+  return Ok(f"{n}{n}")
+}
+
+fn grow(piece: String, times: Int) -> Int {
+  var n = 0
+  for _ in 0..<times {
+    n = n + f"{piece}-{piece}".len()
+  }
+  return n
+}
+
+fn even(n: Int) -> Option<String> {
+  if n % 2 == 1 {
+    return None
+  }
+  return Some(f"even {n}")
+}
+
+fn halves(s: String, n: Int) -> Option<String> {
+  return Some(f"{s.upper()}, {even(n)?}, {s.lower()}")
+}
+
+fn item(at: Int) -> String {
+  assert at < 2, "no item"
+  return f"{at}"
+}
+
+// A part made, one shared, a view and a list's text are held when `item` traps.
+fn broken(s: String, at: Int) -> String {
+  return f"{s.upper()}{s}{s.slice(from: 1, to: 3)}{string.debug([s, s])}{item(at)}{s.lower()}"
+}
+
+fn named(s: String, name: Name) -> String {
+  return f"{s.upper()} {name} {s.lower()}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = io.console
+  let one = args.len() + 1
+  let s = string.concat(["aé日", string.concat(list.repeat("b", count: one))])
+  let empty = s.slice(from: 0, to: 0)
+  let (x, sharp, c) = ('x', 'ß', 'c')
+  let nothing = f"{empty}{empty}"
+
+  out.print(f"{say(io, 1)?}, {say(io, 2)?}, {say(io, 3)?}")?
+  out.print(f"{grow(s, 1000)}")?
+
+  // Nothing, one byte, no ASCII, one text many times.
+  out.print(f"[{nothing}]")?
+  out.print(f"{empty}{x}{one}{empty}")?
+  out.print(f"é{s}日{sharp}{s.slice(from: 1, to: 3)}")?
+  out.print(f"{s}{s}{s}{s}{s}{s}{s}{s}{s}")?
+
+  // Each built-in kind of part.
+  let size = if one > 0 { Large } else { Small }
+  out.print(f"{one}{2.5}{one > 0}{()}{size}{Name(s)}{-one}{c}")?
+
+  // A joined text past 256 bytes counts its scalars as any other does.
+  let long = string.concat(list.repeat(s, count: 100))
+  let twice = f"{long}|{long}"
+  out.print(f"{twice.len()} {twice.slice(from: 398, to: 405)} {long.len()}")?
+
+  // The buffer is its own: the parts and the result each outlive the other.
+  var t = f"{s}{s}"
+  let copy = t
+  t = f"{t}{t}"
+  out.print(f"{copy} {t} {s}")?
+
+  // `show` of a `String` gives the text itself: both owners let go of it.
+  let seen = s.show()
+  out.print(f"{seen} {s}")?
+
+  for n in [2, 3] {
+    out.print(halves(s, n).or("none"))?
+  }
+  for at in [1, 2] {
+    match io.isolate(fn(inner) { broken(s, at) }) {
+      Ok(v) => out.print(v)?,
+      Err(e) => out.print(f"trapped: {e.message} at {e.location}")?,
+    }
+  }
+  for text in ["good", "bad"] {
+    match io.isolate(fn(inner) { named(s, Name(text)) }) {
+      Ok(v) => out.print(v)?,
+      Err(e) => out.print(f"trapped: {e.message} at {e.location}")?,
+    }
+  }
+  return Ok(())
+}

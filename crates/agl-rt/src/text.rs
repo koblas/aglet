@@ -4,15 +4,12 @@
 //! (DOC-SPEC 10, Copies); `compact`, `replace` and the joins copy. A
 //! `String` index counts scalars, a `Bytes` index bytes.
 
-#[cfg(not(test))]
 use crate::Str;
-#[cfg(not(test))]
 use crate::count::{text_buf, text_retain};
 #[cfg(not(test))]
 use crate::list;
 #[cfg(not(test))]
 use crate::positions;
-#[cfg(not(test))]
 use crate::sys::{bytes, put_str};
 
 /// An `Int` slice bound (D-52): a negative one is the start.
@@ -364,6 +361,34 @@ pub extern "C" fn agl_rt_str_join(out: *mut Str, l: *mut u8, sep: *const Str) {
     })
 }
 
+/// The `n` texts at `parts`, those of an `f` literal, joined in order in a
+/// new string (BK-154).
+#[cfg(not(test))]
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_str_parts(out: *mut Str, parts: *const Str, n: i64) {
+    // SAFETY: the emitted code passes an array of `n` live strings.
+    joined(out, unsafe { core::slice::from_raw_parts(parts, bound(n)) });
+}
+
+/// Writes a new string of `parts`, in order, to `out`: one buffer, made even
+/// when it is empty.
+fn joined(out: *mut Str, parts: &[Str]) {
+    // Lengths past the address space ask for more than there is, which stops
+    // the program as any failed allocation does (BK-24).
+    let n = parts
+        .iter()
+        .fold(0_usize, |n, s| n.saturating_add(bound(s.len)));
+    let p = text_buf(n);
+    let mut at = 0;
+    for s in parts {
+        let b = bytes(s);
+        // SAFETY: `p` is fresh and holds the `n` bytes counted above.
+        unsafe { core::ptr::copy_nonoverlapping(b.as_ptr(), p.add(at), b.len()) };
+        at += b.len();
+    }
+    put_str(out, p, n);
+}
+
 /// `Bytes` as a contract report and `string.debug` show it:
 /// `bytes.from_hex("…")` (SR-12).
 #[cfg(not(test))]
@@ -393,6 +418,70 @@ mod tests {
         assert_eq!(clamp(4, 2, 99), (2, 4));
         assert_eq!(clamp(4, 3, 1), (3, 3));
         assert_eq!(bound(-5), 0);
+    }
+
+    /// A view of `len` bytes of `t` from `off`, which nothing counts.
+    fn part(t: &'static str, off: i64, len: usize) -> Str {
+        Str {
+            ptr: t.as_ptr(),
+            off,
+            len: len as i64,
+        }
+    }
+
+    /// The text [`joined`] makes of `parts`, checked to be one new buffer
+    /// with one owner.
+    fn join(parts: &[Str]) -> String {
+        let _g = crate::count::serial();
+        let before = crate::count::stats();
+        let mut out = part("", 0, 0);
+        joined(&mut out, parts);
+        let text = String::from_utf8(bytes(&out).to_vec()).unwrap();
+        let made = crate::count::stats();
+        assert_eq!((made[2] - before[2], made[0] - before[0]), (1, 1));
+        assert_eq!(crate::positions::len(&out), text.chars().count());
+        crate::count::agl_rt_str_release(out.ptr);
+        assert_eq!(crate::count::stats()[0], before[0]);
+        text
+    }
+
+    #[test]
+    fn parts_are_joined_in_order_in_one_buffer() {
+        let null = || Str {
+            ptr: core::ptr::null(),
+            off: 0,
+            len: 0,
+        };
+        let t = "aé日bc";
+        assert_eq!(join(&[]), "");
+        assert_eq!(join(&[null(), part("x", 1, 0), null()]), "");
+        assert_eq!(join(&[part(t, 1, 5)]), "é日");
+        // One text three times, between others of one byte and of none.
+        let parts = [
+            part("<", 0, 1),
+            part(t, 0, 8),
+            null(),
+            part(t, 0, 8),
+            part(t, 7, 1),
+            part(t, 0, 8),
+        ];
+        assert_eq!(join(&parts), "<aé日bcaé日bccaé日bc");
+        // Long enough to carry a table of positions.
+        let long: Vec<Str> = (0..100).map(|_| part(t, 0, 8)).collect();
+        assert_eq!(join(&long), t.repeat(100));
+    }
+
+    // The address sanitizer reports the request itself.
+    #[cfg(not(agl_sanitize))]
+    #[test]
+    #[should_panic(expected = "out of memory")]
+    fn parts_longer_together_than_the_address_space_stop_as_out_of_memory() {
+        let _g = crate::count::serial();
+        // Their sum wraps to 1. `agl_rt_str_parts`'s body; an `extern "C"`
+        // frame cannot unwind.
+        let max = i64::MAX as usize;
+        let parts = [part("", 0, max), part("", 0, max), part("", 0, 3)];
+        joined(&mut part("", 0, 0), &parts);
     }
 
     #[test]
