@@ -22,13 +22,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       t.console.print(f"a sees {name}")?
       return Ok(f"{name}-done")
     })
+    let x = a.join()?
     let b = g.spawn(fn(t) -> Result<List<String>, Cancelled> {
       t.console.print(f"b sees {shared.len()}")?
       var mine = shared
       mine.push("extra")
       return Ok(mine)
     })
-    let x = a.join()?
     let y = b.join()?
     return Ok(f"{x} {string.debug(y)}")
   })?

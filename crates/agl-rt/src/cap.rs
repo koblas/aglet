@@ -29,7 +29,7 @@ const CLOCK_REALTIME: i32 = 0;
 #[cfg(target_os = "macos")]
 const CLOCK_MONOTONIC: i32 = 6;
 #[cfg(not(target_os = "macos"))]
-const CLOCK_MONOTONIC: i32 = 1;
+pub(crate) const CLOCK_MONOTONIC: i32 = 1;
 
 const NS_PER_SEC: i64 = 1_000_000_000;
 
@@ -57,6 +57,12 @@ fn read(clock: i32) -> i64 {
     t.sec.saturating_mul(NS_PER_SEC).saturating_add(t.nsec)
 }
 
+/// The host's monotonic time in nanoseconds, under a simulated `Io` too: what
+/// a sleeping thread goes by.
+pub(crate) fn monotonic() -> i64 {
+    read(CLOCK_MONOTONIC)
+}
+
 /// A word that differs from one process to the next where the system gives
 /// no entropy: both clocks.
 #[cfg(not(test))]
@@ -69,7 +75,7 @@ pub(crate) fn moment() -> u64 {
 /// does when the run starts.
 pub(crate) fn start_clock() {
     let wall = read(CLOCK_REALTIME);
-    let mono = read(CLOCK_MONOTONIC);
+    let mono = monotonic();
     START.store(mono, Ordering::Relaxed);
     ORIGIN.store(wall.saturating_sub(mono), Ordering::Relaxed);
 }
@@ -327,6 +333,7 @@ fn write_log(each: impl FnOnce(&mut dyn FnMut(&[u8]))) {
         g.free();
         return;
     }
+    let _whole = crate::lines();
     let mut line = Line {
         buf: [0; 512],
         len: 0,

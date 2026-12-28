@@ -24,6 +24,9 @@
 //! that; an unlisted case must have none. clang (`$AGL_CLANG`, else `clang`) must be present: without it
 //! the test fails rather than skips (BK-8).
 //!
+//! A case that may start tasks also runs on four workers, and there under
+//! three seeds of `AGL_RT_STRESS` ([`on_four_workers`]).
+//!
 //! The cases of [`RELEASE`] are also built with `agl build --release` and
 //! held to the same files, for a release prints and traps as a plain build
 //! does but for the checks it leaves out (BK-140, design 956). Where those or
@@ -249,6 +252,9 @@ fn build_suite(shard: Shard) {
     let mine = shard.take(others);
     assert!(!mine.is_empty(), "no cases in shard {}", shard.n);
     failures.extend(check_all(&mine));
+    if only_tasks() {
+        return report(&failures);
+    }
     let naive = NAIVE.iter().map(|name| (*name, Mode::Naive));
     let release = RELEASE.iter().map(|name| (*name, Mode::Release));
     let skip = skip_list();
@@ -287,6 +293,9 @@ fn check_all(cases: &[PathBuf]) -> Vec<String> {
     let out_dir = out_dir();
     let mut failures = Vec::new();
     for case in cases {
+        if only_tasks() && !runs_on_several(case) {
+            continue;
+        }
         let name = case.file_name().unwrap().to_string_lossy().into_owned();
         check(
             case,
@@ -414,6 +423,138 @@ enum Mode {
     Release,
 }
 
+/// Runs `exe`, built of `case`, with `more` in its environment, and gives its
+/// stdout, stderr and status. `counts` is what `build-stats` asks of it.
+fn run_built(
+    case: &Path,
+    exe: &Path,
+    name: &str,
+    more: &[(&str, &str)],
+    counts: &str,
+    failures: &mut Vec<String>,
+) -> Option<[String; 3]> {
+    let args = std::fs::read_to_string(case.join("args")).unwrap_or_default();
+    let stats = exe.with_extension("stats");
+    let _ = std::fs::remove_file(&stats);
+    let mut run = with_env(program(case, exe), case, name, &[]);
+    let scratch = Scratch::of(case, "build");
+    if let Some(s) = &scratch {
+        run.current_dir(&s.0);
+    }
+    // `with_env` clears the environment; the counters go to a file, never
+    // stdout or stderr (BK-20).
+    run.env("AGL_RT_STATS", &stats)
+        .envs(more.iter().copied())
+        .args(args.lines());
+    let Some(ran) = output_within(run, Some(case)) else {
+        failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
+        return None;
+    };
+    if let Some(why) = count_failure(&ran, &stats, counts) {
+        failures.push(format!("{name}: {why}"));
+    }
+    Some([
+        String::from_utf8_lossy(&ran.stdout).into_owned(),
+        String::from_utf8_lossy(&ran.stderr).into_owned(),
+        format!("{}\n", ran.status.code().unwrap_or(-1)),
+    ])
+}
+
+/// The seeds that [`on_four_workers`] runs a case under: those that
+/// `AGL_STRESS_SEEDS` lists, else three. With `none`, for a runtime that has one
+/// worker only, that is skipped (`None`).
+fn stress_seeds() -> Option<Vec<String>> {
+    let seeds = std::env::var("AGL_STRESS_SEEDS").unwrap_or_else(|_| "1 2 3".into());
+    (seeds != "none").then(|| seeds.split_whitespace().map(String::from).collect())
+}
+
+/// Whether the suite is asked for the cases that [`on_four_workers`] runs, and
+/// no others: `sanitize.sh` runs these again with a runtime of several workers.
+fn only_tasks() -> bool {
+    std::env::var_os("AGL_SUITE_ONLY_TASKS").is_some()
+}
+
+/// Runs `exe`, built of `case`, on four workers too (design 997), if it may
+/// start tasks: it is to do what it did on one, `ran`. Then under
+/// `AGL_RT_STRESS`, which moves tasks about so much that lines of several come
+/// in any order: only its status is to be the same, and the runtime is to find
+/// nothing wrong. A case whose `env` file says how many workers it has only
+/// runs under stress: one written for four then prints the same, and one that
+/// asks for one worker pins the order that tasks run in. One of the latter that
+/// has a limit counts on when its tasks end, and is not run at all.
+fn on_four_workers(
+    case: &Path,
+    exe: &Path,
+    name: &str,
+    ran: &[String; 3],
+    failures: &mut Vec<String>,
+) {
+    let Some(seeds) = stress_seeds().filter(|_| runs_on_several(case)) else {
+        return;
+    };
+    let env = std::fs::read_to_string(case.join("env")).unwrap_or_default();
+    if !env.contains("AGL_WORKERS=") {
+        let four = run_built(case, exe, name, &[("AGL_WORKERS", "4")], "", failures);
+        if let Some(four) = four.filter(|four| four != ran) {
+            failures.push(format!(
+                "{name}: differs with AGL_WORKERS=4\n--- one worker\n{}--- four\n{}",
+                ran.concat(),
+                four.concat()
+            ));
+        }
+    }
+    for seed in seeds {
+        let more = [("AGL_WORKERS", "4"), ("AGL_RT_STRESS", seed.as_str())];
+        let Some(got) = run_built(case, exe, name, &more, "", failures) else {
+            continue;
+        };
+        let differs = if env.contains("AGL_WORKERS=4\n") {
+            got != *ran
+        } else {
+            got[2] != ran[2]
+        };
+        if differs || got[1].contains("agl: internal error") {
+            failures.push(format!(
+                "{name}: under AGL_RT_STRESS={seed} on four workers\n{}",
+                got.concat()
+            ));
+        }
+    }
+}
+
+/// Whether [`on_four_workers`] is for `case`.
+fn runs_on_several(case: &Path) -> bool {
+    let [env, package] =
+        ["env", "agl.toml"].map(|f| std::fs::read_to_string(case.join(f)).unwrap_or_default());
+    let rests_on_one = env.contains("AGL_WORKERS=1\n") && package.contains("[bootstrap.limits]");
+    starts_tasks(&case.join("src")) && !rests_on_one
+}
+
+/// Whether a source file under `dir` has a call that starts tasks.
+fn starts_tasks(dir: &Path) -> bool {
+    let Ok(files) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    files.flatten().any(|f| {
+        let at = f.path();
+        if at.is_dir() {
+            return starts_tasks(&at);
+        }
+        let text = std::fs::read_to_string(at).unwrap_or_default();
+        [
+            ".spawn(",
+            ".par_map(",
+            "task.each(",
+            ".lines(",
+            ".chunks(",
+            "net.serve(",
+            "http.serve(",
+        ]
+        .iter()
+        .any(|call| text.contains(call))
+    })
+}
+
 /// Builds and runs `case`, pushing what is wrong onto `failures`: a
 /// refusal when `skip` names why it is expected, else the case's files and
 /// counts. A naive build checks no `build-stats`, as it copies more.
@@ -482,35 +623,18 @@ fn check(
     let differs = mode == Mode::Release && case.join("release-status").exists();
     let want = |f: &str| std::fs::read_to_string(case.join(f)).unwrap_or_default();
     let got = if bstatus == 0 {
-        let args = want("args");
-        let mut stats = exe.clone();
-        stats.set_extension("stats");
-        let _ = std::fs::remove_file(&stats);
-        let mut run = with_env(program(case, &exe), case, name, &[]);
-        let scratch = Scratch::of(case, "build");
-        if let Some(s) = &scratch {
-            run.current_dir(&s.0);
-        }
-        // `with_env` clears the environment; the counters go to a
-        // file, never stdout or stderr (BK-20).
-        run.env("AGL_RT_STATS", &stats).args(args.lines());
-        let Some(ran) = output_within(run, Some(case)) else {
-            failures.push(format!("{name}: the built program ran past {DEADLINE:?}"));
-            return;
-        };
         let counts = if mode == Mode::Naive || differs {
             String::new()
         } else {
             want("build-stats")
         };
-        if let Some(why) = count_failure(&ran, &stats, &counts) {
-            failures.push(format!("{name}: {why}"));
+        let Some(ran) = run_built(case, &exe, name, &[], &counts, failures) else {
+            return;
+        };
+        if mode == Mode::Plain {
+            on_four_workers(case, &exe, name, &ran, failures);
         }
-        [
-            String::from_utf8_lossy(&ran.stdout).into_owned(),
-            String::from_utf8_lossy(&ran.stderr).into_owned(),
-            format!("{}\n", ran.status.code().unwrap_or(-1)),
-        ]
+        ran
     } else {
         [
             String::from_utf8_lossy(&built.stdout).into_owned(),
@@ -519,9 +643,13 @@ fn check(
         ]
     };
     failures.extend(compiled_files(case).iter().map(|w| format!("{name}: {w}")));
+    // What `compiled-*` holds of four workers, one does not do.
+    let one_of_four = stress_seeds().is_none() && want("env").contains("AGL_WORKERS=4\n");
     for (file, got) in ["stdout", "stderr", "status"].iter().zip(got) {
         let w = if differs {
             want(&format!("release-{file}"))
+        } else if one_of_four {
+            want(file)
         } else {
             std::fs::read_to_string(case.join(format!("compiled-{file}")))
                 .unwrap_or_else(|_| want(file))

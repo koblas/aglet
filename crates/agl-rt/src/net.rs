@@ -536,19 +536,27 @@ impl Socket {
     }
 }
 
-/// A non-blocking connect to `a`: the socket, its connect made or in
-/// progress, or the error number.
-fn open(a: &Addr) -> Result<i32, i32> {
+/// A new socket for `a`'s family, [`setup`], or the error number.
+fn made(a: &Addr) -> Result<i32, i32> {
+    let _no_child = crate::poll::new_fds();
     // SAFETY: libc `socket`.
     let fd = unsafe { socket(a.family, SOCK_STREAM, 0) };
     if fd < 0 {
         return Err(crate::poll::errno());
     }
-    let e = setup(fd);
-    if e != 0 {
-        close_fd(fd);
-        return Err(e);
+    match setup(fd) {
+        0 => Ok(fd),
+        e => {
+            close_fd(fd);
+            Err(e)
+        }
     }
+}
+
+/// A non-blocking connect to `a`: the socket, its connect made or in
+/// progress, or the error number.
+fn open(a: &Addr) -> Result<i32, i32> {
+    let fd = made(a)?;
     // SAFETY: `bytes` holds `len` bytes of a socket address.
     if unsafe { connect(fd, a.bytes.as_ptr(), a.len) } != 0 {
         let e = crate::poll::errno();
@@ -567,13 +575,9 @@ const BACKLOG: i32 = 4096;
 /// A socket bound (`SO_REUSEADDR`) to `a` and listening, or the error
 /// number.
 fn bound(a: &Addr) -> Result<i32, i32> {
-    // SAFETY: libc `socket`.
-    let fd = unsafe { socket(a.family, SOCK_STREAM, 0) };
-    if fd < 0 {
-        return Err(crate::poll::errno());
-    }
-    let mut e = setup(fd);
-    if e == 0 && !set_int(fd, c::SO_REUSEADDR, 1) {
+    let fd = made(a)?;
+    let mut e = 0;
+    if !set_int(fd, c::SO_REUSEADDR, 1) {
         e = crate::poll::errno();
     }
     // SAFETY: `bytes` holds `len` bytes of a socket address.
@@ -688,12 +692,39 @@ fn network_pending(_: i32) -> bool {
     false
 }
 
+/// What follows a host call on a socket.
+#[derive(Debug, PartialEq)]
+enum After<T> {
+    /// It gave this.
+    Done(T),
+    /// A signal interrupted it.
+    Again,
+    /// It would block.
+    Wait,
+    /// The socket was given up meanwhile, as by the other half.
+    Over,
+    /// The host's error number.
+    Failed(i32),
+}
+
+/// `over`: whether the socket is given up by now. A call that did its work
+/// before that counts; the error of one that did not may come of it.
+fn after<T>(got: Result<T, i32>, over: bool) -> After<T> {
+    match got {
+        Ok(v) => After::Done(v),
+        Err(EINTR) => After::Again,
+        Err(_) if over => After::Over,
+        Err(c::EAGAIN) => After::Wait,
+        Err(e) => After::Failed(e),
+    }
+}
+
 #[cfg(not(test))]
 pub(crate) mod run {
     use super::{
-        Addr, Fault, Lookup, READ_MAX, SHUT_WR, close_fd, close_reset, connected, drop_lookup,
-        failed_words, fault, in_use, literal, lookup_fault, lookup_job, next_address, open, recv,
-        send, setup, shutdown, skipped,
+        Addr, After, Fault, Lookup, READ_MAX, SHUT_WR, after, close_fd, close_reset, connected,
+        drop_lookup, failed_words, fault, in_use, literal, lookup_fault, lookup_job, next_address,
+        open, recv, send, setup, shutdown, skipped,
     };
     use crate::Str;
     use crate::chan::Wait;
@@ -813,12 +844,13 @@ pub(crate) mod run {
                 closes(fd);
                 w = lock();
             }
-            match got {
-                Ok(v) => return Called::Done(v),
-                Err(super::EINTR) => {}
-                // SAFETY: the caller's.
-                Err(_) if unsafe { (*s).is_over() } => return Called::Over,
-                Err(super::c::EAGAIN) => {
+            // SAFETY: the caller's.
+            match after(got, unsafe { (*s).is_over() }) {
+                After::Done(v) => return Called::Done(v),
+                After::Again => {}
+                After::Over => return Called::Over,
+                After::Failed(e) => return Called::Failed(e),
+                After::Wait => {
                     // SAFETY: the caller's; the socket is open.
                     let watch = unsafe { (*s).watch };
                     // SAFETY: as above.
@@ -835,7 +867,6 @@ pub(crate) mod run {
                         return Called::Cancelled;
                     }
                 }
-                Err(e) => return Called::Failed(e),
             }
         }
     }
@@ -1316,21 +1347,21 @@ pub(crate) mod run {
             let got = unsafe {
                 let socket = &raw mut (*l).socket;
                 host_call(socket, Dir::Read, (s, site), close_fd, |fd| {
+                    let _no_child = poll::new_fds();
                     // The peer's address is not wanted.
                     match super::accept(fd, null_mut(), null_mut()) {
-                        fd if fd >= 0 => Ok(fd),
+                        fd if fd >= 0 => Ok((fd, setup(fd))),
                         _ => Err(poll::errno()),
                     }
                 })
             };
-            let fd = match got {
-                Called::Done(fd) => fd,
+            let (fd, e) = match got {
+                Called::Done(made) => made,
                 Called::Failed(e) if skipped(e) => continue,
                 Called::Failed(e) => return give_fault(fault(e), why),
                 Called::Over => internal(b"an accept on a closed listener"),
                 Called::Cancelled => return CANCELLED,
             };
-            let e = setup(fd);
             if e != 0 {
                 close_fd(fd);
                 return give_fault(fault(e), why);
@@ -1720,6 +1751,23 @@ mod tests {
         }
         assert!(!reset);
         close_fd(fd);
+    }
+
+    /// The other half gave the socket up during the call: its error is no
+    /// fault of the host's, nor is there anything to wait for.
+    #[test]
+    fn a_call_on_a_socket_given_up_meanwhile_is_over_unless_it_did_its_work() {
+        assert_eq!(after(Ok(3), true), After::Done(3));
+        for over in [false, true] {
+            assert_eq!(after::<i32>(Err(EINTR), over), After::Again);
+        }
+        for (e, open) in [
+            (c::EAGAIN, After::Wait),
+            (c::ECONNRESET, After::Failed(c::ECONNRESET)),
+        ] {
+            assert_eq!(after::<i32>(Err(e), false), open);
+            assert_eq!(after::<i32>(Err(e), true), After::Over);
+        }
     }
 
     /// A half reads, on its worker, while the other aborts the connection: the

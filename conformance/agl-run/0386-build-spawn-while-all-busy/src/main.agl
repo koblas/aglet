@@ -1,0 +1,29 @@
+module app
+
+import std.time
+
+// Scheduling (DOC-SPEC 11): a task is spawned while every worker is busy. The
+// first that has nothing left to do runs it, though the spawner goes on in
+// calls that meet no switch point.
+fn spin(io: Io, start: time.Instant, ms: Int; n: Int) -> Int {
+  if n < 2 || io.clock.now().since(start) >= time.ms(ms) {
+    return 1
+  }
+  return spin(io, start, ms, n: n - 1) + spin(io, start, ms, n: n - 2)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let start = g.io.clock.now()
+    let one = g.spawn(fn(t) { spin(t, start, 60, n: 80) })
+    let two = g.spawn(fn(t) { spin(t, start, 60, n: 80) })
+    let three = g.spawn(fn(t) { spin(t, start, 60, n: 80) })
+    let _ = spin(g.io, start, 30, n: 80)
+    let late = g.spawn(fn(t) { t.clock.now() })
+    let _ = spin(g.io, start, 460, n: 80)
+    let ended = g.io.clock.now()
+    g.io.console.print(f"the last task ran during the calls: {late.join() < ended}")?
+    assert one.join() + two.join() + three.join() > 0, "each made a call"
+    return Ok(())
+  })
+}

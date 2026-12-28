@@ -11,7 +11,9 @@
 //! nodes live in the task's record, so an event names its waiters at no
 //! cost, and a park allocates nothing.
 //!
-//! The one worker uses all of this. A node stays at its address, and in
+//! Each worker has candidates and a line of ready tasks of its own, its
+//! [`Lane`] (design 997, choice 4), so a task goes to the worker that woke it.
+//! The scheduler's lock guards them all. A node stays at its address, and in
 //! no list, queue or heap once its task has ended but its group's chain,
 //! so the record can go with the stack (design 926, Part D).
 
@@ -200,11 +202,11 @@ impl Waiters {
             if l.is_null() {
                 return;
             }
-            // SAFETY: a listed link, its node and the node's queue are
+            // SAFETY: a listed link, its node and the node's board are
             // live.
             unsafe {
                 let n = (*l).node;
-                (*(*n).queue).push(n);
+                (*(*(*n).board).lane()).queue.push(n);
                 l = (*l).next;
             }
         }
@@ -314,8 +316,10 @@ pub(crate) const NOWHERE: usize = usize::MAX;
 pub(crate) struct Node {
     /// The task's id: the order [`Order::Drawn`] and a trace keep.
     pub(crate) id: u64,
-    /// The candidates of the board it is on.
-    queue: *mut Queue,
+    /// The board it is on; null for the part a worker has in a `par_map`,
+    /// which is no task: it waits for nothing, and stands only in a line, so
+    /// that the worker can run a task in between.
+    board: *mut Board,
     queued: bool,
     next_queued: *mut Node,
     /// The task behind it in the ready set, under [`Order::Oldest`].
@@ -338,7 +342,7 @@ impl Node {
     pub(crate) const fn new(id: u64) -> Node {
         Node {
             id,
-            queue: null_mut(),
+            board: null_mut(),
             queued: false,
             next_queued: null_mut(),
             next_ready: null_mut(),
@@ -530,13 +534,6 @@ impl Order {
     }
 }
 
-/// The ready tasks.
-enum Ready {
-    /// With their ids, in id order.
-    Drawn(Grow<(u64, *mut Node)>),
-    Oldest(Line),
-}
-
 /// Ready tasks in the order they became so, linked by
 /// [`Node::next_ready`].
 struct Line {
@@ -544,6 +541,63 @@ struct Line {
     /// The last, while there is a first.
     last: *mut Node,
     len: usize,
+    /// How many at the front were there at the last [`Lane::mark`].
+    old: usize,
+}
+
+/// What a worker has of the board: the candidates it queued, and the tasks
+/// made ready of them.
+pub(crate) struct Lane {
+    queue: Queue,
+    /// Those ready, under [`Order::Oldest`].
+    line: Line,
+    /// The task that gave up its turn, not yet ready, or null.
+    aside: *mut Node,
+    /// Its worker cancelled something, or saw the poller break, which may have
+    /// ended any wait: every live task is a candidate.
+    rescan: bool,
+    /// The lane that joined the board before it.
+    next: *mut Lane,
+}
+
+impl Lane {
+    pub(crate) const fn new() -> Lane {
+        Lane {
+            queue: Queue {
+                first: null_mut(),
+                last: null_mut(),
+            },
+            line: Line {
+                first: null_mut(),
+                last: null_mut(),
+                len: 0,
+                old: 0,
+            },
+            aside: null_mut(),
+            rescan: false,
+            next: null_mut(),
+        }
+    }
+
+    /// Whether it has neither a candidate nor a ready task.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.queue.first.is_null() && self.line.first.is_null() && !self.rescan
+    }
+
+    /// The tasks ready now are old from here on.
+    pub(crate) fn mark(&mut self) {
+        self.line.old = self.line.len;
+    }
+
+    /// Whether the first of the line was ready at the last [`Lane::mark`].
+    pub(crate) fn has_old(&self) -> bool {
+        self.line.old > 0
+    }
+
+    /// Whether a task is ready.
+    pub(crate) fn has_ready(&self) -> bool {
+        !self.line.first.is_null()
+    }
 }
 
 impl Line {
@@ -567,6 +621,7 @@ impl Line {
             // SAFETY: a listed node is live.
             self.first = unsafe { (*self.first).next_ready };
             self.len -= 1;
+            self.old = self.old.saturating_sub(1);
         }
     }
 }
@@ -700,14 +755,18 @@ impl<T: Timed> Heap<T> {
 /// it.
 pub(crate) struct Board {
     live: Live,
-    queue: Queue,
-    /// A cancellation, or a broken poller, may have ended any wait: the
-    /// next decision judges every live task.
-    rescan: bool,
+    /// The workers' lanes, the last to join first.
+    lanes: *mut Lane,
+    /// The lane that a worker looks after for another ([`Board::act_on`]), or
+    /// null: its own.
+    acting: *mut Lane,
+    /// The one lane of a unit test's board.
+    #[cfg(test)]
+    only: Lane,
     timed: Heap<Node>,
-    ready: Ready,
-    /// The task that gave up its turn, not yet in the ready set, or null.
-    aside: *mut Node,
+    order: Order,
+    /// The ready tasks with their ids, in id order, under [`Order::Drawn`].
+    drawn: Grow<(u64, *mut Node)>,
     /// How many tasks are parked on the host.
     hosts: usize,
     /// Whether the program ever waited on the host or the clock.
@@ -718,38 +777,77 @@ impl Board {
     pub(crate) const fn new(order: Order) -> Board {
         Board {
             live: Live::new(),
-            queue: Queue {
-                first: null_mut(),
-                last: null_mut(),
-            },
-            rescan: false,
+            lanes: null_mut(),
+            acting: null_mut(),
+            #[cfg(test)]
+            only: Lane::new(),
             timed: Heap::new(),
-            ready: match order {
-                Order::Drawn => Ready::Drawn(Grow::new()),
-                Order::Oldest => Ready::Oldest(Line {
-                    first: null_mut(),
-                    last: null_mut(),
-                    len: 0,
-                }),
-            },
-            aside: null_mut(),
+            order,
+            drawn: Grow::new(),
             hosts: 0,
             timely: false,
         }
     }
 
     pub(crate) fn order(&self) -> Order {
-        match self.ready {
-            Ready::Drawn(_) => Order::Drawn,
-            Ready::Oldest(_) => Order::Oldest,
+        self.order
+    }
+
+    /// The lane that the calls below use: the calling worker's own, but
+    /// within [`Board::act_on`].
+    #[inline]
+    fn lane(&self) -> *mut Lane {
+        if !self.acting.is_null() {
+            return self.acting;
         }
+        #[cfg(test)]
+        return (&raw const self.only).cast_mut();
+        #[cfg(not(test))]
+        crate::worker::worker().lane.get()
+    }
+
+    /// Lets the calling worker use its lane `l`, which lasts and is on no
+    /// board.
+    pub(crate) fn join(&mut self, l: *mut Lane) {
+        // SAFETY: the caller's.
+        unsafe { (*l).next = self.lanes };
+        self.lanes = l;
+    }
+
+    /// The lanes.
+    pub(crate) fn lanes(&self) -> impl Iterator<Item = *mut Lane> + use<> {
+        let mut at = self.lanes;
+        #[cfg(test)]
+        let only = Some((&raw const self.only).cast_mut());
+        #[cfg(not(test))]
+        let only = None;
+        only.into_iter().chain(core::iter::from_fn(move || {
+            let l = at;
+            if l.is_null() {
+                return None;
+            }
+            // SAFETY: a lane that joined lasts.
+            at = unsafe { (*l).next };
+            Some(l)
+        }))
+    }
+
+    /// The calls below use lane `l` until this is called with null.
+    pub(crate) fn act_on(&mut self, l: *mut Lane) {
+        self.acting = l;
+    }
+
+    /// Whether the lane in use has neither a candidate nor a ready task.
+    pub(crate) fn is_quiet(&self) -> bool {
+        // SAFETY: a lane lasts, and its board's holder alone uses it.
+        unsafe { (*self.lane()).is_empty() }
     }
 
     /// Lists `n`, whose id is above every listed one's, as live.
     pub(crate) fn add(&mut self, n: *mut Node) {
         // SAFETY: the caller's live node.
         unsafe {
-            (*n).queue = &raw mut self.queue;
+            (*n).board = self;
             (*n).one.node = n;
         }
         self.live.add(n);
@@ -774,9 +872,10 @@ impl Board {
         // SAFETY: the caller's live node.
         let alone = unsafe { !(*n).queued && (*n).heap_at == NOWHERE && (*n).one.list.is_null() };
         alone
-            && self.aside != n
+            // SAFETY: a lane lasts.
+            && self.lanes().all(|l| unsafe { (*l).aside } != n)
             && self.live().all(|l| l != n)
-            && self.ready_nodes().all(|r| r != n)
+            && self.all_ready().all(|r| r != n)
     }
 
     /// How many tasks are live.
@@ -814,13 +913,20 @@ impl Board {
         unsafe { (*n).host = host };
         self.hosts += usize::from(host);
         self.timely |= host;
-        self.queue.push(n);
+        self.queue(n);
+    }
+
+    /// Live task `n` is a candidate.
+    fn queue(&mut self, n: *mut Node) {
+        // SAFETY: a lane lasts.
+        unsafe { (*self.lane()).queue.push(n) };
     }
 
     /// Puts `n`, which waits for nothing, into the ready set.
     pub(crate) fn go(&mut self, n: *mut Node) {
-        match &mut self.ready {
-            Ready::Drawn(ready) => {
+        match self.order {
+            Order::Drawn => {
+                let ready = &mut self.drawn;
                 // SAFETY: a listed node is live.
                 let id = unsafe { (*n).id };
                 let at = ready.as_slice().partition_point(|r| r.0 < id);
@@ -829,19 +935,22 @@ impl Board {
                     tail.rotate_right(1);
                 }
             }
-            Ready::Oldest(line) => line.push(n),
+            // SAFETY: a lane lasts.
+            Order::Oldest => unsafe { (*self.lane()).line.push(n) },
         }
     }
 
     /// The running task `n` gives up its turn. It is ready, but joins the
     /// set only at [`Board::rejoin`], behind the tasks it has just woken.
     pub(crate) fn step_aside(&mut self, n: *mut Node) {
-        self.aside = n;
+        // SAFETY: a lane lasts.
+        unsafe { (*self.lane()).aside = n };
     }
 
     /// The task that stepped aside, if one did, joins the ready set.
     pub(crate) fn rejoin(&mut self) {
-        let n = core::mem::replace(&mut self.aside, null_mut());
+        // SAFETY: a lane lasts.
+        let n = unsafe { core::mem::replace(&mut (*self.lane()).aside, null_mut()) };
         if !n.is_null() {
             self.go(n);
         }
@@ -859,9 +968,17 @@ impl Board {
         self.go(n);
     }
 
-    /// The next decision judges every live task.
+    /// Whoever next judges the candidates of the lane in use judges every live
+    /// task, so those that can go on are ready in that lane.
     pub(crate) fn rescan(&mut self) {
-        self.rescan = true;
+        // SAFETY: a lane lasts.
+        unsafe { (*self.lane()).rescan = true };
+    }
+
+    /// Whether a lane has yet to judge every live task.
+    pub(crate) fn rescans(&self) -> bool {
+        // SAFETY: a lane lasts.
+        self.lanes().any(|l| unsafe { (*l).rescan })
     }
 
     /// Queues each task whose instant came at or before `now`, which
@@ -872,19 +989,34 @@ impl Board {
             && due <= now
         {
             self.timed.remove(n);
-            self.queue.push(n);
+            self.queue(n);
         }
     }
 
     /// The next task to judge, taken off the queue; none once nothing is
     /// queued and no rescan is due.
     pub(crate) fn candidate(&mut self) -> Option<*mut Node> {
-        if core::mem::replace(&mut self.rescan, false) {
+        let l = self.lane();
+        // SAFETY: a lane lasts.
+        if unsafe { core::mem::replace(&mut (*l).rescan, false) } {
             for n in self.live() {
-                self.queue.push(n);
+                self.queue(n);
             }
         }
-        self.queue.pop()
+        // SAFETY: as above.
+        unsafe { (*l).queue.pop() }
+    }
+
+    /// Whether `n` is a candidate that nobody has judged yet.
+    pub(crate) fn is_queued(n: *mut Node) -> bool {
+        // SAFETY: the caller's live node.
+        unsafe { (*n).queued }
+    }
+
+    /// When the heap makes `n` a candidate, if it is there.
+    pub(crate) fn due(n: *mut Node) -> Option<i64> {
+        // SAFETY: the caller's live node.
+        unsafe { ((*n).heap_at != NOWHERE).then_some((*n).due) }
     }
 
     /// Has the clock make parked task `n` a candidate at `due`; one with
@@ -907,20 +1039,42 @@ impl Board {
 
     /// How many tasks are ready.
     pub(crate) fn ready_len(&self) -> usize {
-        match &self.ready {
-            Ready::Drawn(ready) => ready.len(),
-            Ready::Oldest(line) => line.len,
+        match self.order {
+            Order::Drawn => self.drawn.len(),
+            // SAFETY: a lane lasts.
+            Order::Oldest => unsafe { (*self.lane()).line.len },
         }
+    }
+
+    /// How many live tasks are ready in all lanes: a worker's part in a
+    /// `par_map` is none.
+    pub(crate) fn all_ready_len(&self) -> usize {
+        // SAFETY: a listed node is live.
+        let task = |n: &*mut Node| unsafe { !(**n).board.is_null() };
+        self.all_ready().filter(task).count()
+    }
+
+    /// The ready tasks of all lanes.
+    fn all_ready(&self) -> impl Iterator<Item = *mut Node> {
+        let drawn = self.drawn.as_slice().iter().map(|r| r.1);
+        // SAFETY: a lane lasts.
+        drawn.chain(
+            self.lanes()
+                .flat_map(|l| Self::lined(unsafe { &(*l).line })),
+        )
     }
 
     /// The ready tasks, in order.
     fn ready_nodes(&self) -> impl Iterator<Item = *mut Node> {
-        let (drawn, first) = match &self.ready {
-            Ready::Drawn(ready) => (ready.as_slice(), null_mut()),
-            Ready::Oldest(line) => (&[][..], line.first),
-        };
-        let mut at = first;
-        let line = core::iter::from_fn(move || {
+        let drawn = self.drawn.as_slice().iter().map(|r| r.1);
+        // SAFETY: a lane lasts.
+        drawn.chain(Self::lined(unsafe { &(*self.lane()).line }))
+    }
+
+    /// The tasks of `line`, in order.
+    fn lined(line: &Line) -> impl Iterator<Item = *mut Node> + use<> {
+        let mut at = line.first;
+        core::iter::from_fn(move || {
             let n = at;
             if n.is_null() {
                 return None;
@@ -928,8 +1082,7 @@ impl Board {
             // SAFETY: a listed node is live.
             at = unsafe { (*n).next_ready };
             Some(n)
-        });
-        drawn.iter().map(|r| r.1).chain(line)
+        })
     }
 
     /// The ready tasks' ids, in order.
@@ -941,9 +1094,13 @@ impl Board {
     /// Ready task `k`, as a decision names it: in id order, or 0 for the
     /// one ready longest, the only one [`Order::Oldest`] gives.
     pub(crate) fn ready_at(&self, k: usize) -> Option<*mut Node> {
-        match &self.ready {
-            Ready::Drawn(ready) => ready.as_slice().get(k).map(|r| r.1),
-            Ready::Oldest(line) => (k == 0 && !line.first.is_null()).then_some(line.first),
+        match self.order {
+            Order::Drawn => self.drawn.as_slice().get(k).map(|r| r.1),
+            Order::Oldest => {
+                // SAFETY: a lane lasts.
+                let first = unsafe { (*self.lane()).line.first };
+                (k == 0 && !first.is_null()).then_some(first)
+            }
         }
     }
 
@@ -955,18 +1112,19 @@ impl Board {
             // it waited for, until it runs.
             unsafe { Node::leave(n) };
         }
-        match &mut self.ready {
-            Ready::Drawn(ready) => {
-                if let Some(tail) = ready.as_mut_slice().get_mut(k..)
+        match self.order {
+            Order::Drawn => {
+                if let Some(tail) = self.drawn.as_mut_slice().get_mut(k..)
                     && !tail.is_empty()
                 {
                     tail.rotate_left(1);
-                    ready.pop();
+                    self.drawn.pop();
                 }
             }
-            Ready::Oldest(line) => {
+            Order::Oldest => {
                 if k == 0 {
-                    line.shift();
+                    // SAFETY: a lane lasts.
+                    unsafe { (*self.lane()).line.shift() };
                 }
             }
         }
@@ -1058,6 +1216,78 @@ mod tests {
         b.rejoin();
         b.rejoin();
         assert_eq!(ready(&b), [2, 0], "once");
+    }
+
+    /// Another worker's lane on `b`.
+    fn other(b: &mut Board) -> *mut Lane {
+        let l = Box::into_raw(Box::new(Lane::new()));
+        b.join(l);
+        l
+    }
+
+    #[test]
+    fn what_is_woken_goes_to_the_lane_in_use() {
+        let (mut b, n) = ordered(Order::Oldest, 4);
+        let theirs = other(&mut b);
+        b.go(n[0]);
+        b.act_on(theirs);
+        let list = Waiters::new();
+        // SAFETY: the test never frees a node, and the list outlives the wait.
+        unsafe { Node::wait_on(n[1], (&raw const list).cast_mut()) };
+        list.wake();
+        assert_eq!(b.candidate(), Some(n[1]));
+        b.wake(n[1]);
+        assert_eq!(ready(&b), [1]);
+        b.act_on(null_mut());
+        assert_eq!((ready(&b), b.all_ready_len()), (vec![0], 2));
+        assert_eq!(b.candidate(), None, "it was queued in the other");
+        assert!(!b.forgot(n[1]), "it stands in the other");
+        // The part of a `par_map` stands in a line, and is no task.
+        let part = Box::into_raw(Box::new(Node::new(0)));
+        b.go(part);
+        assert_eq!((b.ready_len(), b.all_ready_len()), (2, 2));
+    }
+
+    #[test]
+    fn what_a_cancellation_ends_is_judged_in_the_lane_of_its_worker() {
+        let (mut b, n) = ordered(Order::Oldest, 2);
+        let theirs = other(&mut b);
+        b.act_on(theirs);
+        b.rescan();
+        assert!(!b.is_quiet(), "its worker leaves something to look after");
+        b.act_on(null_mut());
+        assert!(b.is_quiet() && b.rescans());
+        assert_eq!(b.candidate(), None, "it is the other's");
+        b.act_on(theirs);
+        assert_eq!(candidates(&mut b), [0, 1]);
+        assert!(b.is_quiet() && !b.rescans());
+        for n in n {
+            b.end(n);
+        }
+    }
+
+    #[test]
+    fn a_task_is_old_once_marked_until_it_is_taken() {
+        let (mut b, n) = ordered(Order::Oldest, 3);
+        let l = b.lanes().next().unwrap();
+        // SAFETY: the board's one lane.
+        let old = |mark: bool| unsafe {
+            if mark {
+                (*l).mark();
+            }
+            (*l).has_old()
+        };
+        assert!(!old(true), "nothing is ready");
+        b.go(n[0]);
+        b.go(n[1]);
+        assert!(!old(false), "ready since the last look");
+        assert!(old(true));
+        b.go(n[2]);
+        b.take(0);
+        assert!(old(false), "the second was there too");
+        b.take(0);
+        assert!(!old(false), "the third came later");
+        assert_eq!(b.ready_len(), 1);
     }
 
     /// Parked `n` can go on, and runs.

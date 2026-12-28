@@ -14,10 +14,12 @@
 //! ([`Head::past`](crate::head::Head::past)). The emitted loop then goes on as
 //! `map` from *stop*, which traps again, now with its report.
 //!
-//! The other workers, the *helpers*, run nothing else. They have no task; of
-//! the scheduler they take the lock, which guards the open jobs too, and queue
-//! a parked caller as the last of them leaves its job. A helper touches nothing
-//! of a job once it has left. A `par_map` in an item of
+//! The other workers, the *helpers*, are those with nothing to run
+//! (`sched/run/idle.rs`). A helper runs its items on its idle stack, which a
+//! loop may leave to run a task, as any task's may. The scheduler's lock guards
+//! the open jobs too, and the last helper to leave a job queues its caller if
+//! that is parked. A helper touches nothing of a job once it has left. A
+//! `par_map` in an item of
 //! another, in a `with` body or in a constant's initializer runs as `map`:
 //! the first would wait for workers that are busy, and nothing may switch in
 //! the others. Under a simulated `Io` one worker runs everything.
@@ -234,7 +236,7 @@ impl Parked {
 }
 
 #[cfg(not(test))]
-pub(crate) use run::{asks, count_workers, given_up, helps, rest, waits_for};
+pub(crate) use run::{asks, count_workers, given_up, has_items, help, most, no_more};
 
 /// The calls, the helpers and what they share.
 #[cfg(not(test))]
@@ -242,26 +244,13 @@ pub(crate) mod run {
     use super::{ALONE, Items, Made, Parked, Turn, helpers, next_step, stop_after, workers};
     use crate::chan::Wait;
     use crate::count::{self, Drop};
-    use crate::gate::Gate;
-    use crate::head::{self, Report, head};
+    use crate::head::{Report, head};
     use crate::sched::Guard;
-    use crate::sched::run::{Rouse, flag_loops, lock, wait_for_job};
-    use crate::worker::Worker;
-    use crate::{arch, cap, cstr, fiber, getenv, list, pool, sched, stacks};
+    use crate::sched::run::{flag_loops, lock, wait_for_job};
+    use crate::{cap, cstr, getenv, list, sched};
     use core::cell::{Cell, UnsafeCell};
     use core::ptr::{from_ref, null, null_mut};
-    use core::sync::atomic::{AtomicBool, AtomicI64, AtomicPtr, AtomicUsize, Ordering::Relaxed};
-
-    unsafe extern "C" {
-        fn pthread_create(
-            thread: *mut usize,
-            attr: *const u8,
-            start: extern "C" fn(*mut u8) -> *mut u8,
-            arg: *mut u8,
-        ) -> i32;
-        fn pthread_detach(thread: usize) -> i32;
-        static agl_stack_mask: i64;
-    }
+    use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering::Relaxed};
 
     /// The `trapped` of a call that had no trap.
     const NO_TRAP: i64 = -1;
@@ -319,33 +308,21 @@ pub(crate) mod run {
         waits: UnsafeCell<Parked>,
     }
 
-    /// The open jobs. The scheduler's lock guards this and the next two: how
-    /// many are open, and how many callers are parked.
+    /// The open jobs, and how many there are. The scheduler's lock guards both.
     static JOBS: AtomicPtr<Job> = AtomicPtr::new(null_mut());
     static OPEN: AtomicUsize = AtomicUsize::new(0);
-    static PARKED: AtomicUsize = AtomicUsize::new(0);
 
     /// How many workers the program may have, the first included.
     static WORKERS: AtomicUsize = AtomicUsize::new(1);
 
-    /// Where helpers sleep, and who waits for them to. It guards the next
-    /// five.
-    static IDLE: Gate = Gate::new();
-    /// Counts the calls for helpers.
-    static OPENED: AtomicUsize = AtomicUsize::new(0);
-    /// How many helpers there are, and how many the open jobs called.
-    static HELPERS: AtomicUsize = AtomicUsize::new(0);
-    static CALLED: AtomicUsize = AtomicUsize::new(0);
-    static ASLEEP: AtomicUsize = AtomicUsize::new(0);
-    static RESTING: AtomicBool = AtomicBool::new(false);
-
     /// Reads `AGL_WORKERS`: 1 to 256 workers. Anything else is ignored, and
-    /// there is one.
+    /// there is one, as there always is under a simulated `Io`.
     pub(crate) fn count_workers() {
         // SAFETY: libc `getenv` with a NUL-terminated name, whose value
         // is NUL-terminated.
         let p = unsafe { getenv(c"AGL_WORKERS".as_ptr().cast()) };
-        if p.is_null() || cfg!(all(agl_sanitize_thread, not(agl_sanitize_workers))) {
+        let one = cfg!(all(agl_sanitize_thread, not(agl_sanitize_workers)));
+        if p.is_null() || one || crate::simulated() {
             return;
         }
         if let Some(n) = core::str::from_utf8(cstr(p)).ok().and_then(workers) {
@@ -364,20 +341,19 @@ pub(crate) mod run {
         past
     }
 
-    /// Whether the caller is a helper, which has no task.
-    pub(crate) fn helps() -> bool {
-        // SAFETY: null, or the turn of a caller's or helper's frame.
-        unsafe { head().turn.get().as_ref() }.is_some_and(|t| t.helps)
-    }
-
     /// Whether loops are to ask if they are given up.
     pub(crate) fn asks() -> bool {
         OPEN.load(Relaxed) > 0
     }
 
-    /// Whether a parked caller waits for helpers.
-    pub(crate) fn waits_for() -> bool {
-        PARKED.load(Relaxed) > 0
+    /// How many workers the program may have.
+    pub(crate) fn most() -> usize {
+        WORKERS.load(Relaxed)
+    }
+
+    /// The host gives no more workers than the `n` there are.
+    pub(crate) fn no_more(n: usize) {
+        WORKERS.store(n, Relaxed);
     }
 
     /// Runs the items of `call` with the help of other workers, and gives the
@@ -495,20 +471,11 @@ pub(crate) mod run {
             let mut w = lock();
             if !job.leave(&w, &turn) {
                 job.parked.set(true);
-                PARKED.store(PARKED.load(Relaxed) + 1, Relaxed);
                 w = wait_for_job(w, Wait::Par(job.waits.get()));
-                PARKED.store(PARKED.load(Relaxed) - 1, Relaxed);
             }
             unlink(&job);
             OPEN.store(OPEN.load(Relaxed) - 1, Relaxed);
             flag_loops(&w);
-        }
-        {
-            let _held = IDLE.lock();
-            CALLED.store(
-                CALLED.load(Relaxed) - job.called.load(Relaxed) as usize,
-                Relaxed,
-            );
         }
         let stop = job.stop.load(Relaxed);
         let trapped = stop != i64::MAX;
@@ -563,7 +530,8 @@ pub(crate) mod run {
             );
             let was = self.called.fetch_max(k, Relaxed);
             if k > was {
-                call_helpers((k - was) as usize);
+                let rouse = lock().call((k - was) as usize);
+                rouse.send();
             }
         }
 
@@ -641,18 +609,14 @@ pub(crate) mod run {
         }
 
         /// The calling helper is done with the job. If it is the last, and the
-        /// caller is parked, that is queued, and a worker woken that sleeps.
+        /// caller is parked, that is queued for its worker, which looks next.
         fn helped(&self, turn: &Turn) {
-            let mut w = lock();
-            let mut rouse = Rouse::Nobody;
+            let w = lock();
             if self.leave(&w, turn) && self.parked.get() {
                 // SAFETY: under the lock; the caller frees it once it runs,
                 // for which it needs the lock.
                 unsafe { &*self.waits.get() }.end();
-                rouse = w.rouse();
             }
-            drop(w);
-            rouse.send();
         }
     }
 
@@ -661,113 +625,30 @@ pub(crate) mod run {
         WORKERS.load(Relaxed) as i64 - 1
     }
 
-    /// Wakes `k` more helpers for an open job, and makes those missing.
-    fn call_helpers(k: usize) {
-        {
-            let held = IDLE.lock();
-            CALLED.store(CALLED.load(Relaxed) + k, Relaxed);
-            OPENED.store(OPENED.load(Relaxed) + 1, Relaxed);
-            (0..k.min(ASLEEP.load(Relaxed))).for_each(|_| held.wake_one());
-        }
-        make_helper();
-    }
-
-    /// Makes a helper, which makes the next, if the open jobs called more than
-    /// there are and the program is not at its end.
-    fn make_helper() {
-        {
-            let _held = IDLE.lock();
-            let there = HELPERS.load(Relaxed);
-            let wanted = CALLED.load(Relaxed).min(WORKERS.load(Relaxed) - 1);
-            if there >= wanted || RESTING.load(Relaxed) {
-                return;
-            }
-            HELPERS.store(there + 1, Relaxed);
-        }
-        crate::lock::share();
-        let mut thread = 0usize;
-        // SAFETY: libc `pthread_create` with default attributes, and a detach
-        // of the thread it made.
-        unsafe {
-            if pthread_create(&mut thread, null(), begin, null_mut()) != 0 {
-                return no_helper();
-            }
-            pthread_detach(thread);
-        }
-    }
-
-    /// A helper could not start. The program goes on with the workers it has,
-    /// and asks the host for no more.
-    fn no_helper() {
-        let held = IDLE.lock();
-        HELPERS.store(HELPERS.load(Relaxed) - 1, Relaxed);
-        WORKERS.store(HELPERS.load(Relaxed) + 1, Relaxed);
-        held.wake_all();
-    }
-
-    /// A helper's thread: makes the next, then what it needs of its own, which
-    /// lasts as long as the process, and goes on on a stack like a task's.
-    extern "C" fn begin(_: *mut u8) -> *mut u8 {
-        make_helper();
-        // SAFETY: a constant the emitted module defines.
-        let len = unsafe { agl_stack_mask } as usize + 1;
-        let Some(stack) = stacks::map_stack(len) else {
-            no_helper();
-            return null_mut();
-        };
-        crate::fault_stack();
-        let w = crate::sys::alloc(size_of::<Worker>()).cast::<Worker>();
-        fiber::never_freed(w.cast());
-        let mut never = null_mut();
-        // SAFETY: a fresh block for the worker, and a new stack, which this
-        // one is left for for good.
-        unsafe {
-            w.write(Worker::new());
-            (*w).begin();
-            let h = head::lay(stack, len, 0);
-            (*h).worker.store(w, Relaxed);
-            let sp = arch::init_stack(h.cast(), helper, null_mut());
-            fiber::leave(stack, len);
-            arch::switch(&raw mut never, sp);
-        }
-        null_mut()
-    }
-
-    /// What a helper runs: takes part in a job, or sleeps until one opens.
-    extern "C" fn helper(_: *mut u8) -> ! {
-        fiber::arrive();
-        loop {
-            let seen = {
-                let _held = IDLE.lock();
-                OPENED.load(Relaxed)
-            };
-            while help() {}
-            pool::sleeps(&crate::worker::worker().heap, || {
-                let held = IDLE.lock();
-                ASLEEP.store(ASLEEP.load(Relaxed) + 1, Relaxed);
-                if RESTING.load(Relaxed) && ASLEEP.load(Relaxed) == HELPERS.load(Relaxed) {
-                    held.wake_all();
-                }
-                while OPENED.load(Relaxed) == seen {
-                    held.wait();
-                }
-                ASLEEP.store(ASLEEP.load(Relaxed) - 1, Relaxed);
-            });
-        }
-    }
-
-    /// Takes part in an open job with items left; false when there is none.
-    fn help() -> bool {
-        let h = head();
-        let held = lock();
+    /// The first open job with items left, for whoever has the lock.
+    fn with_items() -> Option<&'static Job> {
         let mut at = JOBS.load(Relaxed).cast_const();
-        // SAFETY: open jobs, closed under the lock.
-        let job = loop {
-            match unsafe { at.as_ref() } {
-                Some(j) if j.items.left(j.stop.load(Relaxed)) > 0 => break j,
-                Some(j) => at = j.next.get(),
-                None => return false,
+        loop {
+            // SAFETY: open jobs, closed under the lock.
+            match unsafe { at.as_ref() }? {
+                j if j.items.left(j.stop.load(Relaxed)) > 0 => return Some(j),
+                j => at = j.next.get(),
             }
+        }
+    }
+
+    /// Whether an open job has items left, under the scheduler's lock.
+    pub(crate) fn has_items() -> bool {
+        with_items().is_some()
+    }
+
+    /// The idle worker that has the scheduler's lock takes part in an open job,
+    /// if one has items left. An item may yield its worker, and go on on
+    /// another.
+    pub(crate) fn help(held: Guard) -> Guard {
+        let h = head();
+        let Some(job) = with_items() else {
+            return held;
         };
         h.frames.depth.set(job.depth);
         h.base.set(job.base);
@@ -780,17 +661,7 @@ pub(crate) mod run {
         (h.ledger).check(|| {}, || crate::err(b"a worker of a `par_map`"));
         job.helped(&turn);
         h.end().drop();
-        true
-    }
-
-    /// The program ends: waits until every helper sleeps, so that what they
-    /// counted can be summed.
-    pub(crate) fn rest() {
-        let held = IDLE.lock();
-        RESTING.store(true, Relaxed);
-        while ASLEEP.load(Relaxed) < HELPERS.load(Relaxed) {
-            held.wait();
-        }
+        lock()
     }
 }
 

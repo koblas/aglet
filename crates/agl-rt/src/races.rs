@@ -53,6 +53,11 @@ mod off {
         }
 
         #[inline(always)]
+        pub(crate) fn idle() -> Fiber {
+            Fiber
+        }
+
+        #[inline(always)]
         pub(crate) fn gone(self) {}
 
         #[inline(always)]
@@ -181,6 +186,11 @@ mod on {
             if !STARTED.swap(true, Relaxed) {
                 note_tasks();
             }
+            Fiber::idle()
+        }
+
+        /// That of an idle stack, whose record lasts as a task's does not.
+        pub(crate) fn idle() -> Fiber {
             LIVE.fetch_add(1, Relaxed);
             destroy_oldest();
             // SAFETY: as in `running`.

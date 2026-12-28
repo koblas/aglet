@@ -312,16 +312,17 @@ impl Fn<'_, '_> {
         };
         let t = (**t).clone();
         let out = self.alloca(&self.lty(&t)?);
+        // The runtime adds the copy's owner: once the cell is let go, another
+        // task's `with` may release the value in it.
+        let retain = self.retain_fn(&t);
         let st = self.t();
         self.line(&format!(
-            "{st} = call i32 @agl_rt_read(ptr {}, ptr {}, ptr {out})",
+            "{st} = call i32 @agl_rt_read(ptr {}, ptr {}, ptr {out}, ptr {retain})",
             cell.op, io.op
         ));
         let errs = [(CANCELLED, self.error_ty("Cancelled", loc)?)];
         self.op_result(&st, t.clone(), &errs, (Site::Read, loc), &mut |f| {
-            let v = f.load(t.clone(), &out)?;
-            f.retain(&v)?;
-            Ok(v)
+            f.load(t.clone(), &out)
         })
     }
 

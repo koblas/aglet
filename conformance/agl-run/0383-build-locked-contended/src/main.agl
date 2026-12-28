@@ -1,0 +1,28 @@
+module app
+
+import std.task
+
+// Shared state (DOC-SPEC 11): `with` has the cell to itself, so no update of
+// eight tasks is lost.
+fn work(seed: Int) -> Int {
+  var x = seed
+  for i in 0..<100 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+fn count(io: Io, cell: task.Locked<Int>, seed: Int) -> Result<Int, Cancelled> {
+  var x = seed
+  for _ in 0..<1000 {
+    cell.with(io, fn(mut n) { n = n + 1 })?
+    x = work(x)
+  }
+  return Ok(x)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, 0)
+  let made = task.each(io, [1, 2, 3, 4, 5, 6, 7, 8], fn(t, seed) { count(t, cell, seed) }, limit: 8)
+  return io.console.print(f"{made.len()} tasks counted to {cell.read(io)?}")
+}

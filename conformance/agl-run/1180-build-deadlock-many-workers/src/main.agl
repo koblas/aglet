@@ -1,0 +1,39 @@
+module app
+
+import std.task
+
+// DOC-SPEC 11 Scheduling and decision BK-37: when no task can run and nothing
+// is pending, the run stops with a report of what each task waits for. The
+// tasks have work to do first, so that several workers run them, and the last
+// of these to have none left writes the report.
+fn work(seed: Int) -> Int {
+  var x = seed
+  for i in 0..<20000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let (atx, arx) = task.channel<Int>(g.io, capacity: 1)
+    let (btx, brx) = task.channel<Int>(g.io, capacity: 1)
+    let one = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let mine = work(1)
+      match btx.send(t, arx.recv(t)?.or(mine)) {
+        _ => {},
+      }
+      return Ok(())
+    })
+    let two = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let mine = work(work(2))
+      match atx.send(t, brx.recv(t)?.or(mine)) {
+        _ => {},
+      }
+      return Ok(())
+    })
+    assert work(4) >= 0, "some work"
+    one.join()?
+    return two.join()
+  })
+}

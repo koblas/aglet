@@ -1,0 +1,52 @@
+module app
+
+import std.string
+import std.task
+import std.time
+
+// Shared state and Cancellation (DOC-SPEC 11): three tasks want one cell. A
+// deadline ends the wait of the second, whose place then goes to the third.
+// Where one worker runs all, the second never waits: its deadline has passed
+// before it asks.
+fn slow(n: Int) -> Int {
+  var x = n
+  for i in 0..<10000000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, ["new"])
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let first = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let _ = rx.recv(t)?
+      return cell.with(t, fn(mut xs) {
+        if slow(1) >= 0 {
+          xs.push("first")
+        }
+      })
+    })
+    let third = g.spawn(fn(t) -> Result<(), Cancelled> {
+      t.clock.sleep(time.ms(5))?
+      return cell.with(t, fn(mut xs) { xs.push("third") })
+    })
+    let second = g.io
+      .within(time.ms(10), fn(o) -> Result<(), Cancelled> {
+        match tx.send(o, 1) {
+          _ => {},
+        }
+        o.clock.sleep(time.ms(3))?
+        return cell.with(o, fn(mut xs) { xs.push("second") })
+      })
+    match second {
+      Finished(r) => g.io.console.print(f"second: {string.debug(r)}")?,
+      TimedOut => g.io.console.print("second: timed out")?,
+    }
+    first.join()?
+    return third.join()
+  })?
+  io.console.print(string.debug(cell.read(io)?))?
+  return Err(Cancelled)
+}

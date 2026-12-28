@@ -17,6 +17,7 @@
 //! is left in its buffer when it goes.
 
 use crate::count::{self, Drop};
+use crate::list::Retain;
 use crate::lock::Word;
 use crate::wake::{Heap, NOWHERE, Node, Order, Timed, Waiters};
 use crate::{fiber, races, sched, sys};
@@ -847,14 +848,18 @@ fn copy_out(c: *mut Cell, out: *mut u8) {
     races::give(hand_over(c));
 }
 
-/// `Locked.read`: 0 when the value was copied to `out` (the caller adds
-/// its owner), 1 (`Err(Cancelled)`) unless the running task `has` the word,
-/// for it was cancelled before it got that (TK-5).
-fn read(c: *mut Cell, has: bool, out: *mut u8) -> i32 {
+/// `Locked.read`: 0 when the value was copied to `out`, an owner more added by
+/// `retain`; 1 (`Err(Cancelled)`) unless the running task `has` the word, for
+/// it was cancelled before it got that (TK-5). The owner is there before the
+/// word goes: the next to have it may release the cell's own.
+fn read(c: *mut Cell, has: bool, out: *mut u8, retain: Retain) -> i32 {
     if !has {
         return CANCELLED;
     }
     copy_out(c, out);
+    if let Some(retain) = retain {
+        retain(out);
+    }
     leave(c);
     OK
 }
@@ -903,6 +908,7 @@ pub extern "C" fn agl_rt_cell_drop(c: *mut u8) {
 mod run {
     use super::{Arm, CANCELLED, CLOSED, Cell, Chan, End, NONE, OK, Wait, chan_of, end};
     use crate::count::Drop;
+    use crate::list::Retain;
     use crate::sched::run::{Scope, block, blocked, lock, new_chan_id, soft_yield};
     use crate::sched::run::{add_timer, now, running_node};
 
@@ -1067,12 +1073,17 @@ mod run {
         }
     }
 
-    /// `Locked.read` through `scope`: 0 with the value copied to `out`,
-    /// 1 `Err(Cancelled)`. A switch point only where another worker's task has
-    /// the value.
+    /// `Locked.read` through `scope`: 0 with the value copied to `out`, which
+    /// `retain` makes an owner, 1 `Err(Cancelled)`. A switch point only where
+    /// another worker's task has the value.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_read(c: *mut Cell, scope: *mut Scope, out: *mut u8) -> i32 {
-        super::read(c, enter(c, scope), out)
+    pub extern "C" fn agl_rt_read(
+        c: *mut Cell,
+        scope: *mut Scope,
+        out: *mut u8,
+        retain: Retain,
+    ) -> i32 {
+        super::read(c, enter(c, scope), out, retain)
     }
 
     /// `Locked.with` through `scope` takes the value out to `out`, as
@@ -1557,11 +1568,22 @@ mod tests {
         assert!(!word.take(), "taken until the value is back");
         agl_rt_with_put(c, (&raw const out).cast());
         out = 0;
-        assert_eq!(read(c, false, (&raw mut out).cast()), CANCELLED);
+        std::thread_local! {
+            static READ: std::cell::Cell<*const Word> =
+                const { std::cell::Cell::new(core::ptr::null()) };
+        }
+        /// Stands for a new owner of the value at `v`: adds 10 to it, if the
+        /// reader still has the cell.
+        extern "C" fn own(v: *mut u8) {
+            // SAFETY: the cell's word, and the slot below.
+            unsafe { *v.cast::<i64>() += if (*READ.get()).take() { 0 } else { 10 } };
+        }
+        READ.set(word);
+        assert_eq!(read(c, false, (&raw mut out).cast(), Some(own)), CANCELLED);
         assert_eq!(out, 0, "a cancelled read copies nothing");
         assert!(word.take());
-        assert_eq!(read(c, true, (&raw mut out).cast()), OK);
-        assert_eq!(out, 6, "the value put back");
+        assert_eq!(read(c, true, (&raw mut out).cast(), Some(own)), OK);
+        assert_eq!(out, 16, "the value put back, owned before the cell goes");
         assert!(word.take(), "a read gives the cell back");
     }
 

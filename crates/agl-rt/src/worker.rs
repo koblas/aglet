@@ -17,6 +17,19 @@ use core::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
 unsafe extern "C" {
     fn pthread_self() -> usize;
+    fn posix_memalign(out: *mut *mut u8, align: usize, n: usize) -> i32;
+}
+
+/// Room for a worker's record, whose parts sit on cache lines of their own,
+/// as `malloc` would not have them. `None` if the host has none.
+// reason: the unit tests build without the caller.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn room() -> Option<*mut Worker> {
+    let _mine = crate::races::mine();
+    let mut p = null_mut();
+    // SAFETY: libc `posix_memalign`, for a power of two above a pointer's size.
+    let r = unsafe { posix_memalign(&mut p, align_of::<Worker>(), size_of::<Worker>()) };
+    (r == 0).then_some(p.cast())
 }
 
 pub(crate) struct Worker {
@@ -26,6 +39,12 @@ pub(crate) struct Worker {
     pub(crate) counts: count::Own,
     #[cfg(not(test))]
     pub(crate) runs: sched::run::Own,
+    /// Its tasks that are ready or may be, and where it sleeps while it has
+    /// none. The scheduler's lock guards the first.
+    #[cfg(not(test))]
+    pub(crate) lane: sched::run::OwnLane,
+    #[cfg(not(test))]
+    pub(crate) bed: sched::run::idle::Bed,
     /// Whether it holds the scheduler's lock, which a debug build asks.
     #[cfg(any(agl_audit, test))]
     pub(crate) locked: core::sync::atomic::AtomicBool,
@@ -51,6 +70,10 @@ impl Worker {
             counts: count::Own::new(),
             #[cfg(not(test))]
             runs: sched::run::Own::new(),
+            #[cfg(not(test))]
+            lane: sched::run::OwnLane::new(),
+            #[cfg(not(test))]
+            bed: sched::run::idle::Bed::new(),
             #[cfg(any(agl_audit, test))]
             locked: core::sync::atomic::AtomicBool::new(false),
             thread: AtomicUsize::new(0),
@@ -65,6 +88,8 @@ impl Worker {
     /// The calling thread is this worker from now on. Called once, before
     /// any head names it.
     pub(crate) fn begin(&'static self) {
+        #[cfg(not(test))]
+        self.bed.begin();
         // SAFETY: libc `pthread_self`.
         self.thread
             .store(unsafe { pthread_self() }, Ordering::Relaxed);
@@ -270,5 +295,21 @@ pub(crate) mod threads {
             assert_eq!(unsafe { pthread_join(t, core::ptr::null_mut()) }, 0);
         }
         assert!(!failed.into_inner(), "a thread panicked");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_workers_record_starts_on_a_cache_line() {
+        const { assert!(align_of::<Worker>() >= 128) };
+        for _ in 0..100 {
+            let p = room().expect("room");
+            // SAFETY: room for a record, which is never freed.
+            unsafe { p.write(Worker::new()) };
+            assert!(p.is_aligned());
+        }
     }
 }
