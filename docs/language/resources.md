@@ -440,8 +440,10 @@ plain values copy. A Go `defer` runs on every exit, a panic included. An AGL
 - Under `agl run`, `Fs` and `Net` are not built yet, so no program can open
   a file or a connection outside a test. Every example on this page runs
   under `agl test`, on the simulated file system.
-- `agl query copies` and `agl test --copies`, which report where a buffer is
-  copied, are not built yet.
+- `agl test --copies` and `agl query copies` of one function, which report
+  where a buffer is copied, are not built yet.
+  [`agl query copies`](../toolchain/query.md#agl-query-copies) lists the copies
+  made in a loop.
 
 ## Look it up
 

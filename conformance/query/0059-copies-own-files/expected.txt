@@ -1,0 +1,2 @@
+src/main.agl:11:5 push copies `out` each time the loop at 9:3 reaches it
+  also held by: `xs`, the parameter at 7:12

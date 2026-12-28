@@ -178,16 +178,21 @@ pub(crate) struct Ran {
     pub(crate) index: Option<query::Index>,
     /// What the type pass found at [`Ask::interval_at`].
     pub(crate) interval: Option<query::interval::Answer>,
+    /// With [`Ask::copies`], one for each file of the program.
+    pub(crate) copies: Vec<query::copies::FileCopies>,
 }
 
 /// What a run is asked about beyond `want` (#644): each checker-backed
-/// query that needs a place in the code reads it from here and answers
-/// in its own field of [`Ran`], so none adds a parameter to the passes.
+/// query that needs more of the passes than the index says so here and has
+/// its answer in its own field of [`Ran`], so none adds a parameter to them.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Ask<'a> {
     /// A root source file's path and a byte offset in it: what `agl
     /// query interval` finds there (design 633).
     pub(crate) interval_at: Option<(&'a str, u32)>,
+    /// Whether `agl query copies` asks (design 1000): it leaves out what
+    /// `format-element-copy-redundant` reports.
+    pub(crate) copies: bool,
 }
 
 /// Checks one package. Total: every input gives a report.
@@ -472,6 +477,7 @@ pub(crate) fn run_program(
         program: named.program,
         index: named.index,
         interval: named.interval,
+        copies: named.copies,
     }
 }
 
@@ -483,6 +489,7 @@ struct Named {
     program: Option<agl_ir::Program>,
     index: Option<query::Index>,
     interval: Option<query::interval::Answer>,
+    copies: Vec<query::copies::FileCopies>,
     foreign: Vec<Diagnostic>,
 }
 
@@ -599,6 +606,7 @@ fn names(
         deep_uses: Default::default(),
         bound_members: Default::default(),
         interval_at,
+        copies: ask.copies,
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
@@ -639,6 +647,20 @@ fn names(
     }
     let bad_clauses = types::invariant::settle(&env, &facts, &mut extra);
     let interval = interval_at.and_then(|(i, _)| facts.get_mut(i)?.interval.take());
+    let copies = if ask.copies {
+        (units.iter().zip(&facts).enumerate())
+            .map(|(i, (u, f))| query::copies::FileCopies {
+                own: u.package == 0
+                    && u.synthetic.is_none()
+                    && pkg.kind.get(i) == Some(&modules::FileKind::Shipped),
+                reported: (f.item_changes.iter())
+                    .map(|s| (u.file.line_col(s.start), u.file.line_col(s.end)))
+                    .collect(),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     #[cfg(test)]
     tests::API_ONLY.with(|c| {
         let mut kinds: Vec<String> = reach
@@ -757,6 +779,7 @@ fn names(
         program,
         index,
         interval,
+        copies,
         foreign: manifest_diags,
     }
 }

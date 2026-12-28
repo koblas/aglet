@@ -1,0 +1,12 @@
+module app
+
+fn test_grow(t: Test) {
+  let xs = [1]
+  var n = 0
+  for i in 0..<10 {
+    var out = xs
+    out.push(i)
+    n = n + out.len()
+  }
+  t.equal(n, want: 20)
+}

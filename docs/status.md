@@ -20,7 +20,7 @@ Each state below was observed by running `agl` on a small package.
 | 5 | The simulated `Io`, tasks, channels and the seeded scheduler | Built for tests: `t.io` is a simulated world with files, a virtual clock, console, groups, tasks and channels, and `agl test --seed n` and `--explore n` choose the schedule. Under `agl run`, the real `Io` has the console, the clock and `Rand`, which reads the operating system's entropy; `Fs`, `Net`, `Proc` and `read_line` are not built yet and stop with exit status 2 |
 | 6 | Intervals, refinements, contracts, generators, `t.forall` and laws | Built. Refinements are proved at check time, a `requires` that a call breaks is `contract-requires-violated`, `t.forall<T>` generates and shrinks values, and each law of an interface runs as a test for every type with an `impl` line |
 | 7 | Diagnostics in full: fixes, the foreign-idiom catalog, `agl explain`, `agl guide` | Built: `agl fix` and `agl fix --review`, the `foreign-…` diagnostics, `agl explain <name>` and `agl guide`. Diagnostics have names, not numeric codes: [Diagnostics](toolchain/diagnostics.md) |
-| 8 | `agl api`, `agl query` and the test cache | `agl api`, `agl api --check` and `agl query` (eight questions) are built. The test cache is not built yet: `agl test` runs every test, and `--all` and `--copies` exit with status 2 |
+| 8 | `agl api`, `agl query` and the test cache | `agl api`, `agl api --check` and `agl query` (nine questions) are built. The test cache is not built yet: `agl test` runs every test, and `--all` and `--copies` exit with status 2 |
 
 Phase 2 is the LLVM backend behind `agl build`. Its first part is built:
 `agl build` compiles a `main` over integers, `Float`, `Bool`, records, tuples,

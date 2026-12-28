@@ -3,11 +3,14 @@
 //! use the checker resolved, and each implementation. All of it is read
 //! from the checker's own tables: names are never matched by their text.
 //! `agl query interval` (design 633) asks the type pass about one place
-//! instead: [`interval`].
+//! instead: [`interval`]. `agl query copies` (design 1000) asks the lowered
+//! program: [`query_copies`].
 
+pub(crate) mod copies;
 mod find;
 pub(crate) mod interval;
 
+pub use copies::query_copies;
 pub use find::Hit;
 pub use interval::{Interval, QueryError, interval, parse_place};
 
@@ -20,7 +23,7 @@ use crate::syntax::Ast;
 use crate::types::std_sigs::{Owner, StdDeclKind};
 use crate::types::{Bound, Def, Env, Facts, Prim, Tri, Ty, subst};
 use crate::types::{IfaceMember, Param, Sig};
-use crate::{Report, Want, std_lib};
+use crate::{Ask, Report, Want, std_lib};
 use agl_syntax::{Child, Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
 use std::collections::{HashMap, HashSet};
 
@@ -305,7 +308,7 @@ impl Index {
 /// 632). Files that do not decode or parse are left out; diagnostics of
 /// the rest do not stop it. `None` when the manifest does not load.
 pub fn query_index(b: Build) -> (Report, Option<Index>) {
-    let ran = crate::build::run_build(b, Want::Query, None);
+    let ran = crate::build::run_build(b, Want::Query, Ask::default(), None);
     (ran.report, ran.index)
 }
 
@@ -322,7 +325,7 @@ pub fn query_find(mut b: Build, shape: &str) -> Result<(Report, Option<Index>), 
     let root = b.root_mut();
     let file = find::shape_file(&mut shape, root)?;
     root.files.push((QUERY_FILE.to_string(), file.into_bytes()));
-    let mut ran = crate::build::run_build(b, Want::Query, None);
+    let mut ran = crate::build::run_build(b, Want::Query, Ask::default(), None);
     ran.report.files.retain(|f| f.file.name() != QUERY_FILE);
     Ok((ran.report, ran.index))
 }

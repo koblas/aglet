@@ -1,6 +1,8 @@
 //! `agl query overflow <fn>` (DOC-SPEC 4, "Overflow", and 14; design
 //! 437): the integer operations of a function that keep their range check.
 
+pub mod copies;
+
 use crate::{Arg, BinOp, Expr, Func, Loc, Overflow, Program, Stmt, UnOp};
 use std::collections::{BTreeSet, HashSet};
 

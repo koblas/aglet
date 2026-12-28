@@ -1,0 +1,174 @@
+module app
+
+// Each loop here copies a collection once a pass, since something else holds
+// it when the pass writes it. Each has a number of passes of its own, a power
+// of two, so the copies a run counts tell which loops made one:
+// `agl-run/0376-build-query-copies-owners-stats` runs this program.
+
+type Bag = { items: List<Int>, n: Int }
+
+// A parameter that is not `mut`.
+fn from_param(xs: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<2 {
+    var out = xs
+    out.push(i)
+    n = n + out.len()
+  }
+  return n
+}
+
+// A name used after the write.
+fn read_after() -> Int {
+  var xs = [1]
+  var n = 0
+  for i in 0..<4 {
+    let old = xs
+    xs.push(i)
+    n = n + old.len()
+  }
+  return n
+}
+
+// A name read by the write itself.
+fn read_in_the_write() -> Int {
+  var xs = [1]
+  for _ in 0..<8 {
+    let old = xs
+    xs.push(old.len())
+  }
+  return xs.len()
+}
+
+// What stored it in the pass before: the first pass copies nothing.
+fn stored() -> Int {
+  var state = [1]
+  var history: List<List<Int>> = []
+  for i in 0..<17 {
+    state.push(i)
+    history.push(state)
+  }
+  return history.len()
+}
+
+// What stored it in any pass before: some passes change nothing.
+fn stored_with_continue() -> Int {
+  var state = [1]
+  var history: List<List<Int>> = []
+  for i in 0..<66 {
+    if i % 2 == 0 {
+      continue
+    }
+    state.push(i)
+    history.push(state)
+  }
+  return history.len()
+}
+
+// What it was read from.
+fn read_from() -> Int {
+  let m: Map<Int, List<Int>> = Map.from([(1, [0])])
+  var n = 0
+  for i in 0..<64 {
+    guard let Some(x) = m.get(1) else {
+      break
+    }
+    var g = x
+    g.push(i)
+    n = n + g.len()
+  }
+  return n
+}
+
+// The name of a pattern, which holds it to the end of its block.
+fn pattern_name() -> Int {
+  var m: Map<Int, List<Int>> = Map.from([(1, [0])])
+  for i in 0..<128 {
+    guard let Some(x) = m.remove(1) else {
+      break
+    }
+    var g = x
+    g.push(i)
+    m.insert(1, g)
+  }
+  return m.len()
+}
+
+// A closure used later.
+fn captured() -> Int {
+  var xs = [1]
+  var n = 0
+  for i in 0..<256 {
+    let f = fn(k: Int) { xs.len() + k }
+    xs.push(i)
+    n = n + f(1)
+  }
+  return n
+}
+
+// A record that holds it in a field.
+fn in_a_field() -> Int {
+  var s = Bag(items: [0], n: 0)
+  var n = 0
+  for i in 0..<512 {
+    let old = s
+    s.items.push(i)
+    n = n + old.n
+  }
+  return n + s.items.len()
+}
+
+// A group-by. The first ten passes find no key, and copy nothing.
+fn grouped() -> Int {
+  var m: Map<Int, List<Int>> = Map.from([])
+  for i in 0..<1034 {
+    var g = m.get(i % 10).or([])
+    if g.len() < 5000 {
+      g.push(i)
+    }
+    m.insert(i % 10, g)
+  }
+  return m.len()
+}
+
+// The name a `for` gives an item, in a loop of 1,024 passes of two.
+fn items(rows: List<List<Int>>) -> Int {
+  var n = 0
+  for i in 0..<1024 {
+    for row in rows {
+      var r = row
+      r.push(i)
+      n = n + r.len()
+    }
+  }
+  return n
+}
+
+// A field read out, changed and put back in a new record.
+fn rebuilt() -> Int {
+  var s = Bag(items: [0], n: 0)
+  for i in 0..<4096 {
+    var items = s.items
+    items.push(i)
+    s = Bag(items: items, ..s)
+  }
+  return s.items.len()
+}
+
+// A `var` of an earlier pass, in a `while`.
+fn earlier_value() -> Int {
+  var acc = [1]
+  var before = acc
+  while acc.len() <= 8192 {
+    before = acc
+    acc.push(1)
+  }
+  return before.len()
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = from_param([1]) + read_after() + read_in_the_write() + stored()
+  let b = stored_with_continue() + read_from() + pattern_name() + captured()
+  let c = in_a_field() + grouped() + items([[1], [2]]) + rebuilt() + earlier_value()
+  return io.console.print(f"{a} {b} {c}")
+}

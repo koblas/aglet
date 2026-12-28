@@ -1,0 +1,215 @@
+module app
+
+// No loop here copies a collection each time it reaches a write, so the query
+// prints nothing. `agl-run/0377-build-query-copies-silent-stats` runs this
+// program: with 1,000 passes a loop, it makes a few copies in all.
+
+type Bag = { items: List<Int>, n: Int }
+
+type Missing = { key: Int }
+
+// The compiled program ends `old` after its last use, before the write.
+fn ended_early() -> Int {
+  var xs = [1]
+  var n = 0
+  for i in 0..<1000 {
+    let old = xs
+    n = n + old.len()
+    xs.push(i)
+  }
+  return n + xs.len()
+}
+
+// A last use that hands the value over leaves one owner.
+fn handed_over() -> Int {
+  var n = 0
+  for i in 0..<1000 {
+    let a = [i]
+    var b = a
+    b.push(1)
+    n = n + b.len()
+  }
+  return n
+}
+
+// `remove` gives up the item, and no pattern names it.
+fn taken_out() -> Result<Int, Missing> {
+  var m: Map<Int, List<Int>> = Map.from([(1, [0])])
+  for i in 0..<1000 {
+    var g = m.remove(1).ok_or(Missing(1))?
+    g.push(i)
+    m.insert(1, g)
+  }
+  return Ok(m.len())
+}
+
+// So does a name for what `remove` gave, which ends with its last use.
+fn taken_out_by_name() -> Result<Int, Missing> {
+  var m: Map<Int, List<Int>> = Map.from([(1, [0])])
+  for i in 0..<1000 {
+    let found = m.remove(1).ok_or(Missing(1))
+    var g = found?
+    g.push(i)
+    m.insert(1, g)
+  }
+  return Ok(m.len())
+}
+
+// Shared before the loop: the first pass makes the one copy.
+fn copied_once() -> Int {
+  let first = [1, 2]
+  var free = first
+  for i in 0..<1000 {
+    free.push(i)
+  }
+  return first.len() + free.len()
+}
+
+// The loop does not go round after the write.
+fn then_returns(xs: List<Int>; k: Int) -> List<Int> {
+  for i in 0..<1000 {
+    if i == k {
+      var out = xs
+      out.push(i)
+      return out
+    }
+  }
+  return xs
+}
+
+fn then_breaks(xs: List<Int>; k: Int) -> Int {
+  var n = 0
+  for i in 0..<1000 {
+    n = n + 1
+    if i == k {
+      var out = xs
+      out.push(i)
+      n = n + out.len()
+      break
+    }
+  }
+  return n
+}
+
+// A field with no buffer of its own.
+fn number_field() -> Int {
+  var s = Bag(items: [0], n: 0)
+  var n = 0
+  for i in 0..<1000 {
+    let old = s
+    s.n = i
+    n = n + old.n + s.n
+  }
+  return n
+}
+
+// Shared on one pass only: the write is outside the `if`.
+fn now_and_then() -> Int {
+  var acc = [0]
+  var log: List<List<Int>> = []
+  for i in 0..<1000 {
+    if i == 500 {
+      log.push(acc)
+    }
+    acc.push(i)
+  }
+  return acc.len() + log.len()
+}
+
+// The stack lets go of the state again.
+fn popped() -> Int {
+  var state = [1, 2]
+  var stack: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    n = n + stack.len()
+    let _ = stack.pop()
+  }
+  return n
+}
+
+fn reset() -> Int {
+  var state = [1, 2]
+  var stack: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    n = n + stack.len()
+    stack = []
+  }
+  return n
+}
+
+fn drain(stack: mut List<List<Int>>) -> Int {
+  let n = stack.len()
+  stack = []
+  return n
+}
+
+fn emptied_by_a_call() -> Int {
+  var state = [1, 2, 3]
+  var stack: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    n = n + drain(mut stack)
+  }
+  return n
+}
+
+// A set that has an equal item keeps its own.
+fn not_stored_again() -> Int {
+  var state = [1, 2]
+  var seen: Set<List<Int>> = Set.from([])
+  var n = 0
+  for i in 0..<1000 {
+    if i % 2 == 0 {
+      state.push(0)
+    } else {
+      let _ = state.pop()
+    }
+    seen.insert(state)
+    n = n + seen.len()
+  }
+  return n
+}
+
+// There is no item 5 to replace.
+fn nothing_to_replace() -> Int {
+  var rows: List<List<Int>> = []
+  var state = [1]
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    let _ = rows.replace(5, state)
+    n = n + rows.len()
+  }
+  return n + state.len()
+}
+
+// Two lists that trade places.
+fn swapped() -> Int {
+  var cur = [1, 2, 3]
+  var prev = [1, 2]
+  var n = 0
+  for i in 0..<1000 {
+    let t = prev
+    prev = cur
+    cur = t
+    cur.push(i)
+    n = n + prev.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = ended_early() + handed_over() + taken_out().or(0) + copied_once()
+  let b = then_returns([1], k: 3).len() + then_breaks([1], k: 3) + number_field()
+  let c = now_and_then() + popped() + reset() + emptied_by_a_call()
+  let d = not_stored_again() + nothing_to_replace() + swapped() + taken_out_by_name().or(0)
+  return io.console.print(f"{a} {b} {c} {d}")
+}

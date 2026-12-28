@@ -1166,6 +1166,9 @@ pub(crate) struct Facts {
     /// What `agl query interval` found at [`Env::interval_at`], in its
     /// unit (design 633).
     pub(crate) interval: Option<crate::query::interval::Answer>,
+    /// With [`Env::copies`], each change of a get, change, put back that
+    /// `format-element-copy-redundant` reports (design 1000).
+    pub(crate) item_changes: Vec<Span>,
 }
 
 impl Facts {

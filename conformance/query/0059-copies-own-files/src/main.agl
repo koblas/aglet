@@ -1,0 +1,36 @@
+module app
+
+import lib
+
+// The two instances of `grow` are one line. The same loop in the test file, in
+// the example of `twice` and in the package `lib` is not listed.
+fn grow<T>(xs: List<T>, x: T) -> Int {
+  var n = 0
+  for _ in 0..<10 {
+    var out = xs
+    out.push(x)
+    n = n + out.len()
+  }
+  return n
+}
+
+/// Twice `n`.
+///
+/// ```
+/// let xs = [1]
+/// var n = 0
+/// for i in 0..<10 {
+///   var out = xs
+///   out.push(i)
+///   n = n + out.len()
+/// }
+/// t.equal(twice(n), want: 40)
+/// ```
+pub fn twice(n: Int) -> Int {
+  2 * n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let n = grow([1], 2) + grow(["a"], "b") + lib.grown([1]) + twice(1)
+  return io.console.print(f"{n}")
+}

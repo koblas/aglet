@@ -1,0 +1,58 @@
+module app
+
+import std.collections
+
+// One object a line, with every other owner of the collection in `held_by`.
+fn grow(xs: List<Int>) -> Int {
+  var n = 0
+  for i in 0..<10 {
+    var out = xs
+    let kept = out
+    out.push(i)
+    n = n + out.len() + kept.len()
+  }
+  return n
+}
+
+// Each type whose write copies the whole of a shared one.
+fn kinds(rows: List<List<Int>>) -> Int {
+  var m = Map.from([(0, 0)])
+  var s = Set.from([0])
+  var d = collections.Deque.from([0])
+  var t: collections.Slots<Int> = collections.Slots.empty()
+  var u: collections.Lru<Int, Int> = collections.Lru.sized(3)
+  var n = 0
+  for i in 0..<10 {
+    let m2 = m
+    let s2 = s
+    let d2 = d
+    let t2 = t
+    let u2 = u
+    m.insert(i, i)
+    s.insert(i)
+    d.push_back(i)
+    let _ = t.insert(i)
+    let _ = u.insert(i, i)
+    n = n + m2.len() + s2.len() + d2.len() + t2.len() + u2.len()
+    var row = rows.get(i).or([])
+    row.push(i)
+    n = n + row.len()
+  }
+  return n
+}
+
+// An `insert` that changes nothing copies nothing, and is listed as any write to
+// a set with a second owner.
+fn unchanged(s: Set<Int>) -> Int {
+  var n = 0
+  for _ in 0..<10 {
+    var t = s
+    t.insert(1)
+    n = n + t.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(f"{grow([1])} {kinds([[1]])} {unchanged(Set.from([1]))}")
+}

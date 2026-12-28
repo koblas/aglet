@@ -67,6 +67,43 @@ fn query_outside_a_package_is_a_usage_error() {
     }
 }
 
+/// `agl query copies` lists nothing in the benchmark programs and the G1
+/// answers (design 1000, section 5): a line there is a program to change,
+/// or a wrong one to fix.
+#[test]
+fn no_program_we_measure_copies_in_a_loop() {
+    let repo = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let packages = |dir: &str, inner: &str| -> Vec<PathBuf> {
+        let mut v: Vec<PathBuf> = std::fs::read_dir(repo.join(dir))
+            .unwrap_or_else(|e| panic!("{dir}: {e}"))
+            .flatten()
+            .map(|e| e.path().join(inner))
+            .filter(|p| p.join("agl.toml").is_file())
+            .collect();
+        v.sort();
+        assert!(v.len() > 10, "{dir}: {} packages", v.len());
+        v
+    };
+    let mut listed = Vec::new();
+    for package in [packages("bench/suite", ""), packages("g1/tasks", "agl")].concat() {
+        let out = Command::new(env!("CARGO_BIN_EXE_agl"))
+            .args(["query", "copies"])
+            .current_dir(&package)
+            .output()
+            .expect("run agl");
+        if out.status.code() != Some(0) || !out.stdout.is_empty() {
+            listed.push(format!(
+                "{}: {}\n{}{}",
+                package.display(),
+                out.status,
+                String::from_utf8_lossy(&out.stdout),
+                String::from_utf8_lossy(&out.stderr)
+            ));
+        }
+    }
+    assert!(listed.is_empty(), "{}", listed.join("\n"));
+}
+
 #[test]
 fn query_suite() {
     let update = std::env::var_os("UPDATE_EXPECT").is_some();

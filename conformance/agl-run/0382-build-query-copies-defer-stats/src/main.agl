@@ -1,0 +1,99 @@
+module app
+
+import std.collections
+
+// No loop here copies a collection each time it reaches a write, so the query
+// prints nothing: each `defer` empties `stack` before the next pass, and a
+// `Map` does not keep a key it has. `agl-run/0382-build-query-copies-defer-stats`
+// runs this program.
+
+fn empty(stack: mut List<List<Int>>) {
+  stack = []
+}
+
+fn off_the_end() -> Int {
+  var state = [1]
+  var stack: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    defer empty(mut stack)
+    n = n + stack.len()
+  }
+  return n
+}
+
+// Every pass but the last leaves by `continue`, so nothing else empties it.
+fn by_continue() -> Int {
+  var state = [1]
+  var stack: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    defer empty(mut stack)
+    n = n + stack.len()
+    if i < 999 {
+      continue
+    }
+    break
+  }
+  return n
+}
+
+// The `continue` leaves two blocks with a `defer` each.
+fn out_of_two_blocks() -> Int {
+  var state = [1]
+  var stack: List<List<Int>> = []
+  var other: List<List<Int>> = []
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    stack.push(state)
+    defer empty(mut stack)
+    if i < 999 {
+      other.push(state)
+      defer empty(mut other)
+      n = n + stack.len() + other.len()
+      continue
+    }
+    break
+  }
+  return n
+}
+
+// So does a tree that lets go of its item.
+fn out_of_a_tree() -> Int {
+  var state = [1]
+  var tree: collections.SortedMap<Int, List<Int>> = collections.SortedMap.empty()
+  var n = 0
+  for i in 0..<1000 {
+    state.push(i)
+    tree.insert(i, state)
+    n = n + tree.len()
+    let _ = tree.remove(i)
+  }
+  return n
+}
+
+fn as_a_key() -> Int {
+  var state = [1, 2]
+  var m: Map<List<Int>, Int> = Map.from([])
+  var n = 0
+  for i in 0..<1000 {
+    if i % 2 == 0 {
+      state.push(0)
+    } else {
+      let _ = state.pop()
+    }
+    m.insert(state, 1)
+    n = n + m.len()
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let a = f"{off_the_end()} {by_continue()} {out_of_two_blocks()}"
+  return io.console.print(f"{a} {out_of_a_tree()} {as_a_key()}")
+}
