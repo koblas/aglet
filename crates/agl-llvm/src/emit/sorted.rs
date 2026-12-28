@@ -31,15 +31,6 @@ impl Module<'_> {
         self.fields(t, None).ok()?.first().cloned()
     }
 
-    /// The type of the tree that record `t` is, a `Heap` or a sorted type;
-    /// `None` for any other type.
-    pub(super) fn tree_under(&self, t: &ValTy) -> Option<ValTy> {
-        match self.heap(t) {
-            Some(_) => self.fields(t, None).ok()?.first().cloned(),
-            None => self.sorted(t),
-        }
-    }
-
     /// The type a member of `t` changes: `t` itself when it is laid out as
     /// a tree or a table, or the tree a sorted type holds.
     pub(super) fn tree_ty(&self, t: &ValTy) -> Option<ValTy> {

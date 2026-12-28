@@ -482,10 +482,11 @@ END
 	# 5. Storage freed while another task may read its items.
 	route free-shared freed "#0 $(frame freed_there | cut -d' ' -f2) & races::on::freed"
 	# 11. A shared node copied with its count, which its other owner changes. A
-	# memcpy reads it, which macOS checks only with the options above.
-	route copied-count heaped "#[0-9]+ [^ ]*writable & $(frame heaped_there)"
-	route copied-count cached "#[0-9]+ [^ ]*writable & $(frame cached_there)"
-	route copied-count sorted "#[0-9]+ [^ ]*writable & $(frame sorted_there)"
+	# memcpy reads it, which macOS checks only with the options above. A `Heap`
+	# has nodes of its own; the others share those of `tree.rs`.
+	route copied-count heaped "#[0-9]+ [^ ]*heap::[^ ]*writable & $(frame heaped_there)"
+	route copied-count cached "#[0-9]+ [^ ]*tree::[^ ]*writable & $(frame cached_there)"
+	route copied-count sorted "#[0-9]+ [^ ]*tree::[^ ]*writable & $(frame sorted_there)"
 	# 4. The last owner writes in place, after an unordered read of the count.
 	control relaxed-owner 'data race' seeded relaxed-owner trap
 
@@ -564,7 +565,7 @@ fi
 
 if [ -z "$generated" ]; then
 	threaded=
-	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: deque:: lock:: par::'
+	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: heap:: deque:: lock:: par::'
 	# shellcheck disable=SC2086 # the filters are words
 	step unit-tests unit "$run/log" '' $threaded &
 	units=$!

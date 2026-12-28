@@ -434,9 +434,12 @@ pub enum ValTy {
     /// what `collections.SortedMap` and the index of an `Lru` hold (design
     /// 962). No source names one.
     TreeMap(Box<ValTy>, Box<ValTy>),
-    /// A tree of items in order: what `collections.SortedSet` and `Heap`
-    /// hold, the `Heap`'s with equal items too.
+    /// A tree of items in order, none twice: what `collections.SortedSet`
+    /// holds.
     TreeSet(Box<ValTy>),
+    /// Items in the order they leave, equal ones too: what `collections.Heap`
+    /// holds (design 998).
+    Heap(Box<ValTy>),
     /// `Seq<T>`.
     Seq(Box<ValTy>),
     /// A function value: each parameter's mode and type, and the result.

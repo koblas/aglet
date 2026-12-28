@@ -92,7 +92,9 @@ fn member_key(name: &str, n: usize) -> String {
 fn params_in(t: &ValTy, need: &mut usize) {
     match t {
         ValTy::Param(n) => *need = (*need).max(*n as usize + 1),
-        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Seq(x) => params_in(x, need),
+        ValTy::List(x) | ValTy::Set(x) | ValTy::TreeSet(x) | ValTy::Heap(x) | ValTy::Seq(x) => {
+            params_in(x, need)
+        }
         ValTy::Map(k, v) | ValTy::TreeMap(k, v) => {
             params_in(k, need);
             params_in(v, need);
@@ -117,6 +119,7 @@ fn bind(template: &ValTy, actual: &ValTy, got: &mut [Option<ValTy>]) {
         (ValTy::List(x), ValTy::List(y))
         | (ValTy::Set(x), ValTy::Set(y))
         | (ValTy::TreeSet(x), ValTy::TreeSet(y))
+        | (ValTy::Heap(x), ValTy::Heap(y))
         | (ValTy::Seq(x), ValTy::Seq(y)) => bind(x, y, got),
         (ValTy::Map(k, v), ValTy::Map(k2, v2)) | (ValTy::TreeMap(k, v), ValTy::TreeMap(k2, v2)) => {
             bind(k, k2, got);

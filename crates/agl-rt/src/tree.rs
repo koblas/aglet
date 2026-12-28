@@ -1,6 +1,6 @@
 //! The tree of the types of `std.collections` that order (DOC-SPEC 13,
-//! "Linked structures"; BK-14): an AVL tree, path-copied. A `SortedMap`,
-//! `SortedSet` or `Heap` holds a pointer to a header `{ i64 count, ptr
+//! "Linked structures"; BK-14): an AVL tree, path-copied. A `SortedMap` or
+//! `SortedSet` holds a pointer to a header `{ i64 count, ptr
 //! root, i64 len }`; a node is `{ i64 count, ptr left, ptr right, i64
 //! height, i64 size, entry }`, `size` the entries of its subtree. An entry
 //! is a `(key, value)` or an item, `esize` bytes with the key first; the
@@ -21,10 +21,9 @@
 //! so only a `cmp` that breaks the `Ord` laws, or traps for some keys, can
 //! answer differently in the two modes (BK-116).
 //!
-//! A `collections.Heap` (design 939) is a tree too, of items that may be
-//! equal: it goes by rank alone, so only its search, [`upper`], differs.
 //! `collections.SortedMap` and `SortedSet` (design 961) are trees made by
-//! [`agl_rt_sorted_from`], changed and read as the rest.
+//! [`agl_rt_sorted_from`], changed and read as the rest. A `Heap` has the
+//! header and the merge of this file, and nodes of its own ([`crate::heap`]).
 
 use crate::count;
 use crate::grow::Grow;
@@ -38,28 +37,28 @@ use core::sync::atomic::{AtomicI64, Ordering};
 #[repr(C)]
 pub struct Desc {
     /// An entry's size.
-    esize: i64,
+    pub(crate) esize: i64,
     /// Where the value starts in an entry; `esize` for a `Set`.
-    voff: i64,
+    pub(crate) voff: i64,
     /// The key order.
-    cmp: Cmp,
+    pub(crate) cmp: Cmp,
     /// The context `cmp` is passed.
-    ctx: *mut u8,
+    pub(crate) ctx: *mut u8,
     /// Adds an owner to the counted buffers an entry holds.
-    retain: Retain,
+    pub(crate) retain: Retain,
     /// Releases the key at a pointer: an insert's key whose equal is
     /// already stored (design 714).
-    release_key: Retain,
+    pub(crate) release_key: Retain,
     /// Releases the value at a pointer: the value an insert overwrites.
-    release_val: Retain,
+    pub(crate) release_val: Retain,
 }
 
 #[repr(C)]
-struct Head {
+pub(crate) struct Head {
     /// Other workers may change it while this one reads the rest.
     count: AtomicI64,
-    root: *mut u8,
-    len: i64,
+    pub(crate) root: *mut u8,
+    pub(crate) len: i64,
 }
 
 #[repr(C)]
@@ -90,13 +89,13 @@ fn node_mut<'a>(n: *mut u8) -> &'a mut Node {
     unsafe { &mut *n.cast::<Node>() }
 }
 
-fn head<'a>(h: *mut u8) -> &'a Head {
+pub(crate) fn head<'a>(h: *mut u8) -> &'a Head {
     // SAFETY: the emitted code passes a live tree header.
     unsafe { &*h.cast::<Head>() }
 }
 
 /// The header of a tree that the caller alone owns.
-fn head_mut<'a>(h: *mut u8) -> &'a mut Head {
+pub(crate) fn head_mut<'a>(h: *mut u8) -> &'a mut Head {
     // SAFETY: a live header, which nobody else reads.
     unsafe { &mut *h.cast::<Head>() }
 }
@@ -106,7 +105,7 @@ fn entry(n: *mut u8) -> *mut u8 {
     unsafe { n.add(NODE) }
 }
 
-fn esize(d: &Desc) -> usize {
+pub(crate) fn esize(d: &Desc) -> usize {
     d.esize.max(0) as usize
 }
 
@@ -125,7 +124,7 @@ fn inc(n: *mut u8) {
 
 /// The count word of live node or header `p`, which another worker may be
 /// changing.
-fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
+pub(crate) fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
     // SAFETY: callers pass a live object, its count an aligned `i64` first.
     unsafe { AtomicI64::from_ptr(p.cast::<i64>()) }
 }
@@ -134,7 +133,7 @@ fn word<'a>(p: *mut u8) -> &'a AtomicI64 {
 /// change: the tree it writes is marked (GT-7), so a node the change makes
 /// or copies is linked into marked storage and is marked too, and the
 /// program's.
-fn one(n: *mut u8, marked: bool) -> i64 {
+pub(crate) fn one(n: *mut u8, marked: bool) -> i64 {
     if !marked {
         return 1;
     }
@@ -142,7 +141,7 @@ fn one(n: *mut u8, marked: bool) -> i64 {
     1 | count::SHARED
 }
 
-fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
+pub(crate) fn order(d: &Desc, a: *const u8, b: *const u8) -> i32 {
     // Once a package `cmp` trapped, it is not called again: the call
     // finishes with every key equal, its counts kept, and the compiled
     // caller raises (design 712).
@@ -194,22 +193,6 @@ fn search(h: *mut u8, d: &Desc, key: *const u8) -> Found {
     Found::Gap(before)
 }
 
-/// The rank after every entry that goes before `key` or that `cmp` calls
-/// equal to it, where a `Heap` puts a later equal: [`search`], but an equal
-/// entry goes the way of a lesser one.
-fn upper(h: *mut u8, d: &Desc, key: *const u8) -> i64 {
-    let (mut n, mut before) = (head(h).root, 0);
-    while !n.is_null() {
-        if order(d, entry(n), key) > 0 {
-            n = node(n).left;
-        } else {
-            before += size(node(n).left) + 1;
-            n = node(n).right;
-        }
-    }
-    before
-}
-
 /// An in-order walk over a tree's entries.
 struct Walk {
     stack: [*mut u8; MAX_HEIGHT],
@@ -248,6 +231,38 @@ impl Iterator for Walk {
     }
 }
 
+/// Whether a change to a tree, `marked` or not, may write node `n` where it is:
+/// it has one owner. In an unmarked tree it is unmarked then. One can hold
+/// marked nodes, once shared with a tree that is gone, and no other task
+/// reaches this one now.
+#[inline]
+pub(crate) fn in_place(n: *mut u8, marked: bool) -> bool {
+    if count::owners(n) > 1 {
+        return false;
+    }
+    if !marked && count::marked(n) {
+        word(n).store(1, Ordering::Relaxed);
+    }
+    true
+}
+
+/// A copy of the `size` bytes of node `n` with one owner. What the node holds
+/// has no owner more yet.
+#[inline]
+pub(crate) fn twin(n: *mut u8, size: usize, marked: bool) -> *mut u8 {
+    let c = count::new_obj(size);
+    // All but the count, which another owner may be changing (GT-7).
+    let from = if crate::races::seeded(b"copied-count") {
+        0
+    } else {
+        core::mem::size_of::<i64>()
+    };
+    // SAFETY: both hold `size` bytes, the count first.
+    unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
+    word(c).store(one(c, marked), Ordering::Relaxed);
+    c
+}
+
 /// Node `n` as one this owner may write: itself when it has one owner,
 /// else a copy with one, its children and entry given an owner more. It is
 /// marked just when the tree is, so a change links only like nodes (GT-7).
@@ -264,25 +279,10 @@ fn writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
 /// [`writable`] of a node that is marked, shared or in a marked tree.
 #[inline(never)]
 fn made_writable(n: *mut u8, d: &Desc, marked: bool) -> *mut u8 {
-    if count::owners(n) <= 1 {
-        // An unmarked tree can hold marked nodes, once shared with a tree
-        // that is gone: no other task reaches this one now.
-        if !marked && count::marked(n) {
-            *node_mut(n).count.get_mut() = 1;
-        }
+    if in_place(n, marked) {
         return n;
     }
-    let size = NODE + esize(d);
-    let c = count::new_obj(size);
-    // All but the count, which another owner may be changing (GT-7).
-    let from = if crate::races::seeded(b"copied-count") {
-        0
-    } else {
-        core::mem::size_of::<i64>()
-    };
-    // SAFETY: both hold `size` bytes, the count first.
-    unsafe { core::ptr::copy_nonoverlapping(n.add(from), c.add(from), size - from) };
-    *node_mut(c).count.get_mut() = one(c, marked);
+    let c = twin(n, NODE + esize(d), marked);
     let nc = node(c);
     inc(nc.left);
     inc(nc.right);
@@ -453,7 +453,7 @@ fn find(h: *mut u8, d: &Desc, key: *const u8) -> *mut u8 {
     }
 }
 
-fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
+pub(crate) fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
     let h = count::new_obj(core::mem::size_of::<Head>());
     let hh = head_mut(h);
     *hh.count.get_mut() = 1;
@@ -464,7 +464,7 @@ fn new_tree(root: *mut u8, len: i64) -> *mut u8 {
 
 /// Makes the tree in `slot` one this owner may write: a shared header
 /// is copied, its root given an owner more.
-fn unique(slot: *mut *mut u8) -> *mut u8 {
+pub(crate) fn unique(slot: *mut *mut u8) -> *mut u8 {
     // SAFETY: `slot` is the owner's live slot.
     let h = unsafe { *slot };
     if count::owners(h) <= 1 {
@@ -506,12 +506,6 @@ fn put(slot: *mut *mut u8, d: &Desc, e: *const u8) {
         visit(d, e);
         return;
     }
-    store(slot, d, e, found);
-}
-
-/// Entry `e`, owned, put in the tree in `slot` where a search `found`: the
-/// value of the entry of that rank, or a new entry at it.
-fn store(slot: *mut *mut u8, d: &Desc, e: *const u8, found: Found) {
     let h = unique(slot);
     let marked = count::marked(h);
     if marked && !crate::races::seeded(b"unmarked-into") {
@@ -658,7 +652,7 @@ fn from_sorted(ns: &[*mut u8]) -> *mut u8 {
 /// The indexes of the entries of list `l` in key order, equal keys in the
 /// order of the list: the bottom-up merge `agl_rt_list_sort` runs, so a
 /// `cmp` sees the pairs it sees there. The caller frees it.
-fn sorted(l: *mut u8, d: &Desc) -> Grow<usize> {
+pub(crate) fn sorted(l: *mut u8, d: &Desc) -> Grow<usize> {
     let es = esize(d);
     let n = list::len(l);
     let at = |i: usize| list::at(l, es, i);
@@ -691,14 +685,9 @@ fn sorted(l: *mut u8, d: &Desc) -> Grow<usize> {
     src
 }
 
-/// A new tree of the entries of list `l` at `ranks`, already in key order,
-/// each retained.
-fn tree_of(l: *mut u8, d: &Desc, ranks: &[usize]) -> *mut u8 {
-    joined(l, d, ranks, ranks)
-}
-
-/// [`tree_of`] for entries that each have the key of the entry of `l` at
-/// one of `keys` and the value of the one at the same place in `values`.
+/// A new tree of entries already in key order, each retained: its key that of
+/// the entry of list `l` at one of `keys`, its value that of the one at the
+/// same place in `values`.
 fn joined(l: *mut u8, d: &Desc, keys: &[usize], values: &[usize]) -> *mut u8 {
     let size = esize(d);
     let voff = d.voff.clamp(0, d.esize.max(0)) as usize;
@@ -782,50 +771,6 @@ pub extern "C" fn agl_rt_sorted_between(
     // SAFETY: the emitted code passes a slot for the rank.
     unsafe { end.write(to.max(from)) };
     from
-}
-
-/// `Heap.from` (DOC-SPEC 13, "Linked structures"; design 939): a tree of
-/// the items of list `l`, each retained, equal ones in the order of the
-/// list; empty when `cmp` trapped, for the caller to raise.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_heap_from(l: *mut u8, d: *const Desc) -> *mut u8 {
-    // SAFETY: the emitted code passes a live descriptor.
-    let d = unsafe { &*d };
-    let mut ranks = sorted(l, d);
-    if crate::unwind::pending() {
-        ranks.truncate(0);
-    }
-    let h = tree_of(l, d, ranks.as_slice());
-    ranks.free();
-    h
-}
-
-/// `Heap.push` on the tree in `slot`: item `e`, owned, after its equals.
-/// The search comes first: when its `cmp` trapped, the tree is left as it
-/// was and `e` is released (LNK-15).
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_heap_push(slot: *mut *mut u8, d: *const Desc, e: *const u8) {
-    // SAFETY: the emitted code passes a live descriptor and slot.
-    let (d, h) = (unsafe { &*d }, unsafe { *slot });
-    let at = upper(h, d, e);
-    if crate::unwind::pending() {
-        visit(d, e);
-        return;
-    }
-    store(slot, d, e, Found::Gap(at));
-}
-
-/// `Heap.pop` on the tree in `slot`: its first item moved to `out`; false
-/// and nothing copied when it has none. It compares nothing.
-#[unsafe(no_mangle)]
-pub extern "C" fn agl_rt_heap_pop(slot: *mut *mut u8, d: *const Desc, out: *mut u8) -> bool {
-    // SAFETY: the emitted code passes a live descriptor and slot.
-    let (d, h) = (unsafe { &*d }, unsafe { *slot });
-    if head(h).len <= 0 {
-        return false;
-    }
-    take(slot, d, 0, out);
-    true
 }
 
 /// A new `List` of `size` bytes at `off` of each entry of tree `h`, in
@@ -1144,8 +1089,8 @@ mod tests {
             .collect()
     }
 
-    /// `agl-interp`'s `order.rs` has the same list: the merge of the `Heap`
-    /// test below, then each entry against the one kept last.
+    /// `agl-interp`'s `order.rs` has the same list: the merge of the test in
+    /// `heap.rs`, then each entry against the one kept last.
     #[test]
     fn a_sorted_type_compares_the_pairs_the_interpreter_compares() {
         let _g = count::serial();
@@ -1154,7 +1099,7 @@ mod tests {
             cmp: by_key_logged,
             ..int_map()
         };
-        let heap = agl_rt_heap_from(l, &d);
+        let heap = crate::heap::agl_rt_heap_from(l, &d);
         let sorting = CALLS.take();
         let h = agl_rt_sorted_from(l, &d);
         let mut calls = CALLS.take();
@@ -1278,162 +1223,6 @@ mod tests {
         assert_eq!(owners(), [1, 2, 2]);
         // The list given and the empty tree.
         assert_eq!(crate::sys::counts().1, live + 2);
-    }
-
-    /// `agl-interp`'s `order.rs` has the same list for `from`: a `cmp` sees
-    /// the same pairs in the same order in both. A push goes down the tree,
-    /// so its pairs are the tree's own (BK-116).
-    #[test]
-    fn a_heap_compares_the_pairs_of_a_sort_then_those_on_the_way_down() {
-        let _g = count::serial();
-        let l = entries_list(&[(5, 0), (3, 1), (5, 2), (1, 3), (4, 4), (5, 5)]);
-        let d = Desc {
-            cmp: by_key_logged,
-            ..int_map()
-        };
-        let mut h = agl_rt_heap_from(l, &d);
-        assert_eq!(
-            CALLS.take(),
-            [
-                (3, 5),
-                (1, 5),
-                (5, 4),
-                (1, 3),
-                (5, 3),
-                (5, 5),
-                (4, 1),
-                (4, 3),
-                (4, 5),
-                (5, 5),
-                (5, 5),
-            ]
-        );
-        for k in [5i64, 4, 0] {
-            agl_rt_heap_push(&mut h, &d, [k, 9].as_ptr().cast());
-        }
-        assert_eq!(
-            CALLS.take(),
-            [
-                (5, 5),
-                (5, 5),
-                (5, 4),
-                (3, 4),
-                (4, 4),
-                (5, 0),
-                (3, 0),
-                (1, 0),
-            ]
-        );
-        let mut out = [0i64; 2];
-        let mut left = Vec::new();
-        while agl_rt_heap_pop(&mut h, &d, out.as_mut_ptr().cast()) {
-            left.push((out[0], out[1]));
-        }
-        // Equal keys in the order of the list, then as pushed.
-        assert_eq!(
-            left,
-            [
-                (0, 9),
-                (1, 3),
-                (3, 1),
-                (4, 4),
-                (4, 9),
-                (5, 0),
-                (5, 2),
-                (5, 5),
-                (5, 9),
-            ]
-        );
-        assert_eq!(CALLS.take(), []);
-    }
-
-    #[test]
-    fn heaps_with_ties_stay_balanced_and_apart_from_their_copies() {
-        let _g = count::serial();
-        let d = int_map();
-        let mut slots = vec![agl_rt_tree_new()];
-        // Each model is the items in the order they leave.
-        let mut models: Vec<Vec<(i64, i64)>> = vec![Vec::new()];
-        let mut seed: u64 = 0x9e37_79b9_7f4a_7c15;
-        let mut rnd = move |n: u64| {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed % n
-        };
-        for step in 0..10_000i64 {
-            let i = rnd(slots.len() as u64) as usize;
-            match rnd(20) {
-                0 if slots.len() < 8 => {
-                    inc(slots[i]);
-                    slots.push(slots[i]);
-                    models.push(models[i].clone());
-                }
-                0..=11 => {
-                    // Seven keys, so runs of equals are long.
-                    let k = rnd(7) as i64;
-                    let at = models[i].iter().filter(|e| e.0 <= k).count();
-                    let key = [k, step];
-                    assert_eq!(upper(slots[i], &d, key.as_ptr().cast()), at as i64);
-                    agl_rt_heap_push(&mut slots[i], &d, key.as_ptr().cast());
-                    models[i].insert(at, (k, step));
-                }
-                _ => {
-                    let mut out = [0i64; 2];
-                    let got = agl_rt_heap_pop(&mut slots[i], &d, out.as_mut_ptr().cast());
-                    assert_eq!(got, !models[i].is_empty());
-                    if got {
-                        assert_eq!(models[i].remove(0), (out[0], out[1]));
-                    }
-                }
-            }
-            if step % 50 == 0 || step == 9_999 {
-                for (h, model) in slots.iter().zip(&models) {
-                    let mut got = Vec::new();
-                    check_shape(head(*h).root, &mut got);
-                    assert_eq!(&got, model, "step {step}");
-                    assert_eq!(agl_rt_tree_len(*h), model.len() as i64);
-                }
-                check_counts(&slots);
-            }
-        }
-    }
-
-    #[test]
-    fn a_trapping_compare_leaves_the_heap_as_it_was() {
-        let _g = count::serial();
-        let d = Desc {
-            cmp: by_key_trapping,
-            retain: Some(retain_entry_box),
-            ..box_map()
-        };
-        let items: Vec<(i64, i64)> = [1, 2, 3, 4, 5].map(|k| (k, boxed() as i64)).to_vec();
-        let mut slot = agl_rt_heap_from(entries_list(&items), &d);
-        let state = |h: *mut u8| {
-            let all: Vec<(i64, i64)> = Walk::new(head(h).root)
-                // SAFETY: the entries are `[i64; 2]`.
-                .map(|e| unsafe { e.cast::<(i64, i64)>().read() })
-                .collect();
-            (h, all, nodes(h), count::owners(h))
-        };
-        let before = state(slot);
-        let live = crate::sys::counts().1;
-        agl_rt_heap_push(&mut slot, &d, [99, boxed() as i64].as_ptr().cast());
-        assert!(crate::unwind::pending());
-        crate::unwind::put_pending(false);
-        assert_eq!(state(slot), before);
-        assert_eq!(crate::sys::counts().1, live, "the item given is released");
-
-        // `cmp(5, 99)` is the first pair of the sort: nothing is retained.
-        let two = [(99, items[0].1), (5, items[1].1)];
-        let made = agl_rt_heap_from(entries_list(&two), &d);
-        assert!(crate::unwind::pending());
-        crate::unwind::put_pending(false);
-        assert_eq!(agl_rt_tree_len(made), 0);
-        for (_, b) in items {
-            // The caller's owner, and the one of the first heap.
-            assert_eq!(count::owners(b as *mut u8), 2);
-        }
     }
 
     #[test]

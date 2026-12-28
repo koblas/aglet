@@ -1,0 +1,65 @@
+module app
+
+import std.collections
+
+// Many equal items in a `Heap` of several levels leave in the order pushed,
+// whether `from` or `push` put them there (LNK-12, LNK-14), and `seq` gives
+// the order `pop` does (LNK-39).
+type Job = { rank: Int, n: Int }
+
+fn Job.cmp(self, other: Job) -> Ordering {
+  self.rank.cmp(other.rank)
+}
+
+impl Ord for Job
+
+fn job(n: Int) -> Job {
+  Job(rank: n * 7 % 5, n: n)
+}
+
+// How many items come after one of a greater rank, or after an equal one that
+// was pushed later.
+fn misplaced(jobs: List<Job>) -> Int {
+  var bad = 0
+  var last = Job(rank: -1, n: -1)
+  for j in jobs {
+    if j.rank < last.rank || j.rank == last.rank && j.n <= last.n {
+      bad = bad + 1
+    }
+    last = j
+  }
+  return bad
+}
+
+fn drained(heap: collections.Heap<Job>) -> List<Job> {
+  var left = heap
+  var out: List<Job> = []
+  while let Some(j) = left.pop() {
+    out.push(j)
+  }
+  return out
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var pushed: collections.Heap<Job> = collections.Heap.empty()
+  for n in 0..<5000 {
+    pushed.push(job(n))
+  }
+  var mixed = collections.Heap.from(Seq.range(from: 0, to: 2500).map(job).to_list())
+  for n in 2500..<5000 {
+    mixed.push(job(n))
+  }
+  for heap in [pushed, mixed] {
+    let out = drained(heap)
+    let walked = heap.seq().to_list() == out
+    io.console.print(f"{out.len()} {misplaced(out)} {walked}")?
+  }
+
+  // A later equal goes after those left, however far the front has moved on.
+  for n in 5000..<9000 {
+    let _ = pushed.pop()
+    pushed.push(job(n))
+  }
+  io.console.print(f"{pushed.len()} {misplaced(drained(pushed))}")?
+  return Ok(())
+}

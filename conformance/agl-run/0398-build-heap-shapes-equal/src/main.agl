@@ -1,0 +1,42 @@
+module app
+
+import std.collections
+import std.string
+
+// The same items in a `Heap` made by `from`, by pushes in another order, and by
+// pops from a larger one are equal, hash alike and have one text, whatever the
+// shape of what holds them (LNK-12, LNK-13).
+fn shapes(n: Positive) -> List<collections.Heap<Int>> {
+  let made = collections.Heap.from(Seq.range(from: 0, to: n).to_list())
+  var pushed: collections.Heap<Int> = collections.Heap.empty()
+  for k in 0..<n {
+    pushed.push(k * 1009 % n)
+  }
+  var popped = collections.Heap.from(Seq.range(from: 0 - n, to: n).to_list())
+  for _ in 0..<n {
+    let _ = popped.pop()
+  }
+  return [made, pushed, popped]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let sizes: List<Positive> = [1, 2, 100, 150, 3000]
+  for n in sizes {
+    let all = shapes(n)
+    let first = all.first().or(collections.Heap.empty())
+    let equal = all.all(fn(h) { h == first })
+    let texts = Set.from(all.map(fn(h) { string.debug(h) }))
+    let less = all.map(fn(h) {
+      var out = h
+      let _ = out.pop()
+      return out
+    })
+    let other = less.any(fn(h) { h == first })
+    io.console
+      .print(f"{n} {equal} {Set.from(all).len()} {texts.len()} {other} {Set.from(less).len()}")?
+  }
+  for h in shapes(12) {
+    io.console.print(string.debug(h))?
+  }
+  return Ok(())
+}
