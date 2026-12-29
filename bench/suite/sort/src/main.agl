@@ -1,23 +1,45 @@
 module sort
 
-// Sort: fill a list with n values from the generator and sort it with the
-// standard library. The checksum weighs each value by its place.
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let n = match args.first() {
-    Some(s) => Int.parse(s).or(1000000),
-    None => 1000000,
+let seed: Draw = 42
+
+let checksum_modulus: Positive = 1000003
+
+pub type UsageError = new String
+
+pub fn UsageError.show(self) -> String {
+  self.value
+}
+
+impl Show for UsageError
+
+fn parse_size(args: List<String>) -> Result<Positive, UsageError> {
+  args.first()
+    .and_then(fn(text) { Int.parse(text) })
+    .and_then(fn(n) { Positive.of(n) })
+    .ok_or(UsageError("usage: sort N, with N at least 1"))
+}
+
+fn generate(count: Positive) -> List<Int> {
+  var random = Random(seed)
+  var values: List<Int> = []
+  for _ in 0..<count {
+    values.push(random.next())
   }
-  var x = 42
-  var xs: List<Int> = []
-  for _ in 0..<n {
-    x = (x * 1103515245 + 12345) % 2147483648
-    xs.push(x)
-  }
-  let sorted = xs.sort()
+  return values
+}
+
+// Weighs each value by its index, so that the order counts.
+fn checksum(values: List<Int>) -> Int {
   var sum = 0
-  for (i, v) in sorted.enumerate() {
-    sum = (sum + v % 1000003 * (i % 1000003)) % 1000003
+  for (i, value) in values.seq().enumerate() {
+    sum = (sum + value % checksum_modulus * (i % checksum_modulus)) % checksum_modulus
   }
-  io.console.print(f"{sum}")?
+  return sum
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | Cancelled> {
+  let values = generate(parse_size(args)?)
+  let sorted = values.sort()
+  io.console.print(f"{checksum(sorted)}")?
   return Ok(())
 }

@@ -94,4 +94,4 @@ Small N = 20000:
 
     inventory on_hand=24407 held=4407 open=816 restocked=2711 reserved=5708 released=1230 shipped=1983 audited=1942 unknown_sku=232 invalid_quantity=892 insufficient_stock=521 unknown_hold=3858 hold_expired=923 hash=284967248
 
-Full N = 4000000.
+Full N = 6500000.

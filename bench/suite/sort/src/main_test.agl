@@ -1,0 +1,16 @@
+module sort
+
+fn test_generate_starts_with_the_known_values(t: Test) {
+  t.equal(generate(3), want: [1250496027, 1116302264, 1000676753])
+}
+
+fn test_checksum_of_sorted_values(t: Test) {
+  t.equal(checksum(generate(3).sort()), want: 283467)
+  t.equal(checksum(generate(1000).sort()), want: 25308)
+}
+
+fn test_size_must_be_positive(t: Test) {
+  t.equal(parse_size(["12"]), want: Ok(12))
+  t.check(that: parse_size(["0"]).is_err(), reason: "zero")
+  t.check(that: parse_size([]).is_err(), reason: "missing")
+}

@@ -87,4 +87,4 @@ Small N = 2000:
 
     jsonl bytes=528778 invalid=418 paid=297 pending=297 shipped=343 cancelled=328 refunded=317 coupons=824 note_len=29834 note_esc=4358 ids=519912759 customers=247 top=118769149
 
-Full N = 500000.
+Full N = 210000.
