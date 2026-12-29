@@ -1,0 +1,5 @@
+line            before   after  change
+fee solo          0.00   10.00  +10.00
+usage solo/api    0.00    2.00   +2.00
+discounts         0.00  -12.00  -12.00
+due               0.00    0.00    0.00

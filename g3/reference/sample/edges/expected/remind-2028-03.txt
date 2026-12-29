@@ -1,0 +1,96 @@
+To: d (Changes in its trial)
+Date: 2028-04-01
+
+Dear Changes in its trial, 29.73 of your account is past the
+day it was payable. If you have paid in the last few days,
+please ignore this letter.
+
+invoice       payable     days late   open
+2028-02/0002  2028-03-31          1  29.73
+total         -                   -  29.73
+---
+To: g (Graduated Co)
+Date: 2028-04-01
+
+Dear Graduated Co, 0.03 of your account is past the day it
+was payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late  open
+2028-02/0003  2028-03-31          1  0.03
+total         -                   -  0.03
+---
+To: m (Minimum in a trial month)
+Date: 2028-04-01
+
+Dear Minimum in a trial month, 22.20 of your account is past
+the day it was payable. If you have paid in the last few
+days, please ignore this letter.
+
+invoice       payable     days late   open
+2028-02/0004  2028-03-31          1  22.20
+total         -                   -  22.20
+---
+To: t-0 (Terms 0)
+Date: 2028-04-01
+
+Dear Terms 0, 100.00 of your account is up to 60 days late.
+Your plan will be suspended on 2028-04-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late    open
+2028-01/0001  2028-02-01         60  100.00
+total         -                   -  100.00
+---
+To: t14 (AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij)
+Date: 2028-04-01
+
+Dear
+AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij,
+100.00 of your account is up to 46 days late. Your plan will
+be suspended on 2028-04-08 unless the full amount reaches us
+before that day.
+
+invoice       payable     days late    open
+2028-01/0002  2028-02-15         46  100.00
+total         -                   -  100.00
+---
+To: t15 (Terms 15)
+Date: 2028-04-01
+
+Dear Terms 15, 100.00 of your account is up to 45 days late.
+Please pay it by 2028-04-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0003  2028-02-16         45  100.00
+total         -                   -  100.00
+---
+To: t29 (Terms 29)
+Date: 2028-04-01
+
+Dear Terms 29, 100.00 of your account is up to 31 days late.
+Please pay it by 2028-04-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0004  2028-03-01         31  100.00
+total         -                   -  100.00
+---
+To: t30 (Terms 30)
+Date: 2028-04-01
+
+Dear Terms 30, 100.00 of your account is up to 30 days late.
+Please pay it by 2028-04-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0005  2028-03-02         30  100.00
+total         -                   -  100.00
+---
+To: t31 (Terms 31)
+Date: 2028-04-01
+
+Dear Terms 31, 100.00 of your account is up to 29 days late.
+Please pay it by 2028-04-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0006  2028-03-03         29  100.00
+total         -                   -  100.00

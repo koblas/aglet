@@ -1,0 +1,9 @@
+period 2028-03
+invoices 4
+subtotal 71.03
+discounts 10.00
+tax 7.93
+total 68.96
+credit 0.02
+due 68.94
+unrated 0

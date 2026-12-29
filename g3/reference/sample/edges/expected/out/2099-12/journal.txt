@@ -1,0 +1,13 @@
+2099-12/0001 b
+  debit discounts 10.00
+  credit revenue-fees 10.00
+2099-12/0002 d
+  debit receivable 35.03
+  credit revenue-fees 31.00
+  credit tax-ON 4.03
+2099-12/0003 g
+2099-12/0004 m
+  debit receivable 33.90
+  credit revenue-fees 10.00
+  credit revenue-usage 20.00
+  credit tax-ON 3.90

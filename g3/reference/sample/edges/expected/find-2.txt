@@ -1,0 +1,3 @@
+number        account  region  lines  subtotal  total   due
+2028-02/0001  b        ON          2     12.00   0.00  0.00
+total         -        -           2     12.00   0.00  0.00

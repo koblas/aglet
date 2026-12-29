@@ -1,0 +1,61 @@
+INVOICE 2028-02/0001
+account  b (Coupons to nothing)
+period   2028-02-01 to 2028-02-29
+issued   2028-03-01
+payable  2028-03-31
+
+line                           amount
+Solo, 1 seat, 29 of 29 days     10.00
+API calls: 4 call, 0 included    2.00
+
+subtotal        12.00
+coupon most     -9.60
+coupon fees     -2.40
+tax HST 13.00%   0.00
+total            0.00
+due              0.00
+---
+INVOICE 2028-02/0002
+account  d (Changes in its trial)
+period   2028-02-01 to 2028-02-29
+issued   2028-03-01
+payable  2028-03-31
+
+line                               amount
+Long trial, 1 seat, 19 of 29 days   20.31
+API calls: 3 call, 0 included        6.00
+
+subtotal        26.31
+tax HST 13.00%   3.42
+total           29.73
+due             29.73
+---
+INVOICE 2028-02/0003
+account  g (Graduated Co)
+period   2028-02-01 to 2028-02-29
+issued   2028-03-01
+payable  2028-03-31
+
+line                              amount
+Graduated, 1 seat, 29 of 29 days    0.00
+API calls: 6 call, 0 included       0.03
+
+subtotal               0.03
+tax Zero \ rate 0.00%  0.00
+total                  0.03
+due                    0.03
+---
+INVOICE 2028-02/0004
+account  m (Minimum in a trial month)
+period   2028-02-01 to 2028-02-29
+issued   2028-03-01
+payable  2028-03-31
+
+line                          amount
+Basic, 1 seat, 19 of 29 days    6.55
+Basic: minimum usage           13.10
+
+subtotal        19.65
+tax HST 13.00%   2.55
+total           22.20
+due             22.20

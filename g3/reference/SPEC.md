@@ -57,8 +57,9 @@ is written is up to its author, within [Structure](#structure).
 | `history` | `<period> <account>` | Prints an account's events, invoices and balance |
 | `remind` | `<period>` | Prints a letter to each account that is late |
 
-An argument that starts with `--` is an option and may stand anywhere. Of an option given twice the
-last counts, but each is checked.
+An argument that starts with `--` is an option and may stand anywhere. `--jobs` and `--format` take
+the next argument as their value, whatever it is: in `--jobs --verbose` the value is `--verbose`. Of
+an option given twice the last counts, but each is checked.
 
 | Option | Does |
 | --- | --- |
@@ -70,7 +71,9 @@ last counts, but each is checked.
 - Exit status 0 on success. On any failure the status is 1 and standard error has one line
   `error: <message>`. The language may print more lines there, such as a trace.
 
-The messages, in the order the checks run. The first that fails ends the program:
+The messages, in the order the checks run. The first that fails ends the program. Each of the first
+three is a check of all the options: `--jobs 0 --quiet` gives `unknown option: --quiet`, though
+`--jobs` stands first:
 
 | Message | When |
 | --- | --- |
@@ -87,7 +90,7 @@ The messages, in the order the checks run. The first that fails ends the program
 | `cannot read <file>` | `catalog.txt`, `accounts.txt` or a usage file cannot be read. See [Loading](#loading) |
 | `1 problem in the input`, `<n> problems in the input` | The input has [problems](#problems). They are printed on standard output first |
 | `no such account: <word>` | `<account>` is not in `accounts.txt` |
-| `no invoice for <account> in <period>` | `invoice` and `explain`, when there is none. `compare`, when there is none for this month or the one before |
+| `no invoice for <account> in <period>` | `invoice` and `explain`, when there is none. `compare`, when there is none for this month and none for the one before |
 | `cannot write <file>` | `bill` cannot write a file. When a directory cannot be made, `<file>` is `out/<period>/invoices.txt` |
 
 `<file>` is always the path below `<dir>`, with `/`: `catalog.txt`, `usage/03.txt`,
@@ -162,6 +165,8 @@ Every other line is one record:
   `"`; inside, `\"` is a quote, `\\` a backslash, and any other use of `\` is malformed. A quoted
   value may be empty. After a value comes a space or the end of the line.
 - Quoting is only spelling: `fee="49.00"` is `fee=49.00`. The order of the fields is free.
+- Only the space character separates. A tab is a character like any other, so a line that holds
+  only a tab is not skipped.
 
 ## Field types
 
@@ -179,7 +184,9 @@ Every other line is one record:
 | `flag` | `yes` or `no` | |
 | `tiers` | `<bound>:<rate>` parts joined by `,`, such as `100:0.05,1000:0.04,*:0.03` | Every bound but the last is a `count` of 1 or more, each above the one before. The last bound, and only it, is `*` |
 
-There is one currency, and it has no name. A range beside a type narrows it: `count 1..`.
+There is one currency, and it has no name. A range beside a type narrows it: `count 1..`. The years
+2000 to 2099 bound what is read. A day the program works out, such as the day an invoice of
+`2099-12` is issued, may lie after them.
 
 ## catalog.txt
 
@@ -231,15 +238,17 @@ an event may come before its `account` line.
 
 ## usage/
 
-Every file directly in `usage` whose name ends in `.txt` is a usage file. Anything else there is
-ignored. Files are taken in the byte order of their names. One kind of record:
+Every entry directly in `usage` whose name ends in `.txt` is a usage file. Anything else there is
+ignored. A directory with such a name is taken as a usage file that cannot be read. Files are taken in the byte order of their names. One kind of record:
 
 | Kind | Fields, in order |
 | --- | --- |
 | `use` | `id` id, `account` id, `meter` id, `on` date, `qty` count |
 
 An `id` names one measurement across all files. The same `id` again with the same four other values
-is a **repeat**: it is counted and otherwise ignored. With another value it is a problem.
+is a **repeat**: it is counted and otherwise ignored, but for `no such`: when its account or meter
+does not exist, the repeat has that problem as the first record has. With another value it is a
+problem.
 
 The **read order** of usage records is by file, then by line.
 
@@ -290,7 +299,8 @@ line within a file.
 
 Read `catalog.txt`, then `accounts.txt`, then the usage files. A missing `usage` directory means no
 usage files. A file that cannot be read ends the program with `cannot read <file>`; when several
-usage files cannot be read, the message names the first in their order.
+usage files cannot be read, the message names the first in their order. When `usage` is there but
+is not a directory, the message is `cannot read usage`.
 
 Usage files are read and taken through stage 1 by workers, at most `--jobs` files at once. A file
 that fails, in reading or in stage 1, does not stop the work on the others. The workers keep one set
@@ -436,7 +446,8 @@ both    = single { "and" single }
 single  = "not" single | "(" filter ")" | field operator value
 ```
 
-A field is a word, and a value a word that is not a keyword, or a quoted text.
+A field is a word, and a value a word that is not a keyword, or a quoted text. Quoting is only
+spelling here too: `due="5.00"` is `due=5.00`.
 
 | Field | Is | Operators | Value |
 | --- | --- | --- | --- |
@@ -548,12 +559,12 @@ difference is a defect of the program that stops it.
     Pro, 3 seats, 31 of 31 days           147.00
     API calls: 12500 call, 1000 included   23.00
 
-    subtotal             170.00
-    coupon spring        -34.00
-    tax HST 13.00%        17.68
-    total                153.68
-    credit               -50.00
-    due                  103.68
+    subtotal        170.00
+    coupon spring   -34.00
+    tax HST 13.00%   17.68
+    total           153.68
+    credit          -50.00
+    due             103.68
 
 The lines are a [table](#tables) in the order of the lines. The totals below are laid out as a table
 without a header, two columns, the second to the right. There is one `coupon <id>` row for each
@@ -584,6 +595,8 @@ That is `fee`, seats, `c` and `D`. A usage line has, in this order:
 
 A minimum line has three steps: `minimum <minimum> x <c> / <D> = <m>`, `usage <sum of the part's
 usage lines>` and `short <amount>`. An extra line has one: `extra <date> = <amount>`.
+
+A text that ends in spaces loses them where it would end a line.
 
 ## compare
 
@@ -648,7 +661,7 @@ one date invoices come first, and then events in their order. There is no `total
 | Event | `detail` | `amount` |
 | --- | --- | --- |
 | `invoice`, on the day it is issued | its number | `due` |
-| `subscribe` | `<plan>, <n> seats`, and with a trial `, trial to <last trial day>` | empty |
+| `subscribe` | `<plan>, <n> seats`, and with a trial `, trial to <last trial day>`. One seat is `1 seat`, here and for `change` | empty |
 | `change` | `<plan>, <n> seats`, as they are after it | empty |
 | `cancel` | the plan that ends | empty |
 | `redeem` | the coupon's id | empty |
@@ -676,8 +689,7 @@ line `---` between two letters. With no letters it prints `no reminders`. A lett
     total         -                   -  462.02
 
 The date is the day of the standing. The table has the invoices that are late, oldest first.
-`<late>` below is its total, `<n> days` the most days late (`1 day` for one), and `<name>` the
-account's name:
+`<late>` below is its total, `<n> days` the most days late, and `<name>` the account's name:
 
 | Stage | Paragraph |
 | --- | --- |
@@ -691,7 +703,7 @@ a line of its own.
 
 # Checks
 
-`sample/` holds five inputs with what each must give. A directory's `expected/` has one file for
+`sample/` holds nine inputs with what each must give. A directory's `expected/` has one file for
 each command, its standard output; `commands.txt` lists them as `<exit status> <expected file>
 <arguments>`, with `{}` in place of `<dir>` and `_` in place of each space inside an argument. For a
 failing command the `error: ` line is in a file of the same name ending in `.err`. What `bill`
@@ -704,6 +716,10 @@ writes is under `expected/out/`.
 | `sample/lines` | Stage 1 problems |
 | `sample/references` | Stage 2 problems |
 | `sample/events` | Stage 3 problems |
+| `sample/edges` | Rules the others do not reach: rounding once over tiers, a coupon cut to what is left, a trial with a minimum and with a change of plan, the ends of the buckets and stages, a leap year, options given twice |
+| `sample/one` | One problem |
+| `sample/missing` | No `accounts.txt` |
+| `sample/unreadable` | Two usage files that cannot be read |
 
     python3 check.py <program>
     python3 check.py --jobs 16 <program>

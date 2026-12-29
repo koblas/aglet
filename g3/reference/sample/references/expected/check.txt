@@ -11,5 +11,6 @@ accounts.txt:9: no such meter: disk
 accounts.txt:10: duplicate alert: a
 accounts.txt:11: no such account: apex
 usage/a.txt:3: no such account: apex
+usage/a.txt:4: no such account: apex
 usage/b.txt:1: usage 1 reused with other values
 usage/b.txt:2: no such meter: disk

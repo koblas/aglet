@@ -1,0 +1,6 @@
+account  d (Changes in its trial)
+
+date        event      detail                               amount  balance
+2028-02-01  subscribe  basic, 2 seats, trial to 2028-02-10       -     0.00
+2028-02-05  change     long, 1 seat                              -     0.00
+2028-03-01  invoice    2028-02/0002                          29.73    29.73
