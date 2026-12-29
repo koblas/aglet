@@ -1,0 +1,17 @@
+[package]
+name = "tariff"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+publish = false
+description = "A usage billing engine: the Rust version of the Gate 3 reference program"
+
+# A workspace of its own, so that the compiler's workspace does not build it.
+[workspace]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
