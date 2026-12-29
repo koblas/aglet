@@ -6,13 +6,13 @@ name: bench
 # so the record over time is the list of those artifacts.
 #
 # - Push to main that touches the compiler or the suite: records main.
-# - Pull requests that touch the runtime, the code generator or the suite:
+# - Pull requests that touch the compiler, the runtime or the suite:
 #   the merge base and the head built side by side on one runner, round by
 #   round, then bench/compare.py fails the check on a regression. `suite` is
 #   a required check, and one that never reports would block the PR, so there
 #   is no path filter on the event: `changes` looks at the paths, and `suite`
-#   is skipped where none is touched, which GitHub counts as passed. With
-#   ENFORCE_SPEED_GATE on, `suite` also fails when a line of the gate breaks.
+#   is skipped where none is touched, which GitHub counts as passed. `suite`
+#   also fails when a line of the speed gate breaks (ENFORCE_SPEED_GATE).
 # - Weekly, and by hand: main a week ago (or the `base` input) against main
 #   now. A regression opens an issue labelled perf, or comments on the open
 #   one.
@@ -44,10 +44,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   # Whether a pull request fails when it breaks one of the four lines of the
-  # speed gate (BK-124, BK-128 and BK-129 in docs/decisions.md). "false" until
-  # the gate has passed (#1002); then the owner sets it to "true". Read "The
-  # speed gate's lines" in bench/suite/README.md first: one run can be wrong.
-  ENFORCE_SPEED_GATE: "false"
+  # speed gate (BK-124, BK-128 and BK-129 in docs/decisions.md). On since the
+  # gate passed (BK-161). One run can be wrong: read "The speed gate's lines" in
+  # bench/suite/README.md, and run it again before you believe it.
+  ENFORCE_SPEED_GATE: "true"
 
 jobs:
   # Whether there is anything to measure. HEAD is a pull request merged into
@@ -67,8 +67,8 @@ jobs:
         run: |
           measure=true
           if [ "$EVENT" = pull_request ] && git rev-parse -q --verify "HEAD^2" >/dev/null; then
-            if git diff --quiet "HEAD^1" HEAD -- crates/agl-rt crates/agl-llvm crates/agl-ir \
-              bench Cargo.lock .github/workflows/bench.yml; then measure=false; fi
+            if git diff --quiet "HEAD^1" HEAD -- crates bench Cargo.lock \
+              .github/workflows/bench.yml; then measure=false; fi
           fi
           echo "measure=$measure" | tee -a "$GITHUB_OUTPUT"
 
