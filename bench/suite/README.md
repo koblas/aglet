@@ -199,27 +199,26 @@ as long with a mask and a shift in place of `% 2` and `/ 2`. `collections.Lru` i
 ## The speed gate's lines
 
 `bar.py --judge` and `check_growth.py --judge` print whether the run holds, and exit 1 when it does
-not. Without the option neither judges, and both work as the sections above say. Margins are those
-of the run on `main` at `cf00e4f4`, on December 28, 2026, with the programs as they were then:
+not. Without the option neither judges, and both work as the sections above say. The gate passed on
+December 28, 2026, at `d95423cf`, in three CI runs of that commit (BK-161):
 
-| Line | At most | Last run | Judged by |
-| --- | ---: | ---: | --- |
-| Time, geometric mean of the fourteen programs | 1.25 | 0.995 | `bar.py` |
-| Time, worst program | 2.0 | 1.595 | `bar.py` |
-| Peak memory, geometric mean | 1.5 | 0.934 | `bar.py` |
-| Check time per line, 100,000 lines over 10,000 | 1.5 | 1.07 | `check_growth.py`, cold and edited each |
+| Line | At most | EPYC 7763 | EPYC 7763 | Xeon 6975P-C | Judged by |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Time, geometric mean of the fourteen programs | 1.25 | 0.990 | 0.987 | 0.995 | `bar.py` |
+| Time, worst program (`word-count`) | 2.0 | 1.706 | 1.696 | 1.555 | `bar.py` |
+| Peak memory, geometric mean | 1.5 | 0.866 | 0.864 | 0.892 | `bar.py` |
+| Check time per line, 100,000 lines over 10,000 | 1.5 | 1.03 | 1.00 | 1.04 | `check_growth.py`, cold and edited each; cold is the higher |
 
 A program that is missing or failed, a server load that is missing, or a growth ratio that is missing
 fails a judged run, since the line cannot be judged. A Go program under half a second, fewer than
 five rounds, fewer than four cores or other package sizes only add a note that this is no gate run.
 
 In `bench.yml` the setting `ENFORCE_SPEED_GATE` turns the option on for pull requests: `suite` then
-fails when a line breaks, after it has written the summary and uploaded the artifact. It is `"false"`
-until the gate has passed (#1002), and the owner turns it on.
+fails when a line breaks, after it has written the summary and uploaded the artifact.
 
 One run can be wrong. GitHub's runners are virtual machines on shared hardware, so a neighbour can
 slow a program for a whole run, and the kind of processor differs from run to run. The worst program
-has the least room: a quarter more time there breaks its line. Run it again before you
+has the least room: a sixth more time there breaks its line. Run it again before you
 believe a line is broken.
 
 ## Adding a benchmark
