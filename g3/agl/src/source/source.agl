@@ -20,7 +20,8 @@ pub fn read(files: Fs, dir: String, file: problem.File) -> Result<String, Unread
 }
 
 /// The usage files below `dir`, in order. There are none without a `usage`
-/// directory.
+/// directory. A directory named like a usage file counts as one, which then
+/// cannot be read.
 pub fn usage_files(files: Fs, dir: String) -> Result<List<problem.File>, Unreadable | Cancelled> {
   let entries = match files.list(f"{dir}/usage") {
     Ok(found) => found,
@@ -29,7 +30,7 @@ pub fn usage_files(files: Fs, dir: String) -> Result<List<problem.File>, Unreada
     Err(_) => return Err(Unreadable("usage")),
   }
   return Ok(
-    entries.filter(fn(entry) { !entry.is_dir && entry.name.ends_with(".txt") })
+    entries.filter(fn(entry) { entry.name.ends_with(".txt") })
       .map(fn(entry) { problem.UsageFile(entry.name) })
       .sort(),
   )

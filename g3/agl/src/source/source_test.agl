@@ -4,16 +4,19 @@ import std.fs
 import std.testing
 import tariff.problem
 
-fn test_usage_files_are_the_txt_files_in_order(t: Test) {
+fn test_usage_files_are_the_txt_entries_in_order(t: Test) {
   testing.file(t.io, "in/usage/b.txt", content: "")
   testing.file(t.io, "in/usage/a.txt", content: "")
   testing.file(t.io, "in/usage/README", content: "")
   testing.file(t.io, "in/usage/old.txt/c.txt", content: "")
   t.equal(
     usage_files(t.io.fs, "in"),
-    want: Ok([problem.UsageFile("a.txt"), problem.UsageFile("b.txt")]),
+    want: Ok(
+      [problem.UsageFile("a.txt"), problem.UsageFile("b.txt"), problem.UsageFile("old.txt")],
+    ),
   )
   t.equal(usage_files(t.io.fs, "elsewhere"), want: Ok([]))
+  t.equal(read(t.io.fs, "in", problem.UsageFile("old.txt")), want: Err(Unreadable("usage/old.txt")))
 }
 
 fn test_a_missing_file_is_named(t: Test) {
