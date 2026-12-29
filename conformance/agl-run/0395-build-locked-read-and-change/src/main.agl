@@ -1,0 +1,27 @@
+module app
+
+import std.task
+
+// Shared state (DOC-SPEC 11): a change that rests on what was read is one body
+// of `with`, which has the cell to itself. After a `read` another task may
+// change the cell before a `with` gets it, on another worker at any moment.
+fn count(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
+  for _ in 0..<20000 {
+    cell.with(io, fn(mut v) {
+      let n = v
+      v = n + 1
+    })?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked(io, 0)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let a = g.spawn(fn(t) { count(t, cell) })
+    let b = g.spawn(fn(t) { count(t, cell) })
+    a.join()?
+    return b.join()
+  })?
+  return io.console.print(f"{cell.read(io)?}")
+}

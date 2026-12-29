@@ -54,8 +54,8 @@ const PAYS: i64 = 20_000;
 /// How much work there is to be for each helper but the first, in nanoseconds.
 const SHARE: i64 = 40_000;
 
-/// The most workers `AGL_WORKERS` may ask for.
-const MOST: usize = 256;
+/// The most workers a program may have.
+pub(crate) const MOST: usize = 256;
 
 /// How many workers `asked`, the value of `AGL_WORKERS`, stands for; `None`
 /// when it is to be ignored.
@@ -236,7 +236,7 @@ impl Parked {
 }
 
 #[cfg(not(test))]
-pub(crate) use run::{asks, count_workers, given_up, has_items, help, most, no_more};
+pub(crate) use run::{asks, given_up, has_items, help, most, no_more};
 
 /// The calls, the helpers and what they share.
 #[cfg(not(test))]
@@ -247,7 +247,7 @@ pub(crate) mod run {
     use crate::head::{Report, head};
     use crate::sched::Guard;
     use crate::sched::run::{flag_loops, lock, wait_for_job};
-    use crate::{cap, cstr, getenv, list, sched};
+    use crate::{cap, cores, cstr, getenv, list, sched};
     use core::cell::{Cell, UnsafeCell};
     use core::ptr::{from_ref, null, null_mut};
     use core::sync::atomic::{AtomicI64, AtomicPtr, AtomicUsize, Ordering::Relaxed};
@@ -312,22 +312,30 @@ pub(crate) mod run {
     static JOBS: AtomicPtr<Job> = AtomicPtr::new(null_mut());
     static OPEN: AtomicUsize = AtomicUsize::new(0);
 
-    /// How many workers the program may have, the first included.
-    static WORKERS: AtomicUsize = AtomicUsize::new(1);
+    /// How many workers the program may have, the first included; 0 until it is
+    /// counted.
+    static WORKERS: AtomicUsize = AtomicUsize::new(0);
 
-    /// Reads `AGL_WORKERS`: 1 to 256 workers. Anything else is ignored, and
-    /// there is one, as there always is under a simulated `Io`.
-    pub(crate) fn count_workers() {
-        // SAFETY: libc `getenv` with a NUL-terminated name, whose value
-        // is NUL-terminated.
-        let p = unsafe { getenv(c"AGL_WORKERS".as_ptr().cast()) };
+    /// Counts the workers: as many as `AGL_WORKERS` says, else one for each
+    /// core that the process may use, but one under a simulated `Io`. The host
+    /// is asked, so this is done when a second worker may first be wanted, by
+    /// the one worker that there is. The buffers it needs are to be in no
+    /// caller's frame.
+    #[cold]
+    #[inline(never)]
+    fn count_workers() -> usize {
         let one = cfg!(all(agl_sanitize_thread, not(agl_sanitize_workers)));
-        if p.is_null() || one || crate::simulated() {
-            return;
-        }
-        if let Some(n) = core::str::from_utf8(cstr(p)).ok().and_then(workers) {
-            WORKERS.store(n, Relaxed);
-        }
+        let n = if one || crate::simulated() {
+            1
+        } else {
+            // SAFETY: libc `getenv` with a NUL-terminated name, whose value
+            // is NUL-terminated.
+            let p = unsafe { getenv(c"AGL_WORKERS".as_ptr().cast()) };
+            let asked = core::str::from_utf8(cstr(p)).ok().and_then(workers);
+            asked.unwrap_or_else(cores::usable)
+        };
+        WORKERS.store(n, Relaxed);
+        n
     }
 
     /// Whether the running task is to raise, as the item it runs is given up.
@@ -347,8 +355,12 @@ pub(crate) mod run {
     }
 
     /// How many workers the program may have.
+    #[inline]
     pub(crate) fn most() -> usize {
-        WORKERS.load(Relaxed)
+        match WORKERS.load(Relaxed) {
+            0 => count_workers(),
+            n => n,
+        }
     }
 
     /// The host gives no more workers than the `n` there are.
@@ -365,7 +377,7 @@ pub(crate) mod run {
         // SAFETY: the emitted frame's record, filled in.
         let c = unsafe { &mut *call };
         let h = head();
-        if WORKERS.load(Relaxed) < 2
+        if WORKERS.load(Relaxed) == 1
             || c.n < 2
             || crate::simulated()
             || sched::held()
@@ -622,7 +634,7 @@ pub(crate) mod run {
 
     /// How many helpers the program may have.
     fn most_helpers() -> i64 {
-        WORKERS.load(Relaxed) as i64 - 1
+        most() as i64 - 1
     }
 
     /// The first open job with items left, for whoever has the lock.

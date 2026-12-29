@@ -1,7 +1,8 @@
 //! Runs one program three ways (DOC-SPEC 15, "Memory safety is a property
 //! of the runtime", requirement 3): the interpreter, the interpreter that
 //! always copies, and the compiled build, each under the simulated `Io` of
-//! one seed.
+//! one seed. Under that a program has one worker, so it is built for the real
+//! `Io` as well, to run on several ([`Runner::on_the_host`]).
 
 use crate::common::{counts::count_failure, output_within, spawn};
 use agl::driver;
@@ -75,6 +76,12 @@ struct Copier {
     answer: BufReader<ChildStdout>,
 }
 
+/// Whether the runtime may have more than one: `sanitize.sh thread` sets
+/// `AGL_STRESS_SEEDS=none` where it links one that has not.
+pub fn several_workers() -> bool {
+    std::env::var("AGL_STRESS_SEEDS").as_deref() != Ok("none")
+}
+
 impl Runner {
     /// A runner whose files go to `dir`, which it makes.
     pub fn new(dir: PathBuf) -> Runner {
@@ -142,7 +149,6 @@ impl Runner {
     ) -> Result<Left, Found> {
         let exe = self.dir.join(name);
         let trace = self.dir.join(format!("{name}.trace.json"));
-        let stats = self.dir.join(format!("{name}.stats"));
         let opts = agl_llvm::Options {
             simulate: Some(agl_llvm::Simulate {
                 seed,
@@ -152,11 +158,66 @@ impl Runner {
         };
         step(name, "build", || driver::link(program, &exe, opts))
             .map_err(|e| Found::new("link", e))?;
-        let mut cmd = Command::new(&exe);
+        let left = self.ran(name, &exe, &[]);
+        let trace_text = std::fs::read_to_string(&trace);
+        for file in [&exe, &trace] {
+            let _ = std::fs::remove_file(file);
+        }
+        let [status, stderr, stdout] = left?;
+        let trace_text = trace_text.unwrap_or_else(|_| "(no trace)".into());
+        Ok([status, stderr, stdout, trace_text])
+    }
+
+    /// Builds `source` for the real `Io`, under which it has as many workers as
+    /// the machine has cores, and runs it so, moved about by `AGL_RT_STRESS`,
+    /// and with one worker. However its tasks run, it ends as it should, with
+    /// its counts right. It prints the `same` each time if it is to.
+    pub fn on_the_host(
+        &self,
+        name: &str,
+        source: &str,
+        seed: u64,
+        same: bool,
+    ) -> Result<(), Found> {
+        let (program, limits) = step(name, "lower", || lower(source))?;
+        let exe = self.dir.join(format!("{name}h"));
+        step(name, "build for the host", || {
+            driver::link(&program, &exe, driver::options(limits))
+        })
+        .map_err(|e| Found::new("link", e))?;
+        let seed = (seed + 1).to_string();
+        // Each process would walk a set in an order of its own.
+        let walks = ("AGL_RT_SEED", "1");
+        let ways: [&[(&str, &str)]; 3] = [
+            &[walks, ("AGL_WORKERS", "1")],
+            &[walks],
+            &[walks, ("AGL_RT_STRESS", seed.as_str())],
+        ];
+        let ran: Result<Vec<_>, Found> = (ways.iter())
+            .map(|more| {
+                let [status, stderr, stdout] = self.ran(name, &exe, more)?;
+                let left = [status, stderr, stdout, String::new()];
+                ended(&left).map_err(|why| Found::new("the host", format!("{more:?}: {why}")))?;
+                Ok(left)
+            })
+            .collect();
+        let _ = std::fs::remove_file(&exe);
+        let ran = ran?;
+        let one = ran.first().expect("one worker");
+        (ran.iter().filter(|_| same)).try_for_each(|left| differ("several workers", one, left))
+    }
+
+    /// Runs `exe`, the program `name` with `more` in its environment: its
+    /// status, standard error and standard output, its counts and what a
+    /// sanitizer says of it found right.
+    fn ran(&self, name: &str, exe: &Path, more: &[(&str, &str)]) -> Result<[String; 3], Found> {
+        let stats = self.dir.join(format!("{name}.stats"));
+        let mut cmd = Command::new(exe);
         cmd.args(ARGS)
             .env_clear()
             .env("PATH", "/bin")
             .env("AGL_RT_STATS", &stats)
+            .envs(more.iter().copied())
             .current_dir(&self.dir);
         if let Ok(bug) = std::env::var(BUG) {
             cmd.env(BUG, bug);
@@ -172,12 +233,9 @@ impl Runner {
                 format!("{}", out.status.code().unwrap_or(-1)),
                 String::from_utf8_lossy(&out.stderr).into_owned(),
                 String::from_utf8_lossy(&out.stdout).into_owned(),
-                std::fs::read_to_string(&trace).unwrap_or_else(|_| "(no trace)".into()),
             ]
         });
-        for file in [&exe, &trace, &stats] {
-            let _ = std::fs::remove_file(file);
-        }
+        let _ = std::fs::remove_file(&stats);
         match (found, left) {
             (None, Some(left)) => Ok(left),
             (found, _) => Err(found.expect("a run that left nothing was too long")),
@@ -362,14 +420,19 @@ fn interpret(program: &agl_ir::Program, limits: agl_interp::Limits, seed: u64) -
 /// A generated program ends, whatever its operations: one that trapped or
 /// cannot go on would hide what comes after.
 fn sound(left: &Left) -> Result<(), Found> {
+    ended(left).map_err(|why| {
+        let text = format!("the generator made a program that {why}");
+        Found::new("generator", text)
+    })
+}
+
+/// How a program ended that did not come to its last line.
+fn ended(left: &Left) -> Result<(), String> {
     let [status, stderr, stdout, _] = left;
     if status == "0" && stdout.ends_with("#done\n") {
         return Ok(());
     }
-    Err(Found::new(
-        "generator",
-        format!("the generator made a program that ends with {status}: {stderr}"),
-    ))
+    Err(format!("ends with {status}: {stderr}"))
 }
 
 /// Fails with the first file that differs between the two.
@@ -385,7 +448,7 @@ fn differ(who: &str, plain: &Left, got: &Left) -> Result<(), Found> {
             return Err(Found::new(
                 format!("{who} {file}"),
                 format!(
-                    "{file} differs at line {} between the interpreter and {who}\n  interpreter: {}\n  {who}: {}",
+                    "{file} differs at line {} between what was expected and {who}\n  expected: {}\n  {who}: {}",
                     line + 1,
                     at(want),
                     at(got)

@@ -29,6 +29,9 @@ pub struct Kind {
     weight: usize,
     /// Whether it is left out where there is no `Io`.
     pub io: bool,
+    /// Whether what it prints may depend on the order that tasks run in, or on
+    /// how long they take.
+    timed: bool,
     /// Whether it is an item of the module.
     pub top: bool,
     /// The most operations it holds; none means it is no block.
@@ -43,6 +46,7 @@ const fn kind(name: &'static str, weight: usize, render: Rendered) -> Kind {
         name,
         weight,
         io: false,
+        timed: false,
         // An item is not picked among operations.
         top: weight == 0,
         body: 0,
@@ -57,6 +61,13 @@ impl Kind {
 
     const fn with_io(self) -> Kind {
         Kind { io: true, ..self }
+    }
+
+    const fn timed(self) -> Kind {
+        Kind {
+            timed: true,
+            ..self
+        }
     }
 }
 
@@ -80,20 +91,30 @@ pub static KINDS: &[Kind] = &[
     kind("defer", 1, defer).with_io(),
     kind("closure", 2, closures).holds(2),
     kind("isolate", 2, tasks::isolate).holds(4).with_io(),
-    kind("within", 1, tasks::within).holds(3).with_io(),
-    kind("waits", 1, tasks::waits).with_io(),
-    kind("spawn", 2, tasks::captured).holds(4).with_io(),
-    kind("again", 1, tasks::again).holds(2).with_io(),
-    kind("send", 1, tasks::sent).holds(3).with_io(),
-    kind("gone", 1, tasks::left_behind).holds(2).with_io(),
-    kind("select", 1, tasks::selects).holds(2).with_io(),
-    kind("locked", 1, tasks::locked).holds(2).with_io(),
-    kind("each", 1, tasks::each).holds(2).with_io(),
-    kind("handles", 1, tasks::handles).holds(2).with_io(),
-    kind("passes", 1, tasks::passes).with_io(),
+    kind("within", 1, tasks::within).holds(3).with_io().timed(),
+    kind("waits", 1, tasks::waits).with_io().timed(),
+    kind("spawn", 2, tasks::captured).holds(4).with_io().timed(),
+    kind("again", 1, tasks::again).holds(2).with_io().timed(),
+    kind("send", 1, tasks::sent).holds(3).with_io().timed(),
+    kind("gone", 1, tasks::left_behind)
+        .holds(2)
+        .with_io()
+        .timed(),
+    kind("select", 1, tasks::selects).holds(2).with_io().timed(),
+    kind("locked", 1, tasks::locked).holds(2).with_io().timed(),
+    kind("each", 1, tasks::each).holds(2).with_io().timed(),
+    kind("handles", 1, tasks::handles)
+        .holds(2)
+        .with_io()
+        .timed(),
+    kind("passes", 1, tasks::passes).with_io().timed(),
     kind("refill", 1, tasks::refill).with_io(),
     kind("last", 2, last_use).with_io(),
 ];
+
+/// A `par_map` whose items are work for more than one worker. Only
+/// [`Program::shared_out`] has it.
+static SHARES: Kind = kind("", 1, shares).holds(2);
 
 /// What a run may come to, by the tag it prints: each must be met too.
 const ENDS: &[&str] = &[
@@ -140,6 +161,31 @@ impl Program {
             .collect();
         let main = 12 + rng.below(16);
         ops.extend((0..main).map(|_| op(&mut rng, NESTED)));
+        Program { ops }
+    }
+
+    /// What is left of the program without the operations that start tasks or
+    /// have a deadline, with three [`SHARES`] put in, one before all others: it
+    /// prints the same however many workers run the items.
+    pub fn shared_out(&self) -> Program {
+        fn left(ops: &[Op]) -> Vec<Op> {
+            let kept = ops.iter().filter(|op| !op.kind.timed);
+            kept.map(|op| Op {
+                body: left(&op.body),
+                ..op.clone()
+            })
+            .collect()
+        }
+        let mut ops = left(&self.ops);
+        let mut rng = Rng::new(self.ops.first().map_or(0, |op| op.entropy));
+        for most in [1, ops.len() + 1, ops.len() + 1] {
+            let shares = Op {
+                kind: &SHARES,
+                entropy: rng.next(),
+                body: body(&mut rng, SHARES.body, 0),
+            };
+            ops.insert(rng.below(most), shares);
+        }
         Program { ops }
     }
 }
@@ -254,6 +300,12 @@ fn higher<'p>(r: &mut Render<'p>, op: &'p Op) {
         calls_one(r, call);
         r.body = None;
     }
+}
+
+fn shares<'p>(r: &mut Render<'p>, op: &'p Op) {
+    r.body = Some(&op.body);
+    calls_one(r, &table::SHARES);
+    r.body = None;
 }
 
 /// Renders `call`, and keeps what it gives or drops it.

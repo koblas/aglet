@@ -1,0 +1,58 @@
+module app
+
+import std.time
+
+// Scheduling and Data parallelism (DOC-SPEC 11): with one worker, a spawned task
+// waits while the spawner is in calls that meet no switch point, and `par_map`
+// takes as long as `map`.
+fn spin(io: Io, start: time.Instant, ms: Int; n: Int) -> Int {
+  if n < 2 || io.clock.now().since(start) >= time.ms(ms) {
+    return 1
+  }
+  return spin(io, start, ms, n: n - 1) + spin(io, start, ms, n: n - 2)
+}
+
+fn work(n: Int) -> Int {
+  var x = n
+  for i in 0..<20000 {
+    x = (x * 31 + i) % 1000003
+  }
+  return x
+}
+
+// Whether the quickest `par_map` of some took less than three quarters of the
+// time of the quickest `map`.
+fn is_quicker(io: Io) -> Bool {
+  let xs = Seq.range(from: 0, to: 40).to_list()
+  let start = io.clock.now()
+  var map = time.seconds(60)
+  var par = time.seconds(60)
+  var rounds = 0
+  while rounds < 3 || io.clock.now().since(start) < time.ms(300) {
+    let from = io.clock.now()
+    let one = xs.map(work)
+    let between = io.clock.now()
+    let other = xs.par_map(work)
+    let (mapped, helped) = (between.since(from), io.clock.now().since(between))
+    assert one == other, "the results are the same"
+    if mapped < map {
+      map = mapped
+    }
+    if helped < par {
+      par = helped
+    }
+    rounds = rounds + 1
+  }
+  return par + par + par + par < map + map + map
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  return io.group(fn(g) -> Result<(), Cancelled> {
+    let begun = g.io.clock.now()
+    let spawned = g.spawn(fn(t) { t.clock.now() })
+    let _ = spin(g.io, begun, 400, n: 80)
+    let ended = g.io.clock.now()
+    g.io.console.print(f"a spawned task ran during the calls: {spawned.join() < ended}")?
+    return g.io.console.print(f"par_map is quicker than map: {is_quicker(g.io)}")
+  })
+}

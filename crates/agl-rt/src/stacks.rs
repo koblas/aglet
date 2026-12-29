@@ -214,14 +214,74 @@ fn below_top_used(p: *mut u8, len: usize) -> bool {
     !asked || pages.iter().any(|page| page & USED != 0)
 }
 
-/// The stacks of a program's tasks, all of one length.
+/// How many stacks of ended tasks one worker empties at a time, and how many
+/// wait at most before one does so rather than run the next task
+/// ([`Stacks::many_spent`]).
+pub(crate) const BATCH: usize = 16;
+
+/// A stack that [`Stacks::find`] gave, which only the caller has.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct Found {
+    p: *mut u8,
+    /// Not opened yet.
+    shut: bool,
+}
+
+impl Found {
+    /// The stack, ready to run on, `len` as [`Stacks::len`]. The one found,
+    /// to [`Stacks::keep_shut`], when the host refuses to open it.
+    pub(crate) fn open(self, len: usize) -> Result<*mut u8, Found> {
+        if self.shut && !open_stack(self.p, len) {
+            return Err(self);
+        }
+        Ok(self.p)
+    }
+}
+
+/// Some stacks of ended tasks, which only the caller has ([`Stacks::spent`]).
+pub(crate) struct Spent {
+    /// First those there are, then nulls.
+    all: [*mut u8; BATCH],
+    /// How many are to be kept. The others are to be unmapped.
+    keep: usize,
+    len: usize,
+}
+
+impl Spent {
+    /// Gives their memory back to the host; false when it refuses one's. What
+    /// is left goes to [`Stacks::emptied`].
+    pub(crate) fn empty(&mut self) -> bool {
+        let there = self.all.iter_mut().take_while(|p| !p.is_null());
+        for (i, p) in there.enumerate() {
+            // Refused where it splits a mapping past the last allowed: then
+            // kept.
+            if i >= self.keep && unmap_stack(*p, self.len) {
+                *p = null_mut();
+            } else if !empty(*p, self.len) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+/// The stacks of a program's tasks, all of one length. The scheduler's lock
+/// guards them. What the host takes its time over needs no lock, and has none
+/// where several workers run: opening a new one ([`Found::open`]) and emptying
+/// those of ended tasks ([`Spent::empty`]).
 pub(crate) struct Stacks {
     len: usize,
     /// Those of tasks that ended, empty, at most [`KEPT`].
     free: Grow<*mut u8>,
+    /// Those of tasks that ended, to be emptied.
+    spent: Grow<*mut u8>,
+    /// How many of a [`Spent`] are to come back to `free`.
+    coming: usize,
     /// The next stack of the slab last reserved, and how many are left.
     next: *mut u8,
     left: usize,
+    /// Of a slab too, but the host refused to open them.
+    shut: Grow<*mut u8>,
 }
 
 impl Stacks {
@@ -235,8 +295,11 @@ impl Stacks {
         Stacks {
             len,
             free: Grow::new(),
+            spent: Grow::new(),
+            coming: 0,
             next: null_mut(),
             left: 0,
+            shut: Grow::new(),
         }
     }
 
@@ -245,28 +308,102 @@ impl Stacks {
     }
 
     /// A stack for a new task: one that a task left, else the next of a
-    /// slab, else, when the host refuses a slab, one alone. `None` when it
-    /// refuses that too.
+    /// slab, else, when the host refuses a slab, one alone, else one that
+    /// waits to be emptied. `None` when there is none of those.
     pub(crate) fn take(&mut self) -> Option<*mut u8> {
+        match self.find().map(|found| found.open(self.len)) {
+            Some(Ok(p)) => return Some(p),
+            Some(Err(found)) => self.keep_shut(found),
+            None => {}
+        }
+        let p = self.spent.pop()?;
+        if !self.give(p) {
+            return None;
+        }
+        self.free.pop()
+    }
+
+    /// As [`Stacks::take`], but the stack is yet to be opened, for which the
+    /// caller needs no lock, and it is none that waits to be emptied.
+    pub(crate) fn find(&mut self) -> Option<Found> {
+        let open = |p| Found { p, shut: false };
         if !Self::REUSED {
-            return map_stack(self.len);
+            return map_stack(self.len).map(open);
         }
         if let Some(p) = self.free.pop() {
-            return Some(p);
+            return Some(open(p));
+        }
+        if let Some(p) = self.shut.pop() {
+            return Some(Found { p, shut: true });
         }
         if self.left == 0 {
             let Some(p) = reserve_stacks(SLAB, self.len) else {
-                return map_stack(self.len);
+                return map_stack(self.len).map(open);
             };
             (self.next, self.left) = (p, SLAB);
         }
         let p = self.next;
-        if !open_stack(p, self.len) {
-            return None;
-        }
         self.next = p.wrapping_add(self.len);
         self.left -= 1;
-        Some(p)
+        Some(Found { p, shut: true })
+    }
+
+    /// Takes back one that [`Found::open`] could not open.
+    pub(crate) fn keep_shut(&mut self, found: Found) {
+        self.shut.push(found.p);
+    }
+
+    /// Takes back the stack `p` of a task that ended, or never began, which
+    /// nothing runs on, to be emptied without the lock ([`Stacks::spent`]);
+    /// false when the host refuses its memory.
+    pub(crate) fn give_later(&mut self, p: *mut u8) -> bool {
+        if !Self::REUSED {
+            return self.give(p);
+        }
+        self.spent.push(p);
+        true
+    }
+
+    /// Whether any waits to be emptied.
+    pub(crate) fn has_spent(&self) -> bool {
+        self.spent.len() > 0
+    }
+
+    /// Whether so many wait that a worker should see to them first.
+    pub(crate) fn many_spent(&self) -> bool {
+        self.spent.len() >= BATCH
+    }
+
+    /// Up to [`BATCH`] of those that wait, for [`Spent::empty`] without the
+    /// lock and then [`Stacks::emptied`]. As many of them are kept as
+    /// [`KEPT`] has room for.
+    pub(crate) fn spent(&mut self) -> Spent {
+        let mut all = [null_mut(); BATCH];
+        let mut n = 0;
+        for slot in &mut all {
+            let Some(p) = self.spent.pop() else {
+                break;
+            };
+            *slot = p;
+            n += 1;
+        }
+        let keep = KEPT.map_or(n, |most| {
+            most.saturating_sub(self.free.len() + self.coming).min(n)
+        });
+        self.coming += keep;
+        Spent {
+            all,
+            keep,
+            len: self.len,
+        }
+    }
+
+    /// Those of `s` that are kept may be used again.
+    pub(crate) fn emptied(&mut self, s: &Spent) {
+        self.coming -= s.keep;
+        for p in s.all.iter().filter(|p| !p.is_null()) {
+            self.free.push(*p);
+        }
     }
 
     /// Takes back the stack `p` of a task that ended, which nothing runs
@@ -285,7 +422,9 @@ impl Stacks {
             return true;
         }
         let empty = empty(p, self.len);
-        self.free.push(p);
+        if empty {
+            self.free.push(p);
+        }
         empty
     }
 }
@@ -481,6 +620,97 @@ mod tests {
         assert!(unmap_stack(p, HUGE));
     }
 
+    #[cfg(not(agl_sanitize))]
+    #[test]
+    fn stacks_given_for_later_come_back_empty_a_batch_at_a_time() {
+        let _alone = alone();
+        let mut s = Stacks::new(LEN);
+        let all: Vec<_> = (0..=BATCH).map(|_| s.take().expect("a stack")).collect();
+        for (i, p) in all.iter().enumerate() {
+            assert_eq!(s.many_spent(), i == BATCH);
+            // SAFETY: the last byte of a stack.
+            unsafe { p.add(LEN - 1).write(1) };
+            assert!(s.give_later(*p));
+        }
+        assert!(s.many_spent());
+        let mut batch = s.spent();
+        assert!(batch.empty());
+        assert_eq!((s.free.len(), s.coming), (0, BATCH), "not before `emptied`");
+        s.emptied(&batch);
+        assert_eq!((s.free.len(), s.coming), (BATCH, 0));
+        assert!(s.has_spent() && !s.many_spent());
+        for _ in 0..BATCH {
+            let p = s.take().expect("a stack");
+            // SAFETY: as above.
+            assert_eq!(unsafe { p.add(LEN - 1).read() }, 0, "a page was kept");
+        }
+        // The one that nobody emptied is not used while the host has others.
+        assert_ne!(s.take(), Some(all[0]));
+        assert!(s.has_spent());
+        unmap(&mut s, all[0]);
+    }
+
+    /// What several workers empty at once counts against the cap too.
+    #[cfg(not(any(agl_sanitize, target_os = "macos")))]
+    #[test]
+    fn no_more_than_256_stacks_are_kept_of_batches_emptied_at_once() {
+        let _alone = alone();
+        let most = KEPT.expect("a cap");
+        let mut s = Stacks::new(LEN);
+        let all: Vec<_> = (0..most + BATCH)
+            .map(|_| s.take().expect("a stack"))
+            .collect();
+        for p in &all {
+            assert!(s.give_later(*p));
+        }
+        let mut batches: Vec<_> = (0..all.len().div_ceil(BATCH)).map(|_| s.spent()).collect();
+        assert!(!s.has_spent());
+        for b in &mut batches {
+            assert!(b.empty());
+            s.emptied(b);
+        }
+        assert_eq!((s.free.len(), s.coming), (most, 0));
+        while let Some(p) = s.free.pop() {
+            assert!(unmap_stack(p, LEN));
+        }
+    }
+
+    /// It still holds what the task left.
+    #[cfg(not(agl_sanitize))]
+    #[test]
+    fn a_stack_the_host_would_not_empty_is_not_used_again() {
+        let mut s = Stacks::new(LEN);
+        // Past any address space.
+        assert!(!s.give(core::ptr::without_provenance_mut(1 << 62)));
+        assert_eq!(s.free.len(), 0);
+    }
+
+    /// The host refuses to open what is not there. One waits to be emptied,
+    /// and serves.
+    #[cfg(not(agl_sanitize))]
+    #[test]
+    fn a_stack_the_host_would_not_open_is_tried_again_and_a_spent_one_serves() {
+        let _alone = alone();
+        let mut s = Stacks::new(LEN);
+        let p = s.take().expect("a stack");
+        assert!(s.give_later(p));
+        // A page past any address space.
+        let shut = |s: &mut Stacks| {
+            s.keep_shut(Found {
+                p: core::ptr::without_provenance_mut(1 << 62),
+                shut: true,
+            });
+        };
+        shut(&mut s);
+        let found = s.find().expect("the one kept shut");
+        let found = found.open(LEN).expect_err("the host refuses");
+        s.keep_shut(found);
+        assert_eq!(s.take(), Some(p));
+        assert_eq!(s.take(), None, "and none is left");
+        s.shut.free();
+        unmap(&mut s, p);
+    }
+
     #[cfg(target_os = "macos")]
     #[test]
     fn a_stack_used_below_its_top_is_told_from_one_that_is_not() {
@@ -499,5 +729,6 @@ mod tests {
     fn a_length_the_host_refuses_gives_no_stack() {
         // A slab of these is past any address space, and so is one.
         assert_eq!(Stacks::new(1 << 62).take(), None);
+        assert!(Stacks::new(1 << 62).find().is_none());
     }
 }

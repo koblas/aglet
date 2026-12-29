@@ -26,10 +26,10 @@ const AWAITED: u32 = 2;
 /// as they would, so it may be set while a lock is held.
 static SHARED: AtomicBool = AtomicBool::new(false);
 
-/// Before the first such thread is made: what is then written, the new thread
-/// sees, as making it orders the two.
-pub(crate) fn share() {
-    SHARED.store(true, Relaxed);
+/// Before each such thread is made: what is written before the first, the new
+/// thread sees, as making it orders the two. Whether this is the first.
+pub(crate) fn share() -> bool {
+    !SHARED.swap(true, Relaxed)
 }
 
 /// Unit tests make threads of their own.

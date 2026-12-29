@@ -64,7 +64,9 @@ Every `agl` makes release builds. The one exception is an `OLD` from before `--r
 
 The programs of both run in turn, round by round, so load on the machine hits them alike. The
 runtime is linked into `agl` itself (`agl-llvm`'s `RUNTIME`), so the binary decides which runtime a
-program gets. `compare.py` prints what moved and exits 1 when a program of the change fails, whether
+program gets. Programs run on as many cores as the machine has, both AGL's, which take `AGL_WORKERS`
+from your shell, and Go's. More workers take more CPU time for the same work, so an `OLD` from before
+that was the default may show less of it for `pipeline` and `par-map`. `compare.py` prints what moved and exits 1 when a program of the change fails, whether
 or not the base's passed, or when a metric passed its bound (the table is in its docstring): CPU time 15% higher, peak memory 20% higher, requests per second
 30% lower, or host calls per request 10% higher. Builds and checks are timed once, so they never
 fail it: the table marks one over 25% higher as `slower`. `compare.py NEW.json --base

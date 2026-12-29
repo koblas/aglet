@@ -1,8 +1,9 @@
 //! Generated programs (DOC-SPEC 15, "Memory safety is a property of the
 //! runtime", requirement 3; design 940, PR 5). Each seed makes a program
 //! that builds, shares, changes and sends values, and runs it in the
-//! interpreter, in the one that always copies and compiled. Any difference,
-//! wrong count or sanitizer report fails, and the program is shrunk.
+//! interpreter, in the one that always copies and compiled. Some also run
+//! compiled for the real `Io`, on as many workers as the machine has cores. Any
+//! difference, wrong count or sanitizer report fails, and the program is shrunk.
 //!
 //! `AGL_GEN_SEEDS` picks the seeds: `N` for one, `FROM..TO` for a range,
 //! `full` for the fixed set.
@@ -144,8 +145,8 @@ fn run_all(seeds: Range<u64>, dir: &Path, want: Option<&str>) -> Ran {
                 return;
             }
             let name = format!("g{seed}");
-            let source = run::step(&name, "write", || render::source(&Program::new(seed)));
-            match runner.run(&name, &source, seed) {
+            let program = run::step(&name, "write", || Program::new(seed));
+            match tried(&mut runner, &name, &program, seed) {
                 Ok(stdout) => ran.lock().unwrap().seen.extend(ops::seen(&stdout)),
                 Err(found) => {
                     if want == Some(found.key.as_str()) {
@@ -163,6 +164,22 @@ fn run_all(seeds: Range<u64>, dir: &Path, want: Option<&str>) -> Ran {
         }
     });
     ran.into_inner().unwrap()
+}
+
+/// Runs `program` as `name` under `seed`, and one in six on several workers. Of
+/// another sixth it runs what prints the same however many there are, with calls
+/// of `par_map` that share their items out.
+fn tried(runner: &mut Runner, name: &str, program: &Program, seed: u64) -> Result<String, Found> {
+    let source = render::source(program);
+    let stdout = runner.run(name, &source, seed)?;
+    if run::several_workers() {
+        match seed % 6 {
+            0 => runner.on_the_host(name, &source, seed, false)?,
+            3 => runner.on_the_host(name, &render::source(&program.shared_out()), seed, true)?,
+            _ => {}
+        }
+    }
+    Ok(stdout)
 }
 
 /// The seeds `text` names.
@@ -198,7 +215,7 @@ fn explained(dir: &Path, seed: u64, found: &Found) -> String {
     let small = shrink::shrink(&program, workers, |worker, p| {
         let mut runner = runners.get(worker).unwrap().lock().unwrap();
         let name = format!("g{seed}t{worker}");
-        match runner.run(&name, &render::source(p), seed) {
+        match tried(&mut runner, &name, p, seed) {
             Err(again) if again.key == found.key => {
                 *last.lock().unwrap() = again.text;
                 true

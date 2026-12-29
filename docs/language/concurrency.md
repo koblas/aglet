@@ -579,6 +579,74 @@ FAIL  app.test_first_number
 1 test: 0 passed, 1 failed
 ```
 
+## Cores
+
+A program built with [`agl build`](../toolchain/build.md) runs its tasks on
+every core it may use: it has one thread per core, 256 at most. On Linux that
+is the cores the process is allowed, or what a control group's CPU limit pays
+for when that is less, rounded up. `AGL_WORKERS=4` in the program's environment
+gives it four threads instead. The value is a number from 1 to 256; anything
+else is ignored. A program that starts no task and calls no `par_map` runs its
+code on one thread, and `agl run` and `agl test` run one task at a time.
+
+In a built program two tasks run at the same time, so nothing orders what they
+do but a `join`, a channel, a `Locked` or the end of a group. On one thread
+such a program often prints in the same order each time, and on several it does
+not. A program that needs an order states it: it joins the tasks and prints the
+results itself, or sends the lines to one task that prints them.
+
+A change that rests on what was read belongs inside one `with`. After
+`let n = cell.read(io)?` another task may change the cell before your
+`cell.with(io, fn(mut v) { v = n + 1 })?` begins, and its change is lost. Two
+tasks that each did this 20,000 times counted to 40,000 on one thread and to
+about 25,000 on four. `cell.with(io, fn(mut v) { v = v + 1 })?` loses none.
+
+`xs.par_map(f)` returns the list that `xs.map(f)` returns, in the same order,
+and shares the items out over the cores. `f` is pure, so no program can tell
+which item ran first. When items trap, the trap is that of the first of them in
+the list.
+
+```rust title="AGL"
+module app
+
+import std.string
+
+fn steps_to_one(start: Int) -> Int {
+  var n = start
+  var steps = 0
+  while n != 1 {
+    n = if n % 2 == 0 { n / 2 } else { 3 * n + 1 }
+    steps = steps + 1
+  }
+  return steps
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let steps = Seq.range(from: 1, to: 200001).to_list().par_map(steps_to_one)
+  io.console.print(f"{steps.len()} numbers")?
+  io.console.print(string.debug(steps.slice(from: 0, to: 8)))?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 0 -->
+```text title="agl build"
+```
+
+```text title="./target/app"
+200000 numbers
+[0, 1, 7, 2, 5, 8, 16, 3]
+```
+
+`par_map` costs memory: the items that run at once all hold what they build, so
+it can use more than `map`, and run out where `map` would not. Eight items that
+each build a list of 20,000,000 numbers peak at 431 MB on one thread and 3.0 GB
+on eight. `AGL_WORKERS` bounds how many run at once.
+
+The first item always runs on the calling task alone, which tells `par_map` how
+long one takes. A call that is over in 20 µs wakes no other thread. Two items of
+50 ms take 100 ms, and ten take 100 ms on ten cores.
+
 ## What runs today
 
 | Feature | `agl check` | `agl test` | `agl run` |

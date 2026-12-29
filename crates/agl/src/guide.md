@@ -1946,8 +1946,8 @@ fn test_drain(t: Test) -> Result<(), task.Closed | Cancelled> {
 - `select` waits, then makes one ready `recv` or `send` arm. A closed channel is always ready with
   `None`: guard its arm off with `if`. If all arms are guarded, add `else =>`.
   `io.clock.after(span)` is a channel, so it makes a timeout arm.
-- `xs.par_map(f)` gives `xs.map(f)` for a pure `f`, which may run in parallel: use it for costly
-  items.
+- `xs.par_map(f)` gives `xs.map(f)` for a pure `f` and costly items.
+- Built programs run both on all cores: only `join`, channels, `Locked` and group ends order tasks.
 - `io.within(span, fn(inner) { … })` gives `Finished(value)`, or `TimedOut` after cancelling
   the body at the deadline. `io.elapsed()` is the time since the program or test began.
 - `std.time`: `ns`, `us`, `ms`, `seconds`, `minutes`, `hours` make a `Duration`, which has

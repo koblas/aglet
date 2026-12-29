@@ -32,15 +32,13 @@
 
 use core::cell::Cell;
 
+use crate::bias::{Biased, Held};
 use crate::head::head;
-use crate::lock::{Held, Lock};
-use crate::stacks::Stacks;
 use crate::wake::{Board, Node, Order};
-#[cfg(any(agl_audit, test))]
 use crate::worker::worker;
 pub(crate) mod stay;
 
-static SCHED: Lock = Lock::new();
+static SCHED: Biased = Biased::new();
 
 /// The scheduler's lock held, until this is dropped. In [`run`] it gives what
 /// the lock guards. The hold is there until it is dropped.
@@ -51,7 +49,7 @@ pub(crate) struct Guard(Option<Held<'static>>);
 #[inline]
 pub(crate) fn lock() -> Guard {
     unlocked(b"the scheduler's lock was taken twice");
-    let held = SCHED.lock();
+    let held = SCHED.lock(|| &worker().seat);
     #[cfg(any(agl_audit, test))]
     (worker().locked).store(true, core::sync::atomic::Ordering::Relaxed);
     Guard(Some(held))
@@ -210,17 +208,6 @@ impl Moment {
             at: Cell::new(None),
             clock,
         }
-    }
-
-    /// The time of a decision at which a turn may end. With several workers,
-    /// `spreads`, it is read at once, since the length of each turn counts
-    /// there ([`run::idle::Crew::turn_took`]).
-    pub(crate) fn of_decision(spreads: bool, clock: fn() -> i64) -> Moment {
-        let now = Moment::of(clock);
-        if spreads {
-            now.get();
-        }
-        now
     }
 
     /// The time of a decision whose caller read the clock.
@@ -552,9 +539,18 @@ impl Turn {
         }
     }
 
-    /// How long the turn has gone on at `now`, as far as anyone looked.
-    pub(crate) fn took(&self, now: i64) -> i64 {
-        now.saturating_sub(self.since.unwrap_or(now))
+    /// When the turn began, by the clock, which shows `now`. A clock that went
+    /// back starts it again.
+    fn start_by(&self, now: Reading) -> i64 {
+        match self.since {
+            Some(since) => since.min(now.clock),
+            None => self.seen.at(self.began, now),
+        }
+    }
+
+    /// How long the turn has gone on at `now`.
+    pub(crate) fn length(&self, now: Reading) -> i64 {
+        now.clock.saturating_sub(self.start_by(now))
     }
 
     /// Whether a loop that asks at `tick` goes on with no look at the clock,
@@ -568,14 +564,8 @@ impl Turn {
 
     /// Whether the turn has had its time slice at `now`.
     pub(crate) fn is_over(&mut self, now: Reading) -> bool {
-        let since = match self.since {
-            // A clock that went back starts the slice again.
-            Some(since) if since <= now.clock => since,
-            Some(_) => now.clock,
-            None => self.seen.at(self.began, now),
-        };
-        (self.since, self.seen) = (Some(since), now);
-        self.took(now.clock) >= Turn::GAP
+        (self.since, self.seen) = (Some(self.start_by(now)), now);
+        self.length(now) >= Turn::GAP
     }
 
     /// Whether the task goes on at one more call, which then counts. `now`
@@ -640,17 +630,13 @@ pub(crate) fn sleep_check(cancelled: bool, now: i64, wake: i64) -> Option<i32> {
     }
 }
 
-/// The stack of `stacks` a new task runs on, with `live` tasks alive
-/// counting `main`, under a heap limit of `heap` bytes; else why it cannot
-/// start, which traps `OutOfMemory` (TK-13a, D-75). Only task charges
-/// count against `heap` (BK-24): with `k` spawned tasks counting the new
-/// one, it starts only if `(k + 1) × TASK_CHARGE` fits. `k` is `live`:
-/// less `main`, plus the new task.
-pub(crate) fn admit(live: usize, stacks: &mut Stacks, heap: usize) -> Result<*mut u8, Refused> {
-    if live.saturating_add(1).saturating_mul(TASK_CHARGE) > heap {
-        return Err(Refused::Heap);
-    }
-    stacks.take().ok_or(Refused::Map)
+/// Whether a new task may start with `live` tasks alive, counting `main`,
+/// under a heap limit of `heap` bytes; else it traps `OutOfMemory` (TK-13a,
+/// D-75). Only task charges count against `heap` (BK-24): with `k` spawned
+/// tasks counting the new one, it starts only if `(k + 1) × TASK_CHARGE`
+/// fits. `k` is `live`: less `main`, plus the new task.
+pub(crate) fn admits(live: usize, heap: usize) -> bool {
+    live.saturating_add(1).saturating_mul(TASK_CHARGE) <= heap
 }
 
 /// The text of the `OutOfMemory` a spawn past a heap limit of `heap`
@@ -1074,7 +1060,7 @@ pub(crate) mod run {
                 board: Board::new(Order::of_program()),
                 rng: SplitMix64::new(crate::seed()),
                 poller: None,
-                crew: idle::Crew::new(par::most()),
+                crew: idle::Crew::new(),
                 next_task: 1,
                 next_chan: 0,
                 timers: Heap::new(),
@@ -1507,10 +1493,16 @@ pub(crate) mod run {
         // It runs in whichever task paused, which hands nothing to those
         // whose timer or host wait it sees end.
         let _mine = races::mine();
-        let mut now = Moment::of_decision(w.crew.may_spread(), self::now);
-        if ended && w.crew.may_spread() {
+        let mut now = Moment::of(self::now);
+        // The mean turn decides who waits on the poller. While a task waits on
+        // the host the poller needs the time anyway.
+        if ended && w.crew.may_spread() && w.board.host_waits() {
+            let at = Reading {
+                clock: now.get(),
+                tick: crate::arch::ticks(),
+            };
             // SAFETY: the calling worker's own.
-            w.crew.turn_took(unsafe { (*own()).turn.took(now.get()) });
+            w.crew.turn_took(unsafe { (*own()).turn.length(at) });
         }
         w.since_poll = w.since_poll.saturating_add(1);
         if super::poll_due(w.board.host_waits(), w.since_poll, w.last_poll, &now) {
@@ -1772,14 +1764,24 @@ pub(crate) mod run {
         };
         if !z.stack.is_null() {
             z.fiber.gone();
-            if !w.stacks.give(z.stack) {
-                internal(b"a task's stack could not be given back");
+            // Alone, a worker keeps nobody waiting.
+            let given = if w.crew.may_spread() {
+                w.stacks.give_later(z.stack)
+            } else {
+                w.stacks.give(z.stack)
+            };
+            if !given {
+                not_given_back();
             }
         }
         if !z.task.is_null() {
             // SAFETY: [`finish`] took the record out of its group.
             unsafe { forget(w, z.task) };
         }
+    }
+
+    fn not_given_back() -> ! {
+        internal(b"a task's stack could not be given back")
     }
 
     /// The calling worker is about to switch to task `next`, which it runs
@@ -1924,7 +1926,7 @@ pub(crate) mod run {
             return pause(w, State::Ready, null_mut());
         }
         // The decision `agl run` makes here still fires timers.
-        let now = Moment::of_decision(w.crew.may_spread(), self::now);
+        let now = Moment::of(self::now);
         fire_timers(&mut w, &now);
         // SAFETY: the calling worker's own.
         unsafe { (*own()).turn.start(now.seen()) };
@@ -2177,6 +2179,48 @@ pub(crate) mod run {
         new_task(g, body, handles, site, fill)
     }
 
+    /// A stack for the new task `t`, ready to run it from the second pointer
+    /// on, under a heap limit of `heap` bytes; else why it cannot start. With
+    /// it comes the lock, in the hold that found that `t` may start. It is let
+    /// go while the host makes the stack ready, so that other workers go on.
+    fn stack_for(t: *mut Task, heap: usize) -> (Guard, Result<(*mut u8, *mut u8), super::Refused>) {
+        let mut w = lock();
+        idle::before_a_task(&mut w);
+        if !super::admits(w.board.live_len(), heap) {
+            return (w, Err(super::Refused::Heap));
+        }
+        let len = w.stacks.len();
+        let ready = |stack: *mut u8| {
+            // SAFETY: a stack nothing runs on, and a fresh record.
+            let sp = unsafe {
+                let h = head::lay(stack, len, table::program_seed());
+                arch::init_stack(h.cast(), start, t.cast())
+            };
+            (stack, sp)
+        };
+        let mut made = None;
+        if let Some(found) = w.stacks.find() {
+            drop(w);
+            let opened = found.open(len).map(ready);
+            w = lock();
+            match opened {
+                Ok(both) => made = Some(both),
+                Err(found) => w.stacks.keep_shut(found),
+            }
+        }
+        let Some((stack, sp)) = made.or_else(|| w.stacks.take().map(ready)) else {
+            return (w, Err(super::Refused::Map));
+        };
+        // Others may have started tasks since.
+        if !super::admits(w.board.live_len(), heap) {
+            if !w.stacks.give_later(stack) {
+                not_given_back();
+            }
+            return (w, Err(super::Refused::Heap));
+        }
+        (w, Ok((stack, sp)))
+    }
+
     /// A ready task in `g` that runs `body`, named by `handles` handles, its
     /// slot written by `fill`; null, with the `OutOfMemory` report at `site`
     /// written, when it cannot start. The task is whole before another sees
@@ -2204,11 +2248,10 @@ pub(crate) mod run {
         }
         // SAFETY: a constant the emitted module defines.
         let heap = usize::try_from(unsafe { agl_heap_bytes }).unwrap_or(0);
-        let mut held = lock();
+        let (mut held, made) = stack_for(t, heap);
         let w = &mut *held;
-        idle::keep_a_stack(w);
-        let stack = match super::admit(w.board.live_len(), &mut w.stacks, heap) {
-            Ok(p) => p,
+        let (stack, sp) = match made {
+            Ok(both) => both,
             Err(why) => {
                 drop(held);
                 // SAFETY: made above, and named nowhere.
@@ -2225,12 +2268,11 @@ pub(crate) mod run {
                 return null_mut();
             }
         };
-        // SAFETY: a fresh record and a stack nothing runs on.
+        // SAFETY: a fresh record.
         unsafe {
             (*t).stack = stack;
             (*t).fiber = races::Fiber::made();
-            let h = head::lay(stack, w.stacks.len(), table::program_seed());
-            (*t).sp = arch::init_stack(h.cast(), start, t.cast());
+            (*t).sp = sp;
             (*t).node.id = w.next_task;
             w.next_task += 1;
             (*g).tasks.add(&raw mut (*t).node);
@@ -2471,7 +2513,13 @@ pub(crate) mod run {
                 }
             }
         }
-        let next = next(&mut w);
+        // An idle stack empties those of ended tasks, without the lock, once
+        // there are enough. Each of them comes this way.
+        let next = if w.stacks.many_spent() {
+            idle::idle_stack(&mut w)
+        } else {
+            next(&mut w)
+        };
         let mut gone = null_mut();
         // SAFETY: `next` is a live record whose `sp` was saved or made. The
         // lock stays held over the switch, as in `switch_to`.
@@ -2893,12 +2941,6 @@ mod tests {
     }
 
     #[test]
-    fn a_decision_reads_the_clock_at_once_with_several_workers() {
-        assert_eq!(Moment::of_decision(true, || 7).seen(), Some(7));
-        assert_eq!(Moment::of_decision(false, || 7).seen(), None);
-    }
-
-    #[test]
     fn the_poller_is_due_by_time_or_decisions_while_a_task_waits_on_it() {
         let due = |waits, decisions, now| {
             let m = Moment::of(now);
@@ -2931,6 +2973,27 @@ mod tests {
         b.act_on(theirs);
         assert_eq!(decide_at(&mut w, &mut b, 0, &mut rng), run);
         assert_eq!(b.ready_at(0), Some(n[1]));
+    }
+
+    /// Its worker let the lock go before its next decision.
+    #[test]
+    fn an_audit_counts_a_task_that_stepped_aside_on_another_worker() {
+        let mut w = Fake::new(&[Ready, Ready]);
+        let (mut b, n) = w.ordered(Order::Oldest);
+        let theirs = Box::into_raw(Box::new(crate::wake::Lane::new()));
+        b.join(theirs);
+        b.take(0);
+        b.act_on(theirs);
+        b.step_aside(n[0]);
+        b.act_on(core::ptr::null_mut());
+        let mut rng = SplitMix64::new(0);
+        let run = Ok(Choice::Run(0, 1));
+        assert_eq!(decide_at(&mut w, &mut b, 0, &mut rng), run);
+        b.take(0);
+        w.states[1] = Running;
+        b.act_on(theirs);
+        assert_eq!(decide_at(&mut w, &mut b, 0, &mut rng), run);
+        assert_eq!(b.ready_at(0), Some(n[0]));
     }
 
     #[test]
@@ -3229,7 +3292,7 @@ mod tests {
         for at in [2_000_000, 7_000_000] {
             t.start_at(None, read(at).tick);
         }
-        assert_eq!(t.took(9_000_000), 0);
+        assert!((1_999_000..=2_001_000).contains(&t.length(read(9_000_000))));
         assert!(!t.lets_by(read(7_000_010).tick, SHARE));
         assert!(!t.is_over(read(7_999_000)));
         assert!(t.lets_by(read(7_999_010).tick, SHARE));
@@ -3254,7 +3317,7 @@ mod tests {
             t.start_at(None, began);
             let clock = 1_900_000;
             assert!(!t.is_over(Reading { clock, tick }));
-            assert_eq!(t.took(clock), 900_000);
+            assert_eq!(t.length(Reading { clock, tick }), 900_000);
         }
     }
 
@@ -3393,14 +3456,9 @@ mod tests {
     }
 
     #[test]
-    fn a_task_whose_stack_cannot_be_mapped_cannot_start() {
-        let mut refused = Stacks::new(1 << 62);
-        let heap = 4 << 20;
-        assert_eq!(admit(1, &mut refused, heap), Err(Refused::Map));
+    fn a_task_starts_while_its_charge_and_one_more_fit() {
         // 4 MiB holds 204 charges: 203 tasks start, each leaving one free.
-        let mut stacks = Stacks::new(1 << 20);
-        assert_eq!(admit(204, &mut stacks, heap), Err(Refused::Heap));
-        let p = admit(203, &mut stacks, heap).expect("a stack");
-        assert!(stacks.give(p));
+        assert!(admits(203, 4 << 20));
+        assert!(!admits(204, 4 << 20));
     }
 }

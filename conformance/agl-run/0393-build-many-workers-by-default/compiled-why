@@ -1,0 +1,1 @@
+`agl run` has one worker, so no other takes items of a `par_map` or runs a spawned task meanwhile; a built program with several does (design 997).

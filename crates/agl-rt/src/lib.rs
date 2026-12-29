@@ -32,10 +32,16 @@ use head::{Head, Report, head};
 // which every task touches by design (design 940).
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod arch;
+// reason: the unit tests build without the callers.
+#[cfg_attr(test, allow(dead_code))]
+mod bias;
 mod cap;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
 mod chan;
 mod chars;
+// reason: only Linux has quotas; the tests cover their text on every system.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+mod cores;
 mod count;
 mod deque;
 #[cfg_attr(agl_sanitize_thread, sanitize(thread = "off"))]
@@ -1615,7 +1621,6 @@ pub extern "C" fn main(argc: i32, argv: *const *const u8) -> i32 {
     }
     stats_from_env();
     cap::start_clock();
-    par::count_workers();
     table::start();
     ARGC.store(i64::from(argc.max(1) - 1), Ordering::Relaxed);
     ARGV.store(argv.cast_mut(), Ordering::Relaxed);
