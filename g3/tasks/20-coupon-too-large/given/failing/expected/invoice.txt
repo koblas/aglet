@@ -1,0 +1,15 @@
+INVOICE 2026-01/0001
+account  a (Alpha)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+Units: 50 x, 0 included       50.00
+
+subtotal         60.00
+coupon fees     -10.00
+tax HST 13.00%    6.50
+total            56.50
+due              56.50

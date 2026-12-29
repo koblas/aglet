@@ -1,0 +1,3 @@
+2026-01/0001 a
+  debit receivable 1.00
+  credit revenue-fees 1.00

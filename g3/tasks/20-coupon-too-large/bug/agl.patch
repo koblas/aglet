@@ -1,0 +1,11 @@
+--- a/src/discount/discount.agl
++++ b/src/discount/discount.agl
+@@ -31,7 +31,7 @@
+     let base = sums.within(coupon.scope).min(left)
+     let amount = match coupon.reduction {
+       catalog.PercentOff(percent) => base.portion(percent),
+-      catalog.AmountOff(most) => most.min(base),
++      catalog.AmountOff(most) => most.min(left),
+     }
+     if !amount.is_zero() {
+       found.push(Discount(coupon: coupon.id, amount: amount))

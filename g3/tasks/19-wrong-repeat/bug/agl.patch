@@ -1,0 +1,17 @@
+--- a/src/usage/usage.agl
++++ b/src/usage/usage.agl
+@@ -69,7 +69,13 @@
+       self.first.insert(reading.id, reading)
+       New
+     },
+-    Some(first) => if first == reading { Repeat } else { Reused },
++    Some(first) => if first.account == reading.account &&
++      first.on == reading.on &&
++      first.qty == reading.qty {
++      Repeat
++    } else {
++      Reused
++    },
+   }
+ }
+ 

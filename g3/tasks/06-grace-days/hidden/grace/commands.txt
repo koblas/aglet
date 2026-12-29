@@ -1,0 +1,10 @@
+0 check.txt check {}
+0 aging-1.txt report {} 2026-01 aging
+0 aging-2.txt report {} 2026-02 aging
+0 aging-3.txt report {} 2026-03 aging
+0 aging-4.txt report {} 2026-04 aging
+0 aging-json.txt report {} 2026-03 aging --format json
+0 remind-2.txt remind {} 2026-02
+0 remind-3.txt remind {} 2026-03
+0 remind-4.txt remind {} 2026-04
+0 remind-5.txt remind {} 2026-05

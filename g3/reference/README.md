@@ -2,7 +2,8 @@
 
 Gate 3 asks whether a model can change a real-size AGL program as cheaply as the same program in Go,
 and Gate 4 reuses that program. The program is `tariff`, a usage billing engine. This directory holds
-its spec. The versions in AGL, Go and Rust, the change tasks and the held-out tasks are not written yet.
+its spec. The versions are in [`../agl`](../agl), [`../go`](../go) and [`../rust`](../rust), and the change
+tasks in [`../tasks`](../tasks/README.md).
 
 | File | What it is |
 | --- | --- |
@@ -24,7 +25,7 @@ six kinds of planted mistake.
 
 ## Room for the tasks
 
-Places in the spec, not tasks. The tasks are for a session that sees no guide edits.
+Places in the spec, not tasks. The tasks are in [`../tasks`](../tasks/README.md).
 
 | Gate 3 task | Room |
 | --- | --- |

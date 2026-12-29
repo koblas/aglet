@@ -1,0 +1,87 @@
+To: a0 (Late a0)
+Date: 2026-05-01
+
+Dear Late a0, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-05-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0001  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: a27 (Late a27)
+Date: 2026-05-01
+
+Dear Late a27, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-06-04 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0002  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: a28 (Late a28)
+Date: 2026-05-01
+
+Dear Late a28, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-06-05 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0003  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: a29 (Late a29)
+Date: 2026-05-01
+
+Dear Late a29, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-06-06 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0004  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: b13 (Late b13)
+Date: 2026-05-01
+
+Dear Late b13, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-05-21 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0005  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: b14 (Late b14)
+Date: 2026-05-01
+
+Dear Late b14, 10.00 of your account is up to 89 days late.
+Your plan will be suspended on 2026-05-22 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0006  2026-02-01         89  10.00
+total         -                   -  10.00
+---
+To: c5 (Late c5)
+Date: 2026-05-01
+
+Dear Late c5, 10.00 of your account is up to 79 days late.
+Your plan will be suspended on 2026-05-13 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0007  2026-02-11         79  10.00
+total         -                   -  10.00
+---
+To: z (No grace given)
+Date: 2026-05-01
+
+Dear No grace given, 6.00 of your account is up to 89 days
+late. Your plan will be suspended on 2026-05-08 unless the
+full amount reaches us before that day.
+
+invoice       payable     days late  open
+2026-01/0009  2026-02-01         89  6.00
+total         -                   -  6.00

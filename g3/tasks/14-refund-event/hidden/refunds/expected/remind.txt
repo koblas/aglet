@@ -1,0 +1,34 @@
+To: a (Paid, then given back)
+Date: 2026-04-01
+
+Dear Paid, then given back, 15.00 of your account is up to
+59 days late. Your plan will be suspended on 2026-04-08
+unless the full amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0001  2026-02-01         59   5.00
+2026-02/0001  2026-03-01         31  10.00
+total         -                   -  15.00
+---
+To: b (More back than paid)
+Date: 2026-04-01
+
+Dear More back than paid, 10.00 of your account is up to 31
+days late. Please pay it by 2026-04-15 to keep your plan
+running.
+
+invoice       payable     days late   open
+2026-02/0002  2026-03-01         31  10.00
+total         -                   -  10.00
+---
+To: c (On the day)
+Date: 2026-04-01
+
+Dear On the day, 10.01 of your account is up to 59 days
+late. Your plan will be suspended on 2026-04-08 unless the
+full amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0003  2026-02-01         59   0.01
+2026-02/0003  2026-03-01         31  10.00
+total         -                   -  10.01

@@ -1,0 +1,3 @@
+number        account  region  lines       subtotal          total            due
+2026-01/0001  a        ON          2  11,234,999.00  12,694,153.82  12,689,153.82
+total         -        -           2  11,234,999.00  12,694,153.82  12,689,153.82

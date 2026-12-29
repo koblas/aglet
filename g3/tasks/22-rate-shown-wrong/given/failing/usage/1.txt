@@ -1,0 +1,1 @@
+use id=u1 account=a meter=a on=2026-01-02 qty=3

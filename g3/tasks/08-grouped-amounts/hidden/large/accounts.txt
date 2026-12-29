@@ -1,0 +1,9 @@
+account id=a name="Large" region=ON terms=0
+account id=b name="Small" region=XX terms=0
+account id=c name="Just under" region=XX terms=0
+subscribe account=a on=2026-01-01 plan=p seats=100
+redeem account=a on=2026-01-01 coupon=c
+credit account=a on=2026-01-01 amount=5000.00
+payment account=a on=2026-02-01 amount=9999999.99
+extra account=b on=2026-01-02 amount=1000.00 text="Hire of 5000.00"
+extra account=c on=2026-01-02 amount=999.99 text="Setup"

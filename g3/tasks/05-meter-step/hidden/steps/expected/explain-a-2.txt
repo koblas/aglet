@@ -1,0 +1,11 @@
+EXPLAIN 2026-02/0001
+1. Plan, 1 seat, 28 of 28 days
+   fee 0.00 x 1 x 28 / 28 = 0.00
+2. Calls: 129 call, 30 included
+   u8 2026-02-02 129
+   sum = 129
+   included 30 x 28 / 28 = 30
+   billable 99
+   step 100 = 100
+   tier 1: 100 x 0.1
+   graduated = 10.00

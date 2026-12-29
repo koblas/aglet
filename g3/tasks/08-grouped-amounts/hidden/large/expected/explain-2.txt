@@ -1,0 +1,12 @@
+EXPLAIN 2026-02/0001
+1. Plan, 100 seats, 28 of 28 days
+   fee 99,999.99 x 100 x 28 / 28 = 9,999,999.00
+2. Units, 1000.00 each: 12 x, 0 included
+   u2 2026-02-02 12
+   sum = 12
+   billable 12
+   package 1 x 1,000.00 = 1,000.00
+3. Plan: minimum usage
+   minimum 1,000,000.00 x 28 / 28 = 1,000,000.00
+   usage 1,000.00
+   short 999,000.00

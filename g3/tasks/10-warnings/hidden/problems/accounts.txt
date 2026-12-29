@@ -1,0 +1,2 @@
+account id=a name=A region=ON
+cancel account=a on=2026-01-01

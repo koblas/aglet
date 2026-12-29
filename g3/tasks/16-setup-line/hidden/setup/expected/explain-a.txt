@@ -1,0 +1,10 @@
+EXPLAIN 2026-01/0001
+1. Pro: setup
+   setup 2026-01-03 = 40.00
+2. Pro, 3 seats, 24 of 31 days
+   fee 31.00 x 3 x 24 / 31 = 72.00
+3. Units: 70 x, 0 included
+   m1 2026-01-20 70
+   sum = 70
+   billable 70
+   flat 70 x 0.1 = 7.00

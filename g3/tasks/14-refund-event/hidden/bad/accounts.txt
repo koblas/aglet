@@ -1,0 +1,4 @@
+account id=a name=A region=ON
+refund account=a on=2026-01-01
+refund account=a on=2026-01-01 amount=-1.00
+refund account=a on=2026-01-01 amount=1.00 text=x

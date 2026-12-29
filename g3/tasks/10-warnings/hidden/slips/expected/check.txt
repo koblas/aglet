@@ -1,0 +1,18 @@
+ok
+meters 1
+plans 3
+charges 1
+coupons 3
+taxes 1
+accounts 4
+alerts 0
+events 3
+files 0
+records 0
+repeats 0
+warnings 5
+catalog.txt:2: warning: coupon never redeemed: z
+catalog.txt:4: warning: plan never taken: never
+catalog.txt:10: warning: coupon never redeemed: b
+accounts.txt:2: warning: no tax for region QC
+accounts.txt:4: warning: no tax for region QC

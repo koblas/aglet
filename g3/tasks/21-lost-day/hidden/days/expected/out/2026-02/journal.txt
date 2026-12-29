@@ -1,0 +1,4 @@
+2026-02/0001 c
+  debit receivable 254.20
+  credit revenue-fees 248.00
+  credit revenue-usage 6.20

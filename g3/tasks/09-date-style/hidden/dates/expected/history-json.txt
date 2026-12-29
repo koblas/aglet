@@ -1,0 +1,8 @@
+[
+  {"date": "30/11/2025", "event": "subscribe", "detail": "p, 1 seat, trial to 08/12/2025", "amount": null, "balance": 0.00},
+  {"date": "31/12/2025", "event": "credit", "detail": "from 2025-12-01", "amount": 1.00, "balance": 0.00},
+  {"date": "01/01/2026", "event": "invoice", "detail": "2025-12/0001", "amount": 6.42, "balance": 6.42},
+  {"date": "15/01/2026", "event": "payment", "detail": null, "amount": -1.00, "balance": 5.42},
+  {"date": "01/02/2026", "event": "invoice", "detail": "2026-01/0001", "amount": 10.50, "balance": 15.92},
+  {"date": "01/02/2026", "event": "redeem", "detail": "c", "amount": null, "balance": 15.92}
+]

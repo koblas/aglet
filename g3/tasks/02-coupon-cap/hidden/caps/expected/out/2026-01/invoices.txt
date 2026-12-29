@@ -1,0 +1,45 @@
+INVOICE 2026-01/0001
+account  a (Stacked)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 3 seats, 31 of 31 days  300.00
+
+subtotal             300.00
+coupon half, capped  -20.00
+tax HST 13.00%        36.40
+total                316.40
+due                  316.40
+---
+INVOICE 2026-01/0002
+account  b (Exact)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days  100.00
+
+subtotal        100.00
+coupon even     -20.00
+tax HST 13.00%   10.40
+total            90.40
+due              90.40
+---
+INVOICE 2026-01/0003
+account  c (Amounts)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Quiet, 1 seat, 31 of 31 days  100.00
+
+subtotal             100.00
+coupon gift, capped  -12.50
+coupon wide          -30.00
+tax HST 13.00%         7.48
+total                 64.98
+due                   64.98

@@ -1,0 +1,82 @@
+INVOICE 2026-01/0001
+account  a (Usage)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 5 seats, 31 of 31 days   50.00
+Units: 7 x, 0 included          7.00
+
+subtotal        57.00
+coupon use      -7.00
+tax HST 13.00%   6.50
+total           56.50
+due             56.50
+---
+INVOICE 2026-01/0002
+account  b (Both scopes)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+Units: 30 x, 0 included       30.00
+Setup                         70.00
+
+subtotal        110.00
+coupon use      -25.00
+coupon fees     -10.00
+tax HST 13.00%    9.75
+total            84.75
+due              84.75
+---
+INVOICE 2026-01/0003
+account  c (Half, then the rest)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+Units: 30 x, 0 included       30.00
+
+subtotal         40.00
+coupon half      -5.00
+coupon fees     -10.00
+tax HST 13.00%    3.25
+total            28.25
+due              28.25
+---
+INVOICE 2026-01/0004
+account  d (All, then fees)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 3 seats, 31 of 31 days   30.00
+
+subtotal         30.00
+coupon all      -25.00
+coupon fees      -5.00
+tax HST 13.00%    0.00
+total             0.00
+due               0.00
+---
+INVOICE 2026-01/0005
+account  e (Room enough)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 3 seats, 31 of 31 days   30.00
+Units: 30 x, 0 included        30.00
+
+subtotal         60.00
+coupon fees     -25.00
+tax HST 13.00%    4.55
+total            39.55
+due              39.55

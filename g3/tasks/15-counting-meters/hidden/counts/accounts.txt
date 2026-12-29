@@ -1,0 +1,5 @@
+account id=a name="Alpha" region=ON
+subscribe account=a on=2026-01-01 plan=p
+change account=a on=2026-01-15 seats=2
+alert id=x account=a meter=c above=10
+alert id=y account=a meter=d above=4

@@ -1,0 +1,6 @@
+account id=a name="Alpha" region=ON
+account id=b name="Beta" region=ON exempt=yes
+account id=c name="Gamma" region=QC
+subscribe account=a on=2026-01-01 plan=p
+subscribe account=b on=2026-01-01 plan=q
+subscribe account=c on=2026-01-01 plan=p seats=3

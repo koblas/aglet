@@ -1,0 +1,19 @@
+account id=a name="Usage" region=ON
+account id=b name="Both scopes" region=ON
+account id=c name="Half, then the rest" region=ON
+account id=d name="All, then fees" region=ON
+account id=e name="Room enough" region=ON
+subscribe account=a on=2026-01-01 plan=p seats=5
+redeem account=a on=2026-01-01 coupon=use
+subscribe account=b on=2026-01-01 plan=p
+redeem account=b on=2026-01-01 coupon=use
+redeem account=b on=2026-01-01 coupon=fees
+extra account=b on=2026-01-01 amount=70.00 text="Setup"
+subscribe account=c on=2026-01-01 plan=p
+redeem account=c on=2026-01-01 coupon=half
+redeem account=c on=2026-01-02 coupon=fees
+subscribe account=d on=2026-01-01 plan=p seats=3
+redeem account=d on=2026-01-01 coupon=all
+redeem account=d on=2026-01-02 coupon=fees
+subscribe account=e on=2026-01-01 plan=p seats=3
+redeem account=e on=2026-01-01 coupon=fees

@@ -1,0 +1,6 @@
+0 bill-1.txt bill {} 2026-01
+0 bill-2.txt bill {} 2026-02
+0 explain-c.txt explain {} 2026-01 c
+0 usage.txt report {} 2026-01 usage
+0 history.txt history {} 2026-01 c
+1 none.txt invoice {} 2026-01 d

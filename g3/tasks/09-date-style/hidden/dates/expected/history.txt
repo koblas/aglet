@@ -1,0 +1,9 @@
+account  a (Since 2020-01-02)
+
+date        event      detail                          amount  balance
+30/11/2025  subscribe  p, 1 seat, trial to 08/12/2025       -     0.00
+31/12/2025  credit     from 2025-12-01                   1.00     0.00
+01/01/2026  invoice    2025-12/0001                      6.42     6.42
+15/01/2026  payment    -                                -1.00     5.42
+01/02/2026  invoice    2026-01/0001                     10.50    15.92
+01/02/2026  redeem     c                                    -    15.92

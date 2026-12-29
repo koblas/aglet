@@ -1,0 +1,5 @@
+number        account  region  po  lines  subtotal   total     due
+2026-03/0001  acme     ON      -       9    386.14  349.07    0.00
+2026-03/0002  birch    QC      -       4    260.74  297.53  297.53
+2026-03/0003  cedar    ON      -       5    259.99  259.99  259.99
+total         -        -       -      18    906.87  906.59  557.52

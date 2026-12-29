@@ -1,0 +1,18 @@
+EXPLAIN 2026-01/0003
+1. Plan, 1 seat, 10 of 31 days
+   fee 0.00 x 1 x 10 / 31 = 0.00
+2. Units: 38 x, 20 included
+   c1 2026-01-02 38
+   sum = 38
+   included 62 x 10 / 31 = 20
+   billable 18
+   capped 18 x 0.5 = 9.00
+3. Plan, 2 seats, 21 of 31 days
+   fee 0.00 x 2 x 21 / 31 = 0.00
+4. Units: 70 x, 42 included
+   c2 2026-01-12 70
+   sum = 70
+   included 62 x 21 / 31 = 42
+   billable 28
+   capped 28 x 0.5 = 14.00
+   cap 10.00

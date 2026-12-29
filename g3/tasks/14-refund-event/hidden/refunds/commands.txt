@@ -1,0 +1,11 @@
+0 check.txt check {}
+0 aging-1.txt report {} 2026-01 aging
+0 aging-2.txt report {} 2026-02 aging
+0 aging-3.txt report {} 2026-03 aging
+0 history-a.txt history {} 2026-03 a
+0 history-b.txt history {} 2026-03 b
+0 history-csv.txt history {} 2026-03 a --format csv
+0 history-json.txt history {} 2026-03 b --format json
+0 remind.txt remind {} 2026-03
+0 bill.txt bill {} 2026-03
+0 invoice.txt invoice {} 2026-03 a

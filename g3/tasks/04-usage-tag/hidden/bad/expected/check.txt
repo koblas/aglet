@@ -1,0 +1,3 @@
+accounts.txt:2: bad tag: "Web"
+usage/1.txt:1: bad tag: ""
+usage/1.txt:2: bad qty: "x"

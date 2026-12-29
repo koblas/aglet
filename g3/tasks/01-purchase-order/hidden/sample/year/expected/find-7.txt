@@ -1,0 +1,3 @@
+number        account  region  po  lines  subtotal   total   due
+2026-03/0001  acme     ON      -       9    386.14  349.07  0.00
+total         -        -       -       9    386.14  349.07  0.00

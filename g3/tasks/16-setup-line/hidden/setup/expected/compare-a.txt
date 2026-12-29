@@ -1,0 +1,8 @@
+line       before  after  change
+fee p       72.00  29.89  -42.11
+setup p     40.00   0.00  -40.00
+usage p/m    7.00   0.00   -7.00
+minimum p    0.00   1.61   +1.61
+discounts  -63.00  -1.61  +61.39
+tax          7.28   3.89   -3.39
+due         63.28  33.78  -29.50

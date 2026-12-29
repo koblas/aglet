@@ -1,0 +1,7 @@
+redeem account=b on=2026-01-01 coupon=y
+account id=b name="B" region=QC
+account id=a name="A" region=ON
+account id=c name="C" region=QC
+account id=d name="D" region=AB exempt=yes
+subscribe account=a on=2026-01-01 plan=used
+change account=a on=2099-01-01 plan=later

@@ -1,0 +1,20 @@
+EXPLAIN 2026-04/0004
+1. Usage, 1 seat, 30 of 30 days
+   fee 0.00 x 1 x 30 / 30 = 0.00
+2. Flat: 1 x, 0 included
+   u1 2026-04-02 1
+   sum = 1
+   billable 1
+   flat 1 x 0.005 = 0.01
+3. Graduated: 8 x, 0 included
+   u4 2026-04-02 8
+   sum = 8
+   billable 8
+   tier 1: 2 x 0.001
+   tier 2: 6 x 0.0005
+   graduated = 0.01
+4. Volume: 9 x, 0 included
+   u7 2026-04-02 9
+   sum = 9
+   billable 9
+   volume 9 x 0.005 = 0.05

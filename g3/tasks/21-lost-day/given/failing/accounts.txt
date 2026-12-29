@@ -1,0 +1,4 @@
+account id=a name="Alpha" region=XX
+subscribe account=a on=2026-01-01 plan=p
+change account=a on=2026-01-11 plan=q
+change account=a on=2026-01-12 plan=p

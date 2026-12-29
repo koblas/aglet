@@ -1,0 +1,4 @@
+accounts.txt:1: bad po: ""
+accounts.txt:2: bad po: "1234567890123456789012345678901234567890123456789012345678901"
+accounts.txt:3: bad terms: "x"
+accounts.txt:4: field po given twice

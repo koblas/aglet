@@ -1,0 +1,5 @@
+plan id=p name="Plan" fee=100.00
+tax region=ON name=HST rate=13 number="12345 6789 RT0001"
+tax region=QC name=GST rate=5
+tax region=ZR name=Zero rate=0 number=ZR-1
+tax region=EX name=Ex rate=5 number="1, \"2\""

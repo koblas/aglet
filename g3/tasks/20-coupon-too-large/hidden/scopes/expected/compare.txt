@@ -1,0 +1,7 @@
+line       before   after  change
+fee p        0.00   10.00  +10.00
+usage p/m    0.00   30.00  +30.00
+extra        0.00   70.00  +70.00
+discounts    0.00  -35.00  -35.00
+tax          0.00    9.75   +9.75
+due          0.00   84.75  +84.75

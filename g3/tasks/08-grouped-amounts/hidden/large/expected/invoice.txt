@@ -1,0 +1,16 @@
+INVOICE 2026-01/0001
+account  a (Large)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-01
+
+line                                              amount
+Plan, 100 seats, 31 of 31 days              9,999,999.00
+Units, 1000.00 each: 1234567 x, 0 included  1,235,000.00
+
+subtotal        11,234,999.00
+coupon c            -1,234.56
+tax HST 13.00%   1,460,389.38
+total           12,694,153.82
+credit              -5,000.00
+due             12,689,153.82

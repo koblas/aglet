@@ -1,0 +1,9 @@
+To: a (Since 2020-01-02)
+Date: 01/02/2026
+
+Dear Since 2020-01-02, 5.42 of your account is up to 31 days
+late. Please pay it by 15/02/2026 to keep your plan running.
+
+invoice       payable     days late  open
+2025-12/0001  01/01/2026         31  5.42
+total         -                   -  5.42

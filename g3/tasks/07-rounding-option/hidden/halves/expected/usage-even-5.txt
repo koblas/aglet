@@ -1,0 +1,5 @@
+meter  records  quantity  billable  amount  unrated
+f            1         3         3    0.02        0
+g            1        28        28    0.02        0
+v            1        30        30    0.02        0
+total        3         -         -    0.06        0

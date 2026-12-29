@@ -1,0 +1,13 @@
+--- a/src/timeline/timeline.agl
++++ b/src/timeline/timeline.agl
+@@ -97,7 +97,9 @@
+     }
+     let day = step.event.on
+     match open {
+-      Some(segment) => if day > segment.from { found.push(Segment(until: Some(day), ..segment)) },
++      Some(segment) => if day.since(segment.from) > 1 {
++        found.push(Segment(until: Some(day), ..segment))
++      },
+       None => {},
+     }
+     open = step.after

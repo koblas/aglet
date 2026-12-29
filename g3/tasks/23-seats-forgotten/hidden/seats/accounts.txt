@@ -1,0 +1,13 @@
+account id=a name="Many changes" region=ON
+account id=b name="Leaves and returns" region=ON
+subscribe account=a on=2026-01-01 plan=p seats=7
+change account=a on=2026-01-06 plan=q
+change account=a on=2026-01-11 seats=3
+change account=a on=2026-01-16 plan=p
+change account=a on=2026-01-21 plan=q seats=2
+change account=a on=2026-01-26 seats=9
+change account=a on=2026-01-26 plan=p
+subscribe account=b on=2026-01-01 plan=p seats=4
+cancel account=b on=2026-01-11
+subscribe account=b on=2026-01-21 plan=q
+change account=b on=2026-01-26 plan=p

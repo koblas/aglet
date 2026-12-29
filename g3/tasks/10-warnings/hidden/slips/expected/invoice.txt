@@ -1,0 +1,13 @@
+INVOICE 2026-01/0001
+account  a (A)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Used, 1 seat, 31 of 31 days    1.00
+
+subtotal       1.00
+tax HST 0.00%  0.00
+total          1.00
+due            1.00

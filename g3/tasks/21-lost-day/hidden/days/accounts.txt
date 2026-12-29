@@ -1,0 +1,15 @@
+account id=a name="Leaves after a day" region=XX
+account id=b name="A day at the end" region=XX
+account id=c name="Three changes" region=XX
+account id=d name="No day at all" region=XX
+subscribe account=a on=2026-01-05 plan=p
+cancel account=a on=2026-01-06
+subscribe account=b on=2026-01-31 plan=q
+cancel account=b on=2026-02-01
+subscribe account=c on=2026-01-01 plan=p
+change account=c on=2026-01-02 seats=2
+change account=c on=2026-01-03 seats=3
+change account=c on=2026-01-03 seats=4
+change account=c on=2026-01-05 plan=q
+subscribe account=d on=2026-01-05 plan=p
+cancel account=d on=2026-01-05

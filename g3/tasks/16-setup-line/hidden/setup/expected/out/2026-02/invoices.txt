@@ -1,0 +1,59 @@
+INVOICE 2026-02/0001
+account  a (Starts)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                           amount
+Pro, 3 seats, 9 of 28 days      29.89
+Pro: minimum usage               1.61
+Quick, 3 seats, 19 of 28 days    0.00
+
+subtotal        31.50
+coupon u        -1.61
+tax HST 13.00%   3.89
+total           33.78
+due             33.78
+---
+INVOICE 2026-02/0002
+account  b (In and out)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Quick, 1 seat, 28 of 28 days    0.00
+
+subtotal        0.00
+tax HST 13.00%  0.00
+total           0.00
+due             0.00
+---
+INVOICE 2026-02/0003
+account  c (All of it off)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                        amount
+Pro, 1 seat, 28 of 28 days   31.00
+Pro: minimum usage            5.00
+
+subtotal        36.00
+tax HST 13.00%   4.68
+total           40.68
+due             40.68
+---
+INVOICE 2026-02/0004
+account  d (No setup)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                            amount
+Regular, 1 seat, 28 of 28 days   62.00
+
+subtotal        62.00
+tax HST 13.00%   8.06
+total           70.06
+due             70.06

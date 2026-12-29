@@ -1,0 +1,2 @@
+coupon  kind  invoices  amount
+total   -            0    0.00

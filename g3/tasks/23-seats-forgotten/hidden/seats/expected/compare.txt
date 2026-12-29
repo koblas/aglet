@@ -1,0 +1,4 @@
+line   before   after   change
+fee p   83.00  279.00  +196.00
+fee q  120.00    0.00  -120.00
+due    203.00  279.00   +76.00

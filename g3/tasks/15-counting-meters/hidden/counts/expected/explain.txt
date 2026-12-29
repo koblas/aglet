@@ -1,0 +1,36 @@
+EXPLAIN 2026-01/0001
+1. Plan, 1 seat, 11 of 31 days
+   fee 0.00 x 1 x 11 / 31 = 0.00
+2. Jobs: 3 job, 0 included
+   c2 2026-01-05 5
+   c3 2026-01-05 0
+   c4 2026-01-09 5
+   count = 3
+   included 1 x 14 / 31 = 0
+   billable 3
+   tier 1: 2 x 1
+   tier 2: 1 x 0.5
+   graduated = 2.50
+3. Active days: 2 day, 0 included
+   d2 2026-01-04 1
+   d3 2026-01-04 1
+   d4 2026-01-08 0
+   days = 2
+   billable 2
+   flat 2 x 2 = 4.00
+4. Plan, 2 seats, 17 of 31 days
+   fee 0.00 x 2 x 17 / 31 = 0.00
+5. Jobs: 2 job, 0 included
+   c5 2026-01-20 1
+   c6 2026-01-20 1
+   count = 2
+   included 1 x 17 / 31 = 0
+   billable 2
+   tier 1: 2 x 1
+   graduated = 2.00
+6. Active days: 2 day, 0 included
+   d5 2026-01-15 9
+   d6 2026-01-31 9
+   days = 2
+   billable 2
+   flat 2 x 2 = 4.00

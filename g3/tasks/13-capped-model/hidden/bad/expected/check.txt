@@ -1,0 +1,5 @@
+catalog.txt:1: missing field: cap
+catalog.txt:2: bad cap: "5"
+catalog.txt:3: missing field: rate
+catalog.txt:4: unknown field: cap
+catalog.txt:5: unknown field: tiers

@@ -1,0 +1,6 @@
+[
+  {"number": "2026-01/0001", "account": "a", "region": "ON", "po": "PO-2026/77", "lines": 1, "subtotal": 10.00, "total": 10.00, "due": 10.00},
+  {"number": "2026-01/0002", "account": "b", "region": "ON", "po": null, "lines": 1, "subtotal": 10.00, "total": 10.00, "due": 10.00},
+  {"number": "2026-01/0003", "account": "c", "region": "ON", "po": "4711, \"rush\"", "lines": 1, "subtotal": 10.00, "total": 10.00, "due": 10.00},
+  {"number": "2026-01/0004", "account": "d", "region": "ON", "po": " x ", "lines": 1, "subtotal": 10.00, "total": 10.00, "due": 10.00}
+]

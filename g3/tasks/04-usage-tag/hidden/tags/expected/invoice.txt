@@ -1,0 +1,13 @@
+INVOICE 2026-01/0001
+account  a (Alpha)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days    1.00
+Calls: 116 call, 0 included    1.16
+
+subtotal  2.16
+total     2.16
+due       2.16

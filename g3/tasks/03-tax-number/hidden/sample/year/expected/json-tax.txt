@@ -1,0 +1,6 @@
+[
+  {"region": "AB", "name": "GST", "rate": "5.00%", "number": null, "taxable": 84.24, "exempt": 0.00, "tax": 4.21},
+  {"region": "ON", "name": "HST", "rate": "13.00%", "number": null, "taxable": 308.91, "exempt": 259.99, "tax": 40.16},
+  {"region": "QC", "name": "GST and QST", "rate": "14.98%", "number": null, "taxable": 258.77, "exempt": 0.00, "tax": 38.76},
+  {"region": "ZZ", "name": null, "rate": null, "number": null, "taxable": 3.09, "exempt": 0.00, "tax": 0.00}
+]

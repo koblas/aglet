@@ -1,0 +1,19 @@
+0 check.txt check {} --dates dmy
+0 bill.txt bill {} 2026-01 --dates dmy
+0 invoice.txt invoice {} 2026-01 a --dates dmy
+0 explain-a.txt explain {} 2026-01 a --dates dmy
+0 explain-b.txt explain {} 2026-01 b --dates dmy
+0 alerts.txt report {} 2026-01 alerts --dates dmy
+0 history.txt history {} 2026-01 a --dates dmy
+0 history-b.txt history {} 2026-01 b --dates dmy
+0 history-csv.txt history {} 2026-01 a --dates dmy --format csv
+0 history-json.txt history {} 2026-01 a --dates dmy --format json
+0 remind-1.txt remind {} 2026-01 --dates dmy
+0 remind-2.txt remind {} 2026-02 --dates dmy
+0 remind-3.txt remind {} 2025-12 --dates dmy
+0 iso.txt invoice {} 2026-01 a --dates iso
+0 twice.txt invoice {} 2026-01 a --dates dmy --dates iso
+0 aging.txt report {} 2026-01 aging --dates dmy
+1 bad-value.txt check {} --dates us
+1 bad-missing.txt check {} --dates
+1 bad-order.txt report {} 2026-04 revenue --dates x --format x

@@ -1,0 +1,37 @@
+--- a/internal/discount/discount_test.go
++++ b/internal/discount/discount_test.go
+@@ -36,7 +36,6 @@
+ 		{"before", redeem("2026-02-28", "half"), "2026-01", nil},
+ 		{"counts from the month of its day", redeem("2026-02-28", "half"), "2026-02", []Discount{{"half", 2000}}},
+ 		{"no end", redeem("2026-02-28", "half"), "2036-02", []Discount{{"half", 2000}}},
+-		{"last month", redeem("2025-12-31", "fees"), "2026-01", []Discount{{"fees", 2000}}},
+ 		{"over", redeem("2025-12-31", "fees"), "2026-02", nil},
+ 		{"order of events, cut to what is left", redeem("2026-01-01", "half", "usage", "fees"), "2026-01",
+ 			[]Discount{{"half", 2000}, {"usage", 1500}, {"fees", 500}}},
+--- a/internal/discount/discount.go
++++ b/internal/discount/discount.go
+@@ -59,7 +59,7 @@
+ 		if !counts(coupon, event.On.Period(), period) {
+ 			continue
+ 		}
+-		amount := takenOff(coupon.Value, min(lines.in(coupon.Scope), left))
++		amount := takenOff(coupon.Value, lines.in(coupon.Scope), left)
+ 		if amount == 0 {
+ 			continue
+ 		}
+@@ -79,12 +79,12 @@
+ 	return !hasEnd || period < redeemed+calendar.Period(coupon.Months)
+ }
+ 
+-func takenOff(value catalog.CouponValue, base money.Cents) money.Cents {
++func takenOff(value catalog.CouponValue, inScope, left money.Cents) money.Cents {
+ 	switch v := value.(type) {
+ 	case catalog.PercentOff:
+-		return money.Percent(v).Of(base)
++		return money.Percent(v).Of(min(inScope, left))
+ 	case catalog.AmountOff:
+-		return min(money.Cents(v), base)
++		return min(money.Cents(v), left)
+ 	default:
+ 		panic(fmt.Sprintf("discount: unknown coupon value %T", value))
+ 	}

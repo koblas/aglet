@@ -1,0 +1,9 @@
+plan id=p name="Plan" fee=100.00
+plan id=q name="Quiet" fee=100.00
+coupon id=half kind=percent value=50 cap=20.00
+coupon id=rest kind=percent value=100 scope=fees
+coupon id=even kind=percent value=20 cap=20.00
+coupon id=gift kind=amount value=30.00 cap=12.50
+coupon id=wide kind=amount value=30.00 cap=1000.00 months=1
+coupon id=ten kind=percent value=10 cap=0.01
+tax region=ON name=HST rate=13

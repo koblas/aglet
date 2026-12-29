@@ -1,0 +1,7 @@
+account id=a name="Over" region=ON
+account id=b name="Exactly" region=ON
+account id=c name="Under, in two parts" region=ON
+subscribe account=a on=2026-01-01 plan=p
+subscribe account=b on=2026-01-01 plan=p
+subscribe account=c on=2026-01-01 plan=p
+change account=c on=2026-01-11 seats=2

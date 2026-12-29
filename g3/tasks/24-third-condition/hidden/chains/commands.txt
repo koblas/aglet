@@ -1,0 +1,9 @@
+0 four.txt find {} 2026-01 due>5_and_due>6_and_due>7_and_region=ON
+0 four-none.txt find {} 2026-01 due>5_and_due>6_and_due>7_and_region=XX
+0 third-false.txt find {} 2026-01 due>5_and_region=ON_and_exempt=no
+0 with-or.txt find {} 2026-01 plan=q_or_region=QC_and_due>5_and_lines=1_or_name=Alpha_and_due>5_and_due<6
+0 or-chain.txt find {} 2026-01 account=x_or_account=y_or_account=z_or_account=c
+0 brackets.txt find {} 2026-01 (due>5_and_lines=1_and_not_plan=q)_and_not_region=ON_and_due>5
+1 no-end.txt find {} 2026-01 due>5_and_due>6_and
+1 junk.txt find {} 2026-01 due>5_and_due>6_and_due>7_due>8
+1 open.txt find {} 2026-01 (due>5_and_due>6_and_due>7

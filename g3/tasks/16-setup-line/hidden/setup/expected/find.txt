@@ -1,0 +1,3 @@
+number        account  region  lines  subtotal  total    due
+2026-01/0002  b        ON          6     71.59  80.90  80.90
+total         -        -           6     71.59  80.90  80.90

@@ -1,0 +1,11 @@
+# plans
+coupon id=z kind=percent value=5
+plan id=used name="Used" fee=1.00
+plan id=never name="Never" fee=1.00
+
+plan id=later name="Later" fee=1.00
+meter id=m name="M" unit=x
+charge plan=never meter=m model=flat rate=1
+coupon id=y kind=percent value=5
+coupon id=b kind=percent value=5
+tax region=ON name=HST rate=0

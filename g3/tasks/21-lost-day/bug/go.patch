@@ -1,0 +1,46 @@
+--- a/internal/timeline/timeline_test.go
++++ b/internal/timeline/timeline_test.go
+@@ -64,11 +64,11 @@
+ 			"a change to a plan with a trial gives none",
+ 			[]account.Event{
+ 				on("2026-01-01", account.Subscribe{Plan: "basic", Seats: 1}),
+-				on("2026-01-02", account.Change{Plan: "trial"}),
++				on("2026-01-03", account.Change{Plan: "trial"}),
+ 			},
+ 			[]string{
+-				"basic x1 2026-01-01 to 2026-01-02, trial to 2026-01-01",
+-				"trial x1 2026-01-02 to never, trial to 2026-01-01",
++				"basic x1 2026-01-01 to 2026-01-03, trial to 2026-01-01",
++				"trial x1 2026-01-03 to never, trial to 2026-01-01",
+ 			},
+ 		},
+ 		{
+@@ -76,13 +76,13 @@
+ 			[]account.Event{
+ 				on("2026-01-01", account.Subscribe{Plan: "trial", Seats: 1}),
+ 				on("2026-01-01", account.Change{Seats: 5}),
+-				on("2026-01-02", account.Cancel{}),
+-				on("2026-01-02", account.Subscribe{Plan: "trial", Seats: 1}),
+-				on("2026-01-02", account.Cancel{}),
++				on("2026-01-03", account.Cancel{}),
++				on("2026-01-03", account.Subscribe{Plan: "trial", Seats: 1}),
++				on("2026-01-03", account.Cancel{}),
+ 				on("2026-02-01", account.Subscribe{Plan: "trial", Seats: 1}),
+ 			},
+ 			[]string{
+-				"trial x5 2026-01-01 to 2026-01-02, trial to 2026-01-11",
++				"trial x5 2026-01-01 to 2026-01-03, trial to 2026-01-11",
+ 				"trial x1 2026-02-01 to never, trial to 2026-02-11",
+ 			},
+ 		},
+--- a/internal/timeline/timeline.go
++++ b/internal/timeline/timeline.go
+@@ -61,7 +61,7 @@
+ 	var current Segment
+ 	end := func(on calendar.Date) {
+ 		current.Until = on
+-		if current.Active() && current.From < current.Until {
++		if current.Active() && current.From+1 < current.Until {
+ 			segments = append(segments, current)
+ 		}
+ 	}

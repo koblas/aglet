@@ -1,0 +1,5 @@
+meter id=c name="Jobs" unit=job agg=count
+meter id=d name="Active days" unit=day agg=days
+plan id=p name="Plan" fee=0.00 trial=3
+charge plan=p meter=c model=graduated tiers=2:1,*:0.5 included=1
+charge plan=p meter=d model=flat rate=2

@@ -1,0 +1,15 @@
+EXPLAIN 2026-01/0002
+1. Quick: setup
+   setup 2026-01-05 = 9.99
+2. Pro: setup
+   setup 2026-01-05 = 40.00
+3. Quick: setup
+   setup 2026-01-31 = 9.99
+4. Pro, 1 seat, 10 of 31 days
+   fee 31.00 x 1 x 10 / 31 = 10.00
+5. Pro: minimum usage
+   minimum 5.00 x 10 / 31 = 1.61
+   usage 0.00
+   short 1.61
+6. Quick, 1 seat, 1 of 31 days
+   fee 0.00 x 1 x 1 / 31 = 0.00

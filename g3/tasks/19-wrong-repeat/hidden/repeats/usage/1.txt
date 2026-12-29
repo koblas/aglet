@@ -1,0 +1,3 @@
+use id=u1 account=a meter=mail on=2026-01-02 qty=40
+use id=u2 account=a meter=api on=2026-01-02 qty=40
+use id=u1 meter=mail account=a on=2026-01-02 qty=0040

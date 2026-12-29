@@ -1,0 +1,10 @@
+EXPLAIN 2026-02/0001
+1. Plan, 4 seats, 28 of 28 days
+   fee 0.00 x 4 x 28 / 28 = 0.00
+2. Units: 40 x, 31 included
+   a5 2026-02-02 40
+   sum = 40
+   included 31 x 28 / 28 = 31
+   billable 9
+   tier 1: 9 x 1
+   graduated = 9.00

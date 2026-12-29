@@ -1,0 +1,10 @@
+account  b (More back than paid)
+
+date        event      detail        amount  balance
+2026-01-01  subscribe  p, 1 seat          -     0.00
+2026-02-01  invoice    2026-01/0002   10.00    10.00
+2026-02-10  refund     -              50.00    60.00
+2026-02-20  payment    -             -30.00    30.00
+2026-03-01  invoice    2026-02/0002   10.00    40.00
+2026-03-20  payment    -             -30.00    10.00
+2026-04-01  invoice    2026-03/0002   10.00    20.00

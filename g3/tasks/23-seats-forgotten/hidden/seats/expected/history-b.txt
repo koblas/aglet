@@ -1,0 +1,8 @@
+account  b (Leaves and returns)
+
+date        event      detail                           amount  balance
+2026-01-01  subscribe  p, 4 seats, trial to 2026-01-03       -     0.00
+2026-01-11  cancel     p                                     -     0.00
+2026-01-21  subscribe  q, 1 seat                             -     0.00
+2026-01-26  change     p, 1 seat                             -     0.00
+2026-02-01  invoice    2026-01/0002                      44.00    44.00

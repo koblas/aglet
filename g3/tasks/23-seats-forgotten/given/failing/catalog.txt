@@ -1,0 +1,2 @@
+plan id=p name="Plan" fee=31.00 trial=3
+plan id=q name="Other" fee=62.00

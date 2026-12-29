@@ -1,0 +1,6 @@
+[
+  {"plan": null, "accounts": 1, "fees": 0.00, "setup": 0.00, "usage": 0.00, "extra": 150.00, "total": 150.00},
+  {"plan": "free", "accounts": 1, "fees": 0.00, "setup": 0.00, "usage": 5.73, "extra": 0.00, "total": 5.73},
+  {"plan": "pro", "accounts": 2, "fees": 294.00, "setup": 0.00, "usage": 22.85, "extra": 0.00, "total": 316.85},
+  {"plan": "team", "accounts": 1, "fees": 399.98, "setup": 0.00, "usage": 60.00, "extra": 0.00, "total": 459.98}
+]

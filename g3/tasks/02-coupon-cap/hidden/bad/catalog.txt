@@ -1,0 +1,4 @@
+coupon id=a kind=percent value=50 cap=0.00
+coupon id=b kind=percent value=50 cap=5
+coupon id=c kind=amount value=5.00 months=0 cap=0.00
+coupon id=d kind=amount value=5.00 limit=1.00

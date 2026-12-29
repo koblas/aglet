@@ -1,0 +1,2 @@
+number  account  region  lines  subtotal  total   due
+total   -        -           0      0.00   0.00  0.00

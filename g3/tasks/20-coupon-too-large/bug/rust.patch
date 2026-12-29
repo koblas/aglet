@@ -1,0 +1,11 @@
+--- a/src/discount.rs
++++ b/src/discount.rs
+@@ -38,7 +38,7 @@
+         let base = in_scope.min(left);
+         let amount = match coupon.reduction {
+             Reduction::Percent(percent) => percent.of(base),
+-            Reduction::Amount(amount) => amount.min(base),
++            Reduction::Amount(amount) => amount.min(left),
+         };
+         if !amount.is_zero() {
+             left -= amount;

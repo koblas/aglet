@@ -1,0 +1,11 @@
+--- a/internal/usage/usage.go
++++ b/internal/usage/usage.go
+@@ -81,7 +81,7 @@
+ 		s.byID[r.ID] = r
+ 		s.records = append(s.records, r)
+ 		return New
+-	case first == r:
++	case first.Account == r.Account && first.On == r.On && first.Quantity == r.Quantity:
+ 		return Repeat
+ 	default:
+ 		return Conflict

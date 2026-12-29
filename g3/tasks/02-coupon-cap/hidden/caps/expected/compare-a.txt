@@ -1,0 +1,5 @@
+line       before    after   change
+fee p      300.00   300.00     0.00
+discounts  -20.00  -300.00  -280.00
+tax         36.40     0.00   -36.40
+due        316.40     0.00  -316.40

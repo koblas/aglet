@@ -1,0 +1,29 @@
+To: a (Large)
+Date: 2026-03-01
+
+Dear Large, 2,689,153.83 of your account is up to 28 days
+late. Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late          open
+2026-01/0001  2026-02-01         28  2,689,153.83
+total         -                   -  2,689,153.83
+---
+To: b (Small)
+Date: 2026-03-01
+
+Dear Small, 1,000.00 of your account is up to 28 days late.
+Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late      open
+2026-01/0002  2026-02-01         28  1,000.00
+total         -                   -  1,000.00
+---
+To: c (Just under)
+Date: 2026-03-01
+
+Dear Just under, 999.99 of your account is up to 28 days
+late. Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late    open
+2026-01/0003  2026-02-01         28  999.99
+total         -                   -  999.99

@@ -1,0 +1,3 @@
+account id=a name="Alpha" region=ON
+subscribe account=a on=2026-01-01 plan=p seats=5
+change account=a on=2026-01-16 plan=q
