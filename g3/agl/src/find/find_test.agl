@@ -1,0 +1,106 @@
+module tariff.find
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.filter
+import tariff.ledger
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+let accounts: String = """
+    account id=acme name="Acme Corp" region=ON
+    account id=beta name=Beta region=ZZ exempt=yes
+    account id=core name=Core region=ON
+    subscribe account=acme on=2026-01-01 plan=pro
+    change account=acme on=2026-01-31 plan=team
+    subscribe account=beta on=2026-01-01 plan=pro seats=2
+    extra account=core on=2026-01-01 amount=1.00 text=Setup"""
+
+fn found(text: String) -> List<String> {
+  guard let Ok(wanted) = filter.parse(text) else _ {
+    return ["a mistake"]
+  }
+  return ledger_of(accounts, until: "2026-01").latest.filter(fn(each) { picks(wanted, each) })
+    .map(fn(each) { each.account.id.value })
+}
+
+fn test_text_fields(t: Test) {
+  t.equal(found("name ~ \"e C\""), want: ["acme"])
+  t.equal(found("account != beta and region = ON"), want: ["acme", "core"])
+  t.equal(found("not exempt = no"), want: ["beta"])
+}
+
+fn test_a_plan_field_looks_at_every_line(t: Test) {
+  t.equal(found("plan = team"), want: ["acme"])
+  t.equal(found("plan = pro"), want: ["acme", "beta"])
+  t.equal(found("plan != pro"), want: ["core"])
+  t.equal(found("plan ~ \"\""), want: ["acme", "beta"])
+}
+
+fn test_numbers(t: Test) {
+  t.equal(found("lines = 1"), want: ["beta", "core"])
+  t.equal(found("subtotal > 1 and due <= 62"), want: ["acme", "beta"])
+  t.equal(found("tax = 0 or total < 1.11"), want: ["beta", "core"])
+  t.equal(found("credit > 0 or discount != 0.00"), want: [])
+}
+
+fn test_the_table_adds_up(t: Test) {
+  guard let Ok(wanted) = filter.parse("region = ON") else _ {
+    t.fail("a filter")
+  }
+  t.equal(
+    table_of(wanted, ledger_of(accounts, until: "2026-01").latest).lines(),
+    want: [
+      "number        account  region  lines  subtotal  total    due",
+      "2026-01/0001  acme     ON          4     38.36  42.20  42.20",
+      "2026-01/0003  core     ON          1      1.00   1.10   1.10",
+      "total         -        -           5     39.36  43.30  43.30",
+    ],
+  )
+}

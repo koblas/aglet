@@ -20,3 +20,6 @@ devenv.local.yaml
 
 # Spike crates keep their own workspace and target directory
 /spike/*/target/
+
+# Builds of the Gate 3 versions
+/g3/agl/target/

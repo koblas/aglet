@@ -1,0 +1,60 @@
+module tariff.discount
+
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.money
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+fn redeemed(
+  id: String,
+  reduction: catalog.Reduction,
+  scope: catalog.Scope,
+  months: Option<fields.Count>,
+)
+  -> Redemption
+{
+  Redemption(
+    coupon: catalog.Coupon(id: fields.Id(id), reduction: reduction, scope: scope, months: months),
+    on: month("2026-02").first_day().plus(19),
+  )
+}
+
+let sums: Sums = Sums(fees: money.Money(3000), usage: money.Money(1000), extra: money.Money(500))
+
+fn amounts(redemptions: List<Redemption>; period: String) -> List<Int> {
+  discounts(redemptions, sums, month(period)).map(fn(each) { each.amount.value })
+}
+
+fn test_each_scope_has_its_own_base(t: Test) {
+  let tenth = catalog.PercentOff(money.Percent(1000))
+  for (scope, want) in [
+    (catalog.AllLines, 450),
+    (catalog.FeeLines, 300),
+    (catalog.UsageLines, 100),
+  ] {
+    t.equal(amounts([redeemed("a", tenth, scope, None)], period: "2026-02"), want: [want])
+  }
+}
+
+fn test_a_later_discount_gets_what_is_left(t: Test) {
+  let welcome = redeemed("a", catalog.AmountOff(money.Money(4000)), catalog.AllLines, None)
+  let fees = redeemed("b", catalog.AmountOff(money.Money(4000)), catalog.FeeLines, None)
+  t.equal(amounts([welcome, fees], period: "2026-02"), want: [4000, 500])
+  // The third finds nothing left, and a discount of 0 is left out.
+  t.equal(amounts([welcome, fees, welcome], period: "2026-02"), want: [4000, 500])
+}
+
+fn test_months_start_with_the_one_of_the_event(t: Test) {
+  let coupon = redeemed("a", catalog.AmountOff(money.Money(100)), catalog.AllLines, Some(2))
+  t.equal(amounts([coupon], period: "2026-01"), want: [])
+  t.equal(amounts([coupon], period: "2026-02"), want: [100])
+  t.equal(amounts([coupon], period: "2026-03"), want: [100])
+  t.equal(amounts([coupon], period: "2026-04"), want: [])
+}

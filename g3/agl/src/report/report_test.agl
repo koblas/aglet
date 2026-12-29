@@ -1,0 +1,131 @@
+module tariff.report
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.ledger
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=0 account=beta meter=api on=2026-01-01 qty=9
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+let accounts: String = """
+    account id=acme name=Acme region=ON
+    account id=beta name=Beta region=ZZ terms=0
+    account id=core name=Core region=ON exempt=yes
+    account id=idle name=Idle region=ON
+    subscribe account=acme on=2026-01-01 plan=pro
+    change account=acme on=2026-01-31 plan=team
+    extra account=acme on=2026-01-01 amount=1.00 text=Setup
+    extra account=beta on=2026-01-01 amount=5.00 text=Setup
+    subscribe account=core on=2026-01-01 plan=pro
+    payment account=core on=2026-01-01 amount=40.00
+    alert id=z account=acme meter=api above=400
+    alert id=b account=acme meter=mail above=7"""
+
+// The lines of a report on January.
+fn lines(name: String) -> List<String> {
+  let plans = catalog.Catalog.from(parsed(prices, catalog.read))
+  let people = account.Book.from(parsed(accounts, account.read))
+  let used = usage.Readings.from(parsed(readings, usage.read))
+  guard let Some(found) = kind(name) else {
+    return ["no such report"]
+  }
+  let book = ledger.replay(plans, people, used, month("2026-01"))
+  return table_of(found, book, people, used, plans).lines()
+}
+
+fn test_revenue_puts_lines_without_a_plan_first(t: Test) {
+  t.equal(
+    lines("revenue"),
+    want: [
+      "plan   accounts   fees  usage  extra  total",
+      "-             2   0.00   0.00   6.00   6.00",
+      "pro           2  61.00   6.04   0.00  67.04",
+      "team          1   2.00   0.32   0.00   2.32",
+      "total         3  63.00   6.36   6.00  75.36",
+    ],
+  )
+}
+
+fn test_usage_counts_records_that_have_no_charge(t: Test) {
+  t.equal(
+    lines("usage"),
+    want: [
+      "meter  records  quantity  billable  amount  unrated",
+      "api          3       700       604    6.04        1",
+      "mail         1         0         0    0.00        1",
+      "total        4         -         -    6.04        2",
+    ],
+  )
+}
+
+fn test_tax_has_a_row_for_a_region_without_tax(t: Test) {
+  t.equal(
+    lines("tax"),
+    want: [
+      "region  name    rate  taxable  exempt   tax",
+      "ON      HST   10.00%    39.36   31.00  3.94",
+      "ZZ      -          -     5.00    0.00  0.00",
+      "total   -          -    44.36   31.00  3.94",
+    ],
+  )
+}
+
+fn test_aging_has_the_accounts_with_an_invoice(t: Test) {
+  t.equal(
+    lines("aging"),
+    want: [
+      "account  current  1-30  31-60  61-90  over 90  prepaid  stage",
+      "acme       43.30  0.00   0.00   0.00     0.00     0.00  ok",
+      "beta        5.00  0.00   0.00   0.00     0.00     0.00  ok",
+      "core        0.00  0.00   0.00   0.00     0.00     9.00  ok",
+      "total      48.30  0.00   0.00   0.00     0.00     9.00  -",
+    ],
+  )
+}
+
+fn test_alerts_has_only_the_alerts_reached(t: Test) {
+  t.equal(
+    lines("alerts"),
+    want: [
+      "alert  account  meter  above  reached     quantity",
+      "z      acme     api      400  2026-01-20       700",
+    ],
+  )
+  t.equal(lines("profit"), want: ["no such report"])
+}

@@ -1,0 +1,121 @@
+module tariff.app
+
+import std.fs
+import std.string
+import std.testing
+
+let catalog_text: String = """
+    meter id=api name="API calls" unit=call
+    plan id=pro name=Pro fee=31.00
+    charge plan=pro meter=api model=flat rate=0.01
+    tax region=ON name=HST rate=10"""
+
+let accounts_text: String = """
+    account id=acme name=Acme region=ON
+    account id=beta name=Beta region=ON
+    subscribe account=acme on=2026-01-01 plan=pro"""
+
+fn prepare(io: Io) {
+  testing.file(io, "in/catalog.txt", content: catalog_text)
+  testing.file(io, "in/accounts.txt", content: accounts_text)
+  testing.file(
+    io,
+    "in/usage/01.txt",
+    content: "use id=1 account=acme meter=api on=2026-01-05 qty=400",
+  )
+}
+
+// Each print holds several lines.
+fn printed(io: Io) -> List<String> {
+  string.join(testing.printed(io), separator: "\n").split("\n")
+}
+
+fn failure(io: Io, line: String) -> String {
+  match run(io, line.split(" ")) {
+    Ok(_) => "no failure",
+    Err(e is Failure) => e.show(),
+    Err(_) => "cancelled",
+  }
+}
+
+fn test_bill_writes_two_files_and_prints_sums(t: Test)
+  -> Result<(), Failure | fs.Error | Cancelled>
+{
+  prepare(t.io)
+  run(t.io, ["bill", "in", "2026-01"])?
+  t.equal(
+    printed(t.io),
+    want: [
+      "period 2026-01",
+      "invoices 1",
+      "subtotal 35.00",
+      "discounts 0.00",
+      "tax 3.50",
+      "total 38.50",
+      "credit 0.00",
+      "due 38.50",
+      "unrated 0",
+    ],
+  )
+  let invoices = t.io.fs.read_string("in/out/2026-01/invoices.txt")?
+  t.equal(invoices.split("\n").first(), want: Some("INVOICE 2026-01/0001"))
+  t.equal(
+    t.io.fs.read_string("in/out/2026-01/journal.txt")?,
+    want: string.concat(
+      [
+        "2026-01/0001 acme\n",
+        "  debit receivable 38.50\n",
+        "  credit revenue-fees 31.00\n",
+        "  credit revenue-usage 4.00\n",
+        "  credit tax-ON 3.50\n",
+      ],
+    ),
+  )
+  return Ok(())
+}
+
+fn test_a_month_without_invoices_has_empty_files(t: Test)
+  -> Result<(), Failure | fs.Error | Cancelled>
+{
+  prepare(t.io)
+  run(t.io, ["bill", "in", "2025-12"])?
+  t.equal(t.io.fs.read_string("in/out/2025-12/invoices.txt")?, want: "")
+  t.equal(t.io.fs.read_string("in/out/2025-12/journal.txt")?, want: "")
+  return Ok(())
+}
+
+fn test_tables_have_three_formats(t: Test) -> Result<(), Failure | fs.Error | Cancelled> {
+  prepare(t.io)
+  run(t.io, ["report", "in", "2026-01", "tax", "--format", "csv"])?
+  t.equal(printed(t.io).len(), want: 2)
+  run(t.io, ["history", "in", "2026-01", "beta"])?
+  let lines = printed(t.io)
+  t.equal(
+    lines.slice(from: 2, to: lines.len()),
+    want: ["account  beta (Beta)", "", "date  event  detail  amount  balance"],
+  )
+  return Ok(())
+}
+
+fn test_problems_are_printed_before_the_failure(t: Test) {
+  prepare(t.io)
+  testing.file(t.io, "in/usage/02.txt", content: "\nuse id=2")
+  t.equal(failure(t.io, "check in"), want: "1 problem in the input")
+  t.equal(printed(t.io).len(), want: 1)
+}
+
+fn test_accounts_and_invoices_that_are_not_there(t: Test) {
+  prepare(t.io)
+  t.equal(failure(t.io, "invoice in 2026-01 nobody"), want: "no such account: nobody")
+  t.equal(failure(t.io, "history in 2026-01 nobody"), want: "no such account: nobody")
+  t.equal(failure(t.io, "explain in 2026-01 beta"), want: "no invoice for beta in 2026-01")
+  t.equal(failure(t.io, "compare in 2026-01 beta"), want: "no invoice for beta in 2026-01")
+  t.equal(failure(t.io, "compare in 2026-01 acme"), want: "no failure")
+}
+
+fn test_files_that_cannot_be_read_or_written(t: Test) {
+  t.equal(failure(t.io, "check in"), want: "cannot read catalog.txt")
+  prepare(t.io)
+  testing.file(t.io, "in/out", content: "")
+  t.equal(failure(t.io, "bill in 2026-01"), want: "cannot write out/2026-01/invoices.txt")
+}

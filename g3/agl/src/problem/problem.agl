@@ -1,0 +1,111 @@
+module tariff.problem
+
+/// An input file, by its place below the input directory.
+pub type File =
+  | CatalogFile
+  | AccountsFile
+  | UsageFile(name: String)
+
+pub type Place = { file: File, line: Int }
+
+/// What a key names, and so what a field can refer to.
+pub type Subject = | Meter | Plan | Charge | Coupon | Tax | Account | Alert
+
+pub type Key = { subject: Subject, id: String }
+
+/// What is wrong with one line.
+pub type Flaw =
+  | NoKind
+  | MalformedField(column: Int)
+  | RepeatedField(name: String)
+  | UnknownKind(kind: String)
+  | UnknownField(name: String)
+  | MissingField(name: String)
+  | BadValue(name: String, value: String)
+  | DuplicateKey(key: Key)
+  | ReusedUsage(id: String)
+  | NoSuch(key: Key)
+  | AlreadySubscribed
+  | NotSubscribed
+  | CouponRedeemed(id: String)
+
+pub type Problem = { place: Place, flaw: Flaw }
+
+pub fn File.show(self) -> String {
+  match self {
+    CatalogFile => "catalog.txt",
+    AccountsFile => "accounts.txt",
+    UsageFile(name) => f"usage/{name}",
+  }
+}
+
+impl Show for File
+
+/// The catalog, then the accounts, then usage files by the bytes of their names.
+pub fn File.cmp(self, other: File) -> Ordering {
+  match (self, other) {
+    (UsageFile(name), UsageFile(other_name)) => name.cmp(other_name),
+    _ => self.rank().cmp(other.rank()),
+  }
+}
+
+impl Ord for File
+
+fn File.rank(self) -> Int {
+  match self {
+    CatalogFile => 0,
+    AccountsFile => 1,
+    UsageFile(_) => 2,
+  }
+}
+
+pub fn Subject.show(self) -> String {
+  match self {
+    Meter => "meter",
+    Plan => "plan",
+    Charge => "charge",
+    Coupon => "coupon",
+    Tax => "tax",
+    Account => "account",
+    Alert => "alert",
+  }
+}
+
+impl Show for Subject
+
+pub fn Key.show(self) -> String { f"{self.subject}: {self.id}" }
+
+impl Show for Key
+
+pub fn Flaw.show(self) -> String {
+  match self {
+    NoKind => "expected a record kind",
+    MalformedField(column) => f"malformed field at column {column}",
+    RepeatedField(name) => f"field {name} given twice",
+    UnknownKind(kind) => f"unknown record kind: {kind}",
+    UnknownField(name) => f"unknown field: {name}",
+    MissingField(name) => f"missing field: {name}",
+    BadValue(name, value) => f"bad {name}: \"{value}\"",
+    DuplicateKey(key) => f"duplicate {key}",
+    ReusedUsage(id) => f"usage {id} reused with other values",
+    NoSuch(key) => f"no such {key}",
+    AlreadySubscribed => "already subscribed",
+    NotSubscribed => "not subscribed",
+    CouponRedeemed(id) => f"coupon already redeemed: {id}",
+  }
+}
+
+impl Show for Flaw
+
+pub fn Problem.show(self) -> String { f"{self.place.file}:{self.place.line}: {self.flaw}" }
+
+impl Show for Problem
+
+pub fn Problem.cmp(self, other: Problem) -> Ordering {
+  match self.place.file.cmp(other.place.file) {
+    Equal => self.place.line.cmp(other.place.line),
+    order => order,
+  }
+}
+
+impl Ord for Problem

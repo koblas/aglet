@@ -1,0 +1,81 @@
+module tariff.source
+
+import std.fs
+import std.string
+import std.task
+import tariff.problem
+
+/// An input file, or the usage directory, that cannot be read.
+pub type Unreadable = { file: String }
+
+pub type Unwritable = { file: String }
+
+/// The text of an input file below `dir`.
+pub fn read(files: Fs, dir: String, file: problem.File) -> Result<String, Unreadable | Cancelled> {
+  match files.read_string(f"{dir}/{file}") {
+    Ok(text) => Ok(text),
+    Err(e is Cancelled) => Err(e),
+    Err(_) => Err(Unreadable(file.show())),
+  }
+}
+
+/// The usage files below `dir`, in order. There are none without a `usage`
+/// directory. A directory named like a usage file counts as one, which then
+/// cannot be read.
+pub fn usage_files(files: Fs, dir: String) -> Result<List<problem.File>, Unreadable | Cancelled> {
+  let entries = match files.list(f"{dir}/usage") {
+    Ok(found) => found,
+    Err(fs.NotFound(_)) => [],
+    Err(e is Cancelled) => return Err(e),
+    Err(_) => return Err(Unreadable("usage")),
+  }
+  return Ok(
+    entries.filter(fn(entry) { entry.name.ends_with(".txt") })
+      .map(fn(entry) { problem.UsageFile(entry.name) })
+      .sort(),
+  )
+}
+
+/// Reads the files, at most `limit` at once, and has `work` take each text. The
+/// results are in the order of the files, and a failure does not stop the rest.
+pub fn read_each<T>(
+  io: Io,
+  dir: String,
+  files: List<problem.File>,
+  work: fn(Io, problem.File, String) -> Result<T, Cancelled>;
+  limit: Positive,
+)
+  -> List<Result<T, Unreadable | Cancelled>>
+{
+  task.each(
+    io,
+    files,
+    fn(inner, file) {
+      let text = read(inner.fs, dir, file)?
+      return Ok(work(inner, file, text)?)
+    },
+    limit: limit,
+  )
+}
+
+/// Writes `lines` to `path` below `dir`, making the directories in between.
+pub fn write(files: Fs, dir: String, lines: List<String>; path: String)
+  -> Result<(), Unwritable | Cancelled>
+{
+  let parts = path.split("/")
+  for depth in 1..<parts.len() {
+    let parent = string.join(parts.slice(from: 0, to: depth), separator: "/")
+    match files.make_dir(f"{dir}/{parent}") {
+      Ok(_) => {},
+      Err(fs.Exists(_)) => {},
+      Err(e is Cancelled) => return Err(e),
+      Err(_) => return Err(Unwritable(path)),
+    }
+  }
+  let content = string.concat(lines.map(fn(line) { f"{line}\n" }))
+  return match files.write_string(f"{dir}/{path}", content: content) {
+    Ok(_) => Ok(()),
+    Err(e is Cancelled) => Err(e),
+    Err(_) => Err(Unwritable(path)),
+  }
+}

@@ -1,0 +1,86 @@
+module tariff.rating
+
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.money
+import tariff.timeline
+import tariff.usage
+
+fn day(text: String) -> calendar.Date {
+  guard let Some(found) = calendar.date(text) else {
+    assert false, "a date"
+  }
+  return found
+}
+
+fn reading(on: String; meter: String, qty: fields.Count) -> usage.Reading {
+  usage.Reading(
+    id: fields.Id(on),
+    account: fields.Id("a"),
+    meter: fields.Id(meter),
+    on: day(on),
+    qty: qty,
+  )
+}
+
+fn meter(aggregate: catalog.Aggregate) -> catalog.Meter {
+  catalog.Meter(id: fields.Id("api"), name: "API", unit: fields.Id("call"), aggregate: aggregate)
+}
+
+let charge: catalog.Charge = catalog.Charge(
+  plan: fields.Id("pro"),
+  meter: fields.Id("api"),
+  model: catalog.Flat(money.Rate(1)),
+  included: 100,
+)
+
+// From 2026-01-17, with a trial of three days.
+fn segment() -> timeline.Segment {
+  let plan = catalog.Plan(
+    id: fields.Id("pro"),
+    name: "Pro",
+    fee: money.Money(1),
+    trial: 3,
+    minimum: money.Money.zero,
+  )
+  return timeline.Segment(
+    subscription: timeline.Subscription(plan: plan, seats: 1, trial_until: day("2026-01-20")),
+    from: day("2026-01-17"),
+    until: None,
+  )
+}
+
+let readings: List<usage.Reading> = [
+  reading("2026-01-16", meter: "api", qty: 1000),
+  reading("2026-01-19", meter: "api", qty: 1000),
+  reading("2026-01-20", meter: "api", qty: 30),
+  reading("2026-01-21", meter: "disk", qty: 1000),
+  reading("2026-01-25", meter: "api", qty: 50),
+  reading("2026-01-31", meter: "api", qty: 40),
+]
+
+fn rated(aggregate: catalog.Aggregate) -> Option<Rated> {
+  let part = segment().part(day("2026-01-01").period())?
+  return rate(charge, meter(aggregate), part, readings)
+}
+
+fn test_only_charged_days_and_the_meter_count(t: Test) {
+  let got = rated(catalog.Sum)
+  t.equal(got.map(fn(each) { each.readings.len() }), want: Some(3))
+  // 15 of 31 days: the trial counts for the allowance.
+  t.equal(got.map(fn(each) { (each.quantity, each.allowance) }), want: Some((120, 48)))
+  t.equal(got.map(fn(each) { each.billable }), want: Some(72))
+}
+
+fn test_the_meter_says_how_to_aggregate(t: Test) {
+  t.equal(rated(catalog.Max).map(fn(each) { each.quantity }), want: Some(50))
+  t.equal(rated(catalog.Last).map(fn(each) { each.quantity }), want: Some(40))
+  t.equal(rated(catalog.Last).map(fn(each) { each.billable }), want: Some(0))
+}
+
+fn test_unrated_is_outside_the_segments_or_the_plan(t: Test) {
+  let plans = catalog.Catalog.from([catalog.ChargeEntry(charge)])
+  let got = unrated(readings, [segment()], plans).map(fn(each) { f"{each.on}" })
+  t.equal(got, want: ["2026-01-16", "2026-01-21"])
+}

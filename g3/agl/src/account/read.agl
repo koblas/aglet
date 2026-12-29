@@ -1,0 +1,147 @@
+module tariff.account
+
+import tariff.calendar
+import tariff.fields
+import tariff.money
+import tariff.problem
+import tariff.record
+
+let default_terms: fields.Count = 30
+
+let account_shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("name"),
+  fields.required("region"),
+  fields.optional("exempt"),
+  fields.optional("terms"),
+]
+
+let alert_shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("account"),
+  fields.required("meter"),
+  fields.required("above"),
+]
+
+/// Reads one record of `accounts.txt`.
+pub fn read(line: record.Record) -> Result<Entry, problem.Flaw> {
+  match line.kind {
+    "account" => read_account(line).map(fn(account) { AccountEntry(account) }),
+    "alert" => read_alert(line).map(fn(alert) { AlertEntry(alert) }),
+    "subscribe" => read_event(
+      line,
+      [fields.required("plan"), fields.optional("seats")],
+      read_subscribe,
+    ),
+    "change" => read_event(line, [fields.optional("plan"), fields.optional("seats")], read_change),
+    "cancel" => read_event(line, [], fn(_line) { Ok(Cancel) }),
+    "redeem" => read_event(line, [fields.required("coupon")], read_redeem),
+    "credit" => read_event(line, [fields.required("amount"), fields.optional("note")], read_credit),
+    "extra" => read_event(line, [fields.required("amount"), fields.required("text")], read_extra),
+    "payment" => read_event(line, [fields.required("amount")], read_payment),
+    _ => Err(problem.UnknownKind(line.kind)),
+  }
+}
+
+fn read_account(line: record.Record) -> Result<Account, problem.Flaw> {
+  fields.check(line, account_shape)?
+  return Ok(
+    Account(
+      id: fields.read(line, "id", fields.id)?,
+      name: fields.read(line, "name", fields.text)?,
+      region: fields.read(line, "region", fields.region)?,
+      exempt: fields.read_optional(line, "exempt", fields.flag)?.or(false),
+      terms: fields.read_optional(line, "terms", terms)?.or(default_terms),
+    ),
+  )
+}
+
+fn read_alert(line: record.Record) -> Result<Alert, problem.Flaw> {
+  fields.check(line, alert_shape)?
+  return Ok(
+    Alert(
+      id: fields.read(line, "id", fields.id)?,
+      account: fields.read(line, "account", fields.id)?,
+      meter: fields.read(line, "meter", fields.id)?,
+      above: fields.read(line, "above", fields.count)?,
+    ),
+  )
+}
+
+// Every event starts with its account and its day; `own` are its other fields.
+fn read_event(
+  line: record.Record,
+  own: List<fields.Spec>,
+  read_action: fn(record.Record) -> Result<Action, problem.Flaw>,
+)
+  -> Result<Entry, problem.Flaw>
+{
+  var shape = [fields.required("account"), fields.required("on")]
+  shape.append(own)
+  fields.check(line, shape)?
+  if line.kind == "change" && line.get("plan").is_none() && line.get("seats").is_none() {
+    return Err(problem.MissingField("plan"))
+  }
+  return Ok(
+    EventEntry(
+      Event(
+        account: fields.read(line, "account", fields.id)?,
+        on: fields.read(line, "on", calendar.date)?,
+        action: read_action(line)?,
+      ),
+    ),
+  )
+}
+
+fn read_subscribe(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(
+    Subscribe(
+      plan: fields.read(line, "plan", fields.id)?,
+      seats: fields.read_optional(line, "seats", seats)?.or(1),
+    ),
+  )
+}
+
+fn read_change(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(
+    Change(
+      plan: fields.read_optional(line, "plan", fields.id)?,
+      seats: fields.read_optional(line, "seats", seats)?,
+    ),
+  )
+}
+
+fn read_redeem(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(Redeem(fields.read(line, "coupon", fields.id)?))
+}
+
+fn read_credit(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(
+    Credit(
+      amount: fields.read(line, "amount", money.amount)?,
+      note: fields.read_optional(line, "note", fields.text)?,
+    ),
+  )
+}
+
+fn read_extra(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(
+    Extra(
+      amount: fields.read(line, "amount", money.amount)?,
+      text: fields.read(line, "text", fields.text)?,
+    ),
+  )
+}
+
+fn read_payment(line: record.Record) -> Result<Action, problem.Flaw> {
+  Ok(Payment(fields.read(line, "amount", money.amount)?))
+}
+
+fn seats(text: String) -> Option<Seats> {
+  fields.count(text)
+    .and_then(fn(n) { Seats.of(n) })
+}
+
+fn terms(text: String) -> Option<fields.Count> {
+  fields.count_within(text, low: 0, high: 365)
+}

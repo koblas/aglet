@@ -1,0 +1,110 @@
+module tariff.timeline
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.money
+import tariff.problem
+
+fn day(text: String) -> calendar.Date {
+  guard let Some(found) = calendar.date(text) else {
+    assert false, "a date"
+  }
+  return found
+}
+
+fn plan(id: String; trial: fields.Count) -> catalog.Entry {
+  catalog.PlanEntry(
+    catalog.Plan(
+      id: fields.Id(id),
+      name: id,
+      fee: money.Money(1000),
+      trial: trial,
+      minimum: money.Money.zero,
+    ),
+  )
+}
+
+fn plans() -> catalog.Catalog {
+  catalog.Catalog.from([plan("pro", trial: 14), plan("team", trial: 0)])
+}
+
+fn event(on: String, action: account.Action) -> account.Event {
+  account.Event(account: fields.Id("a"), on: day(on), action: action)
+}
+
+fn subscribe(id: String) -> account.Action {
+  account.Subscribe(plan: fields.Id(id), seats: 1)
+}
+
+fn cuts(events: List<account.Event>) -> List<String> {
+  segments(steps(events, plans())).map(fn(segment) {
+    let until = segment.until.map(fn(date) { f"{date}" })
+      .or("open")
+    return f"{segment.subscription.plan.id} {segment.subscription.seats} {segment.from} {until}"
+  })
+}
+
+fn test_events_cut_the_time_into_segments(t: Test) {
+  let got = cuts(
+    [
+      event("2026-01-10", subscribe("pro")),
+      event("2026-01-20", account.Payment(money.Money(1))),
+      event("2026-02-05", account.Change(plan: None, seats: Some(4))),
+      event("2026-02-05", account.Change(plan: Some(fields.Id("team")), seats: None)),
+      event("2026-03-01", account.Cancel),
+      event("2026-04-01", subscribe("team")),
+    ],
+  )
+  t.equal(
+    got,
+    want: ["pro 1 2026-01-10 2026-02-05", "team 4 2026-02-05 2026-03-01", "team 1 2026-04-01 open"],
+  )
+}
+
+fn test_a_subscription_of_no_days_leaves_no_segment(t: Test) {
+  t.equal(
+    cuts([event("2026-01-10", subscribe("pro")), event("2026-01-10", account.Cancel)]),
+    want: [],
+  )
+}
+
+fn test_events_that_do_not_fit_leave_the_state(t: Test) {
+  var state = State.start()
+  let change = event("2026-01-01", account.Change(plan: None, seats: Some(2)))
+  t.equal(state.apply(change, plans()), want: Err(problem.NotSubscribed))
+  let cancel = event("2026-01-01", account.Cancel)
+  t.equal(state.apply(cancel, plans()), want: Err(problem.NotSubscribed))
+  let first = event("2026-01-01", subscribe("pro"))
+  t.equal(state.apply(first, plans()), want: Ok(()))
+  t.equal(state.apply(first, plans()), want: Err(problem.AlreadySubscribed))
+  let redeem = event("2026-01-02", account.Redeem(fields.Id("half")))
+  t.equal(state.apply(redeem, plans()), want: Ok(()))
+  t.equal(state.apply(redeem, plans()), want: Err(problem.CouponRedeemed("half")))
+}
+
+fn test_the_trial_is_that_of_the_first_plan(t: Test) {
+  let events = [
+    event("2026-01-25", subscribe("pro")),
+    event("2026-01-30", account.Change(plan: Some(fields.Id("team")), seats: None)),
+  ]
+  let february = day("2026-02-01").period()
+  let parts = segments(steps(events, plans())).seq()
+    .filter_map(fn(segment) { segment.part(february) })
+    .to_list()
+  t.equal(parts.map(fn(part) { part.days.days() }), want: [28])
+  t.equal(parts.map(fn(part) { part.charged.from }), want: [day("2026-02-08")])
+}
+
+fn test_a_part_wholly_in_the_trial_charges_no_days(t: Test) {
+  let found = segments(steps([event("2026-01-25", subscribe("pro"))], plans()))
+  let january = day("2026-01-01").period()
+  let charged = found.map(fn(segment) {
+    segment.part(january)
+      .map(fn(part) { part.charged.days() })
+  })
+  t.equal(charged, want: [Some(0)])
+  t.equal(found.map(fn(segment) { segment.has(day("2026-01-24")) }), want: [false])
+  t.equal(found.map(fn(segment) { segment.has(day("2030-01-01")) }), want: [true])
+}

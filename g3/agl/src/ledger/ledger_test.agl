@@ -1,0 +1,116 @@
+module tariff.ledger
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> Ledger {
+  replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+fn numbers(book: Ledger; of: String) -> List<String> {
+  book.invoices_of(fields.Id(of))
+    .map(fn(each) { each.number() })
+}
+
+fn test_numbers_follow_the_account_ids_of_each_month(t: Test) {
+  let book = ledger_of(
+    """
+        account id=beta name=Beta region=ZZ
+        account id=acme name=Acme region=ON
+        account id=idle name=Idle region=ON
+        subscribe account=beta on=2026-01-01 plan=pro
+        subscribe account=acme on=2026-02-01 plan=pro
+        cancel account=beta on=2026-03-01""",
+    until: "2026-03",
+  )
+  t.equal(numbers(book, of: "beta"), want: ["2026-01/0001", "2026-02/0002"])
+  t.equal(numbers(book, of: "acme"), want: ["2026-02/0001", "2026-03/0001"])
+  t.equal(numbers(book, of: "idle"), want: [])
+  t.equal(book.latest.map(fn(each) { each.number() }), want: ["2026-03/0001"])
+  t.equal(book.clients.len(), want: 3)
+}
+
+fn test_credit_carries_over_from_the_month_it_is_given(t: Test) {
+  // Each month comes to 34.10 with tax.
+  let book = ledger_of(
+    """
+        account id=acme name=Acme region=ON
+        subscribe account=acme on=2026-02-01 plan=pro
+        credit account=acme on=2026-03-31 amount=50.00""",
+    until: "2026-05",
+  )
+  let used = book.invoices_of(fields.Id("acme"))
+    .map(fn(each) { each.credit.value })
+  t.equal(used, want: [0, 3410, 1590, 0])
+  let due = book.invoice(fields.Id("acme"), month("2026-04"))
+    .map(fn(each) { each.due().value })
+  t.equal(due, want: Some(1820))
+}
+
+fn test_a_period_before_the_first_event_has_no_invoices(t: Test) {
+  let book = ledger_of(
+    """
+        account id=acme name=Acme region=ON
+        subscribe account=acme on=2026-02-01 plan=pro""",
+    until: "2025-12",
+  )
+  t.equal(book.latest.len(), want: 0)
+  t.equal(ledger_of("", until: "2025-12").latest.len(), want: 0)
+}
+
+fn test_unrated_usage_has_no_charge(t: Test) {
+  let book = ledger_of(
+    """
+        account id=acme name=Acme region=ON
+        subscribe account=acme on=2026-01-10 plan=pro""",
+    until: "2026-01",
+  )
+  let all = usage.Readings.from(parsed(readings, usage.read))
+  let got = book.unrated(all, catalog.Catalog.from(parsed(prices, catalog.read)))
+  t.equal(got.map(fn(each) { each.id.value }), want: ["2", "3"])
+}

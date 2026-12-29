@@ -1,0 +1,96 @@
+module tariff.table
+
+import std.string
+import tariff.money
+
+/// One value of a table, of a kind that says how each format prints it.
+pub type Cell =
+  | Text(text: String)
+  | Count(count: Int)
+  | Amount(amount: money.Money)
+  // An amount taken off: it has a `-`, also when it is 0.
+  | TakenOff(amount: money.Money)
+  // A difference: in text it has a `+` when it is above 0.
+  | Change(amount: money.Money)
+  | Empty
+
+pub type Side = | Left | Right
+
+pub type Column = { name: String, side: Side }
+
+/// `total` is the last row of the text, which the other formats leave out.
+pub type Table = { columns: List<Column>, rows: List<List<Cell>>, total: Option<List<Cell>> }
+
+/// A column of text.
+pub fn left(name: String) -> Column {
+  Column(name: name, side: Left)
+}
+
+/// A column of amounts, counts or quantities.
+pub fn right(name: String) -> Column {
+  Column(name: name, side: Right)
+}
+
+/// The table as aligned text.
+pub fn Table.lines(self) -> List<String> {
+  var rows = [self.columns.map(fn(column) { column.name })]
+  for row in self.rows {
+    rows.push(row.map(printed))
+  }
+  match self.total {
+    Some(total) => rows.push(total.map(printed)),
+    None => {},
+  }
+  return aligned(rows, self.columns.map(fn(column) { column.side }))
+}
+
+/// Rows of texts as lines, each column as wide as its widest text.
+pub fn aligned(rows: List<List<String>>, sides: List<Side>) -> List<String> {
+  let widths = sides.enumerate()
+    .map(fn((i, _)) {
+      rows.fold(0, fn(widest, row) { widest.max(row.get(i).or("").len()) })
+    })
+  let columns = sides.zip(widths)
+  return rows.map(fn(row) {
+    let cells = row.zip(columns)
+      .map(fn((text, (side, width))) { fitted(text, side, width) })
+    return trimmed(string.join(cells, separator: "  "))
+  })
+}
+
+/// `line` without the spaces at its end.
+pub fn trimmed(line: String) -> String {
+  var text = line
+  while text.ends_with(" ") {
+    text = text.slice(from: 0, to: text.len() - 1)
+  }
+  return text
+}
+
+fn fitted(text: String, side: Side, width: Int) -> String {
+  let space = string.concat(Seq.repeat(" ").limit((width - text.len()).max(0)).to_list())
+  return match side {
+    Left => f"{text}{space}",
+    Right => f"{space}{text}",
+  }
+}
+
+/// The value alone: without the `+` of a change, and nothing for an empty cell.
+pub fn Cell.plain(self) -> String {
+  match self {
+    Text(text) => text,
+    Count(count) => f"{count}",
+    Amount(amount) => f"{amount}",
+    TakenOff(amount) => f"-{amount}",
+    Change(amount) => f"{amount}",
+    Empty => "",
+  }
+}
+
+fn printed(cell: Cell) -> String {
+  match cell {
+    Change(amount) => if amount > money.Money.zero { f"+{amount}" } else { f"{amount}" },
+    Empty => "-",
+    _ => cell.plain(),
+  }
+}

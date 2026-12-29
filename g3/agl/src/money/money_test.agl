@@ -1,0 +1,51 @@
+module tariff.money
+
+fn test_amounts_have_two_decimals(t: Test) {
+  t.equal(amount("49.00"), want: Some(Money(4900)))
+  t.equal(amount("0000049.05"), want: Some(Money(4905)))
+  t.equal(amount("00000049.05"), want: None)
+  t.equal(amount("9999999.99"), want: Some(Money(999_999_999)))
+  for bad in ["49", "49.", ".50", "49.0", "49.000", "-5.00", "4 9.00", "1.2.3", ""] {
+    t.equal(amount(bad), want: None)
+  }
+}
+
+fn test_rates_take_up_to_six_decimals(t: Test) {
+  t.equal(rate("0.0025"), want: Some(Rate(2500)))
+  t.equal(rate("7.5"), want: Some(Rate(7_500_000)))
+  t.equal(rate("999.999999"), want: Some(Rate(999_999_999)))
+  for bad in ["1000", "1.", ".5", "0.0000001", "x"] {
+    t.equal(rate(bad), want: None)
+  }
+}
+
+fn test_percentages_stop_at_a_hundred(t: Test) {
+  t.equal(percent("12.5"), want: Some(Percent(1250)))
+  t.equal(percent("100"), want: Some(Percent(10_000)))
+  t.equal(percent("100.01"), want: None)
+  t.equal(percent("1.234"), want: None)
+}
+
+fn test_text(t: Test) {
+  t.equal(f"{Money(120450)} {Money(5)} {Money(-4477)}", want: "1204.50 0.05 -44.77")
+  t.equal(f"{Rate(50_000)} {Rate(2_000_000)} {Rate(0)} {Rate(999)}", want: "0.05 2 0 0.000999")
+  t.equal(f"{Percent(1498)}", want: "14.98%")
+}
+
+fn test_rounding_takes_halves_up(t: Test) {
+  t.equal(rounded(5, by: 10), want: 1)
+  t.equal(rounded(4, by: 10), want: 0)
+  t.equal(rounded(15, by: 10), want: 2)
+  t.equal(of_millionths(3494 * 1500), want: Money(524))
+  t.equal(Money(4900 * 3).share(part: 15, whole: 31), want: Money(7113))
+  t.equal(Money(1000).portion(Percent(1250)), want: Money(125))
+}
+
+type Cents = Int in 0..=999_999_999
+
+fn test_every_amount_reads_back(t: Test) {
+  t.forall<Cents>(fn(each, cents) {
+    let some = Money(cents)
+    each.equal(amount(f"{some}"), want: Some(some))
+  })
+}

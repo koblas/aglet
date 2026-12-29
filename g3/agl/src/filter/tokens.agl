@@ -1,0 +1,102 @@
+module tariff.filter
+
+import tariff.record
+
+// A token and its first character, from 1.
+type Token = { at: Int, lexeme: Lexeme }
+
+type Lexeme =
+  | Word(text: String)
+  | Quoted(text: String)
+  | Operator(symbol: Symbol)
+  | AndWord
+  | OrWord
+  | NotWord
+  | Open
+  | Close
+  | End
+
+type Symbol =
+  | Compare(operator: Comparison)
+  | Tilde
+
+fn Symbol.show(self) -> String {
+  match self {
+    Compare(EqualTo) => "=",
+    Compare(NotEqualTo) => "!=",
+    Compare(Below) => "<",
+    Compare(AtMost) => "<=",
+    Compare(Above) => ">",
+    Compare(AtLeast) => ">=",
+    Tilde => "~",
+  }
+}
+
+fn tokenize(text: String) -> Result<List<Token>, Mistake> {
+  let chars = text.chars()
+  var tokens: List<Token> = []
+  var at = 0
+  while let Some(c) = chars.get(at) {
+    if c == ' ' {
+      at = at + 1
+      continue
+    }
+    let (lexeme, next) = if c == '"' {
+      let quoted = record.quoted(chars, from: at).ok_or(Mistake(at: at + 1, what: MalformedQuote))?
+      (Quoted(quoted.text), quoted.next)
+    } else if is_word_char(c) {
+      let end = word_end(chars, from: at)
+      (word(text.slice(from: at, to: end)), end)
+    } else {
+      let (sign, length) = sign_at(chars, at).ok_or(Mistake(at: at + 1, what: UnexpectedCharacter))?
+      (sign, at + length)
+    }
+    tokens.push(Token(at: at + 1, lexeme: lexeme))
+    at = next
+  }
+  return Ok(tokens)
+}
+
+fn word(text: String) -> Lexeme {
+  match text {
+    "and" => AndWord,
+    "or" => OrWord,
+    "not" => NotWord,
+    _ => Word(text),
+  }
+}
+
+fn word_end(chars: List<Char>; from: Int) -> Int {
+  var at = from
+  while chars.get(at).map(is_word_char).or(false) {
+    at = at + 1
+  }
+  return at
+}
+
+fn is_word_char(c: Char) -> Bool {
+  c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_'
+}
+
+// The operator or bracket at a position and its length. The longest is taken.
+fn sign_at(chars: List<Char>, at: Int) -> Option<(Lexeme, Int)> {
+  let equals_next = chars.get(at + 1) == Some('=')
+  return match chars.get(at)? {
+    '(' => Some((Open, 1)),
+    ')' => Some((Close, 1)),
+    '~' => Some((Operator(Tilde), 1)),
+    '=' => Some((Operator(Compare(EqualTo)), 1)),
+    '!' => if equals_next { Some((Operator(Compare(NotEqualTo)), 2)) } else { None },
+    '<' => if equals_next {
+      Some((Operator(Compare(AtMost)), 2))
+    } else {
+      Some((Operator(Compare(Below)), 1))
+    },
+    '>' => if equals_next {
+      Some((Operator(Compare(AtLeast)), 2))
+    } else {
+      Some((Operator(Compare(Above)), 1))
+    },
+    _ => None,
+  }
+}

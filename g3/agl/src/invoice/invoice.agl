@@ -1,0 +1,240 @@
+module tariff.invoice
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.digits
+import tariff.discount
+import tariff.money
+import tariff.pricing
+import tariff.rating
+import tariff.tax
+import tariff.timeline
+import tariff.usage
+
+pub type Line = { detail: Detail, amount: money.Money }
+
+/// What a line is for. `share` says for how many days of the month it is.
+pub type Detail =
+  | Fee(plan: catalog.Plan, seats: account.Seats, share: Share)
+  | Usage(
+    plan: catalog.Plan,
+    charge: catalog.Charge,
+    meter: catalog.Meter,
+    days: Share,
+    rated: rating.Rated,
+    steps: List<pricing.Step>,
+  )
+  | Minimum(plan: catalog.Plan, share: Share, least: money.Money, usage: money.Money)
+  | Extra(on: calendar.Date, text: String)
+
+/// `days` of the `of` days of a month.
+pub type Share = { days: Natural, of: calendar.MonthLength }
+
+/// `place` is the invoice's place among those of its month, from 1.
+pub type Invoice = {
+  account: account.Account,
+  period: calendar.Period,
+  place: Natural,
+  lines: List<Line>,
+  sums: discount.Sums,
+  discounts: List<discount.Discount>,
+  levy: Option<tax.Levy>,
+  credit: money.Money,
+}
+
+/// The lines of an account's month. `readings` are those of the month.
+pub fn lines(
+  segments: List<timeline.Segment>,
+  events: List<account.Event>,
+  readings: List<usage.Reading>,
+  plans: catalog.Catalog,
+  month: calendar.Period,
+)
+  -> List<Line>
+{
+  var found: List<Line> = []
+  for segment in segments {
+    match segment.part(month) {
+      Some(part) => found.append(part_lines(part, readings, plans)),
+      None => {},
+    }
+  }
+  for event in events {
+    match event.action {
+      account.Extra(amount, text) => if event.on.period() == month {
+        found.push(Line(detail: Extra(on: event.on, text: text), amount: amount))
+      },
+      _ => {},
+    }
+  }
+  return found
+}
+
+fn part_lines(part: timeline.Part, readings: List<usage.Reading>, plans: catalog.Catalog)
+  -> List<Line>
+{
+  let plan = part.subscription.plan
+  let seats = part.subscription.seats
+  let charged = Share(days: part.charged.days(), of: part.month.days())
+  let whole = Share(days: part.days.days(), of: part.month.days())
+  var found: List<Line> = []
+  if charged.days > 0 {
+    let fee = plan.fee.times(seats).share(part: charged.days, whole: charged.of)
+    found.push(Line(detail: Fee(plan: plan, seats: seats, share: charged), amount: fee))
+  }
+  var used = money.Money.zero
+  for charge in plans.charges_of(plan.id) {
+    let meter = plans.meter(charge.meter)
+    guard let Some(rated) = rating.rate(charge, meter, part, readings) else {
+      continue
+    }
+    let price = pricing.price(charge.model, rated.billable)
+    used = used + price.amount
+    found.push(
+      Line(
+        detail: Usage(
+          plan: plan,
+          charge: charge,
+          meter: meter,
+          days: whole,
+          rated: rated,
+          steps: price.steps,
+        ),
+        amount: price.amount,
+      ),
+    )
+  }
+  let least = plan.minimum.share(part: charged.days, whole: charged.of)
+  if used < least {
+    found.push(
+      Line(
+        detail: Minimum(plan: plan, share: charged, least: least, usage: used),
+        amount: least - used,
+      ),
+    )
+  }
+  return found
+}
+
+/// Makes the invoice of the lines. `balance` is the credit the account has.
+pub fn issue(
+  payer: account.Account,
+  month: calendar.Period,
+  lines: List<Line>,
+  redemptions: List<discount.Redemption>,
+  plans: catalog.Catalog,
+  balance: money.Money;
+  place: Natural,
+)
+  -> Invoice
+{
+  let sums = sums_of(lines)
+  let discounts = discount.discounts(redemptions, sums, month)
+  let taxable = sums.total() - total_of(discounts)
+  let levy = tax.levy(payer, taxable, plans)
+  let draft = Invoice(
+    account: payer,
+    period: month,
+    place: place,
+    lines: lines,
+    sums: sums,
+    discounts: discounts,
+    levy: levy,
+    credit: money.Money.zero,
+  )
+  return Invoice(credit: balance.min(draft.total()), ..draft)
+}
+
+fn sums_of(lines: List<Line>) -> discount.Sums {
+  var sums = discount.Sums(fees: money.Money.zero, usage: money.Money.zero, extra: money.Money.zero)
+  for line in lines {
+    match line.detail {
+      Fee(plan: _, ..) => {
+        sums.fees = sums.fees + line.amount
+      },
+      Usage(plan: _, ..) => {
+        sums.usage = sums.usage + line.amount
+      },
+      Minimum(plan: _, ..) => {
+        sums.usage = sums.usage + line.amount
+      },
+      Extra(on: _, ..) => {
+        sums.extra = sums.extra + line.amount
+      },
+    }
+  }
+  return sums
+}
+
+fn total_of(discounts: List<discount.Discount>) -> money.Money {
+  money.total(discounts.map(fn(each) { each.amount }))
+}
+
+pub fn Line.text(self) -> String {
+  match self.detail {
+    Fee(
+      plan,
+      seats,
+      share,
+    ) => f"{plan.name}, {account.seats_text(seats)}, {share.days} of {share.of} days",
+    Usage(
+      meter,
+      rated,
+      ..,
+    ) => f"{meter.name}: {rated.quantity} {meter.unit}, {rated.allowance} included",
+    Minimum(plan, ..) => f"{plan.name}: minimum usage",
+    Extra(on: _, text) => text,
+  }
+}
+
+/// The plan the line comes from. An extra line has none.
+pub fn Line.plan(self) -> Option<catalog.Plan> {
+  match self.detail {
+    Fee(plan, ..) => Some(plan),
+    Usage(plan, ..) => Some(plan),
+    Minimum(plan, ..) => Some(plan),
+    Extra(on: _, ..) => None,
+  }
+}
+
+/// `2026-03/0001`.
+pub fn Invoice.number(self) -> String { f"{self.period}/{digits.padded(self.place, width: 4)}" }
+
+pub fn Invoice.subtotal(self) -> money.Money {
+  self.sums.total()
+}
+
+pub fn Invoice.discounted(self) -> money.Money {
+  total_of(self.discounts)
+}
+
+pub fn Invoice.taxable(self) -> money.Money {
+  self.subtotal() - self.discounted()
+}
+
+pub fn Invoice.tax(self) -> money.Money {
+  self.levy.map(fn(levy) { levy.amount })
+    .or(money.Money.zero)
+}
+
+pub fn Invoice.total(self) -> money.Money {
+  self.taxable() + self.tax()
+}
+
+pub fn Invoice.due(self) -> money.Money {
+  self.total() - self.credit
+}
+
+pub fn Invoice.issued(self) -> calendar.Date {
+  issue_day(self.period)
+}
+
+pub fn Invoice.payable(self) -> calendar.Date {
+  self.issued().plus(self.account.terms)
+}
+
+/// The day the invoices of a month are issued.
+pub fn issue_day(month: calendar.Period) -> calendar.Date {
+  month.plus(1).first_day()
+}

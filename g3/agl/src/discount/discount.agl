@@ -1,0 +1,58 @@
+module tariff.discount
+
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.money
+
+/// The lines of an invoice added up by kind. `usage` includes minimum lines.
+pub type Sums = { fees: money.Money, usage: money.Money, extra: money.Money }
+
+/// A coupon and the day the account redeemed it.
+pub type Redemption = { coupon: catalog.Coupon, on: calendar.Date }
+
+pub type Discount = { coupon: fields.Id, amount: money.Money }
+
+pub fn Sums.total(self) -> money.Money {
+  self.fees + self.usage + self.extra
+}
+
+/// The discounts of a month. `redemptions` are in the order of their events.
+pub fn discounts(redemptions: List<Redemption>, sums: Sums, month: calendar.Period)
+  -> List<Discount>
+{
+  var left = sums.total()
+  var found: List<Discount> = []
+  for redemption in redemptions {
+    if !redemption.counts_in(month) {
+      continue
+    }
+    let coupon = redemption.coupon
+    let base = sums.within(coupon.scope).min(left)
+    let amount = match coupon.reduction {
+      catalog.PercentOff(percent) => base.portion(percent),
+      catalog.AmountOff(most) => most.min(base),
+    }
+    if !amount.is_zero() {
+      found.push(Discount(coupon: coupon.id, amount: amount))
+      left = left - amount
+    }
+  }
+  return found
+}
+
+fn Redemption.counts_in(self, month: calendar.Period) -> Bool {
+  let first = self.on.period()
+  return match self.coupon.months {
+    Some(months) => month >= first && month < first.plus(months),
+    None => month >= first,
+  }
+}
+
+fn Sums.within(self, scope: catalog.Scope) -> money.Money {
+  match scope {
+    catalog.AllLines => self.total(),
+    catalog.FeeLines => self.fees,
+    catalog.UsageLines => self.usage,
+  }
+}

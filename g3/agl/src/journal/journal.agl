@@ -1,0 +1,67 @@
+module tariff.journal
+
+import tariff.invoice
+import tariff.money
+
+pub type Side = | Debit | Credit
+
+pub type Book =
+  | Receivable
+  | AccountCredit
+  | Discounts
+  | RevenueFees
+  | RevenueUsage
+  | RevenueExtra
+  | TaxOf(region: String)
+
+pub type Posting = { side: Side, book: Book, amount: money.Money }
+
+/// The postings of an invoice. Those of 0 are left out. Debits and credits that
+/// differ are a defect, which stops the program.
+pub fn postings(of: invoice.Invoice) -> List<Posting> {
+  let all = [
+    Posting(side: Debit, book: Receivable, amount: of.due()),
+    Posting(side: Debit, book: AccountCredit, amount: of.credit),
+    Posting(side: Debit, book: Discounts, amount: of.discounted()),
+    Posting(side: Credit, book: RevenueFees, amount: of.sums.fees),
+    Posting(side: Credit, book: RevenueUsage, amount: of.sums.usage),
+    Posting(side: Credit, book: RevenueExtra, amount: of.sums.extra),
+    Posting(side: Credit, book: TaxOf(of.account.region), amount: of.tax()),
+  ]
+  assert sum(all, Debit) == sum(all, Credit), "the postings of an invoice balance"
+  return all.filter(fn(posting) { !posting.amount.is_zero() })
+}
+
+fn sum(postings: List<Posting>, side: Side) -> money.Money {
+  money.total(
+    postings.filter(fn(posting) { posting.side == side })
+      .map(fn(posting) { posting.amount }),
+  )
+}
+
+pub fn Side.show(self) -> String {
+  match self {
+    Debit => "debit",
+    Credit => "credit",
+  }
+}
+
+impl Show for Side
+
+pub fn Book.show(self) -> String {
+  match self {
+    Receivable => "receivable",
+    AccountCredit => "account-credit",
+    Discounts => "discounts",
+    RevenueFees => "revenue-fees",
+    RevenueUsage => "revenue-usage",
+    RevenueExtra => "revenue-extra",
+    TaxOf(region) => f"tax-{region}",
+  }
+}
+
+impl Show for Book
+
+pub fn Posting.show(self) -> String { f"{self.side} {self.book} {self.amount}" }
+
+impl Show for Posting
