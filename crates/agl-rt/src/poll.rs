@@ -24,13 +24,15 @@
 //!
 //! A helper thread runs its job on what the job's record moved in, then
 //! writes the record's address to the wake pipe: one word, under
-//! `PIPE_BUF`, so the write is atomic. It never touches the scheduler, a
-//! task, a scope or a counted object, and takes no lock; libc `malloc` is
+//! `PIPE_BUF`, so the write is atomic. Then it waits a while for another
+//! (`helpers.rs`). It never touches the scheduler, a task, a scope or a counted
+//! object, and takes no lock but the gate it waits at; libc `malloc` is
 //! thread-safe. A worker turns a result into an AGL value.
 
 use crate::grow::Grow;
+use crate::helpers::{HELPERS, Helpers};
 use crate::wake::Waiters;
-use core::ptr::{null, null_mut};
+use core::ptr::null_mut;
 
 // reason: `*mut u8` for `void *` is the same ABI, and matches `lib.rs`'s
 // declarations of these symbols; the lint fires in the unit tests, where
@@ -49,13 +51,6 @@ unsafe extern "C" {
     fn malloc(n: usize) -> *mut u8;
     fn realloc(p: *mut u8, n: usize) -> *mut u8;
     fn free(p: *mut u8);
-    fn pthread_create(
-        thread: *mut usize,
-        attr: *const u8,
-        start: extern "C" fn(*mut u8) -> *mut u8,
-        arg: *mut u8,
-    ) -> i32;
-    fn pthread_detach(thread: usize) -> i32;
     #[cfg(target_os = "macos")]
     fn __error() -> *mut i32;
     #[cfg(not(target_os = "macos"))]
@@ -93,7 +88,9 @@ pub(crate) fn errno() -> i32 {
 }
 
 /// Puts back what [`errno`] gave.
-#[cfg(not(test))]
+// reason: `sanitize.sh` leaves it out of the thread sanitizer's reports on the
+// unit tests by its name, which an inlined call does not always have.
+#[cfg_attr(test, inline(never))]
 pub(crate) fn set_errno(e: i32) {
     // SAFETY: as in `errno`.
     unsafe { *errno_at() = e }
@@ -491,19 +488,14 @@ impl Made {
         unsafe { (*self.0).id }
     }
 
-    /// Runs the job on a new detached thread. False when none can be made:
-    /// the poller then takes the job back ([`Poller::unmake`]).
+    /// Runs the job on an idle helper thread, or else on a new one. False when
+    /// none can be made: the poller then takes the job back
+    /// ([`Poller::unmake`]).
     pub(crate) fn start(&self) -> bool {
         // SAFETY: as in `id`.
-        crate::races::give(unsafe { (*self.0).arg });
-        let mut thread = 0usize;
-        // SAFETY: libc `pthread_create` with default attributes.
-        if unsafe { pthread_create(&mut thread, null(), helper, self.0.cast()) } != 0 {
-            return false;
-        }
-        // SAFETY: the thread just made.
-        unsafe { pthread_detach(thread) };
-        true
+        let (arg, helpers) = unsafe { ((*self.0).arg, (*self.0).helpers) };
+        crate::races::give(arg);
+        helpers.start(self.0.cast(), helper)
     }
 }
 
@@ -538,6 +530,7 @@ struct Job {
     wake: i32,
     run: extern "C" fn(*mut u8),
     arg: *mut u8,
+    helpers: &'static Helpers,
 }
 
 /// A watched descriptor: its token, and whether it is watched for
@@ -553,6 +546,8 @@ pub(crate) struct Poller {
     q: i32,
     wake_r: i32,
     wake_w: i32,
+    /// Whose threads run its jobs.
+    helpers: &'static Helpers,
     /// Each watched descriptor; several may share a token.
     fds: Grow<Reg>,
     /// The tokens given so far: the next one.
@@ -588,6 +583,11 @@ pub(crate) struct Poller {
 impl Poller {
     /// A poller and its wake pipe; `None` when the kernel gives neither.
     pub(crate) fn new() -> Option<Poller> {
+        Poller::with(&HELPERS)
+    }
+
+    /// [`Poller::new`] with other helper threads than the program's.
+    pub(crate) fn with(helpers: &'static Helpers) -> Option<Poller> {
         let _no_child = new_fds();
         let q = os::create();
         let mut fds = [-1i32; 2];
@@ -619,6 +619,7 @@ impl Poller {
             q,
             wake_r,
             wake_w,
+            helpers,
             fds: Grow::new(),
             tokens: 0,
             ready: Grow::new(),
@@ -741,7 +742,7 @@ impl Poller {
         any
     }
 
-    /// Runs `run(arg)` on a new detached helper thread; the wait after it
+    /// Runs `run(arg)` on a helper thread; the wait after it
     /// returns sees the job finished, and [`Poller::take`] gives `arg`
     /// back. `None` when no thread can be made.
     pub(crate) fn submit(&mut self, run: extern "C" fn(*mut u8), arg: *mut u8) -> Option<u64> {
@@ -771,6 +772,7 @@ impl Poller {
                 wake: self.wake_w,
                 run,
                 arg,
+                helpers: self.helpers,
             });
         }
         self.next_job += 1;
@@ -851,6 +853,12 @@ impl Poller {
         !self.broken
     }
 
+    /// How many records are not back yet.
+    #[cfg(all(test, agl_sanitize))]
+    pub(crate) fn out(&self) -> usize {
+        self.out.len()
+    }
+
     /// Whether [`Poller::given_up`] gives one.
     pub(crate) fn has_given_up(&self) -> bool {
         self.given_up.len() > 0
@@ -887,24 +895,20 @@ impl Poller {
         }
     }
 
-    /// Takes every finished job's record off the wake pipe.
+    /// Takes every finished job's record off the wake pipe. A read that does
+    /// not fill `words` emptied it, and a word that comes after makes the next
+    /// wait end at once, so there is no second read to find it empty.
     fn drain(&mut self) {
         let mut words = [0usize; 16];
-        loop {
+        let room = size_of_val(&words);
+        let mut got = room;
+        while got == room {
             // SAFETY: room for `words`; the read end does not block.
-            let got = unsafe {
-                read(
-                    self.wake_r,
-                    words.as_mut_ptr().cast(),
-                    core::mem::size_of_val(&words),
-                )
-            };
-            let Ok(got) = usize::try_from(got) else {
+            let n = unsafe { read(self.wake_r, words.as_mut_ptr().cast(), room) };
+            let Ok(n) = usize::try_from(n) else {
                 return;
             };
-            if got == 0 {
-                return;
-            }
+            got = n;
             for w in words.iter().take(got / core::mem::size_of::<usize>()) {
                 if *w == INTERRUPT {
                     self.interrupted = false;
@@ -1098,32 +1102,40 @@ fn remove<T: Copy>(g: &mut Grow<T>, at: usize) {
     g.truncate(last);
 }
 
-/// A helper thread: runs its job, then hands the record back through the
-/// wake pipe.
+/// A helper thread: runs its job, hands the record back through the wake
+/// pipe, and goes on with the next job while one comes in time.
 extern "C" fn helper(p: *mut u8) -> *mut u8 {
-    let job = p.cast::<Job>();
-    let word = p as usize;
-    // SAFETY: the record `submit` made, this thread's alone until the
-    // write hands it back.
-    unsafe {
-        let arg = (*job).arg;
+    let mut next = Some(p);
+    while let Some(p) = next {
+        let job = p.cast::<Job>();
+        // SAFETY: the record `submit` made, this thread's alone until the
+        // write hands it back.
+        let (run, arg, wake, helpers) =
+            unsafe { ((*job).run, (*job).arg, (*job).wake, (*job).helpers) };
+        // As on a new thread: no job sees an error of the one before.
+        set_errno(0);
         crate::races::starts();
         crate::races::take(arg);
-        ((*job).run)(arg);
+        run(arg);
         crate::races::give(arg);
         crate::races::ends();
-        let wake = (*job).wake;
-        // The pipe is the poller's, and what orders the job is above.
-        let _mine = crate::races::mine();
-        while write(
-            wake,
-            (&raw const word).cast(),
-            core::mem::size_of::<usize>(),
-        ) < 0
-            && errno() == EINTR
-        {}
+        // Listed before the job is handed back: a task that then has another
+        // finds this thread, which has only the write left to do.
+        let slot = helpers.rest();
+        hand_back(wake, p);
+        next = slot.and_then(|slot| helpers.next(slot));
     }
     null_mut()
+}
+
+/// Writes the address of record `job` to the wake pipe at `wake`.
+fn hand_back(wake: i32, job: *mut u8) {
+    // The pipe is the poller's, and what orders the job is its record's.
+    let _mine = crate::races::mine();
+    // SAFETY: one word, to the pipe of a poller, which lasts.
+    while unsafe { write(wake, (&raw const job).cast(), size_of::<usize>()) } < 0
+        && errno() == EINTR
+    {}
 }
 
 /// Whether descriptor `fd` is a FIFO, a socket or a character device,

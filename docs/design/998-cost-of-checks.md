@@ -1,6 +1,6 @@
 # 998: What checks and counts cost
 
-**Implements:** ranked fix 1 of #998 ("Built", below); the rest is its measuring half. **Status:** measured at 318e1a98, before any fix
+**Implements:** ranked fixes 1 and 4 of #998 ("Built", below); the rest is its measuring half. **Status:** measured at 318e1a98, before any fix
 
 Checks are not why AGL is slower than Go. In the fourteen programs bounds checks cost at most 4% of the time and overflow checks at most 2%, `par-map` on arm64 apart. Counts cost 33% in `word-count` and up to 17% elsewhere. The rest of the gap is how the library does its work.
 
@@ -97,6 +97,8 @@ Medians of 7 alternating runs, one worker, the machine above:
 | exprs | 0.538 | 0.536 | 0% | 0% |
 
 Peak memory did not change. A literal of `k` parts makes `k - 1` allocations fewer, which lowered four `allocs` budgets.
+
+**Fix 4, helper threads kept for the next file call** (BK-160, #1058). With the default number of workers `file-io` at 8,000,000 lines makes 1 thread, from 20,483, and takes 0.87 s, from 1.06 (-18%), on the machine above, and 0.73 s, from 1.22 (-40%), in a Linux VM on it.
 
 Not built:
 
