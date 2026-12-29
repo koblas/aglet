@@ -1,0 +1,18 @@
+2028-01/0001 t-0
+  debit receivable 100.00
+  credit revenue-extra 100.00
+2028-01/0002 t14
+  debit receivable 100.00
+  credit revenue-extra 100.00
+2028-01/0003 t15
+  debit receivable 100.00
+  credit revenue-extra 100.00
+2028-01/0004 t29
+  debit receivable 100.00
+  credit revenue-extra 100.00
+2028-01/0005 t30
+  debit receivable 100.00
+  credit revenue-extra 100.00
+2028-01/0006 t31
+  debit receivable 100.00
+  credit revenue-extra 100.00

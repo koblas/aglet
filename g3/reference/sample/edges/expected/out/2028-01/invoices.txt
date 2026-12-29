@@ -1,0 +1,78 @@
+INVOICE 2028-01/0001
+account  t-0 (Terms 0)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-02-01
+
+line             amount
+Say "hi"          40.00
+Second, by date   60.00
+
+subtotal  100.00
+total     100.00
+due       100.00
+---
+INVOICE 2028-01/0002
+account  t14 (AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-02-15
+
+line   amount
+Setup  100.00
+
+subtotal  100.00
+total     100.00
+due       100.00
+---
+INVOICE 2028-01/0003
+account  t15 (Terms 15)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-02-16
+
+line   amount
+Setup  100.00
+
+subtotal  100.00
+total     100.00
+due       100.00
+---
+INVOICE 2028-01/0004
+account  t29 (Terms 29)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-03-01
+
+line   amount
+Setup  100.00
+
+subtotal  100.00
+total     100.00
+due       100.00
+---
+INVOICE 2028-01/0005
+account  t30 (Terms 30)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-03-02
+
+line   amount
+Setup  100.00
+
+subtotal  100.00
+total     100.00
+due       100.00
+---
+INVOICE 2028-01/0006
+account  t31 (Terms 31)
+period   2028-01-01 to 2028-01-31
+issued   2028-02-01
+payable  2028-03-03
+
+line   amount
+Setup  100.00
+
+subtotal  100.00
+total     100.00
+due       100.00

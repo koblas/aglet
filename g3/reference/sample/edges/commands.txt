@@ -1,0 +1,33 @@
+0 check.txt check {}
+0 bill-2028-01.txt bill {} 2028-01
+0 bill-2028-02.txt bill {} 2028-02
+0 bill-2028-03.txt bill {} 2028-03
+0 bill-2099-12.txt bill {} 2099-12
+0 explain-2028-02-g.txt explain {} 2028-02 g
+0 explain-2028-02-d.txt explain {} 2028-02 d
+0 explain-2028-02-m.txt explain {} 2028-02 m
+0 explain-2028-02-b.txt explain {} 2028-02 b
+0 invoice-2028-02-b.txt invoice {} 2028-02 b
+0 invoice-2028-03-g.txt invoice {} 2028-03 g
+0 compare-2028-02-b.txt compare {} 2028-02 b
+0 history-2028-02-t-0.txt history {} 2028-02 t-0
+0 csv-history.txt history {} 2028-02 t-0 --format csv
+0 history-2028-02-d.txt history {} 2028-02 d
+0 json-history.txt history {} 2028-03 g --format json
+0 json-tax.txt report {} 2028-02 tax --format json
+0 report-2028-02-aging.txt report {} 2028-02 aging
+0 report-2028-03-aging.txt report {} 2028-03 aging
+0 report-2028-04-aging.txt report {} 2028-04 aging
+0 report-2028-05-aging.txt report {} 2028-05 aging
+0 report-2028-02-alerts.txt report {} 2028-02 alerts
+0 remind-2028-02.txt remind {} 2028-02
+0 remind-2028-03.txt remind {} 2028-03
+0 find-1.txt find {} 2028-01 plan~""
+0 find-2.txt find {} 2028-02 due="0.00"_and_exempt="no"
+0 csv-find.txt find {} 2028-02 plan!=basic --format csv
+0 json-find.txt find {} 2028-02 plan!=basic --format json
+0 format-twice.txt report {} 2028-02 alerts --format csv --format text
+1 fail-option-order.txt check {} --jobs 0 --quiet
+1 fail-jobs-value.txt --jobs --verbose check {}
+1 fail-jobs-twice.txt check {} --jobs 99 --jobs 2
+1 fail-format-text.txt check {} --format text

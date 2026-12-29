@@ -35,7 +35,7 @@ credit account=cedar on=2026-04-02 amount=10.00
 subscribe account=dune on=2026-01-01 plan=free
 payment account=dune on=2026-04-01 amount=3.00
 
-# elm: two coupons that use up the whole amount. Out of date order on purpose
+# elm: two coupons, taken in the order of their dates. Out of date order on purpose
 redeem account=elm on=2026-03-05 coupon=welcome
 subscribe account=elm on=2026-02-25 plan=pro
 redeem account=elm on=2026-03-04 coupon=spring

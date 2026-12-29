@@ -1,0 +1,17 @@
+2028-02/0001 b
+  debit discounts 12.00
+  credit revenue-fees 10.00
+  credit revenue-usage 2.00
+2028-02/0002 d
+  debit receivable 29.73
+  credit revenue-fees 20.31
+  credit revenue-usage 6.00
+  credit tax-ON 3.42
+2028-02/0003 g
+  debit receivable 0.03
+  credit revenue-usage 0.03
+2028-02/0004 m
+  debit receivable 22.20
+  credit revenue-fees 6.55
+  credit revenue-usage 13.10
+  credit tax-ON 2.55

@@ -1,0 +1,8 @@
+EXPLAIN 2028-02/0001
+1. Solo, 1 seat, 29 of 29 days
+   fee 10.00 x 1 x 29 / 29 = 10.00
+2. API calls: 4 call, 0 included
+   2 2028-02-10 4
+   sum = 4
+   billable 4
+   flat 4 x 0.5 = 2.00

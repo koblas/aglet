@@ -1,0 +1,32 @@
+To: t-0 (Terms 0)
+Date: 2028-03-01
+
+Dear Terms 0, 100.00 of your account is up to 29 days late.
+Please pay it by 2028-03-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0001  2028-02-01         29  100.00
+total         -                   -  100.00
+---
+To: t14 (AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij)
+Date: 2028-03-01
+
+Dear
+AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij,
+100.00 of your account is up to 15 days late. Please pay it
+by 2028-03-15 to keep your plan running.
+
+invoice       payable     days late    open
+2028-01/0002  2028-02-15         15  100.00
+total         -                   -  100.00
+---
+To: t15 (Terms 15)
+Date: 2028-03-01
+
+Dear Terms 15, 100.00 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late    open
+2028-01/0003  2028-02-16         14  100.00
+total         -                   -  100.00

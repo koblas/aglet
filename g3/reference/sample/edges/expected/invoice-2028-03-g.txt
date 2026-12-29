@@ -1,0 +1,15 @@
+INVOICE 2028-03/0003
+account  g (Graduated Co)
+period   2028-03-01 to 2028-03-31
+issued   2028-04-01
+payable  2028-05-01
+
+line                              amount
+Graduated, 1 seat, 31 of 31 days    0.00
+API calls: 6 call, 0 included       0.03
+
+subtotal                0.03
+tax Zero \ rate 0.00%   0.00
+total                   0.03
+credit                 -0.02
+due                     0.01

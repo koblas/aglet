@@ -1,0 +1,41 @@
+# Not in the byte order of their ids, on purpose.
+account id=t31 name="Terms 31" region=XX terms=31
+account id=t14 name="AbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghijAbcdefghij" region=XX terms=14
+account id=t-0 name="Terms 0" region=XX terms=0
+account id=t30 name="Terms 30" region=XX terms=30
+account id=t15 name="Terms 15" region=XX terms=15
+account id=t29 name="Terms 29" region=XX terms=29
+account id=g name="Graduated Co" region=ZR
+account id=d name="Changes in its trial" region=ON
+account id=m name="Minimum in a trial month" region=ON
+account id=b name="Coupons to nothing" region=ON
+
+# one invoice each, payable on six different days
+extra account=t31 on=2028-01-15 amount=100.00 text="Setup"
+extra account=t14 on=2028-01-15 amount=100.00 text="Setup"
+extra account=t-0 on=2028-01-20 amount=60.00 text="Second, by date"
+extra account=t-0 on=2028-01-10 amount=40.00 text="Say \"hi\""
+extra account=t30 on=2028-01-15 amount=100.00 text="Setup"
+extra account=t15 on=2028-01-15 amount=100.00 text="Setup"
+extra account=t29 on=2028-01-15 amount=100.00 text="Setup"
+# a payment of nothing, on the day the invoices of 2028-02 are issued
+payment account=t-0 on=2028-03-01 amount=0.00
+
+# g: tiers, a tax of 0, alerts at and above, credit one day too late for February
+subscribe account=g on=2028-02-01 plan=grad
+credit account=g on=2028-03-01 amount=0.02 note="a\\b"
+alert id=at account=g meter=api above=6
+alert id=over account=g meter=api above=5
+
+# d: a change of plan in the trial keeps the trial of the first plan
+subscribe account=d on=2028-02-01 plan=basic seats=2
+change account=d on=2028-02-05 plan=long seats=1
+
+# m: the minimum goes by the days that are not trial
+subscribe account=m on=2028-02-01 plan=basic
+
+# b: three coupons. The second is cut to what the first left, the third comes to 0
+subscribe account=b on=2028-02-01 plan=solo
+redeem account=b on=2028-02-01 coupon=most
+redeem account=b on=2028-02-01 coupon=fees
+redeem account=b on=2028-02-01 coupon=late
