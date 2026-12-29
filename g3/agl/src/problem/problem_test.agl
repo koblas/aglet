@@ -1,0 +1,27 @@
+module tariff.problem
+
+fn at(file: File; line: Int) -> Problem {
+  Problem(place: Place(file: file, line: line), flaw: NoKind)
+}
+
+fn test_problems_go_by_file_then_line(t: Test) {
+  let mixed = [
+    at(UsageFile("b.txt"), line: 1),
+    at(UsageFile("a.txt"), line: 10),
+    at(UsageFile("a.txt"), line: 9),
+    at(AccountsFile, line: 3),
+    at(CatalogFile, line: 7),
+  ]
+  t.equal(mixed.sort(), want: mixed.reverse())
+}
+
+fn test_text(t: Test) {
+  let flaw = BadValue(name: "fee", value: "4\"9")
+  let place = Place(file: UsageFile("03.txt"), line: 12)
+  t.equal(Problem(place: place, flaw: flaw).show(), want: "usage/03.txt:12: bad fee: \"4\"9\"")
+  t.equal(NoSuch(Key(subject: Plan, id: "pro")).show(), want: "no such plan: pro")
+  t.equal(
+    DuplicateKey(Key(subject: Charge, id: "pro/api")).show(),
+    want: "duplicate charge: pro/api",
+  )
+}

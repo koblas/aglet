@@ -1,0 +1,46 @@
+module tariff.source
+
+import std.fs
+import std.testing
+import tariff.problem
+
+fn test_usage_files_are_the_txt_files_in_order(t: Test) {
+  testing.file(t.io, "in/usage/b.txt", content: "")
+  testing.file(t.io, "in/usage/a.txt", content: "")
+  testing.file(t.io, "in/usage/README", content: "")
+  testing.file(t.io, "in/usage/old.txt/c.txt", content: "")
+  t.equal(
+    usage_files(t.io.fs, "in"),
+    want: Ok([problem.UsageFile("a.txt"), problem.UsageFile("b.txt")]),
+  )
+  t.equal(usage_files(t.io.fs, "elsewhere"), want: Ok([]))
+}
+
+fn test_a_missing_file_is_named(t: Test) {
+  testing.file(t.io, "in/catalog.txt", content: "# empty")
+  t.equal(read(t.io.fs, "in", problem.CatalogFile), want: Ok("# empty"))
+  t.equal(read(t.io.fs, "in", problem.AccountsFile), want: Err(Unreadable("accounts.txt")))
+}
+
+fn test_a_failure_does_not_stop_the_other_files(t: Test) {
+  testing.file(t.io, "in/usage/b.txt", content: "xy")
+  let files = [problem.UsageFile("a.txt"), problem.UsageFile("b.txt")]
+  let lengths = read_each<Int>(t.io, "in", files, fn(io, file, text) { Ok(text.len()) }, limit: 2)
+  t.equal(lengths, want: [Err(Unreadable("usage/a.txt")), Ok(2)])
+}
+
+fn test_write_makes_directories_and_replaces(t: Test)
+  -> Result<(), Unwritable | fs.Error | Cancelled>
+{
+  testing.file(t.io, "in/catalog.txt", content: "")
+  write(t.io.fs, "in", ["one", "two"], path: "out/2026-01/a.txt")?
+  t.equal(t.io.fs.read_string("in/out/2026-01/a.txt")?, want: "one\ntwo\n")
+  write(t.io.fs, "in", [], path: "out/2026-01/a.txt")?
+  t.equal(t.io.fs.read_string("in/out/2026-01/a.txt")?, want: "")
+  return Ok(())
+}
+
+fn test_a_file_in_the_way_stops_a_write(t: Test) {
+  testing.file(t.io, "in/out", content: "")
+  t.equal(write(t.io.fs, "in", [], path: "out/x/a.txt"), want: Err(Unwritable("out/x/a.txt")))
+}

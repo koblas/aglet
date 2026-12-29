@@ -1,0 +1,147 @@
+module tariff.calendar
+
+import tariff.digits
+
+/// A day of the Gregorian calendar, held as the days since 1 March of year 0.
+/// With the leap day last in the year, the arithmetic needs no special case.
+pub opaque type Date = new Int
+
+/// A calendar month, held as the months since January of year 0.
+pub opaque type Period = new Int
+
+/// Days in a row: `from` is in the span and `until` is not.
+pub type Span = { from: Date, until: Date }
+
+pub type MonthLength = Int in 28..=31
+
+type Civil = { year: Int, month: Int, day: Int }
+
+/// Reads `YYYY-MM-DD`, a real day from 2000 to 2099.
+pub fn date(text: String) -> Option<Date> {
+  let month = period(text.slice(from: 0, to: 7))?
+  if text.slice(from: 7, to: 8) != "-" {
+    return None
+  }
+  let day = digits.exactly(text.slice(from: 8, to: text.len()), width: 2)?
+  if day < 1 || day > month.days() {
+    return None
+  }
+  return Some(month.first_day().plus(day - 1))
+}
+
+/// Reads `YYYY-MM`, a real month from 2000 to 2099.
+pub fn period(text: String) -> Option<Period> {
+  if text.slice(from: 4, to: 5) != "-" {
+    return None
+  }
+  let year = digits.exactly(text.slice(from: 0, to: 4), width: 4)?
+  let month = digits.exactly(text.slice(from: 5, to: text.len()), width: 2)?
+  if year < 2000 || year > 2099 || month < 1 || month > 12 {
+    return None
+  }
+  return Some(Period(year * 12 + month - 1))
+}
+
+pub fn Date.cmp(self, other: Date) -> Ordering {
+  self.value.cmp(other.value)
+}
+
+impl Ord for Date
+
+pub fn Date.show(self) -> String {
+  let civil = self.civil()
+  return f"{self.period()}-{digits.padded(civil.day.max(0), width: 2)}"
+}
+
+impl Show for Date
+
+pub fn Date.plus(self, days: Int) -> Date {
+  Date(self.value + days)
+}
+
+/// The days from `earlier` to this day, negative when it lies before.
+pub fn Date.since(self, earlier: Date) -> Int {
+  self.value - earlier.value
+}
+
+pub fn Date.period(self) -> Period {
+  let civil = self.civil()
+  return Period(civil.year * 12 + civil.month - 1)
+}
+
+pub fn Period.cmp(self, other: Period) -> Ordering {
+  self.value.cmp(other.value)
+}
+
+impl Ord for Period
+
+pub fn Period.show(self) -> String {
+  let year = digits.padded((self.value / 12).max(0), width: 4)
+  let month = digits.padded((self.value % 12 + 1).max(0), width: 2)
+  return f"{year}-{month}"
+}
+
+impl Show for Period
+
+pub fn Period.plus(self, months: Int) -> Period {
+  Period(self.value + months)
+}
+
+pub fn Period.first_day(self) -> Date {
+  day_of(Civil(year: self.value / 12, month: self.value % 12 + 1, day: 1))
+}
+
+pub fn Period.last_day(self) -> Date {
+  self.span().until.plus(-1)
+}
+
+pub fn Period.days(self) -> MonthLength {
+  self.span().days().clamp(low: 28, high: 31)
+}
+
+pub fn Period.span(self) -> Span {
+  Span(from: self.first_day(), until: self.plus(1).first_day())
+}
+
+pub fn Span.days(self) -> Natural {
+  self.until.since(self.from).max(0)
+}
+
+pub fn Span.has(self, day: Date) -> Bool {
+  day >= self.from && day < self.until
+}
+
+/// The days in both spans. The result has no days when they do not meet.
+pub fn Span.meet(self, other: Span) -> Span {
+  let from = if self.from > other.from { self.from } else { other.from }
+  let until = if self.until < other.until { self.until } else { other.until }
+  return Span(from: from, until: if until > from { until } else { from })
+}
+
+fn day_of(civil: Civil) -> Date {
+  // Years here start in March, so January and February belong to the one before.
+  let year = if civil.month <= 2 { civil.year - 1 } else { civil.year }
+  let months = (civil.month + 9) % 12
+  let leap_days = year / 4 - year / 100 + year / 400
+  return Date(year * 365 + leap_days + days_before(months) + civil.day - 1)
+}
+
+fn Date.civil(self) -> Civil {
+  let cycle = self.value / 146_097
+  let day = self.value % 146_097
+  let year = (day - day / 1460 + day / 36_524 - day / 146_096) / 365
+  let day_of_year = day - (year * 365 + year / 4 - year / 100)
+  let months = (day_of_year * 5 + 2) / 153
+  let month = if months < 10 { months + 3 } else { months - 9 }
+  let started = cycle * 400 + year
+  return Civil(
+    year: if month <= 2 { started + 1 } else { started },
+    month: month,
+    day: day_of_year - days_before(months) + 1,
+  )
+}
+
+// The days of a year that starts in March before its month `months`.
+fn days_before(months: Int) -> Int {
+  (months * 153 + 2) / 5
+}

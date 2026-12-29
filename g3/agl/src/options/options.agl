@@ -1,0 +1,212 @@
+module tariff.options
+
+import tariff.calendar
+import tariff.fields
+import tariff.filter
+import tariff.report
+
+pub type Jobs = Int in 1..=64
+
+/// How a table is printed.
+pub type Format = | AsText | AsCsv | AsJson
+
+pub type Command =
+  | Check
+  | Bill(period: calendar.Period)
+  | Invoice(period: calendar.Period, account: fields.Id)
+  | Explain(period: calendar.Period, account: fields.Id)
+  | Compare(period: calendar.Period, account: fields.Id)
+  | Find(period: calendar.Period, filter: filter.Filter)
+  | Report(period: calendar.Period, kind: report.Kind)
+  | History(period: calendar.Period, account: fields.Id)
+  | Remind(period: calendar.Period)
+
+pub type Options = { command: Command, dir: String, jobs: Jobs, format: Format, verbose: Bool }
+
+/// What is wrong with the arguments.
+pub type Mistake =
+  | UnknownOption(word: String)
+  | BadJobs
+  | BadFormat
+  | NoCommand
+  | UnknownCommand(word: String)
+  | FormatMismatch(command: String)
+  | WrongCount(command: String, needed: Int, got: Int)
+  | NotAPeriod(word: String)
+  | UnknownReport(word: String)
+  | BadFilter(cause: filter.Mistake)
+
+pub fn Mistake.show(self) -> String {
+  match self {
+    UnknownOption(word) => f"unknown option: {word}",
+    BadJobs => "--jobs needs a whole number from 1 to 64",
+    BadFormat => "--format needs text, csv or json",
+    NoCommand => "no command",
+    UnknownCommand(word) => f"unknown command: {word}",
+    FormatMismatch(command) => f"--format does not go with {command}",
+    WrongCount(command, needed, got) => f"{command} needs {needed} arguments, got {got}",
+    NotAPeriod(word) => f"not a period: {word}",
+    UnknownReport(word) => f"unknown report: {word}",
+    BadFilter(cause) => f"bad filter at {cause}",
+  }
+}
+
+impl Show for Mistake
+
+// The names of the commands, each with the arguments it takes.
+type Name =
+  | CheckName
+  | BillName
+  | InvoiceName
+  | ExplainName
+  | CompareName
+  | FindName
+  | ReportName
+  | HistoryName
+  | RemindName
+
+// The arguments with the options taken out.
+type Split = { words: List<String>, jobs: Jobs, format: Option<Format>, verbose: Bool }
+
+let default_jobs: Jobs = 4
+
+/// Reads the arguments of the program.
+pub fn parse(args: List<String>) -> Result<Options, Mistake> {
+  let split = split_options(args)?
+  let word = split.words.first().ok_or(NoCommand)?
+  let name = command_named(word).ok_or(UnknownCommand(word))?
+  if split.format.is_some() && !name.prints_table() {
+    return Err(FormatMismatch(word))
+  }
+  let rest = split.words.slice(from: 1, to: split.words.len())
+  if rest.len() != name.arity() {
+    return Err(WrongCount(command: word, needed: name.arity(), got: rest.len()))
+  }
+  return Ok(
+    Options(
+      command: read_command(name, rest)?,
+      dir: rest.first().or(""),
+      jobs: split.jobs,
+      format: split.format.or(AsText),
+      verbose: split.verbose,
+    ),
+  )
+}
+
+// Unknown options go first, then bad values of `--jobs`, then of `--format`.
+fn split_options(args: List<String>) -> Result<Split, Mistake> {
+  var words: List<String> = []
+  var jobs_values: List<Option<Jobs>> = []
+  var format_values: List<Option<Format>> = []
+  var verbose = false
+  var i = 0
+  while let Some(word) = args.get(i) {
+    i = i + 1
+    match word {
+      "--jobs" => {
+        jobs_values.push(args.get(i).and_then(jobs))
+        i = i + 1
+      },
+      "--format" => {
+        format_values.push(args.get(i).and_then(format))
+        i = i + 1
+      },
+      "--verbose" => {
+        verbose = true
+      },
+      _ => if word.starts_with("--") { return Err(UnknownOption(word)) } else { words.push(word) },
+    }
+  }
+  let jobs_given = last_value(jobs_values, BadJobs)?
+  let format_given = last_value(format_values, BadFormat)?
+  return Ok(
+    Split(words: words, jobs: jobs_given.or(default_jobs), format: format_given, verbose: verbose),
+  )
+}
+
+// The last value of an option, once each one it was given has been read.
+fn last_value<T>(values: List<Option<T>>, mistake: Mistake) -> Result<Option<T>, Mistake> {
+  var last: Option<T> = None
+  for value in values {
+    last = Some(value.ok_or(mistake)?)
+  }
+  return Ok(last)
+}
+
+fn jobs(text: String) -> Option<Jobs> {
+  fields.count(text)
+    .and_then(fn(n) { Jobs.of(n) })
+}
+
+fn format(text: String) -> Option<Format> {
+  match text {
+    "text" => Some(AsText),
+    "csv" => Some(AsCsv),
+    "json" => Some(AsJson),
+    _ => None,
+  }
+}
+
+fn command_named(word: String) -> Option<Name> {
+  match word {
+    "check" => Some(CheckName),
+    "bill" => Some(BillName),
+    "invoice" => Some(InvoiceName),
+    "explain" => Some(ExplainName),
+    "compare" => Some(CompareName),
+    "find" => Some(FindName),
+    "report" => Some(ReportName),
+    "history" => Some(HistoryName),
+    "remind" => Some(RemindName),
+    _ => None,
+  }
+}
+
+fn Name.prints_table(self) -> Bool {
+  match self {
+    CompareName => true,
+    FindName => true,
+    ReportName => true,
+    HistoryName => true,
+    _ => false,
+  }
+}
+
+// The number of arguments, the directory included.
+fn Name.arity(self) -> Int {
+  match self {
+    CheckName => 1,
+    BillName => 2,
+    RemindName => 2,
+    _ => 3,
+  }
+}
+
+// Reads the arguments after the directory, whose number has been checked.
+fn read_command(name: Name, rest: List<String>) -> Result<Command, Mistake> {
+  if name == CheckName {
+    return Ok(Check)
+  }
+  let month = rest.get(1).or("")
+  let last = rest.get(2).or("")
+  let period = calendar.period(month).ok_or(NotAPeriod(month))?
+  let account = fields.Id(last)
+  return match name {
+    CheckName => Ok(Check),
+    BillName => Ok(Bill(period)),
+    InvoiceName => Ok(Invoice(period: period, account: account)),
+    ExplainName => Ok(Explain(period: period, account: account)),
+    CompareName => Ok(Compare(period: period, account: account)),
+    HistoryName => Ok(History(period: period, account: account)),
+    RemindName => Ok(Remind(period)),
+    FindName => {
+      let wanted = filter.parse(last)
+        .map_err(fn(cause) { BadFilter(cause) })?
+      return Ok(Find(period: period, filter: wanted))
+    },
+    ReportName => {
+      let kind = report.kind(last).ok_or(UnknownReport(last))?
+      return Ok(Report(period: period, kind: kind))
+    },
+  }
+}

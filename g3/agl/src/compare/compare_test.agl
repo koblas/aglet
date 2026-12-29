@@ -1,0 +1,99 @@
+module tariff.compare
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.ledger
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+fn changes(accounts: String; until: String) -> List<String> {
+  let book = ledger_of(accounts, until: until)
+  let id = fields.Id("acme")
+  let before = book.invoice(id, book.until.plus(-1))
+  return table_of(before: before, after: book.invoice(id, book.until)).lines()
+}
+
+fn test_rows_go_by_kind_and_plan(t: Test) {
+  let got = changes(
+    """
+        account id=acme name=Acme region=ON
+        subscribe account=acme on=2026-01-01 plan=pro
+        redeem account=acme on=2026-01-01 coupon=half
+        change account=acme on=2026-02-01 plan=team
+        extra account=acme on=2026-02-01 amount=1.00 text=Setup
+        credit account=acme on=2026-02-01 amount=2.00""",
+    until: "2026-02",
+  )
+  t.equal(
+    got,
+    want: [
+      "line           before  after  change",
+      "fee pro         31.00   0.00  -31.00",
+      "fee team         0.00  62.00  +62.00",
+      "usage pro/api    6.00   0.00   -6.00",
+      "minimum team     0.00  10.00  +10.00",
+      "extra            0.00   1.00   +1.00",
+      "discounts      -18.50   0.00  +18.50",
+      "tax              1.85   7.30   +5.45",
+      "credit           0.00  -2.00   -2.00",
+      "due             20.35  78.30  +57.95",
+    ],
+  )
+}
+
+fn test_a_month_without_an_invoice_counts_as_0(t: Test) {
+  let got = changes(
+    """
+        account id=acme name=Acme region=ZZ
+        extra account=acme on=2026-02-01 amount=0.00 text=Setup""",
+    until: "2026-02",
+  )
+  t.equal(got, want: ["line  before  after  change", "due     0.00   0.00    0.00"])
+}

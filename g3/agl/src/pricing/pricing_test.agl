@@ -1,0 +1,53 @@
+module tariff.pricing
+
+import tariff.catalog
+import tariff.money
+
+let first: money.Rate = money.Rate(2000)
+
+let second: money.Rate = money.Rate(1500)
+
+let last: money.Rate = money.Rate(999)
+
+let tiers: List<catalog.Tier> = [
+  catalog.Tier(bound: Some(1000), rate: first),
+  catalog.Tier(bound: Some(10_000), rate: second),
+  catalog.Tier(bound: None, rate: last),
+]
+
+fn test_flat_rounds_once(t: Test) {
+  let got = price(catalog.Flat(money.Rate(2500)), 2)
+  t.equal(got.amount, want: money.Money(1))
+  t.equal(got.steps, want: [FlatStep(units: 2, rate: money.Rate(2500))])
+}
+
+fn test_graduated_fills_the_tiers_in_turn(t: Test) {
+  let model = catalog.Graduated(tiers)
+  t.equal(
+    price(model, 5119),
+    want: Price(
+      amount: money.Money(818),
+      steps: [
+        TierStep(tier: 1, units: 1000, rate: first),
+        TierStep(tier: 2, units: 4119, rate: second),
+      ],
+    ),
+  )
+  t.equal(price(model, 1000).steps, want: [TierStep(tier: 1, units: 1000, rate: first)])
+  t.equal(price(model, 10_001).steps.len(), want: 3)
+  t.equal(price(model, 0), want: Price(amount: money.Money.zero, steps: []))
+}
+
+fn test_volume_takes_the_first_tier_that_holds_all(t: Test) {
+  let model = catalog.Volume(tiers)
+  t.equal(price(model, 1000).steps, want: [VolumeStep(units: 1000, rate: first)])
+  t.equal(price(model, 1001).steps, want: [VolumeStep(units: 1001, rate: second)])
+  t.equal(price(model, 20_000).amount, want: money.Money(1998))
+  t.equal(price(model, 0).steps, want: [VolumeStep(units: 0, rate: first)])
+}
+
+fn test_package_counts_a_started_package(t: Test) {
+  let model = catalog.Package(size: 500, price: money.Money(250))
+  let amounts = [0, 1, 500, 501].map(fn(units) { price(model, units).amount.value })
+  t.equal(amounts, want: [0, 250, 250, 500])
+}

@@ -1,0 +1,31 @@
+module tariff.digits
+
+/// The number that `text` spells in 1 to `most` decimal digits. Leading zeros
+/// are allowed; a sign is not.
+pub fn parse(text: String; most: Positive) -> Option<Int> {
+  if text.is_empty() || text.len() > most {
+    return None
+  }
+  if !text.chars()
+    .all(fn(c) { c.is_ascii_digit() }) {
+    return None
+  }
+  return Int.parse(text)
+}
+
+/// The number that `text` spells in exactly `width` digits.
+pub fn exactly(text: String; width: Positive) -> Option<Int> {
+  if text.len() != width {
+    return None
+  }
+  return parse(text, most: width)
+}
+
+/// `n` with zeros in front, up to `width` digits.
+pub fn padded(n: Natural; width: Natural) -> String {
+  var text = f"{n}"
+  while text.len() < width {
+    text = f"0{text}"
+  }
+  return text
+}

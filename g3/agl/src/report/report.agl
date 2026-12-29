@@ -1,0 +1,207 @@
+module tariff.report
+
+import std.collections
+import tariff.account
+import tariff.catalog
+import tariff.fields
+import tariff.invoice
+import tariff.ledger
+import tariff.money
+import tariff.table
+import tariff.usage
+
+pub type Kind = | Revenue | Usage | Tax | Aging | Alerts
+
+/// Reads the name of a report.
+pub fn kind(text: String) -> Option<Kind> {
+  match text {
+    "revenue" => Some(Revenue),
+    "usage" => Some(Usage),
+    "tax" => Some(Tax),
+    "aging" => Some(Aging),
+    "alerts" => Some(Alerts),
+    _ => None,
+  }
+}
+
+/// The report on the ledger's last month.
+pub fn table_of(
+  kind: Kind,
+  book: ledger.Ledger,
+  accounts: account.Book,
+  readings: usage.Readings,
+  plans: catalog.Catalog,
+)
+  -> table.Table
+{
+  match kind {
+    Revenue => revenue(book.latest),
+    Usage => metered(book, readings, plans),
+    Tax => taxes(book.latest, plans),
+    Aging => aged(book),
+    Alerts => alerts(accounts.alerts, readings, book),
+  }
+}
+
+// `accounts` counts accounts, as an account has one invoice a month.
+type Income = { accounts: Int, fees: money.Money, usage: money.Money, extra: money.Money }
+
+let no_income: Income = Income(
+  accounts: 0,
+  fees: money.Money.zero,
+  usage: money.Money.zero,
+  extra: money.Money.zero,
+)
+
+fn Income.plus(self, other: Income) -> Income {
+  Income(
+    accounts: self.accounts + other.accounts,
+    fees: self.fees + other.fees,
+    usage: self.usage + other.usage,
+    extra: self.extra + other.extra,
+  )
+}
+
+fn Income.row(self, plan: table.Cell) -> List<table.Cell> {
+  [
+    plan,
+    table.Count(self.accounts),
+    table.Amount(self.fees),
+    table.Amount(self.usage),
+    table.Amount(self.extra),
+    table.Amount(self.fees + self.usage + self.extra),
+  ]
+}
+
+fn revenue(invoices: List<invoice.Invoice>) -> table.Table {
+  // The lines without a plan are under `None`, which is a row of its own.
+  var extra = no_income
+  var by_plan: collections.SortedMap<fields.Id, Income> = collections.SortedMap.empty()
+  for each in invoices {
+    let (own_extra, own_plans) = income_of(each)
+    extra = extra.plus(own_extra)
+    for (plan, income) in own_plans.entries() {
+      by_plan.insert(plan, by_plan.get(plan).or(no_income).plus(income))
+    }
+  }
+  var rows: List<List<table.Cell>> = []
+  if extra.accounts > 0 {
+    rows.push(extra.row(table.Empty))
+  }
+  for (plan, income) in by_plan.entries() {
+    rows.push(income.row(table.Text(plan.value)))
+  }
+  let all = by_plan.values()
+    .fold(extra, fn(sum, each) { sum.plus(each) })
+  return table.Table(
+    columns: [
+      table.left("plan"),
+      table.right("accounts"),
+      table.right("fees"),
+      table.right("usage"),
+      table.right("extra"),
+      table.right("total"),
+    ],
+    rows: rows,
+    total: Some(Income(accounts: invoices.len(), ..all).row(table.Text("total"))),
+  )
+}
+
+// The income of one invoice: its extra lines, and its other lines by plan.
+fn income_of(from: invoice.Invoice) -> (Income, collections.SortedMap<fields.Id, Income>) {
+  var extra = no_income
+  var by_plan: collections.SortedMap<fields.Id, Income> = collections.SortedMap.empty()
+  for line in from.lines {
+    match line.plan() {
+      None => {
+        extra = Income(accounts: 1, extra: extra.extra + line.amount, ..extra)
+      },
+      Some(plan) => {
+        let sum = by_plan.get(plan.id).or(no_income)
+        by_plan.insert(
+          plan.id,
+          match line.detail {
+            invoice.Fee(plan: _, ..) => Income(accounts: 1, fees: sum.fees + line.amount, ..sum),
+            _ => Income(accounts: 1, usage: sum.usage + line.amount, ..sum),
+          },
+        )
+      },
+    }
+  }
+  return (extra, by_plan)
+}
+
+type Metered = { records: Int, quantity: Int, billable: Int, amount: money.Money, unrated: Int }
+
+let not_metered: Metered = Metered(
+  records: 0,
+  quantity: 0,
+  billable: 0,
+  amount: money.Money.zero,
+  unrated: 0,
+)
+
+fn metered(book: ledger.Ledger, readings: usage.Readings, plans: catalog.Catalog) -> table.Table {
+  var meters: collections.SortedMap<fields.Id, Metered> = collections.SortedMap.empty()
+  for client in book.clients {
+    for reading in readings.of(client.account.id, book.until) {
+      let sum = meters.get(reading.meter).or(not_metered)
+      meters.insert(reading.meter, Metered(records: sum.records + 1, ..sum))
+    }
+  }
+  for reading in book.unrated(readings, plans) {
+    let sum = meters.get(reading.meter).or(not_metered)
+    meters.insert(reading.meter, Metered(unrated: sum.unrated + 1, ..sum))
+  }
+  for each in book.latest {
+    for line in each.lines {
+      match line.detail {
+        invoice.Usage(plan: _, meter, rated, ..) => {
+          let sum = meters.get(meter.id).or(not_metered)
+          meters.insert(
+            meter.id,
+            Metered(
+              quantity: sum.quantity + rated.quantity,
+              billable: sum.billable + rated.billable,
+              amount: sum.amount + line.amount,
+              ..sum,
+            ),
+          )
+        },
+        _ => {},
+      }
+    }
+  }
+  let all = meters.values()
+  return table.Table(
+    columns: [
+      table.left("meter"),
+      table.right("records"),
+      table.right("quantity"),
+      table.right("billable"),
+      table.right("amount"),
+      table.right("unrated"),
+    ],
+    rows: meters.entries()
+      .map(fn((meter, sum)) {
+        [
+          table.Text(meter.value),
+          table.Count(sum.records),
+          table.Count(sum.quantity),
+          table.Count(sum.billable),
+          table.Amount(sum.amount),
+          table.Count(sum.unrated),
+        ]
+      }),
+    total: Some(
+      [
+        table.Text("total"),
+        table.Count(all.fold(0, fn(sum, each) { sum + each.records })),
+        table.Empty,
+        table.Empty,
+        table.Amount(money.total(all.map(fn(each) { each.amount }))),
+        table.Count(all.fold(0, fn(sum, each) { sum + each.unrated })),
+      ],
+    ),
+  )
+}

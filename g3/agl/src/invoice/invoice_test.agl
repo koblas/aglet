@@ -1,0 +1,135 @@
+module tariff.invoice
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.money
+import tariff.problem
+import tariff.record
+import tariff.timeline
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+fn plans() -> catalog.Catalog {
+  catalog.Catalog.from(parsed(prices, catalog.read))
+}
+
+fn january(accounts: String) -> List<Line> {
+  let book = account.Book.from(parsed(accounts, account.read))
+  let events = book.events_of(fields.Id("acme"))
+  let used = usage.Readings.from(parsed(readings, usage.read))
+  return lines(
+    timeline.segments(timeline.steps(events, plans())),
+    events,
+    used.of(fields.Id("acme"), month("2026-01")),
+    plans(),
+    month("2026-01"),
+  )
+}
+
+fn texts(lines: List<Line>) -> List<String> {
+  lines.map(fn(line) { f"{line.text()} = {line.amount}" })
+}
+
+fn test_lines_go_by_part_with_extras_last(t: Test) {
+  let got = january(
+    """
+        extra account=acme on=2026-01-01 amount=5.00 text="Setup, on site"
+        subscribe account=acme on=2026-01-01 plan=pro
+        change account=acme on=2026-01-11 plan=team seats=2""",
+  )
+  t.equal(
+    texts(got),
+    want: [
+      "Pro, 1 seat, 10 of 31 days = 10.00",
+      "API calls: 400 call, 32 included = 3.68",
+      "Team, 2 seats, 21 of 31 days = 84.00",
+      "API calls: 300 call, 0 included = 4.00",
+      "Team: minimum usage = 2.77",
+      "Setup, on site = 5.00",
+    ],
+  )
+  t.equal(
+    got.map(fn(line) {
+      line.plan()
+        .map(fn(plan) { plan.name })
+        .or("-")
+    }),
+    want: ["Pro", "Pro", "Team", "Team", "Team", "-"],
+  )
+}
+
+fn test_an_extra_needs_no_subscription(t: Test) {
+  let got = january("extra account=acme on=2026-01-31 amount=5.00 text=Setup")
+  t.equal(texts(got), want: ["Setup = 5.00"])
+  t.equal(january("extra account=acme on=2026-02-01 amount=5.00 text=Setup"), want: [])
+}
+
+fn issued(payer: account.Account; balance: Int) -> Invoice {
+  let amount = money.Money(10_005)
+  let line = Line(detail: Extra(on: month("2026-01").first_day(), text: "Setup"), amount: amount)
+  return issue(payer, month("2026-01"), [line], [], plans(), money.Money(balance), place: 12)
+}
+
+let payer: account.Account = account.Account(
+  id: fields.Id("acme"),
+  name: "Acme",
+  region: "ON",
+  exempt: false,
+  terms: 30,
+)
+
+fn test_totals(t: Test) {
+  let got = issued(payer, balance: 1000)
+  t.equal(got.number(), want: "2026-01/0012")
+  t.equal(got.tax(), want: money.Money(1001))
+  t.equal(got.total(), want: money.Money(11_006))
+  t.equal(got.due(), want: money.Money(10_006))
+  t.equal(f"{got.issued()} {got.payable()}", want: "2026-02-01 2026-03-03")
+}
+
+fn test_credit_covers_no_more_than_the_total(t: Test) {
+  let got = issued(payer, balance: 1_000_000)
+  t.equal(got.credit, want: got.total())
+  t.equal(got.due(), want: money.Money.zero)
+}
+
+fn test_an_exempt_account_has_no_levy(t: Test) {
+  let got = issued(account.Account(exempt: true, ..payer), balance: 0)
+  t.equal(got.levy, want: None)
+  t.equal(got.total(), want: got.taxable())
+}

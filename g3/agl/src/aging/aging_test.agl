@@ -1,0 +1,111 @@
+module tariff.aging
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.ledger
+import tariff.money
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+// Three invoices of 31.00, issued on the first of February, March and April.
+fn in_march(events: String; terms: Int) -> Standing {
+  let accounts = f"account id=beta name=Beta region=ZZ terms={terms}\nsubscribe account=beta on=2026-01-01 plan=pro\n{events}"
+  let book = ledger_of(accounts, until: "2026-03")
+  let id = fields.Id("beta")
+  let paid = book.client(id)
+    .map(fn(client) { client.events })
+    .or([])
+  return standing(book.invoices_of(id), paid, book.until)
+}
+
+fn left(standing: Standing) -> List<(Int, Int)> {
+  standing.open.map(fn(open) { (open.amount.value, open.late) })
+}
+
+fn test_payments_cover_the_oldest_first(t: Test) {
+  let got = in_march("payment account=beta on=2026-04-01 amount=40.00", terms: 30)
+  t.equal(left(got), want: [(2200, 1), (3100, -30)])
+  t.equal(got.prepaid, want: money.Money.zero)
+  t.equal(got.within(To30), want: money.Money(2200))
+  t.equal(got.within(NotLate), want: money.Money(3100))
+  t.equal(got.overdue().len(), want: 1)
+}
+
+fn test_a_payment_after_the_day_does_not_count(t: Test) {
+  let got = in_march("payment account=beta on=2026-04-02 amount=40.00", terms: 0)
+  t.equal(left(got), want: [(3100, 59), (3100, 31), (3100, 0)])
+  t.equal(got.stage(), want: Suspend)
+}
+
+fn test_what_is_left_is_prepaid(t: Test) {
+  let got = in_march("payment account=beta on=2026-01-01 amount=100.00", terms: 0)
+  t.equal(left(got), want: [])
+  t.equal(got.prepaid, want: money.Money(700))
+  t.equal(got.stage(), want: Clear)
+}
+
+fn test_the_days_late_decide_stage_and_bucket(t: Test) {
+  // The oldest invoice is payable `terms` days after 59 days ago.
+  let stages = [
+    (59, Clear),
+    (58, Reminder),
+    (45, Reminder),
+    (44, Warning),
+    (14, Warning),
+    (13, Suspend),
+  ]
+  for (terms, want) in stages {
+    t.equal(in_march("", terms: terms).stage(), want: want)
+  }
+  for (terms, bucket) in [(59, NotLate), (58, To30), (29, To30), (28, To60), (0, To60)] {
+    let first = in_march("", terms: terms).open.first()
+    t.equal(first.map(fn(open) { open.bucket() }), want: Some(bucket))
+  }
+}

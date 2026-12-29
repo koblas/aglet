@@ -1,0 +1,111 @@
+module tariff.render
+
+import tariff.invoice
+import tariff.journal
+import tariff.ledger
+import tariff.load
+import tariff.money
+import tariff.table
+
+/// The line between two invoices, and between two letters.
+let separator: String = "---"
+
+/// Documents one after another, with a line between two of them.
+pub fn separated(documents: List<List<String>>) -> List<String> {
+  var lines: List<String> = []
+  for (i, document) in documents.enumerate() {
+    if i > 0 {
+      lines.push(separator)
+    }
+    lines.append(document)
+  }
+  return lines
+}
+
+/// What the input holds.
+pub fn counts(of: load.Counts) -> List<String> {
+  [
+    "ok",
+    f"meters {of.meters}",
+    f"plans {of.plans}",
+    f"charges {of.charges}",
+    f"coupons {of.coupons}",
+    f"taxes {of.taxes}",
+    f"accounts {of.accounts}",
+    f"alerts {of.alerts}",
+    f"events {of.events}",
+    f"files {of.files}",
+    f"records {of.records}",
+    f"repeats {of.repeats}",
+  ]
+}
+
+/// The sums of a month's invoices, and the number of its unrated usage records.
+pub fn summary(book: ledger.Ledger; unrated: Int) -> List<String> {
+  var lines = [f"period {book.until}", f"invoices {book.latest.len()}"]
+  let sums = [
+    ("subtotal", book.latest.map(fn(each) { each.subtotal() })),
+    ("discounts", book.latest.map(fn(each) { each.discounted() })),
+    ("tax", book.latest.map(fn(each) { each.tax() })),
+    ("total", book.latest.map(fn(each) { each.total() })),
+    ("credit", book.latest.map(fn(each) { each.credit })),
+    ("due", book.latest.map(fn(each) { each.due() })),
+  ]
+  lines.append(sums.map(fn((name, amounts)) { f"{name} {money.total(amounts)}" }))
+  lines.push(f"unrated {unrated}")
+  return lines
+}
+
+/// One invoice in full.
+pub fn invoice_text(of: invoice.Invoice) -> List<String> {
+  let month = of.period
+  var lines = [
+    f"INVOICE {of.number()}",
+    f"account  {of.account.id} ({of.account.name})",
+    f"period   {month.first_day()} to {month.last_day()}",
+    f"issued   {of.issued()}",
+    f"payable  {of.payable()}",
+    "",
+  ]
+  lines.append(line_table(of).lines())
+  lines.push("")
+  lines.append(totals(of))
+  return lines
+}
+
+fn line_table(of: invoice.Invoice) -> table.Table {
+  table.Table(
+    columns: [table.left("line"), table.right("amount")],
+    rows: of.lines.map(fn(line) { [table.Text(line.text()), table.Amount(line.amount)] }),
+    total: None,
+  )
+}
+
+fn totals(of: invoice.Invoice) -> List<String> {
+  var rows = [["subtotal", of.subtotal().show()]]
+  for discount in of.discounts {
+    rows.push([f"coupon {discount.coupon}", f"-{discount.amount}"])
+  }
+  match of.levy {
+    Some(levy) => rows.push([f"tax {levy.tax.name} {levy.tax.rate}", levy.amount.show()]),
+    None => {},
+  }
+  rows.push(["total", of.total().show()])
+  if !of.credit.is_zero() {
+    rows.push(["credit", f"-{of.credit}"])
+  }
+  rows.push(["due", of.due().show()])
+  return table.aligned(rows, [table.Left, table.Right])
+}
+
+/// The postings of invoices, each under its number and account.
+pub fn journal_text(invoices: List<invoice.Invoice>) -> List<String> {
+  var lines: List<String> = []
+  for each in invoices {
+    lines.push(f"{each.number()} {each.account.id}")
+    for posting in journal.postings(each) {
+      lines.push(f"  {posting}")
+    }
+  }
+  return lines
+}

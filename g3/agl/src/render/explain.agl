@@ -1,0 +1,62 @@
+module tariff.render
+
+import tariff.catalog
+import tariff.invoice
+import tariff.money
+import tariff.pricing
+import tariff.table
+
+/// How each line of an invoice came about.
+pub fn explanation(of: invoice.Invoice) -> List<String> {
+  var lines = [f"EXPLAIN {of.number()}"]
+  for (i, line) in of.lines.enumerate() {
+    // The text of an extra line can end with a space.
+    lines.push(table.trimmed(f"{i + 1}. {line.text()}"))
+    lines.append(steps(line).map(fn(step) { f"   {step}" }))
+  }
+  return lines
+}
+
+fn steps(line: invoice.Line) -> List<String> {
+  match line.detail {
+    invoice.Fee(plan, seats, share) => [
+      f"fee {plan.fee} x {seats} x {share.days} / {share.of} = {line.amount}",
+    ],
+    invoice.Usage(plan: _, charge, meter, days, rated, steps: priced) => {
+      var texts = rated.readings.map(fn(each) { f"{each.id} {each.on} {each.qty}" })
+      texts.push(f"{meter.aggregate} = {rated.quantity}")
+      if charge.included > 0 {
+        texts.push(f"included {charge.included} x {days.days} / {days.of} = {rated.allowance}")
+      }
+      texts.push(f"billable {rated.billable}")
+      texts.append(price_steps(charge.model, priced, line.amount))
+      return texts
+    },
+    invoice.Minimum(plan, share, least, usage) => [
+      f"minimum {plan.minimum} x {share.days} / {share.of} = {least}",
+      f"usage {usage}",
+      f"short {line.amount}",
+    ],
+    invoice.Extra(on, ..) => [f"extra {on} = {line.amount}"],
+  }
+}
+
+fn price_steps(model: catalog.Model, steps: List<pricing.Step>, amount: money.Money)
+  -> List<String>
+{
+  let last = f"= {amount}"
+  var texts = steps.map(fn(step) {
+    match step {
+      pricing.FlatStep(units, rate) => f"flat {units} x {rate} {last}",
+      pricing.TierStep(tier, units, rate) => f"tier {tier}: {units} x {rate}",
+      pricing.VolumeStep(units, rate) => f"volume {units} x {rate} {last}",
+      pricing.PackageStep(packages, price) => f"package {packages} x {price} {last}",
+    }
+  })
+  match model {
+    // The tiers are rounded together, so their amount has a step of its own.
+    catalog.Graduated(_) => texts.push(f"graduated {last}"),
+    _ => {},
+  }
+  return texts
+}

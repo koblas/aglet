@@ -1,0 +1,62 @@
+module tariff.record
+
+import tariff.problem
+
+fn flaw(line: String) -> Option<problem.Flaw> {
+  match parse(line) {
+    Ok(_) => None,
+    Err(found) => Some(found),
+  }
+}
+
+fn test_a_line_is_a_kind_and_fields(t: Test) {
+  let got = parse("  plan   id=pro name=\"Pro \\\"plus\\\" \\\\\"  fee=\"\" ")
+  let fields = [
+    Field(name: "id", value: "pro"),
+    Field(name: "name", value: "Pro \"plus\" \\"),
+    Field(name: "fee", value: ""),
+  ]
+  t.equal(got, want: Ok(Some(Record(kind: "plan", fields: fields))))
+}
+
+fn test_blank_lines_and_comments_are_skipped(t: Test) {
+  for line in ["", "   ", "# note", "   # note"] {
+    t.equal(parse(line), want: Ok(None))
+  }
+}
+
+fn test_a_line_starts_with_a_kind(t: Test) {
+  for line in ["Meter id=x", "id=x", "meter2 id=x", "=x", "\tmeter"] {
+    t.equal(flaw(line), want: Some(problem.NoKind))
+  }
+  t.equal(flaw("meter"), want: None)
+}
+
+fn test_a_malformed_field_is_named_by_its_column(t: Test) {
+  t.equal(flaw("meter  id=disk name=\"Disk\"unit=gb"), want: Some(problem.MalformedField(16)))
+  let broken = [
+    "k a",
+    "k a =1",
+    "k a= 1",
+    "k =1",
+    "k a=\"x",
+    "k a=\"\\n\"",
+    "k a=x\"y",
+    "k A=1",
+    "k a=\"\\",
+  ]
+  for line in broken {
+    t.equal(flaw(line), want: Some(problem.MalformedField(3)))
+  }
+}
+
+fn test_a_malformed_field_goes_before_a_repeated_one(t: Test) {
+  t.equal(flaw("k a=1 b=2 b=3 a=4"), want: Some(problem.RepeatedField("b")))
+  t.equal(flaw("k a=1 a=2 b"), want: Some(problem.MalformedField(11)))
+}
+
+fn test_get_finds_a_value_by_name(t: Test) {
+  let line = Record(kind: "k", fields: [Field(name: "a", value: "1")])
+  t.equal(line.get("a"), want: Some("1"))
+  t.equal(line.get("b"), want: None)
+}

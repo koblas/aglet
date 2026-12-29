@@ -1,0 +1,120 @@
+module tariff.history
+
+import tariff.account
+import tariff.calendar
+import tariff.invoice
+import tariff.money
+import tariff.table
+import tariff.timeline
+
+// One row. `moves` is what it adds to the balance.
+type Entry = {
+  on: calendar.Date,
+  event: String,
+  detail: table.Cell,
+  amount: table.Cell,
+  moves: money.Money,
+}
+
+/// An account's invoices, and its events up to the day the invoices of `until`
+/// are issued. `invoices` are the account's up to that month.
+pub fn table_of(invoices: List<invoice.Invoice>, steps: List<timeline.Step>, until: calendar.Period)
+  -> table.Table
+{
+  let last = invoice.issue_day(until)
+  var entries = invoices.map(of_invoice)
+  entries.append(
+    steps.filter(fn(step) { step.event.on <= last })
+      .map(of_step),
+  )
+  var rows: List<List<table.Cell>> = []
+  var balance = money.Money.zero
+  // The sort keeps the invoices of a day before its events.
+  for entry in entries.sort_by(fn(each) { each.on }) {
+    balance = balance + entry.moves
+    rows.push(
+      [
+        table.Text(entry.on.show()),
+        table.Text(entry.event),
+        entry.detail,
+        entry.amount,
+        table.Amount(balance),
+      ],
+    )
+  }
+  return table.Table(
+    columns: [
+      table.left("date"),
+      table.left("event"),
+      table.left("detail"),
+      table.right("amount"),
+      table.right("balance"),
+    ],
+    rows: rows,
+    total: None,
+  )
+}
+
+fn of_invoice(made: invoice.Invoice) -> Entry {
+  Entry(
+    on: made.issued(),
+    event: "invoice",
+    detail: table.Text(made.number()),
+    amount: table.Amount(made.due()),
+    moves: made.due(),
+  )
+}
+
+fn of_step(step: timeline.Step) -> Entry {
+  let (detail, amount) = match step.event.action {
+    account.Subscribe(plan: _, ..) => (subscribed(step.after), table.Empty),
+    account.Change(plan: _, ..) => (terms(step.after), table.Empty),
+    account.Cancel => (plan_of(step.before), table.Empty),
+    account.Redeem(coupon) => (table.Text(coupon.value), table.Empty),
+    account.Credit(amount, note) => (
+      note.map(fn(text) { table.Text(text) })
+        .or(table.Empty),
+      table.Amount(amount),
+    ),
+    account.Extra(amount, text) => (table.Text(text), table.Amount(amount)),
+    account.Payment(amount) => (table.Empty, table.TakenOff(amount)),
+  }
+  let moves = match step.event.action {
+    account.Payment(paid) => money.Money.zero - paid,
+    _ => money.Money.zero,
+  }
+  return Entry(
+    on: step.event.on,
+    event: step.event.action.show(),
+    detail: detail,
+    amount: amount,
+    moves: moves,
+  )
+}
+
+// `pro, 3 seats`, and with a trial its last day.
+fn subscribed(to: Option<timeline.Subscription>) -> table.Cell {
+  to.map(fn(subscription) {
+      let trial = if subscription.plan.trial > 0 {
+        f", trial to {subscription.trial_until.plus(-1)}"
+      } else {
+        ""
+      }
+      return table.Text(f"{terms_text(subscription)}{trial}")
+    })
+    .or(table.Empty)
+}
+
+fn terms(of: Option<timeline.Subscription>) -> table.Cell {
+  of.map(fn(subscription) { table.Text(terms_text(subscription)) })
+    .or(table.Empty)
+}
+
+fn terms_text(of: timeline.Subscription) -> String {
+  f"{of.plan.id}, {account.seats_text(of.seats)}"
+}
+
+fn plan_of(ended: Option<timeline.Subscription>) -> table.Cell {
+  ended.map(fn(subscription) { table.Text(subscription.plan.id.value) })
+    .or(table.Empty)
+}

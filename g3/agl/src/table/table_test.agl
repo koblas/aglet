@@ -1,0 +1,37 @@
+module tariff.table
+
+import tariff.money
+
+let columns: List<Column> = [left("name"), right("amount"), left("note")]
+
+fn test_columns_are_as_wide_as_their_widest_cell(t: Test) {
+  let some = Table(
+    columns: columns,
+    rows: [
+      [Text("a longer name"), Amount(money.Money(5)), Text("x")],
+      [Text("b"), Change(money.Money(120_000)), Empty],
+      [Text("c"), TakenOff(money.Money.zero), Text("")],
+    ],
+    total: Some([Text("total"), Count(7), Empty]),
+  )
+  t.equal(
+    some.lines(),
+    want: [
+      "name             amount  note",
+      "a longer name      0.05  x",
+      "b              +1200.00  -",
+      "c                 -0.00",
+      "total                 7  -",
+    ],
+  )
+}
+
+fn test_a_table_without_rows_is_its_header(t: Test) {
+  t.equal(Table(columns: columns, rows: [], total: None).lines(), want: ["name  amount  note"])
+}
+
+fn test_only_a_rise_has_a_plus(t: Test) {
+  let changes = [1, 0, -1].map(fn(cents) { printed(Change(money.Money(cents))) })
+  t.equal(changes, want: ["+0.01", "0.00", "-0.01"])
+  t.equal(Change(money.Money(1)).plain(), want: "0.01")
+}

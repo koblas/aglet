@@ -1,0 +1,61 @@
+module tariff.rating
+
+import tariff.catalog
+import tariff.timeline
+import tariff.usage
+
+/// The counted usage of one charge in one part of a month.
+pub type Rated = { readings: List<usage.Reading>, quantity: Int, allowance: Int, billable: Int }
+
+/// Rates the usage a charge counts in a part, or gives `None` when it counts
+/// none. `readings` are those of the account and month, by date.
+pub fn rate(
+  charge: catalog.Charge,
+  meter: catalog.Meter,
+  part: timeline.Part,
+  readings: List<usage.Reading>,
+)
+  -> Option<Rated>
+{
+  let counted = readings.filter(fn(reading) {
+    reading.meter == charge.meter && part.charged.has(reading.on)
+  })
+  if counted.is_empty() {
+    return None
+  }
+  let quantity = aggregated(counted, meter.aggregate)
+  let allowance = charge.included * part.days.days() / part.month.days()
+  return Some(
+    Rated(
+      readings: counted,
+      quantity: quantity,
+      allowance: allowance,
+      billable: (quantity - allowance).max(0),
+    ),
+  )
+}
+
+/// The readings that no segment of their account charges for.
+pub fn unrated(
+  readings: List<usage.Reading>,
+  segments: List<timeline.Segment>,
+  plans: catalog.Catalog,
+)
+  -> List<usage.Reading>
+{
+  readings.filter(fn(reading) {
+    match segments.find(fn(segment) { segment.has(reading.on) }) {
+      Some(segment) => plans.charge(plan: segment.subscription.plan.id, meter: reading.meter)
+        .is_none(),
+      None => true,
+    }
+  })
+}
+
+fn aggregated(readings: List<usage.Reading>, how: catalog.Aggregate) -> Int {
+  match how {
+    catalog.Sum => readings.fold(0, fn(sum, reading) { sum + reading.qty }),
+    catalog.Max => readings.fold(0, fn(most, reading) { most.max(reading.qty) }),
+    catalog.Last => readings.fold(0, fn(_before, reading) { reading.qty }),
+  }
+}

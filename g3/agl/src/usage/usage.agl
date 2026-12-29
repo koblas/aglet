@@ -1,0 +1,95 @@
+module tariff.usage
+
+import tariff.calendar
+import tariff.fields
+import tariff.problem
+import tariff.record
+
+/// One measurement of a meter.
+pub type Reading = {
+  id: fields.Id,
+  account: fields.Id,
+  meter: fields.Id,
+  on: calendar.Date,
+  qty: fields.Count,
+}
+
+/// How a reading compares with the ones before it.
+pub type Novelty = | New | Repeat | Reused
+
+/// The readings seen so far, by id.
+pub type Seen = { first: Map<fields.Id, Reading> }
+
+type Shelf = { account: fields.Id, period: calendar.Period }
+
+/// The readings of each account and month, by date and then read order.
+pub opaque type Readings = { shelves: Map<Shelf, List<Reading>> }
+
+let shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("account"),
+  fields.required("meter"),
+  fields.required("on"),
+  fields.required("qty"),
+]
+
+/// Reads one record of a usage file.
+pub fn read(line: record.Record) -> Result<Reading, problem.Flaw> {
+  if line.kind != "use" {
+    return Err(problem.UnknownKind(line.kind))
+  }
+  fields.check(line, shape)?
+  return Ok(
+    Reading(
+      id: fields.read(line, "id", fields.id)?,
+      account: fields.read(line, "account", fields.id)?,
+      meter: fields.read(line, "meter", fields.id)?,
+      on: fields.read(line, "on", calendar.date)?,
+      qty: fields.read(line, "qty", fields.count)?,
+    ),
+  )
+}
+
+/// The keys the reading refers to, in the order of its fields.
+pub fn Reading.references(self) -> List<problem.Key> {
+  [
+    problem.Key(subject: problem.Account, id: self.account.value),
+    problem.Key(subject: problem.Meter, id: self.meter.value),
+  ]
+}
+
+pub fn Seen.none() -> Seen {
+  Seen(Map.from([]))
+}
+
+/// Compares a reading with the first one of its id, and remembers a new one.
+pub fn Seen.add(mut self, reading: Reading) -> Novelty {
+  match self.first.get(reading.id) {
+    None => {
+      self.first.insert(reading.id, reading)
+      New
+    },
+    Some(first) => if first == reading { Repeat } else { Reused },
+  }
+}
+
+/// Takes the readings in read order, without repeats.
+pub fn Readings.from(readings: List<Reading>) -> Readings {
+  var shelves: Map<Shelf, List<Reading>> = Map.from([])
+  for reading in readings {
+    let shelf = Shelf(account: reading.account, period: reading.on.period())
+    let known = shelves.update(shelf, fn(mut all) { all.push(reading) })
+    if known.is_none() {
+      shelves.insert(shelf, [reading])
+    }
+  }
+  shelves.update_all(fn(shelf, mut all) {
+    all = all.sort_by(fn(reading) { reading.on })
+  })
+  return Readings(shelves)
+}
+
+/// The readings of an account in a month, by date and then read order.
+pub fn Readings.of(self, account: fields.Id, period: calendar.Period) -> List<Reading> {
+  self.shelves.get(Shelf(account: account, period: period)).or([])
+}

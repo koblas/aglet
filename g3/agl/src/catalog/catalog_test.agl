@@ -1,0 +1,125 @@
+module tariff.catalog
+
+import tariff.fields
+import tariff.money
+import tariff.problem
+import tariff.record
+
+fn entry(line: String) -> Result<Entry, problem.Flaw> {
+  guard let Some(found) = record.parse(line)? else {
+    return Err(problem.NoKind)
+  }
+  return read(found)
+}
+
+fn test_defaults_fill_what_is_left_out(t: Test) {
+  let meter = Meter(
+    id: fields.Id("api"),
+    name: "API calls",
+    unit: fields.Id("call"),
+    aggregate: Sum,
+  )
+  t.equal(entry("meter id=api name=\"API calls\" unit=call"), want: Ok(MeterEntry(meter)))
+  let plan = Plan(
+    id: fields.Id("pro"),
+    name: "Pro",
+    fee: money.Money(4900),
+    trial: 0,
+    minimum: money.Money.zero,
+  )
+  t.equal(entry("plan id=pro name=Pro fee=49.00"), want: Ok(PlanEntry(plan)))
+}
+
+fn test_the_model_decides_the_fields_of_a_charge(t: Test) {
+  let volume = Charge(
+    plan: fields.Id("pro"),
+    meter: fields.Id("api"),
+    model: Volume(
+      [
+        Tier(bound: Some(100), rate: money.Rate(50_000)),
+        Tier(bound: None, rate: money.Rate(2_000_000)),
+      ],
+    ),
+    included: 7,
+  )
+  let line = "charge plan=pro meter=api model=volume tiers=100:0.05,*:2 included=7"
+  t.equal(entry(line), want: Ok(ChargeEntry(volume)))
+  t.equal(entry("charge colour=red"), want: Err(problem.MissingField("model")))
+  t.equal(
+    entry("charge colour=red model=x"),
+    want: Err(problem.BadValue(name: "model", value: "x")),
+  )
+  t.equal(entry("charge plan=a model=flat tiers=*:1"), want: Err(problem.UnknownField("tiers")))
+}
+
+fn test_tiers_rise_and_end_without_a_bound(t: Test) {
+  t.check(that: tiers("*:0").is_some(), reason: "one tier is enough")
+  for bad in [
+    "10:1",
+    "10:1,10:2,*:3",
+    "0:1,*:1",
+    "*:1,*:2",
+    "10:1,,*:1",
+    "10,*:1",
+    "",
+    "10:1:2,*:1",
+  ] {
+    t.equal(tiers(bad), want: None)
+  }
+}
+
+fn test_a_coupon_reads_its_value_by_its_kind(t: Test) {
+  let spring = Coupon(
+    id: fields.Id("spring"),
+    reduction: PercentOff(money.Percent(2000)),
+    scope: UsageLines,
+    months: Some(3),
+  )
+  t.equal(
+    entry("coupon id=spring kind=percent value=20 scope=usage months=3"),
+    want: Ok(CouponEntry(spring)),
+  )
+  t.equal(
+    entry("coupon id=a kind=amount value=20"),
+    want: Err(problem.BadValue(name: "value", value: "20")),
+  )
+  t.equal(
+    entry("coupon id=a kind=percent value=20 months=121"),
+    want: Err(problem.BadValue(name: "months", value: "121")),
+  )
+}
+
+fn test_other_kinds_are_unknown(t: Test) {
+  t.equal(entry("use id=1"), want: Err(problem.UnknownKind("use")))
+}
+
+fn test_keys_and_references(t: Test) -> Result<(), problem.Flaw> {
+  let charge = entry("charge plan=pro meter=api model=flat rate=1")?
+  t.equal(charge.key(), want: problem.Key(subject: problem.Charge, id: "pro/api"))
+  t.equal(
+    charge.references()
+      .map(fn(key) { key.show() }),
+    want: ["plan: pro", "meter: api"],
+  )
+  let tax = entry("tax region=ON name=HST rate=13")?
+  t.equal(tax.key(), want: problem.Key(subject: problem.Tax, id: "ON"))
+  t.equal(tax.references(), want: [])
+  return Ok(())
+}
+
+fn test_a_catalog_keeps_the_charges_of_a_plan_in_order(t: Test) -> Result<(), problem.Flaw> {
+  let catalog = Catalog.from(
+    [
+      entry("charge plan=pro meter=mail model=flat rate=1")?,
+      entry("charge plan=team meter=api model=flat rate=2")?,
+      entry("charge plan=pro meter=api model=flat rate=3")?,
+    ],
+  )
+  let meters = catalog.charges_of(fields.Id("pro"))
+    .map(fn(charge) { charge.meter.value })
+  t.equal(meters, want: ["mail", "api"])
+  t.equal(catalog.charges_of(fields.Id("free")), want: [])
+  let missing = catalog.charge(plan: fields.Id("team"), meter: fields.Id("mail"))
+  t.equal(missing, want: None)
+  return Ok(())
+}

@@ -1,0 +1,120 @@
+module tariff.fields
+
+import tariff.digits
+import tariff.problem
+import tariff.record
+
+/// The name of a meter, a plan, an account and so on.
+pub type Id = new String
+
+pub type Count = Int in 0..=999_999_999
+
+/// A field that a kind of record has.
+pub type Spec = { name: String, required: Bool }
+
+pub fn Id.show(self) -> String {
+  self.value
+}
+
+impl Show for Id
+
+pub fn Id.cmp(self, other: Id) -> Ordering {
+  self.value.cmp(other.value)
+}
+
+impl Ord for Id
+
+pub fn required(name: String) -> Spec {
+  Spec(name: name, required: true)
+}
+
+pub fn optional(name: String) -> Spec {
+  Spec(name: name, required: false)
+}
+
+/// Checks that the record has only fields of `shape`, and every required one.
+pub fn check(line: record.Record, shape: List<Spec>) -> Result<(), problem.Flaw> {
+  for field in line.fields {
+    if !shape.any(fn(spec) { spec.name == field.name }) {
+      return Err(problem.UnknownField(field.name))
+    }
+  }
+  for spec in shape {
+    if spec.required && line.get(spec.name).is_none() {
+      return Err(problem.MissingField(spec.name))
+    }
+  }
+  return Ok(())
+}
+
+/// The value of a required field, as `parse` reads it.
+pub fn read<T>(line: record.Record, name: String, parse: fn(String) -> Option<T>)
+  -> Result<T, problem.Flaw>
+{
+  let value = line.get(name).ok_or(problem.MissingField(name))?
+  return parse(value).ok_or(problem.BadValue(name: name, value: value))
+}
+
+/// The value of an optional field, or `None` when it is not there.
+pub fn read_optional<T>(line: record.Record, name: String, parse: fn(String) -> Option<T>)
+  -> Result<Option<T>, problem.Flaw>
+{
+  if line.get(name).is_none() {
+    return Ok(None)
+  }
+  return Ok(Some(read(line, name, parse)?))
+}
+
+/// Reads 1 to 24 of `a`-`z`, `0`-`9` and `-`, not `-` first.
+pub fn id(text: String) -> Option<Id> {
+  if text.is_empty() || text.len() > 24 || text.starts_with("-") {
+    return None
+  }
+  return if text.chars().all(is_id_char) { Some(Id(text)) } else { None }
+}
+
+/// Reads 1 to 60 characters.
+pub fn text(value: String) -> Option<String> {
+  if value.is_empty() || value.len() > 60 {
+    None
+  } else {
+    Some(value)
+  }
+}
+
+/// Reads two of `A`-`Z`.
+pub fn region(text: String) -> Option<String> {
+  let capitals = text.chars()
+    .all(fn(c) { c >= 'A' && c <= 'Z' })
+  return if capitals && text.len() == 2 { Some(text) } else { None }
+}
+
+/// Reads 1 to 9 digits.
+pub fn count(text: String) -> Option<Count> {
+  digits.parse(text, most: 9)
+    .and_then(fn(n) { Count.of(n) })
+}
+
+/// Reads a count of `low` to `high`.
+pub fn count_within(text: String; low: Int, high: Int) -> Option<Count> {
+  let n = count(text)?
+  return if n >= low && n <= high { Some(n) } else { None }
+}
+
+/// Reads `yes` or `no`.
+pub fn flag(text: String) -> Option<Bool> {
+  match text {
+    "yes" => Some(true),
+    "no" => Some(false),
+    _ => None,
+  }
+}
+
+fn is_id_char(c: Char) -> Bool {
+  match c {
+    'a'..='z' => true,
+    '0'..='9' => true,
+    '-' => true,
+    _ => false,
+  }
+}

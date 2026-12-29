@@ -1,0 +1,46 @@
+module tariff.usage
+
+import tariff.fields
+import tariff.problem
+import tariff.record
+
+fn reading(line: String) -> Result<Reading, problem.Flaw> {
+  guard let Some(found) = record.parse(line)? else {
+    return Err(problem.NoKind)
+  }
+  return read(found)
+}
+
+fn test_only_use_records_are_read(t: Test) {
+  t.equal(reading("usage id=1"), want: Err(problem.UnknownKind("usage")))
+  t.equal(
+    reading("use id=1 account=a meter=m on=2026-01-01 qty=-1"),
+    want: Err(problem.BadValue(name: "qty", value: "-1")),
+  )
+}
+
+fn test_the_same_id_is_a_repeat_or_a_reuse(t: Test) -> Result<(), problem.Flaw> {
+  var seen = Seen.none()
+  t.equal(seen.add(reading("use id=1 account=a meter=m on=2026-01-01 qty=5")?), want: New)
+  t.equal(seen.add(reading("use id=1 qty=5 on=2026-01-01 meter=m account=a")?), want: Repeat)
+  t.equal(seen.add(reading("use id=1 account=a meter=m on=2026-01-01 qty=6")?), want: Reused)
+  t.equal(seen.add(reading("use id=1 account=a meter=m on=2026-01-01 qty=5")?), want: Repeat)
+  return Ok(())
+}
+
+fn test_a_log_goes_by_date_then_read_order(t: Test) -> Result<(), problem.Flaw> {
+  let late = reading("use id=1 account=a meter=m on=2026-01-20 qty=1")?
+  let kept = Readings.from(
+    [
+      late,
+      reading("use id=2 account=a meter=m on=2026-01-03 qty=1")?,
+      reading("use id=3 account=a meter=m on=2026-02-01 qty=1")?,
+      reading("use id=4 account=b meter=m on=2026-01-01 qty=1")?,
+      reading("use id=5 account=a meter=n on=2026-01-03 qty=1")?,
+    ],
+  )
+  let january = kept.of(fields.Id("a"), late.on.period())
+  t.equal(january.map(fn(each) { each.id.value }), want: ["2", "5", "1"])
+  t.equal(kept.of(fields.Id("c"), late.on.period()), want: [])
+  return Ok(())
+}
