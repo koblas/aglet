@@ -14,6 +14,13 @@ the median over the rounds. Its `rounds` hold what each round measured, in
 order, so round i of one program ran beside round i of the others; the table
 shows half their range as a percentage of the median.
 
+A cpu benchmark with a package in `tuned/` has a second AGL program: the same
+work, written by someone who had profiled it. AGL_B builds it, or AGL when
+there is no AGL_B, and it runs in the same rounds as `tuned`, on the same
+arguments. Nothing judges its speed: bench/bar.py lists it apart, and
+bench/compare.py does not read it. Its line must be Go's all the same; when it
+is not, or it does not build or run, only `tuned` has the error.
+
 Per benchmark and program it records:
 
 - cpu benchmarks: wall seconds, CPU seconds (user + system), peak resident
@@ -28,7 +35,8 @@ Per benchmark and program it records:
 - for AGL: seconds for `agl check` and for that build, the compiler's own
   speed. For Go: seconds for `go build`.
 
-Exit status 0 when every benchmark built, ran and agreed, 1 otherwise. A base
+Exit status 0 when every benchmark built, ran and agreed, 1 otherwise, a tuned
+program included: it is a program of the suite, though no bar counts it. A base
 that alone fails, or alone differs, only leaves the change without a baseline.
 bench/compare.py judges a result file; bench/bar.py sets it against Go.
 """
@@ -63,6 +71,8 @@ LOADS = [
 ]
 # The programs that are not AGL's, and what the server's table calls each.
 GO = {"go": "go", "go2": "go, two goroutines"}
+# The AGL programs in the benchmarks' `tuned/`, measured and never judged.
+TUNED = "tuned"
 # Descriptors one process needs: the server holds a socket per connection.
 OPEN_FILES = 2048
 
@@ -311,16 +321,26 @@ def build_modes(programs, work):
     return modes
 
 
+def has_tuned(d, spec):
+    return kind(spec) == "cpu" and (d / TUNED / "agl.toml").is_file()
+
+
 def build_all(suite, programs, modes, use_go, work):
     """Builds every benchmark with every program: (binaries, results so far)."""
     bins = {}
     results = {p: {} for p in [*programs, *(GO if use_go else [])]}
+    if any(has_tuned(d, spec) for _, d, spec in suite):
+        results[TUNED] = {}
+    head = "b" if "b" in programs else "a"
     for name, d, spec in suite:
-        for label, agl in programs.items():
+        packages = [(label, agl, modes[label], d) for label, agl in programs.items()]
+        if has_tuned(d, spec):
+            packages.append((TUNED, programs[head], modes[head], d / TUNED))
+        for label, agl, mode, package in packages:
             out = work / f"{name}-{label}"
-            ct, cp = timed([str(agl), "check"], d)
-            flags = ["--release"] if modes[label] == "release" else []
-            bt, bp = timed([str(agl), "build", *flags, "-o", str(out)], d)
+            ct, cp = timed([str(agl), "check"], package)
+            flags = ["--release"] if mode == "release" else []
+            bt, bp = timed([str(agl), "build", *flags, "-o", str(out)], package)
             if cp.returncode != 0 or bp.returncode != 0:
                 msg = (cp.stdout + cp.stderr if cp.returncode else bp.stdout + bp.stderr).strip()
                 results[label][name] = {"error": f"agl failed: {msg[:400]}"}
@@ -395,10 +415,10 @@ def main():
         results[label][name].update(median_of(rs))
     # A base (`a` beside a `b`) that cannot build or run a benchmark only
     # leaves it without a baseline: the suite may have outgrown the base.
-    judged = [l for l in results if not (l == "a" and "b" in results)]
+    judged = [l for l in results if l != TUNED and not (l == "a" and "b" in results)]
     failed = False
     for name, _, spec in suite:
-        got = {l: results[l][name] for l in results if name in results[l]}
+        got = {l: results[l][name] for l in results if l != TUNED and name in results[l]}
         if any("error" in got[l] for l in judged if l in got):
             failed = True
             continue
@@ -413,6 +433,7 @@ def main():
                 failed = True
             for r in wrong.values():
                 r["error"] = f"checksums differ: {sorted(map(str, sums))}"
+    failed |= judge_tuned(results)
 
     meta = {
         "date": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
@@ -438,6 +459,19 @@ def main():
     return 1 if failed else 0
 
 
+def judge_tuned(results):
+    """Whether a tuned program failed. One whose line is not Go's, or without
+    Go not that of the program beside it, gets the error, and it alone."""
+    beside = results.get("go") or results.get("b") or results["a"]
+    failed = False
+    for name, r in results.get(TUNED, {}).items():
+        want = beside.get(name, {}).get("checksum")
+        if "error" not in r and want is not None and r["checksum"] != want:
+            r["error"] = f"checksum {r['checksum']!r} is not {want!r}"
+        failed |= "error" in r
+    return failed
+
+
 def spread(r, metric):
     """Half the range of `metric` over the rounds, as " ±3%" of its median."""
     vals = r.get("rounds", {}).get(metric, [])
@@ -458,8 +492,9 @@ def headline(r):
 
 
 def table(doc):
-    """A markdown table, one row per benchmark: AGL time and build time, Go, the ratio."""
-    res = doc["results"]
+    """A markdown table, one row per benchmark: AGL time and build time, Go, the ratio.
+    The tuned programs have a table of their own in bench/bar.py."""
+    res = {l: by for l, by in doc["results"].items() if l != TUNED}
     labels = [l for l in res if l not in GO]
     head = ["benchmark"]
     for l in labels:
@@ -483,7 +518,7 @@ def table(doc):
 def server_table(doc, name):
     """A markdown table of server benchmark `name`: a row per load and metric,
     a column per program."""
-    res = {l: by.get(name, {}) for l, by in doc["results"].items()}
+    res = {l: by.get(name, {}) for l, by in doc["results"].items() if l != TUNED}
     rows = ["| " + " | ".join([name, "metric", *(GO.get(l, f"agl {l}") for l in res)]) + " |"]
     rows.append("| --- | --- |" + " ---: |" * len(res))
     for load, *_ in LOADS:

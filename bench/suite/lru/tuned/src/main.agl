@@ -1,0 +1,170 @@
+module lru
+
+// The tuned version: ../../src does the same work as first written.
+// The ends of the recency list are two fields, not a sentinel slot, so making an entry the
+// most recent writes four list items, not six.
+import std.list
+
+let capacity: Positive = 4096
+
+// The recency list lives in parallel lists indexed by slot and runs from
+// `first`, the most recently used entry, to `last`, the least. What `prev`
+// holds for `first`, and `next` for `last`, means nothing.
+type Cache = {
+  slots: Map<Int, Int>,
+  keys: List<Int>,
+  values: List<Int>,
+  prev: List<Int>,
+  next: List<Int>,
+  first: Int,
+  last: Int,
+}
+
+fn empty_cache() -> Cache {
+  let zeros = list.repeat(0, count: capacity)
+  return Cache(
+    slots: Map.from([]),
+    keys: zeros,
+    values: zeros,
+    prev: zeros,
+    next: zeros,
+    first: 0,
+    last: 0,
+  )
+}
+
+// Slot numbers are always in range, so a miss is a bug.
+fn at(xs: List<Int>; slot: Int) -> Int {
+  match xs.get(slot) {
+    Some(x) => x,
+    None => {
+      assert false, "slot out of range"
+      return 0
+    },
+  }
+}
+
+fn set(xs: mut List<Int>; slot: Int, to: Int) {
+  let _ = xs.replace(slot, to)
+}
+
+fn Cache.link_front(mut self, slot: Int) {
+  let second = self.first
+  set(mut self.next, slot: slot, to: second)
+  set(mut self.prev, slot: second, to: slot)
+  self.first = slot
+}
+
+// Takes `last` off the list and answers its slot. There are two entries at least.
+fn Cache.unlink_last(mut self) -> Int {
+  let slot = self.last
+  self.last = at(self.prev, slot: slot)
+  return slot
+}
+
+fn Cache.touch(mut self, slot: Int) {
+  if slot == self.first {
+    return
+  }
+  if slot == self.last {
+    let _ = self.unlink_last()
+  } else {
+    let before = at(self.prev, slot: slot)
+    let after = at(self.next, slot: slot)
+    set(mut self.next, slot: before, to: after)
+    set(mut self.prev, slot: after, to: before)
+  }
+  self.link_front(slot)
+}
+
+fn Cache.get(mut self, key: Int) -> Option<Int> {
+  guard let Some(slot) = self.slots.get(key) else {
+    return None
+  }
+  self.touch(slot)
+  return Some(at(self.values, slot: slot))
+}
+
+// Answers whether an entry was evicted.
+fn Cache.put(mut self, key: Int; value: Int) -> Bool {
+  match self.slots.get(key) {
+    Some(slot) => {
+      set(mut self.values, slot: slot, to: value)
+      self.touch(slot)
+      return false
+    },
+    None => {},
+  }
+  let full = self.slots.len() == capacity
+  var slot = self.slots.len().to_int()
+  if full {
+    slot = self.unlink_last()
+    let _ = self.slots.remove(at(self.keys, slot: slot))
+  }
+  self.slots.insert(key, slot)
+  set(mut self.keys, slot: slot, to: key)
+  set(mut self.values, slot: slot, to: value)
+  self.link_front(slot)
+  return full
+}
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+fn fold_hash(h: Int; v: Int) -> Int {
+  (h * 31 + v) % 1000000007
+}
+
+fn simulate(n: Int) -> String {
+  var rng = Rng(42)
+  var cache = empty_cache()
+  var hits = 0
+  var misses = 0
+  var evictions = 0
+  var sum = 0
+  var hash = 0
+  for _ in 0..<n {
+    let op = rng.draw(100)
+    let hot = rng.draw(100)
+    let key = if hot < 80 { rng.draw(3000) } else { rng.draw(50000) }
+    if op < 40 {
+      let value = rng.draw(1000000)
+      if cache.put(key, value: value) {
+        evictions = evictions + 1
+      }
+    } else {
+      match cache.get(key) {
+        Some(value) => {
+          hits = hits + 1
+          sum = sum + value
+          hash = fold_hash(hash, v: value + 1)
+        },
+        None => {
+          misses = misses + 1
+          hash = fold_hash(hash, v: 0)
+        },
+      }
+    }
+  }
+  var order = 0
+  let size = cache.slots.len()
+  var slot = cache.first
+  for _ in 0..<size {
+    order = fold_hash(order, v: at(cache.keys, slot: slot))
+    order = fold_hash(order, v: at(cache.values, slot: slot))
+    slot = at(cache.next, slot: slot)
+  }
+  return f"lru hits={hits} misses={misses} evictions={evictions} size={size} sum={sum} hash={hash} order={order}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) }) else {
+    return io.console.print("usage: lru <N>")
+  }
+  return io.console.print(simulate(n))
+}

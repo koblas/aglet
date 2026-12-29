@@ -1,0 +1,141 @@
+module dijkstra
+
+// The tuned version: ../../src does the same work as first written.
+// An edge is one record of two `Int32`s, not an entry in each of two lists of `Int`, and a
+// node's edges are walked as a slice.
+import std.collections
+import std.list
+
+type Rng = { x: Int }
+
+fn Rng.draw(mut self, k: Positive) -> Int {
+  self.x = (self.x * 1103515245 + 12345) % 2147483648
+  return self.x * k / 2147483648
+}
+
+// Every index used here is in range by construction, so a miss is a bug.
+fn at(xs: List<Int>; index: Int) -> Int {
+  match xs.get(index) {
+    Some(x) => x,
+    None => {
+      assert false, "index out of range"
+      return 0
+    },
+  }
+}
+
+fn set(xs: mut List<Int>; index: Int, to: Int) {
+  let _ = xs.replace(index, to)
+}
+
+// A node number or a weight is far below 2^31, so one that does not fit is a bug.
+fn narrow(n: Int) -> Int32 {
+  match Int32.of(n) {
+    Some(x) => x,
+    None => {
+      assert false, "node or weight out of range"
+      return 0
+    },
+  }
+}
+
+type Edge = { target: Int32, weight: Int32 }
+
+// Outgoing edges of node `v` are `first[v] ..< first[v + 1]`.
+type Graph = { first: List<Int>, edges: List<Edge> }
+
+fn random_graph(n: Positive) -> Graph {
+  let count = 5 * n
+  var rng = Rng(7)
+  var sources: List<Int> = []
+  var drawn: List<Edge> = []
+  var first = list.repeat(0, count: n + 1)
+  for _ in 0..<count {
+    let source = rng.draw(n)
+    let target = rng.draw(n)
+    let weight = rng.draw(1000)
+    sources.push(source)
+    drawn.push(Edge(target: narrow(target), weight: narrow(weight + 1)))
+    set(mut first, index: source + 1, to: at(first, index: source + 1) + 1)
+  }
+  for v in 0..<n {
+    set(mut first, index: v + 1, to: at(first, index: v + 1) + at(first, index: v))
+  }
+  var free = first
+  var edges = list.repeat(Edge(target: 0, weight: 0), count: count)
+  for (e, source) in sources.enumerate() {
+    let slot = at(free, index: source)
+    set(mut free, index: source, to: slot + 1)
+    match drawn.get(e) {
+      Some(edge) => {
+        let _ = edges.replace(slot, edge)
+      },
+      None => {
+        assert false, "an edge for each source"
+      },
+    }
+  }
+  return Graph(first: first, edges: edges)
+}
+
+type Entry = { distance: Int, node: Int }
+
+// `collections.Heap` pops the least item first.
+fn Entry.cmp(self, other: Entry) -> Ordering {
+  self.distance.cmp(other.distance)
+}
+
+impl Ord for Entry
+
+// Distances from node 0; -1 marks a node that cannot be reached.
+fn shortest_paths(graph: Graph; n: Positive) -> List<Int> {
+  var distance = list.repeat(-1, count: n)
+  var heap: collections.Heap<Entry> = collections.Heap.empty()
+  set(mut distance, index: 0, to: 0)
+  heap.push(Entry(distance: 0, node: 0))
+  while let Some(entry) = heap.pop() {
+    if entry.distance > at(distance, index: entry.node) {
+      continue
+    }
+    let from = at(graph.first, index: entry.node)
+    let to = at(graph.first, index: entry.node + 1)
+    for edge in graph.edges.slice(from: from, to: to) {
+      let node = edge.target.to_int()
+      let through = entry.distance + edge.weight.to_int()
+      let known = at(distance, index: node)
+      if known < 0 || through < known {
+        set(mut distance, index: node, to: through)
+        heap.push(Entry(distance: through, node: node))
+      }
+    }
+  }
+  return distance
+}
+
+fn report(n: Positive) -> String {
+  let distance = shortest_paths(random_graph(n), n: n)
+  var sum = 0
+  var unreachable = 0
+  var max = 0
+  var hash = 0
+  for d in distance {
+    if d < 0 {
+      unreachable = unreachable + 1
+      hash = hash * 31 % 1000000007
+    } else {
+      sum = (sum + d) % 1000000007
+      max = max.max(d)
+      hash = (hash * 31 + d + 1) % 1000000007
+    }
+  }
+  return f"dijkstra sum={sum} unreachable={unreachable} max={max} hash={hash}"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  guard let Some(n) = args.first()
+    .and_then(fn(a) { Int.parse(a) })
+    .and_then(fn(n) { Positive.of(n) }) else {
+    return io.console.print("usage: dijkstra <N>")
+  }
+  return io.console.print(report(n))
+}
