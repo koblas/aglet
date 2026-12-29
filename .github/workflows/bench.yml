@@ -11,7 +11,8 @@ name: bench
 #   round, then bench/compare.py fails the check on a regression. `suite` is
 #   a required check, and one that never reports would block the PR, so there
 #   is no path filter on the event: `changes` looks at the paths, and `suite`
-#   is skipped where none is touched, which GitHub counts as passed.
+#   is skipped where none is touched, which GitHub counts as passed. With
+#   ENFORCE_SPEED_GATE on, `suite` also fails when a line of the gate breaks.
 # - Weekly, and by hand: main a week ago (or the `base` input) against main
 #   now. A regression opens an issue labelled perf, or comments on the open
 #   one.
@@ -42,6 +43,11 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # Whether a pull request fails when it breaks one of the four lines of the
+  # speed gate (BK-124, BK-128 and BK-129 in docs/decisions.md). "false" until
+  # the gate has passed (#1002); then the owner sets it to "true". Read "The
+  # speed gate's lines" in bench/suite/README.md first: one run can be wrong.
+  ENFORCE_SPEED_GATE: "false"
 
 jobs:
   # Whether there is anything to measure. HEAD is a pull request merged into
@@ -139,13 +145,22 @@ jobs:
           fi
           python3 -I bench/run.py "$@" --runs 5 --label "head=$HEAD" --label "event=${{ github.event_name }}" \
             --out "$RUNNER_TEMP/results.json" | tee "$RUNNER_TEMP/table.md"
-      # Where built AGL stands against Go. It reports, and never fails the job.
+      # Where built AGL stands against Go. Under ENFORCE_SPEED_GATE a broken
+      # line is kept in `broken`, and the last step fails the job on it, after
+      # the summary and the artifact.
       - name: set AGL against Go
+        id: bar
         if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
-        continue-on-error: true
+        env:
+          JUDGE: ${{ env.ENFORCE_SPEED_GATE == 'true' && github.event_name == 'pull_request' }}
         run: |
-          python3 -I bench/bar.py "$RUNNER_TEMP/results.json" > "$RUNNER_TEMP/bar.md"
+          if [ ! -s "$RUNNER_TEMP/results.json" ]; then echo "the suite wrote no results"; exit 0; fi
+          set --
+          if [ "$JUDGE" = true ]; then set -- --judge; fi
+          rc=0
+          python3 -I bench/bar.py "$RUNNER_TEMP/results.json" "$@" > "$RUNNER_TEMP/bar.md" || rc=$?
           cat "$RUNNER_TEMP/bar.md"
+          if [ "$JUDGE" = true ] && [ "$rc" -ne 0 ]; then echo "broken=true" >> "$GITHUB_OUTPUT"; fi
       - id: judge
         if: ${{ !cancelled() && steps.suite.outcome != 'skipped' && steps.base.outputs.sha != '' }}
         run: |
@@ -157,16 +172,22 @@ jobs:
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
           [ "$rc" -le 1 ] || exit "$rc"
       # Time per line of `agl check` at 10,000 and 100,000 generated lines. The
-      # ratio is reported and never fails the job; a program that no longer
-      # checks clean does.
+      # ratio is reported, and fails the job only under ENFORCE_SPEED_GATE; a
+      # program that no longer checks clean always does.
       - name: how check time grows
         if: ${{ !cancelled() && steps.suite.outcome != 'skipped' }}
         env:
           HEAD: ${{ steps.base.outputs.head }}
+          JUDGE: ${{ env.ENFORCE_SPEED_GATE == 'true' && github.event_name == 'pull_request' }}
         run: |
-          python3 -I bench/check_growth.py --agl "$RUNNER_TEMP/bin/agl-head" --label "head=$HEAD" \
-            --label "event=${{ github.event_name }}" --out "$RUNNER_TEMP/check-growth.json" > "$RUNNER_TEMP/check-growth.md"
+          set --
+          if [ "$JUDGE" = true ]; then set -- --judge; fi
+          rc=0
+          python3 -I bench/check_growth.py --agl "$RUNNER_TEMP/bin/agl-head" "$@" --label "head=$HEAD" \
+            --label "event=${{ github.event_name }}" --out "$RUNNER_TEMP/check-growth.json" \
+            > "$RUNNER_TEMP/check-growth.md" || rc=$?
           cat "$RUNNER_TEMP/check-growth.md"
+          exit "$rc"
       - name: summary
         if: always()
         env:
@@ -237,4 +258,8 @@ jobs:
       - if: ${{ !cancelled() && steps.judge.outputs.rc == '1' }}
         run: |
           echo "::error::the benchmark suite regressed; see the job summary"
+          exit 1
+      - if: ${{ !cancelled() && steps.bar.outputs.broken == 'true' }}
+        run: |
+          echo "::error::the pull request breaks a line of the speed gate; see the job summary"
           exit 1

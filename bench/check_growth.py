@@ -2,12 +2,18 @@
 """Measures how the time `agl check` needs per line grows with the program.
 
     bench/check_growth.py --agl AGL [--runs N] [--sizes 10000,100000]
-                          [--out results.json] [--label key=value] [--keep DIR]
+                          [--out results.json] [--label key=value] [--judge]
+                          [--keep DIR]
 
 It writes one AGL package per size, made to look like application code, and
 times `agl check` on each. The bar: time per line at 100,000 lines at most
 1.5 times that at 10,000; over 3 times is a reason to stop. The report says
-where the ratio stands; nothing here enforces it.
+where the ratio stands; only --judge enforces it.
+
+--judge: the report also says whether the run holds, and the exit status is 1
+when a ratio it gives, cold or edited, is over the bar, or when one of the two
+is missing. Fewer than five rounds, or other sizes than the bar's, are a note
+that this is not a gate run, and fail nothing.
 
 The program. Packages of 8 modules, each module in a directory of its own,
 over 6 hand-written core modules that most others import. A module is 1 to 6
@@ -40,7 +46,7 @@ replace it. `agl` keeps no cache under 64 KiB of source: edited is then "-".
 the paths and stops without timing, for a profiler.
 
 Exit status 0 when every program was written and every check was clean,
-whatever the ratio; 1 when one was not; 2 for a usage error.
+whatever the ratio but for --judge; 1 when one was not; 2 for a usage error.
 """
 
 import argparse
@@ -60,6 +66,8 @@ from pathlib import Path
 
 SEED = "agl-growth-1"
 BAR, STOP = 1.5, 3.0
+# What the bar is measured on.
+SIZES, LEAST_ROUNDS = [10_000, 100_000], 5
 WIDTH = 100
 MODULES_PER_FEATURE = 8
 # Parts per module, dealt anew to every block of modules.
@@ -2043,6 +2051,28 @@ def report(doc):
     return "\n\n".join(out)
 
 
+def verdict(doc, sizes):
+    """What --judge adds to the report, and whether the run fails."""
+    notes = []
+    if sizes != SIZES:
+        notes.append(f"The sizes are {', '.join(f'{s:,}' for s in sizes)} lines; "
+                     f"the bar is on {SIZES[0]:,} and {SIZES[1]:,}.")
+    if doc["meta"]["runs"] < LEAST_ROUNDS:
+        notes.append(f"Each check ran {doc['meta']['runs']} times; the bar is on the median of {LEAST_ROUNDS} rounds.")
+    broken = []
+    for kind in ("cold", "edited"):
+        x = doc["ratios"].get(kind)
+        if x is None:
+            broken.append(f"no ratio for {kind}")
+        elif x > BAR:
+            # Three decimals, so that 1.504 does not read as 1.50 and over it.
+            broken.append(f"{kind}: {x:.3f}x, over the bar of {BAR}x")
+    out = ["Not a gate run:\n\n" + "\n".join(f"- {n}" for n in notes)] if notes else []
+    out.append("Judged: FAILED.\n\n" + "\n".join(f"- {b}" for b in broken) if broken
+               else "Judged: the line holds" + (", though this is not a gate run." if notes else "."))
+    return "\n\n".join(out), bool(broken)
+
+
 def sizes_of(text):
     try:
         sizes = sorted({int(s) for s in text.split(",")})
@@ -2096,6 +2126,7 @@ def main():
     ap.add_argument("--sizes", default="10000,100000", help="comma-separated line counts")
     ap.add_argument("--out", help="write the results here as JSON")
     ap.add_argument("--label", action="append", default=[], help="KEY=VALUE recorded in meta")
+    ap.add_argument("--judge", action="store_true", help="exit 1 when the time per line grows past the bar")
     ap.add_argument("--keep", metavar="DIR", help="write and check the programs in DIR, and stop")
     args = ap.parse_args()
 
@@ -2143,7 +2174,11 @@ def main():
     if args.out:
         Path(args.out).write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n")
     print(report(doc))
-    return 0
+    if not args.judge:
+        return 0
+    text, failed = verdict(doc, sizes)
+    print("\n" + text)
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

@@ -112,7 +112,7 @@ bench/bar.py results.json
 `docs/decisions.md`). For each of the fourteen programs that count it prints AGL's wall time and peak
 memory over Go's, then the geometric mean of each and the worst program. `net-pong` is given as time per
 request at 50 and at 1,000 clients. The kernels `fib`, `binary-trees`, `sieve` and `nbody` are listed
-below and count toward nothing. It reports and never fails; a note says when a run could not be the
+below and count toward nothing. It reports, and fails only with `--judge` (see *The speed gate's lines*); a note says when a run could not be the
 gate's, for example because a Go program ran for less than half a second.
 
 A `cpu` benchmark runs under `bench/launch.c`, which measures it. On Linux a child of Python never
@@ -139,7 +139,7 @@ Every run also times how `agl check` grows, on the head commit alone, and keeps 
 `bench/check_growth.py` asks a different question: does `agl check` slow down as a program grows? It
 writes an AGL package of 10,000 lines and one of 100,000, times `agl check` on both, and compares the
 time per line. The bar is at most 1.5 times as long per line at 100,000 lines; over 3 times is a
-reason to stop. The script reports where the ratio stands and never fails on it.
+reason to stop. The script reports where the ratio stands, and fails on it only with `--judge`.
 
 ```
 python3 bench/check_growth.py --agl target/release/agl
@@ -161,6 +161,66 @@ body, with the cache of the check before it. At `33d1e53a` on an Apple M1 Max, m
 
 Time per line at 100,000 lines is 0.98 times that at 10,000 cold, and 0.77 times after an edit.
 Starting `agl` takes about 11 ms, which flatters both; without it they are 1.04 and 0.94.
+
+## Tuned versions
+
+The bar is judged on the AGL program that a model wrote cold, with no round of tuning. A
+`tuned/` directory beside it holds a second AGL package: the same work under the same spec, in
+ordinary AGL, as a good programmer would write it after a look at a profile. It is there to
+answer one question: is the bar met only by tuned programs?
+
+`run.py` builds it and runs it in the same rounds on the size in `bench.json`, and its line must be
+Go's. In an A/B run only the change builds it. `bar.py` lists it in a table of its own: cold, tuned,
+Go, and the ratio of each to Go. It enters no mean, no worst program, no note and no judgement, and
+`compare.py` does not read it. One that does not build, does not run or prints another line than
+Go's still fails `run.py`: it is a broken program of the suite.
+
+On an Apple M1 Max, medians of seven rounds in one run, with the compiler of `cf00e4f4` and Go
+programs that take about a second:
+
+| Program | Cold / Go | Tuned / Go | What the tuned version changes |
+| --- | ---: | ---: | --- |
+| `dijkstra` | 1.25 | 1.08 | An edge is one record of two `Int32`s, and a node's edges are walked as a slice |
+| `file-io` | 1.11 | 0.94 | The reader has a 256 KiB buffer |
+| `lru` | 1.59 | 1.42 | Two fields hold the ends of the recency list, in place of a sentinel slot |
+| `pipeline` | 0.70 | 0.63 | A worker uses `map`, not `par_map`, and masks in place of remainders |
+| `strings` | 1.60 | 1.46 | `map` builds the words of a line, and the hash walks `chars()` with no list |
+| `word-count` | 1.43 | 0.91 | A word is joined once from all its syllables, and `Map.update` counts it |
+
+The cold programs of `file-io`, `strings` and `word-count` were written anew since; they take about
+as long as the ones in this table. Not every one of these ratios is like for like: the Go program of `file-io` keeps `bufio`'s default
+buffer, and that of `word-count` still joins a word syllable by syllable.
+
+Two more were tried and gained less than 5%, so they have no tuned version. `exprs` took as long
+when it matched on both children without an `Option` and shared the leaves 0 and 1. `par-map` took
+as long with a mask and a shift in place of `% 2` and `/ 2`. `collections.Lru` is not used for
+`lru`: it finds a key through a tree, and the spec allows no O(log n) structure.
+
+## The speed gate's lines
+
+`bar.py --judge` and `check_growth.py --judge` print whether the run holds, and exit 1 when it does
+not. Without the option neither judges, and both work as the sections above say. Margins are those
+of the run on `main` at `cf00e4f4`, on December 28, 2026, with the programs as they were then:
+
+| Line | At most | Last run | Judged by |
+| --- | ---: | ---: | --- |
+| Time, geometric mean of the fourteen programs | 1.25 | 0.995 | `bar.py` |
+| Time, worst program | 2.0 | 1.595 | `bar.py` |
+| Peak memory, geometric mean | 1.5 | 0.934 | `bar.py` |
+| Check time per line, 100,000 lines over 10,000 | 1.5 | 1.07 | `check_growth.py`, cold and edited each |
+
+A program that is missing or failed, a server load that is missing, or a growth ratio that is missing
+fails a judged run, since the line cannot be judged. A Go program under half a second, fewer than
+five rounds, fewer than four cores or other package sizes only add a note that this is no gate run.
+
+In `bench.yml` the setting `ENFORCE_SPEED_GATE` turns the option on for pull requests: `suite` then
+fails when a line breaks, after it has written the summary and uploaded the artifact. It is `"false"`
+until the gate has passed (#1002), and the owner turns it on.
+
+One run can be wrong. GitHub's runners are virtual machines on shared hardware, so a neighbour can
+slow a program for a whole run, and the kind of processor differs from run to run. The worst program
+has the least room: a quarter more time there breaks its line. Run it again before you
+believe a line is broken.
 
 ## Adding a benchmark
 
