@@ -62,8 +62,6 @@ impl Gate {
 
     /// Readies it for [`Held::wait_for`], which on Linux goes by the clock the
     /// condition was made with. Called once, before anyone uses it.
-    // reason: the unit tests build without the caller.
-    #[cfg_attr(test, allow(dead_code))]
     pub(crate) fn begin(&self) {
         #[cfg(not(target_os = "macos"))]
         {
@@ -98,8 +96,6 @@ impl Held<'_> {
 
     /// As [`Held::wait`], for `ns` nanoseconds at most, or about that.
     /// [`Gate::begin`] readied the gate.
-    // reason: the unit tests build without the caller.
-    #[cfg_attr(test, allow(dead_code))]
     pub(crate) fn wait_for(&self, ns: i64) {
         const SEC: i64 = 1_000_000_000;
         // Linux wants the instant.

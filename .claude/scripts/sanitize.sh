@@ -5,8 +5,8 @@
 # programs of conformance/run (sim_suite) and conformance/agl-run (build_suite),
 # generated ones (gen_suite), and the unit tests of agl-rt, which start no task:
 # all of them with the address one; with the thread one those of the pool, the
-# counts, the constants, the containers, the lock and `par_map`, whose workers
-# are threads of the test. First come the controls: seeded faults that must be
+# counts, the constants, the containers, the lock, the helper threads and
+# `par_map`, whose workers are threads of the test. First come the controls: seeded faults that must be
 # reported. `generated` runs the generated programs alone: a seed, a range
 # `FROM..TO`, or the fixed set.
 #
@@ -150,7 +150,9 @@ runtime() {
 # With the thread sanitizer the tests start threads of their own, with no task,
 # so the cfg by which a runtime speaks for its tasks is left out. `std` is not
 # built with the sanitizer, which then takes what the test harness does with
-# its locks and channels for races: only those are left out of its reports.
+# its locks and channels for races: those are left out of its reports. So is
+# `set_errno`: a new thread can get the `errno` address of one that ended, and
+# nothing the sanitizer sees orders the two.
 unit() {
 	reports=$1
 	flags=$2
@@ -159,7 +161,7 @@ unit() {
 	address) flags="$cfg $flags" ;;
 	thread) flags="-Cunsafe-allow-abi-mismatch=sanitizer $flags" ;;
 	esac
-	printf 'race:%s\n' 'std*sync*mutex' 'std*sync*mpmc' >"$run/unit.supp"
+	printf 'race:%s\n' 'std*sync*mutex' 'std*sync*mpmc' set_errno >"$run/unit.supp"
 	RUSTC_BOOTSTRAP=1 RUSTFLAGS="-Zsanitizer=$kind $flags" \
 		CARGO_TARGET_DIR=$target/sanitize/unit-$kind \
 		ASAN_OPTIONS=$(options "$reports") TSAN_OPTIONS=$(options "$reports"):suppressions=$run/unit.supp \
@@ -570,7 +572,7 @@ fi
 
 if [ -z "$generated" ]; then
 	threaded=
-	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: heap:: deque:: lock:: bias:: par::'
+	[ "$kind" = address ] || threaded='-- pool:: konst:: count:: list:: table:: tree:: heap:: deque:: lock:: bias:: par:: helpers::'
 	# shellcheck disable=SC2086 # the filters are words
 	step unit-tests unit "$run/log" '' $threaded &
 	units=$!
