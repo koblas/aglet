@@ -2,102 +2,123 @@ module tasks
 
 import std.task
 
-// A ring of 100 tasks passes a token round `n` times through channels of
-// capacity one, then a fan-out of tasks in one group each sums a slice of
-// `100 * n` generated numbers and sends the sum to a collector task through
-// a channel. Prints the token's last value and the fan-in sum.
-fn next(x: Int) -> Int {
-  (x * 1103515245 + 12345) % 2147483648
+type Rng = { state: Int }
+
+// Advances the generator and returns its new state.
+fn Rng.next(mut self) -> Int {
+  self.state = (self.state * 1103515245 + 12345) % 2147483648
+  return self.state
 }
 
-// One task of the ring: it passes each token on one further until the
-// token reaches `stop`, then passes the stop on once and ends with it.
-fn hop(io: Io, inbox: Receiver<Int>, outbox: Sender<Int>, stop: Int)
-  -> Result<Int, task.Closed | Cancelled>
-{
-  while let Some(v) = inbox.recv(io)? {
-    if v >= stop {
-      outbox.send(io, v)?
-      return Ok(v)
+let seed: Int = 42
+
+let ring_size: Positive = 100
+
+let numbers_per_round: Int = 100
+
+let slice_size: Positive = 1000
+
+let sums_capacity: Positive = 16
+
+// One task's place in the ring: where its values come from and go to.
+type Link = { inbox: Receiver<Int>, outbox: Sender<Int> }
+
+// Passes the token on, one higher each time, until it has reached `stop`.
+fn relay(io: Io, link: Link; stop: Int) -> Result<Int, task.Closed | Cancelled> {
+  while let Some(value) = link.inbox.recv(io)? {
+    if value >= stop {
+      link.outbox.send(io, value)?
+      return Ok(value)
     }
-    outbox.send(io, v + 1)?
+    link.outbox.send(io, value + 1)?
   }
-  return Ok(0)
+  return Err(task.Closed)
 }
 
-// `k` tasks, task `i` reading channel `i` and writing channel `i + 1`, the
-// last writing channel 0. The first token is put in channel 0 before the
-// tasks start; its buffer of one takes it without waiting.
-fn ring(io: Io, n: Int) -> Result<Int, task.Closed | Cancelled> {
-  let k = 100
-  let (first_tx, first_rx) = task.channel<Int>(io, capacity: 1)
-  var nodes: List<(Receiver<Int>, Sender<Int>)> = []
-  var inbox = first_rx
-  for _ in 1..<k {
-    let (tx, rx) = task.channel<Int>(io, capacity: 1)
-    nodes.push((inbox, tx))
-    inbox = rx
+// Sends a token round the ring `rounds` times; returns the largest task result.
+fn run_ring(io: Io; rounds: Positive) -> Result<Int, task.Closed | Cancelled> {
+  let (first_sender, first_receiver) = task.channel<Int>(io, capacity: 1)
+  var links: List<Link> = []
+  var inbox = first_receiver
+  for _ in 1..<ring_size {
+    let (sender, receiver) = task.channel<Int>(io, capacity: 1)
+    links.push(Link(inbox: inbox, outbox: sender))
+    inbox = receiver
   }
-  nodes.push((inbox, first_tx))
-  first_tx.send(io, 0)?
-  let ends = task.each(io, nodes, fn(t, (from, to)) { hop(t, from, to, k * n) }, limit: 100)
+  links.push(Link(inbox: inbox, outbox: first_sender))
+
+  first_sender.send(io, 0)?
+  let stop = ring_size * rounds
+  let results = task.each(io, links, fn(t, link) { relay(t, link, stop: stop) }, limit: ring_size)
   var token = 0
-  for e in ends {
-    token = token.max(e?)
+  for result in results {
+    token = token.max(result?)
   }
   return Ok(token)
 }
 
-fn sum_slice(io: Io, part: List<Int>, out: Sender<Int>) -> Result<(), task.Closed | Cancelled> {
-  var s = 0
-  for v in part {
-    s = s + v
+fn random_numbers(count: Int) -> List<Int> {
+  var rng = Rng(seed)
+  var numbers: List<Int> = []
+  for _ in 0..<count {
+    numbers.push(rng.next())
   }
-  out.send(io, s)?
-  return Ok(())
+  return numbers
 }
 
-fn collect(io: Io, inbox: Receiver<Int>, count: Int) -> Result<Int, Cancelled> {
+fn sum(numbers: List<Int>) -> Int {
+  numbers.fold(0, fn(total, n) { total + n })
+}
+
+// Adds up the messages until the channel is closed.
+fn collect(io: Io, inbox: Receiver<Int>) -> Result<Int, Cancelled> {
   var total = 0
-  for _ in 0..<count {
-    total = total + inbox.recv(io)?.or(0)
+  while let Some(part) = inbox.recv(io)? {
+    total = total + part
   }
   return Ok(total)
 }
 
-// The fan-out: one task per slice of 1000 numbers, all started at once in
-// one group, each sending its sum to a collector task through a channel.
-fn fan(io: Io, n: Int) -> Result<Int, task.Closed | Cancelled> {
-  var data: List<Int> = []
-  var x = 42
-  for _ in 0..<n {
-    x = next(x)
-    data.push(x)
+// Sums `numbers` with one task for each slice and one that collects their sums.
+fn fan_out_sum(io: Io, numbers: List<Int>) -> Result<Int, task.Closed | Cancelled> {
+  let slices = numbers.seq().chunks(slice_size).to_list()
+  // As many at once as there are slices: no cap.
+  guard let Some(slice_count) = Positive.of(slices.len()) else {
+    return Ok(0)
   }
-  let width = 1000
-  let parts = (n + width - 1) / width
-  var slices: List<List<Int>> = []
-  for p in 0..<parts {
-    slices.push(data.slice(from: p * width, to: p * width + width))
-  }
-  let (tx, rx) = task.channel<Int>(io, capacity: 16)
+  let (sender, receiver) = task.channel<Int>(io, capacity: sums_capacity)
   return io.group(fn(g) -> Result<Int, task.Closed | Cancelled> {
-    let collector = g.spawn(fn(t) { collect(t, rx, parts) })
-    let sent = task.each(g.io, slices, fn(t, part) { sum_slice(t, part, tx) }, limit: parts.max(1))
-    for r in sent {
-      r?
+    let collector = g.spawn(fn(t) { collect(t, receiver) })
+    let sent = task.each(
+      g.io,
+      slices,
+      fn(t, slice) { sender.send(t, sum(slice)) },
+      limit: slice_count,
+    )
+    for result in sent {
+      result?
     }
+    sender.close(g.io)
     return Ok(collector.join()?)
   })
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
-  let n = match args.first() {
-    Some(a) => Int.parse(a).or(1000),
-    None => 1000,
-  }
-  let token = ring(io, n)?
-  let total = fan(io, n * 100)?
+pub type UsageError = | BadSize
+
+pub fn UsageError.show(self) -> String { "usage: tasks N, with N >= 1" }
+
+impl Show for UsageError
+
+fn parse_size(args: List<String>) -> Option<Positive> {
+  args.first()
+    .and_then(fn(arg) { Int.parse(arg) })
+    .and_then(fn(n) { Positive.of(n) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | task.Closed | Cancelled> {
+  let rounds = parse_size(args).ok_or(BadSize)?
+  let token = run_ring(io, rounds: rounds)?
+  let total = fan_out_sum(io, random_numbers(numbers_per_round * rounds))?
   io.console.print(f"{token} {total}")?
   return Ok(())
 }

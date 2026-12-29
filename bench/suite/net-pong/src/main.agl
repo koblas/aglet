@@ -1,41 +1,76 @@
-// The #911 server: it answers `+PONG` once per RESP array (`*`) it reads,
-// so pipelined requests each get a reply. Run as `pong PORT`.
 module pong
 
+import std.list
 import std.net
 import std.stream
+import std.string
 
-fn session(io: Io, conn: take net.Conn) {
-  let (reader, writer) = conn.split()
-  let done = io.group(fn(g) -> Result<(), stream.Error | Cancelled> {
-    let input = g.chunks(take reader, max: 4096)
-    for {
-      match input.recv(g.io)? {
-        None => return Ok(()),
-        Some(Err(e)) => return Err(e),
-        Some(Ok(chunk)) => {
-          for i in 0..<chunk.len() {
-            if chunk.get(i) == Some(42) {
-              writer.write("+PONG\r\n".to_bytes())?
-            }
-          }
-          writer.flush()?
-        },
-      }
-    }
-  })
-  match (done, writer.finish()) {
-    _ => {},
+// Why the server could not start.
+pub type Failure = | Usage
+
+pub fn Failure.show(self) -> String {
+  match self {
+    Usage => "usage: pong PORT, where PORT is an integer from 1 to 65535",
   }
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
-  let port = match args.first() {
-    Some(p) => Int.parse(p)
-      .and_then(fn(n) { net.Port.of(n) })
-      .or(6392),
-    None => 6392,
+impl Show for Failure
+
+type ServerPort = Int in 1..=65535
+
+// The most bytes taken by one read.
+let read_size: Positive = 4096
+
+let request_mark: Byte = 42
+
+let reply: String = "+PONG\r\n"
+
+// The replies to a read made of nothing but request marks. What a read needs
+// is always a prefix of this.
+let replies: Bytes = string.concat(list.repeat(reply, count: read_size)).to_bytes()
+
+fn count_requests(data: Bytes; len: Natural) -> Natural {
+  var count: Natural = 0
+  for i in 0..<len {
+    if data.get(i) == Some(request_mark) {
+      count = count + 1
+    }
   }
+  return count
+}
+
+// Answers every request on `conn` until the client closes it.
+fn answer(conn: take net.Conn) -> Result<(), stream.Error | Cancelled> {
+  let (input, output) = conn.split()
+  var buffer = Bytes.zeroed(read_size)
+  while let Some(len) = input.read_into(mut buffer, max: read_size)? {
+    let count = count_requests(buffer, len: len)
+    if count > 0 {
+      output.write(replies.slice(from: 0, to: count * reply.len()))?
+      output.flush()?
+    }
+  }
+  input.close()
+  return output.finish()
+}
+
+fn parse_port(args: List<String>) -> Result<ServerPort, Failure> {
+  guard let Some(text) = args.first() else {
+    return Err(Usage)
+  }
+  return Int.parse(text)
+    .and_then(fn(n) { ServerPort.of(n) })
+    .ok_or(Usage)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Failure | net.Error | Cancelled> {
+  let port = parse_port(args)?
   let listener = io.net.listen(host: "127.0.0.1", port: port)?
-  return net.serve(io, take listener, fn(cio, take conn) { session(cio, take conn) })
+  return net.serve(io, take listener, fn(_task, take conn) {
+    // A connection that breaks ends only its own task.
+    match answer(take conn) {
+      Ok(_) => {},
+      Err(_) => {},
+    }
+  })
 }

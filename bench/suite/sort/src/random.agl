@@ -1,0 +1,12 @@
+module sort
+
+// A value of the generator: 31 bits.
+type Draw = Int in 0..<2147483648
+
+// The linear congruential generator that makes the input.
+type Random = { state: Draw }
+
+fn Random.next(mut self) -> Draw {
+  self.state = (self.state * 1103515245 + 12345) % 2147483648
+  return self.state
+}

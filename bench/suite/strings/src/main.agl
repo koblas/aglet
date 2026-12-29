@@ -2,64 +2,93 @@ module strings
 
 import std.string
 
-// Builds text from `n` words chosen by the suite's generator, eight to a
-// line, splits it back into lines and words, upper-cases every word and
-// joins it again. Prints the final length and a rolling hash of it.
-fn next(x: Int) -> Int {
-  (x * 1103515245 + 12345) % 2147483648
+type Rng = { state: Int }
+
+// Advances the generator and returns its new state.
+fn Rng.next(mut self) -> Int {
+  self.state = (self.state * 1103515245 + 12345) % 2147483648
+  return self.state
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let n = match args.first() {
-    Some(a) => Int.parse(a).or(1000),
-    None => 1000,
+let seed: Int = 42
+
+let hash_modulus: Int = 1000000007
+
+let words_per_line: Positive = 8
+
+let vocabulary: List<String> = [
+  "alpha",
+  "bravo",
+  "charlie",
+  "delta",
+  "echo",
+  "foxtrot",
+  "golf",
+  "hotel",
+  "india",
+  "juliet",
+  "kilo",
+  "lima",
+  "mike",
+  "november",
+  "oscar",
+  "papa",
+]
+
+fn random_words(count: Positive) -> List<String> {
+  var rng = Rng(seed)
+  var words: List<String> = []
+  for _ in 0..<count {
+    let index = rng.next() / 65536 % 16
+    // The vocabulary has 16 entries, so the index is always in it.
+    words.push(vocabulary.get(index).or(""))
   }
-  let vocab = [
-    "alpha",
-    "bravo",
-    "charlie",
-    "delta",
-    "echo",
-    "foxtrot",
-    "golf",
-    "hotel",
-    "india",
-    "juliet",
-    "kilo",
-    "lima",
-    "mike",
-    "november",
-    "oscar",
-    "papa",
-  ]
-  var x = 42
-  var lines: List<String> = []
-  var line: List<String> = []
-  for _ in 0..<n {
-    x = next(x)
-    line.push(vocab.get(x / 65536 % 16).or(""))
-    if line.len() == 8 {
-      lines.push(string.join(line, separator: " "))
-      line = []
-    }
+  return words
+}
+
+fn build_text(word_count: Positive) -> String {
+  let lines = random_words(word_count).seq()
+    .chunks(words_per_line)
+    .map(fn(words) { string.join(words, separator: " ") })
+    .to_list()
+  return string.join(lines, separator: "\n")
+}
+
+fn upper_line(line: String) -> String {
+  let words = line.split(" ")
+    .map(fn(word) { word.upper() })
+  return string.join(words, separator: " ")
+}
+
+fn upper_words(text: String) -> String {
+  let lines = text.split("\n")
+    .map(fn(line) { upper_line(line) })
+  return string.join(lines, separator: "\n")
+}
+
+fn hash_text(text: String) -> Int {
+  var hash = 0
+  for c in text.chars() {
+    hash = (hash * 31 + Int(c)) % hash_modulus
   }
-  if line.len() > 0 {
-    lines.push(string.join(line, separator: " "))
-  }
-  let text = string.join(lines, separator: "\n")
-  var out: List<String> = []
-  for l in text.lines() {
-    var up: List<String> = []
-    for w in l.split(" ") {
-      up.push(w.upper())
-    }
-    out.push(string.join(up, separator: " "))
-  }
-  let result = string.join(out, separator: "\n")
-  var h = 0
-  for c in result.scalars() {
-    h = (h * 31 + c) % 1000000007
-  }
-  io.console.print(f"{result.len()} {h}")?
+  return hash
+}
+
+pub type UsageError = | BadSize
+
+pub fn UsageError.show(self) -> String { "usage: strings N, with N >= 1" }
+
+impl Show for UsageError
+
+fn parse_size(args: List<String>) -> Option<Positive> {
+  args.first()
+    .and_then(fn(arg) { Int.parse(arg) })
+    .and_then(fn(n) { Positive.of(n) })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | Cancelled> {
+  let word_count = parse_size(args).ok_or(BadSize)?
+  let result = upper_words(build_text(word_count))
+  io.console.print(f"{result.len()} {hash_text(result)}")?
   return Ok(())
 }

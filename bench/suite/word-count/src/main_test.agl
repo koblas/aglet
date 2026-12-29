@@ -1,0 +1,19 @@
+module word_count
+
+fn test_first_words(t: Test) {
+  var random = Random(seed)
+  t.equal(next_word(mut random), want: "ansusu")
+  t.equal(next_word(mut random), want: "suibneto")
+  t.equal(next_word(mut random), want: "nemiet")
+}
+
+fn test_most_frequent_word(t: Test) {
+  let counts = count_words(1000)
+  t.equal(counts.len(), want: 811)
+  t.equal(most_frequent(counts), want: Some(Entry(word: "pezo", count: 5)))
+}
+
+fn test_ties_go_to_the_smaller_word(t: Test) {
+  let counts = Map.from([("b", 2), ("a", 2), ("c", 1)])
+  t.equal(most_frequent(counts), want: Some(Entry(word: "a", count: 2)))
+}

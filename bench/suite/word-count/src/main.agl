@@ -1,53 +1,86 @@
 module word_count
 
-// Word count: make n words of two to four syllables from the generator and
-// count them in a map, so the time is strings and the map. Prints the number
-// of distinct words, then the most frequent word and its count (ties go to
-// the smaller word).
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let n = match args.first() {
-    Some(s) => Int.parse(s).or(1000000),
-    None => 1000000,
+let seed: Draw = 42
+
+let syllables: List<String> = [
+  "ka",
+  "to",
+  "mi",
+  "ra",
+  "ne",
+  "su",
+  "lo",
+  "pe",
+  "di",
+  "an",
+  "ve",
+  "qu",
+  "zo",
+  "ib",
+  "et",
+  "or",
+]
+
+type Entry = { word: String, count: Int }
+
+pub type UsageError = new String
+
+pub fn UsageError.show(self) -> String {
+  self.value
+}
+
+impl Show for UsageError
+
+fn parse_size(args: List<String>) -> Result<Positive, UsageError> {
+  args.first()
+    .and_then(fn(text) { Int.parse(text) })
+    .and_then(fn(n) { Positive.of(n) })
+    .ok_or(UsageError("usage: word_count N, with N at least 1"))
+}
+
+// Two to four random syllables.
+fn next_word(random: mut Random) -> String {
+  let parts = 2 + random.below(3)
+  var word = ""
+  for _ in 0..<parts {
+    let syllable = syllables.get(random.below(16)).or("")
+    word = f"{word}{syllable}"
   }
-  let syllables = [
-    "ka",
-    "to",
-    "mi",
-    "ra",
-    "ne",
-    "su",
-    "lo",
-    "pe",
-    "di",
-    "an",
-    "ve",
-    "qu",
-    "zo",
-    "ib",
-    "et",
-    "or",
-  ]
-  var x = 42
+  return word
+}
+
+fn count_words(total: Positive) -> Map<String, Int> {
+  var random = Random(seed)
   var counts: Map<String, Int> = Map.from([])
-  for _ in 0..<n {
-    x = (x * 1103515245 + 12345) % 2147483648
-    let parts = 2 + x / 65536 % 3
-    var word = ""
-    for _ in 0..<parts {
-      x = (x * 1103515245 + 12345) % 2147483648
-      let syl = syllables.get(x / 65536 % 16).or("")
-      word = f"{word}{syl}"
-    }
+  for _ in 0..<total {
+    let word = next_word(mut random)
     counts.insert(word, counts.get(word).or(0) + 1)
   }
-  var best_word = ""
-  var best = 0
-  for (w, c) in counts.entries() {
-    if c > best || c == best && w < best_word {
-      best_word = w
-      best = c
+  return counts
+}
+
+// Whether `self` ranks before `other`: a higher count, then the smaller word.
+fn Entry.beats(self, other: Entry) -> Bool {
+  self.count > other.count || self.count == other.count && self.word < other.word
+}
+
+fn most_frequent(counts: Map<String, Int>) -> Option<Entry> {
+  var best: Option<Entry> = None
+  for (word, count) in counts {
+    let entry = Entry(word: word, count: count)
+    if best.map(fn(b) { entry.beats(b) })
+      .or(true) {
+      best = Some(entry)
     }
   }
-  io.console.print(f"{counts.len()} {best_word} {best}")?
+  return best
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), UsageError | Cancelled> {
+  let counts = count_words(parse_size(args)?)
+  guard let Some(top) = most_frequent(counts) else {
+    return Ok(())
+  }
+  io.console.print(f"{counts.len()} {top.word} {top.count}")?
   return Ok(())
 }

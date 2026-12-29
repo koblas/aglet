@@ -7,14 +7,14 @@ compiler itself: `agl check` and that build of every program. None of this is a 
 | Benchmark | What it exercises |
 | --- | --- |
 | `binary-trees` | Building and walking complete binary trees: allocation and reference counting |
-| `dijkstra` | Shortest paths over a generated graph of 800k nodes and 4M edges: lists and the standard library heap |
+| `dijkstra` | Shortest paths over a generated graph of 1.15M nodes and 5.75M edges: lists and the standard library heap |
 | `exprs` | Building, simplifying and evaluating expression trees: sum types and allocation |
 | `fib` | Naive recursive Fibonacci: function calls and integer adds |
-| `file-io` | Writing 3.6M generated lines to a file, reading them back line by line |
+| `file-io` | Writing 8M generated lines to a file, reading them back line by line |
 | `groups` | 2M events added to 1,000 lists in a `Map` and 1,000 sets in a `List`: `update` of a collection held in another (#999) |
-| `inventory` | A stock ledger applying 4M typed commands: records, maps and error values |
-| `jsonl` | Writing 500k order records as JSON lines and parsing them back: strings and `std.json` |
-| `lru` | 16M operations on a least-recently-used cache of 4,096 entries |
+| `inventory` | A stock ledger applying 6.5M typed commands: records, maps and error values |
+| `jsonl` | Writing 210k order records as JSON lines and parsing them back: strings and `std.json` |
+| `lru` | 32M operations on a least-recently-used cache of 4,096 entries |
 | `nbody` | The n-body simulation: `Float` arithmetic and square roots over a list |
 | `net-pong` | A TCP server under `redis-benchmark` PING at 1, 50, 50 pipelined, 400 and 1,000 clients, and at 50 beside 400 idle connections: the scheduler, the poller and socket I/O (#911, #926, #980) |
 | `par-map` | A pure CPU-bound function over 200k numbers with `par_map` |
@@ -23,15 +23,24 @@ compiler itself: `agl check` and that build of every program. None of this is a 
 | `select-fan-in` | 8 producers on their own channels, and one loop that takes from them with `select` and a timeout |
 | `sieve` | Sieve of Eratosthenes over a `List<Bool>`: indexed reads and writes |
 | `sort` | Sorting generated integers with the standard library sort |
-| `strings` | Building, splitting, upper-casing and joining 2.8M generated words |
+| `strings` | Building, splitting, upper-casing and joining 6M generated words |
 | `tasks` | A ring of 100 tasks passing a token through channels, then a fan-out and fan-in |
 | `word-count` | Counting generated words in a `Map<String, Int>` |
 | `worklist` | Emptying a set of 2M items with `pop`, and 4M pops of a set that gets a new item after each (#1015) |
 
-`dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and `pipeline` each have a `SPEC.md`. Their AGL and Go
-programs were written from that spec and the shared rules in `SPEC-RULES.md`, without sight of each
-other, for the suitability review of December 2026. `select-fan-in` and `par-map` were written the same
-way, by models that saw their spec, the shared rules and `agl guide` and no other program.
+Each of the fourteen programs that count (see *Against Go*) has a `SPEC.md`: enough, with the shared
+rules in `SPEC-RULES.md`, to write a version in another language without sight of any program here.
+
+The AGL and Go programs of `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru` and `pipeline` were
+written from their spec and the shared rules, without sight of each other, for the suitability review
+of December 2026. `select-fan-in` and `par-map` were written the same way, by models that saw their
+spec, the shared rules and `agl guide` and no other program. For `file-io`, `net-pong`, `sort`,
+`strings`, `tasks` and `word-count` the Go programs came first, and the spec was written from what
+they do. Their AGL programs were then written from the spec, on December 28, 2026, by models that saw
+the same three things and nothing else.
+
+No AGL program of the fourteen had a tuning round: the speed gate asks how fast code is that a model
+writes once. Change one only for correctness, or when the language changes under it.
 
 ## Running it
 
@@ -171,7 +180,9 @@ size that kept Go busy for that long would keep AGL busy for minutes. It counts 
 The rules every benchmark keeps:
 
 - **One size argument.** Both programs read the size from their first argument. `bench.json` gives
-  the size the suite runs, chosen so the Go program takes at least half a second on the CI runner.
+  the size the suite runs. For a program that counts, it is chosen so that the Go one takes about 1.0 to
+  1.3 seconds on the fast Xeons among the CI runners (6973P-C, 8573C), which leaves it well over half
+  a second on every machine GitHub hands out. Any other runs for at least half a second.
 - **One checksum line.** Both programs print exactly one line, the same for AGL and Go: a value that
   depends on all the work, so no compiler can skip it.
 - **No clock, no randomness from the host.** Inputs come from a fixed generator in the program (a

@@ -1,8 +1,12 @@
 # Rules shared by the specified benchmarks
 
-Eight benchmarks have a `SPEC.md` beside them: `dijkstra`, `exprs`, `inventory`, `jsonl`, `lru`,
-`par-map`, `pipeline` and `select-fan-in`. The AGL and the Go program of each were written from that spec and these rules alone,
-so both do the same work. A new language version of one is written the same way.
+Fourteen benchmarks have a `SPEC.md` beside them: `dijkstra`, `exprs`, `file-io`, `inventory`,
+`jsonl`, `lru`, `net-pong`, `par-map`, `pipeline`, `select-fan-in`, `sort`, `strings`, `tasks` and
+`word-count`. A new version of one, in any language, is written from that spec and these rules alone,
+so all versions do the same work. The Go program of each satisfies its spec.
+
+Where a spec says something else than these rules, the spec holds. `net-pong` is a server: it takes a
+port instead of a size and prints nothing, and its spec says which rules it leaves out.
 
 ## Program contract
 
@@ -10,7 +14,8 @@ so both do the same work. A new language version of one is written the same way.
 - It prints exactly one line to stdout, ended by one newline: the line the spec's "Output" section
   defines. Fields are separated by one space, integers are plain decimal with no separators or
   padding. Exit code 0.
-- Standard library only. No clock, no host randomness, no input files, no network.
+- Standard library only. No clock, no host randomness, no input files, no network. Two exceptions:
+  `file-io` writes a file of its own and reads it back, and `net-pong` serves TCP on this machine.
 - The result must not depend on hash-map iteration order, locale or thread scheduling.
 - Do the work the spec describes. Do not replace a phase with a closed form, fuse phases the spec
   says are separate, or hard-code results.
@@ -32,10 +37,13 @@ seed the spec states.
 - `r(k)` uses the high bits. `next() mod k` is wrong.
 - Check: seed 42 gives `next()` = 1250496027, 1116302264, 1000676753, and `r(100)` from the same
   start gives 58, 51, 46.
+- `file-io`, `sort`, `strings`, `tasks` and `word-count` do not use `r(k)`. They take `next()` as it
+  is, or a draw that their spec defines.
 
 ## Arithmetic
 
-- Integers only, no floating point is needed. `P = 1000000007` throughout.
+- Integers only, no floating point is needed. `P = 1000000007`, except in `sort`, which has a
+  modulus of its own.
 - Every value and every intermediate in the specs is non-negative and fits in a signed 64-bit
   integer. `floor` and `mod` are therefore ordinary integer division and remainder.
 - The product inside `next()` reaches about 2^61, above 2^53, so a language whose default number is
