@@ -1,0 +1,10 @@
+EXPLAIN 2028-02/0003
+1. Graduated, 1 seat, 29 of 29 days
+   fee 0.00 x 1 x 29 / 29 = 0.00
+2. API calls: 6 call, 0 included
+   1 2028-02-29 6
+   sum = 6
+   billable 6
+   tier 1: 3 x 0.005
+   tier 2: 3 x 0.005
+   graduated = 0.03

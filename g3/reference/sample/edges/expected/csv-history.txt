@@ -1,0 +1,5 @@
+date,event,detail,amount,balance
+2028-01-10,extra,"Say ""hi""",40.00,0.00
+2028-01-20,extra,"Second, by date",60.00,0.00
+2028-02-01,invoice,2028-01/0001,100.00,100.00
+2028-03-01,payment,,-0.00,100.00

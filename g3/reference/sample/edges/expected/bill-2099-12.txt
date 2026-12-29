@@ -1,0 +1,9 @@
+period 2099-12
+invoices 4
+subtotal 71.00
+discounts 10.00
+tax 7.93
+total 68.93
+credit 0.00
+due 68.93
+unrated 0

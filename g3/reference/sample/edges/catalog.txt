@@ -1,0 +1,16 @@
+# Rules that sample/year does not reach.
+meter id=api name="API calls" unit=call
+plan id=basic name="Basic" fee=10.00 trial=10 minimum=20.00
+plan id=long name="Long trial" fee=31.00 trial=20
+plan id=grad name="Graduated" fee=0.00
+plan id=solo name="Solo" fee=10.00
+charge plan=basic meter=api model=flat rate=2
+charge plan=long meter=api model=flat rate=2
+# each tier alone comes to 1.5 cents; the sum is rounded once
+charge plan=grad meter=api model=graduated tiers=3:0.005,*:0.005
+charge plan=solo meter=api model=flat rate=0.5
+coupon id=most kind=percent value=80
+coupon id=fees kind=amount value=50.00 scope=fees
+coupon id=late kind=percent value=50
+tax region=ZR name="Zero \\ rate" rate=0
+tax region=ON name=HST rate=13

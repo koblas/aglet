@@ -7,7 +7,7 @@ its spec. The versions in AGL, Go and Rust, the change tasks and the held-out ta
 | File | What it is |
 | --- | --- |
 | `SPEC.md` | All a model gets to write a version, with the two below |
-| `sample/` | Five inputs, 103 command lines and what each must give |
+| `sample/` | Nine inputs, 139 command lines and what each must give |
 | `check.py` | Runs a version against `sample/` |
 | `README.md` | Why this program, and what is open. Not for the model that writes a version |
 
@@ -67,9 +67,13 @@ Limits found, and how the spec meets them:
 
 ## How far to trust it
 
-- The expected files come from a throwaway model of the spec in Python, by the session that wrote the
-  spec. They were looked over, not checked by a second reader. The plan asks for one before a run
-  counts. When a version and a sample differ, look at the spec before blaming the version.
+- The expected files of the first five inputs come from a throwaway model of the spec in Python, by
+  the session that wrote the spec. A second reader, Claude Fable 5.2, accepted by the owner, then
+  wrote a model of its own from the spec alone: it gave the same bytes but for one wording, where the
+  spec was at fault. The other four inputs are the second reader's, for rules that the first five
+  let a wrong version pass. Both models give the same on all nine but for one command: of two
+  options at fault, the first model names the one that stands first. When a version and a sample
+  differ, look at the spec before blaming the version.
 - The size is an estimate. The three modules written in AGL took 213 lines, against 1.4 of the 27 kB of
   the Python model that do the same. By that the whole is 3,000 to 4,000 lines of AGL without tests.
   The first version written will tell.
@@ -86,4 +90,5 @@ Limits found, and how the spec meets them:
    and comments.
 5. **Pure modules by rule.** The spec forbids I/O outside three modules. Go and Rust cannot check
    that, and AGL does. Gate 4 measures just this, so the rule must be the same for all.
-6. **A second reader** for the spec and the samples: a person, or a model of another family.
+6. **A second reader** for the spec and the samples. Done: the owner accepted Claude Fable 5.2,
+   though it is of the same family as the writer.
