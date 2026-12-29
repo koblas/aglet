@@ -1,0 +1,27 @@
+# Each line below but the good ones has one problem, some more than one mistake.
+meter id=api name="API calls" unit=call
+Meter id=disk name="Disk" unit=gb
+meter  id=disk name="Disk"unit=gb
+meter id=disk name= unit=gb
+meter id=disk name="Dis\k" unit=gb
+meter id=disk id=disc name="Disk" unit=gb
+metre id=disk name="Disk" unit=gb
+meter id=disk name="Disk" unit=gb colour=red
+meter unit=gb
+meter id=disk name="" unit=gb
+meter id=disk name="Disk" unit=gb agg=min
+plan id=pro name="Pro" fee=49
+plan id=pro name="Pro" fee=49.00 trial=366
+charge plan=pro meter=api rate=0.01
+charge plan=pro meter=api model=linear colour=red
+charge plan=pro meter=api model=flat tiers=*:1
+charge plan=pro meter=api model=volume tiers=10:1,10:2,*:3
+charge plan=pro meter=api model=graduated tiers=10:1
+charge plan=pro meter=api model=package size=0 price=1.00
+coupon id=half kind=percent value=100.01
+coupon id=half kind=amount value=50
+coupon id=half kind=half value=50
+tax region=on name=HST rate=13
+subscribe account=acme on=2026-01-01 plan=pro
+   plan   id=pro   name="Pro"   fee="49.00"   
+plan id=pro name="Pro" fee=49.00 minimum=5

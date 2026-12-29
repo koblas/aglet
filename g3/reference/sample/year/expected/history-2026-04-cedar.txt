@@ -1,0 +1,9 @@
+account  cedar (Cedar School)
+
+date        event      detail          amount   balance
+2026-02-01  subscribe  team, 1 seat         -      0.00
+2026-02-01  payment    -             -1000.00  -1000.00
+2026-03-01  invoice    2026-02/0003    259.99   -740.01
+2026-04-01  invoice    2026-03/0003    259.99   -480.02
+2026-04-01  cancel     team                 -   -480.02
+2026-04-02  credit     -                10.00   -480.02

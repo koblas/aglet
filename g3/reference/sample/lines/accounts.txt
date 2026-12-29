@@ -1,0 +1,10 @@
+account id=Acme name="Acme" region=ON
+account id=acme name="Acme" region=ON exempt=maybe
+subscribe account=acme on=2026-02-29 plan=pro
+subscribe account=acme on=2026-02-28 plan=pro seats=0
+change account=acme on=2026-02-28
+credit account=acme on=2026-02-28 amount=-5.00
+payment account=acme on=28-02-2026 amount=5.00
+cancel account=acme on=2026-02-28 =now
+alert id=-1 account=acme meter=api above=5
+extra account=acme on=2026-02-28 amount=5.00 text="xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"

@@ -1,0 +1,11 @@
+account id=acme name="Acme" region=ON
+account id=birch name="Birch" region=ON
+cancel account=acme on=2026-03-01
+subscribe account=acme on=2026-01-01 plan=pro
+subscribe account=acme on=2026-02-01 plan=pro
+cancel account=acme on=2026-03-01
+change account=acme on=2026-03-01 seats=2
+redeem account=acme on=2026-03-02 coupon=half
+redeem account=acme on=2026-01-02 coupon=half
+change account=birch on=2026-01-01 seats=2
+subscribe account=birch on=2026-01-01 plan=pro

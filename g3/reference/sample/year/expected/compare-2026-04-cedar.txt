@@ -1,0 +1,6 @@
+line                before  after   change
+fee team            199.99   0.00  -199.99
+usage team/disk      15.20   0.00   -15.20
+usage team/members    7.50   0.00    -7.50
+minimum team         37.30   0.00   -37.30
+due                 259.99   0.00  -259.99

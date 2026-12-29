@@ -1,0 +1,66 @@
+INVOICE 2026-02/0001
+account  acme (Acme Corp)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                                 amount
+Pro "plus", 3 seats, 28 of 28 days   147.00
+API calls: 9591 call, 5000 included    7.39
+Disk peak: 122 gb, 10 included         8.96
+Mail sent: 2328 mail, 100 included    12.50
+
+subtotal        175.85
+coupon spring   -35.17
+tax HST 13.00%   18.29
+total           158.97
+due             158.97
+---
+INVOICE 2026-02/0002
+account  birch (Birch & Sons)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-16
+
+line                                 amount
+Pro "plus", 5 seats, 15 of 28 days   131.25
+API calls: 8017 call, 4285 included    6.10
+Disk peak: 57 gb, 8 included           4.90
+Mail sent: 183 mail, 85 included       2.50
+
+subtotal                144.75
+coupon heavy             -1.69
+tax GST and QST 14.98%   21.43
+total                   164.49
+due                     164.49
+---
+INVOICE 2026-02/0003
+account  cedar (Cedar School)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                                    amount
+Team, 1 seat, 28 of 28 days             199.99
+API calls: 98041 call, 100000 included    0.00
+Members: 9 user, 0 included              30.00
+Disk peak: 366 gb, 0 included            18.30
+Team: minimum usage                      11.70
+
+subtotal  259.99
+total     259.99
+due       259.99
+---
+INVOICE 2026-02/0004
+account  dune (Dune Labs)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-01
+
+line                                 amount
+Free, 1 seat, 28 of 28 days            0.00
+API calls: 2328 call, 1000 included    3.32
+
+subtotal  3.32
+total     3.32
+due       3.32

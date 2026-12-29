@@ -1,0 +1,11 @@
+EXPLAIN 2026-03/0004
+1. Free, 1 seat, 31 of 31 days
+   fee 0.00 x 1 x 31 / 31 = 0.00
+2. API calls: 2235 call, 1000 included
+   u-113 2026-03-12 1078
+   u-112 2026-03-18 553
+   u-111 2026-03-19 604
+   sum = 2235
+   included 1000 x 31 / 31 = 1000
+   billable 1235
+   flat 1235 x 0.0025 = 3.09

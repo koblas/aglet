@@ -1,0 +1,9 @@
+2026-01/0001 acme
+  debit receivable 20.27
+  debit discounts 25.00
+  credit revenue-fees 37.94
+  credit revenue-usage 5.00
+  credit tax-ON 2.33
+2026-01/0002 dune
+  debit receivable 3.29
+  credit revenue-usage 3.29

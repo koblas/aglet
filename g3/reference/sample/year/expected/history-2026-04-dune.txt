@@ -1,0 +1,9 @@
+account  dune (Dune Labs)
+
+date        event      detail        amount  balance
+2026-01-01  subscribe  free, 1 seat       -     0.00
+2026-02-01  invoice    2026-01/0002    3.29     3.29
+2026-03-01  invoice    2026-02/0004    3.32     6.61
+2026-04-01  invoice    2026-03/0004    3.09     9.70
+2026-04-01  payment    -              -3.00     6.70
+2026-05-01  invoice    2026-04/0003    5.73    12.43

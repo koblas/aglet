@@ -1,0 +1,9 @@
+period 2026-01
+invoices 0
+subtotal 0.00
+discounts 0.00
+tax 0.00
+total 0.00
+credit 0.00
+due 0.00
+unrated 0

@@ -1,0 +1,11 @@
+subscribe account=acme on=2026-01-01 plan=pro
+account id=acme name="Acme" region=ON
+account id=acme name="Acme" region=ON
+subscribe account=apex on=2026-01-01 plan=team
+change account=acme on=2026-01-01 plan=team
+redeem account=acme on=2026-01-01 coupon=half
+# A stage 3 problem, not reached
+cancel account=acme on=2025-01-01
+alert id=a account=acme meter=disk above=5
+alert id=a account=acme meter=api above=5
+extra account=apex on=2026-01-01 amount=1.00 text=x

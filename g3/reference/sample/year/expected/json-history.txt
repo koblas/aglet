@@ -1,0 +1,14 @@
+[
+  {"date": "2026-01-10", "event": "subscribe", "detail": "pro, 3 seats, trial to 2026-01-23", "amount": null, "balance": 0.00},
+  {"date": "2026-01-10", "event": "redeem", "detail": "welcome", "amount": null, "balance": 0.00},
+  {"date": "2026-02-01", "event": "invoice", "detail": "2026-01/0001", "amount": 20.27, "balance": 20.27},
+  {"date": "2026-02-20", "event": "redeem", "detail": "spring", "amount": null, "balance": 20.27},
+  {"date": "2026-03-01", "event": "invoice", "detail": "2026-02/0001", "amount": 158.97, "balance": 179.24},
+  {"date": "2026-03-01", "event": "payment", "detail": null, "amount": -100.00, "balance": 79.24},
+  {"date": "2026-03-16", "event": "change", "detail": "team, 2 seats", "amount": null, "balance": 79.24},
+  {"date": "2026-03-31", "event": "credit", "detail": "outage on the 12th", "amount": 400.00, "balance": 79.24},
+  {"date": "2026-04-01", "event": "invoice", "detail": "2026-03/0001", "amount": 0.00, "balance": 79.24},
+  {"date": "2026-04-20", "event": "payment", "detail": null, "amount": -60.55, "balance": 18.69},
+  {"date": "2026-04-20", "event": "extra", "detail": "Setup, \"white glove\"", "amount": 150.00, "balance": 18.69},
+  {"date": "2026-05-01", "event": "invoice", "detail": "2026-04/0001", "amount": 500.49, "balance": 519.18}
+]

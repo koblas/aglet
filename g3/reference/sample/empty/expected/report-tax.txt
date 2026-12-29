@@ -1,0 +1,2 @@
+region  name  rate  taxable  exempt   tax
+total   -        -     0.00    0.00  0.00

@@ -1,0 +1,9 @@
+meter id=api name="API calls" unit=call
+meter id=api name="API calls again" unit=call
+plan id=pro name="Pro" fee=49.00
+charge plan=pro meter=api model=flat rate=0.01
+charge plan=pro meter=api model=flat rate=0.02
+charge plan=team meter=disk model=flat rate=0.02
+charge plan=pro meter=disk model=flat rate=0.02
+tax region=ON name=HST rate=13
+tax region=ON name=HST rate=13

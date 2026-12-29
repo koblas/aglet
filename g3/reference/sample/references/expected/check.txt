@@ -1,0 +1,15 @@
+catalog.txt:2: duplicate meter: api
+catalog.txt:5: duplicate charge: pro/api
+catalog.txt:6: no such plan: team
+catalog.txt:7: no such meter: disk
+catalog.txt:9: duplicate tax: ON
+accounts.txt:3: duplicate account: acme
+accounts.txt:4: no such account: apex
+accounts.txt:5: no such plan: team
+accounts.txt:6: no such coupon: half
+accounts.txt:9: no such meter: disk
+accounts.txt:10: duplicate alert: a
+accounts.txt:11: no such account: apex
+usage/a.txt:3: no such account: apex
+usage/b.txt:1: usage 1 reused with other values
+usage/b.txt:2: no such meter: disk

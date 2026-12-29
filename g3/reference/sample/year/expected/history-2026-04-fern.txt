@@ -1,0 +1,5 @@
+account  fern (Fern (never subscribed))
+
+date        event    detail        amount  balance
+2026-03-31  extra    Consulting     80.00     0.00
+2026-04-01  invoice  2026-03/0006   84.00    84.00

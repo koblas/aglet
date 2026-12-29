@@ -1,0 +1,53 @@
+EXPLAIN 2026-03/0001
+1. Pro "plus", 3 seats, 15 of 31 days
+   fee 49.00 x 3 x 15 / 31 = 71.13
+2. API calls: 7538 call, 2419 included
+   u-081 2026-03-14 5538
+   edge-1 2026-03-15 2000
+   sum = 7538
+   included 5000 x 15 / 31 = 2419
+   billable 5119
+   tier 1: 1000 x 0.002
+   tier 2: 4119 x 0.0015
+   graduated = 8.18
+3. Disk peak: 132 gb, 4 included
+   u-086 2026-03-08 64
+   u-084 2026-03-12 132
+   max = 132
+   included 10 x 15 / 31 = 4
+   billable 128
+   volume 128 x 0.08 = 10.24
+4. Mail sent: 1117 mail, 48 included
+   u-087 2026-03-03 530
+   u-088 2026-03-05 587
+   sum = 1117
+   included 100 x 15 / 31 = 48
+   billable 1069
+   package 3 x 2.50 = 7.50
+5. Team, 2 seats, 16 of 31 days
+   fee 199.99 x 2 x 16 / 31 = 206.44
+6. Mail sent: 588 mail, 0 included
+   u-089 2026-03-22 588
+   sum = 588
+   billable 588
+   package 1 x 3.00 = 3.00
+7. API calls: 8841 call, 51612 included
+   edge-2 2026-03-16 2000
+   u-082 2026-03-18 3140
+   u-083 2026-03-23 3701
+   sum = 8841
+   included 100000 x 16 / 31 = 51612
+   billable 0
+   flat 0 x 0.001 = 0.00
+8. Members: 15 user, 0 included
+   u-091 2026-03-27 15
+   last = 15
+   billable 15
+   tier 1: 5 x 0
+   tier 2: 10 x 7.5
+   graduated = 75.00
+9. Disk peak: 93 gb, 0 included
+   u-085 2026-03-29 93
+   max = 93
+   billable 93
+   volume 93 x 0.05 = 4.65

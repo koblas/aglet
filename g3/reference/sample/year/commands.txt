@@ -1,0 +1,88 @@
+0 check.txt check {}
+0 bill-2026-01.txt bill {} 2026-01
+0 report-2026-01-revenue.txt report {} 2026-01 revenue
+0 report-2026-01-usage.txt report {} 2026-01 usage
+0 report-2026-01-tax.txt report {} 2026-01 tax
+0 report-2026-01-aging.txt report {} 2026-01 aging
+0 bill-2026-02.txt bill {} 2026-02
+0 report-2026-02-revenue.txt report {} 2026-02 revenue
+0 report-2026-02-usage.txt report {} 2026-02 usage
+0 report-2026-02-tax.txt report {} 2026-02 tax
+0 report-2026-02-aging.txt report {} 2026-02 aging
+0 bill-2026-03.txt bill {} 2026-03
+0 report-2026-03-revenue.txt report {} 2026-03 revenue
+0 report-2026-03-usage.txt report {} 2026-03 usage
+0 report-2026-03-tax.txt report {} 2026-03 tax
+0 report-2026-03-aging.txt report {} 2026-03 aging
+0 bill-2026-04.txt bill {} 2026-04
+0 report-2026-04-revenue.txt report {} 2026-04 revenue
+0 report-2026-04-usage.txt report {} 2026-04 usage
+0 report-2026-04-tax.txt report {} 2026-04 tax
+0 report-2026-04-aging.txt report {} 2026-04 aging
+0 bill-2025-12.txt bill {} 2025-12
+0 report-2025-11-aging.txt report {} 2025-11 aging
+0 report-2026-07-aging.txt report {} 2026-07 aging
+0 explain-2026-03-acme.txt explain {} 2026-03 acme
+0 explain-2026-03-birch.txt explain {} 2026-03 birch
+0 explain-2026-03-cedar.txt explain {} 2026-03 cedar
+0 explain-2026-03-dune.txt explain {} 2026-03 dune
+0 explain-2026-03-elm.txt explain {} 2026-03 elm
+0 invoice-2026-04-acme.txt invoice {} 2026-04 acme --jobs 1
+0 history-2026-04-acme.txt history {} 2026-04 acme
+0 history-2026-04-birch.txt history {} 2026-04 birch
+0 history-2026-04-cedar.txt history {} 2026-04 cedar
+0 history-2026-04-dune.txt history {} 2026-04 dune
+0 history-2026-04-elm.txt history {} 2026-04 elm
+0 history-2026-04-fern.txt history {} 2026-04 fern
+0 report-2026-03-alerts.txt report {} 2026-03 alerts
+0 report-2026-04-alerts.txt report {} 2026-04 alerts
+0 compare-2026-03-acme.txt compare {} 2026-03 acme
+0 compare-2026-04-acme.txt compare {} 2026-04 acme
+0 compare-2026-04-cedar.txt compare {} 2026-04 cedar
+0 remind-2026-01.txt remind {} 2026-01
+0 remind-2026-03.txt remind {} 2026-03
+0 remind-2026-04.txt remind {} 2026-04
+0 csv-revenue.txt report {} 2026-04 revenue --format csv
+0 csv-tax.txt report {} 2026-03 tax --format csv
+0 csv-aging.txt report {} 2026-04 aging --format csv
+0 csv-alerts.txt report {} 2026-01 alerts --format csv
+0 csv-compare.txt compare {} 2026-04 acme --format csv
+0 csv-history.txt history {} 2026-04 acme --format csv
+0 json-revenue.txt report {} 2026-04 revenue --format json
+0 json-tax.txt report {} 2026-03 tax --format json
+0 json-aging.txt report {} 2026-04 aging --format json
+0 json-alerts.txt report {} 2026-01 alerts --format json
+0 json-compare.txt compare {} 2026-04 acme --format json
+0 json-history.txt history {} 2026-04 acme --format json
+0 find-1.txt find {} 2026-03 due_>=_0
+0 find-2.txt find {} 2026-03 region=ON
+0 find-3.txt find {} 2026-03 not_exempt=yes_and_(total>200_or_plan=free)
+0 find-4.txt find {} 2026-03 plan!=pro_or_lines<4
+0 find-5.txt find {} 2026-03 name~"&_"_or_plan~ea
+0 find-6.txt find {} 2026-03 due=3.09_or_due_=_80_and_region=QC
+0 find-7.txt find {} 2026-03 credit>0_or_name="gorse"
+1 fail-no-invoice.txt invoice {} 2026-04 cedar
+1 fail-no-account.txt history {} 2026-04 gorse
+1 fail-period.txt bill {} 2026-13
+1 fail-report.txt report {} 2026-01 sales
+1 fail-command.txt print {}
+1 fail-count.txt check {} 2026-01
+1 fail-option.txt --quiet check {} --jobs 0
+1 fail-jobs.txt check {} --jobs 65
+1 fail-none.txt --verbose
+1 fail-filter-01.txt find {} 2026-03 region=ON_&_due>1
+1 fail-filter-02.txt find {} 2026-03 name="Birch
+1 fail-filter-03.txt find {} 2026-03 due>1_and
+1 fail-filter-04.txt find {} 2026-03 colour=red
+1 fail-filter-05.txt find {} 2026-03 due
+1 fail-filter-06.txt find {} 2026-03 name>5
+1 fail-filter-07.txt find {} 2026-03 due>
+1 fail-filter-08.txt find {} 2026-03 due>1.5
+1 fail-filter-09.txt find {} 2026-03 (due>1
+1 fail-filter-10.txt find {} 2026-03 due>1_region=ON
+1 fail-filter-11.txt find {} 2026-03 exempt=""
+1 fail-filter-12.txt find {} 2026-03 due>1_or_and
+1 fail-filter-13.txt find {} 2026-03 region!ON
+1 fail-format.txt report {} 2026-03 tax --format xml
+1 fail-format-check.txt check {} --format csv
+1 fail-compare.txt compare {} 2026-01 cedar

@@ -1,0 +1,4 @@
+account  current  1-30  31-60  61-90  over 90  prepaid  stage
+acme       20.27  0.00   0.00   0.00     0.00     0.00  ok
+dune        3.29  0.00   0.00   0.00     0.00     0.00  ok
+total      23.56  0.00   0.00   0.00     0.00     0.00  -

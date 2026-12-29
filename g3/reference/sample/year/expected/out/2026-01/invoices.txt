@@ -1,0 +1,29 @@
+INVOICE 2026-01/0001
+account  acme (Acme Corp)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                               amount
+Pro "plus", 3 seats, 8 of 31 days   37.94
+Mail sent: 869 mail, 70 included     5.00
+
+subtotal         42.94
+coupon welcome  -25.00
+tax HST 13.00%    2.33
+total            20.27
+due              20.27
+---
+INVOICE 2026-01/0002
+account  dune (Dune Labs)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-01
+
+line                                 amount
+Free, 1 seat, 31 of 31 days            0.00
+API calls: 2317 call, 1000 included    3.29
+
+subtotal  3.29
+total     3.29
+due       3.29

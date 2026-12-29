@@ -1,0 +1,2 @@
+alert     account  meter  above  reached     quantity
+acme-api  acme     api    12000  2026-04-11     12692

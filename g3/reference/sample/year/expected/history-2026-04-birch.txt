@@ -1,0 +1,12 @@
+account  birch (Birch & Sons)
+
+date        event      detail                             amount  balance
+2025-12-20  subscribe  pro, 1 seat, trial to 2026-01-02        -     0.00
+2025-12-28  cancel     pro                                     -     0.00
+2026-01-31  subscribe  pro, 2 seats, trial to 2026-02-13       -     0.00
+2026-02-01  redeem     heavy                                   -     0.00
+2026-02-05  change     pro, 4 seats                            -     0.00
+2026-02-05  change     pro, 5 seats                            -     0.00
+2026-03-01  invoice    2026-02/0002                       164.49   164.49
+2026-04-01  invoice    2026-03/0002                       297.53   462.02
+2026-05-01  invoice    2026-04/0002                       301.03   763.05

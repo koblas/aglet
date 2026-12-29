@@ -1,0 +1,15 @@
+account  acme (Acme Corp)
+
+date        event      detail                              amount  balance
+2026-01-10  subscribe  pro, 3 seats, trial to 2026-01-23        -     0.00
+2026-01-10  redeem     welcome                                  -     0.00
+2026-02-01  invoice    2026-01/0001                         20.27    20.27
+2026-02-20  redeem     spring                                   -    20.27
+2026-03-01  invoice    2026-02/0001                        158.97   179.24
+2026-03-01  payment    -                                  -100.00    79.24
+2026-03-16  change     team, 2 seats                            -    79.24
+2026-03-31  credit     outage on the 12th                  400.00    79.24
+2026-04-01  invoice    2026-03/0001                          0.00    79.24
+2026-04-20  payment    -                                   -60.55    18.69
+2026-04-20  extra      Setup, "white glove"                150.00    18.69
+2026-05-01  invoice    2026-04/0001                        500.49   519.18

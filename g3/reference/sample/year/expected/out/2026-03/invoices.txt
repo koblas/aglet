@@ -1,0 +1,104 @@
+INVOICE 2026-03/0001
+account  acme (Acme Corp)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                                  amount
+Pro "plus", 3 seats, 15 of 31 days     71.13
+API calls: 7538 call, 2419 included     8.18
+Disk peak: 132 gb, 4 included          10.24
+Mail sent: 1117 mail, 48 included       7.50
+Team, 2 seats, 16 of 31 days          206.44
+Mail sent: 588 mail, 0 included         3.00
+API calls: 8841 call, 51612 included    0.00
+Members: 15 user, 0 included           75.00
+Disk peak: 93 gb, 0 included            4.65
+
+subtotal         386.14
+coupon spring    -77.23
+tax HST 13.00%    40.16
+total            349.07
+credit          -349.07
+due                0.00
+---
+INVOICE 2026-03/0002
+account  birch (Birch & Sons)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-04-16
+
+line                                 amount
+Pro "plus", 5 seats, 31 of 31 days   245.00
+API calls: 8494 call, 5000 included    5.74
+Disk peak: 60 gb, 10 included          5.00
+Mail sent: 966 mail, 100 included      5.00
+
+subtotal                260.74
+coupon heavy             -1.97
+tax GST and QST 14.98%   38.76
+total                   297.53
+due                     297.53
+---
+INVOICE 2026-03/0003
+account  cedar (Cedar School)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                                    amount
+Team, 1 seat, 31 of 31 days             199.99
+API calls: 86813 call, 100000 included    0.00
+Members: 6 user, 0 included               7.50
+Disk peak: 304 gb, 0 included            15.20
+Team: minimum usage                      37.30
+
+subtotal  259.99
+total     259.99
+due       259.99
+---
+INVOICE 2026-03/0004
+account  dune (Dune Labs)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-04-01
+
+line                                 amount
+Free, 1 seat, 31 of 31 days            0.00
+API calls: 2235 call, 1000 included    3.09
+
+subtotal  3.09
+total     3.09
+due       3.09
+---
+INVOICE 2026-03/0005
+account  elm (Elm Bakery)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                                 amount
+Pro "plus", 1 seat, 21 of 31 days     33.19
+API calls: 6908 call, 5000 included    3.36
+Mail sent: 0 mail, 100 included        0.00
+
+subtotal         36.55
+coupon spring    -7.31
+coupon welcome  -25.00
+tax GST 5.00%     0.21
+total             4.45
+due               4.45
+---
+INVOICE 2026-03/0006
+account  fern (Fern (never subscribed))
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line        amount
+Consulting   80.00
+
+subtotal       80.00
+tax GST 5.00%   4.00
+total          84.00
+due            84.00

@@ -1,0 +1,69 @@
+INVOICE 2026-04/0001
+account  acme (Acme Corp)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                                    amount
+Team, 2 seats, 30 of 30 days            399.98
+Mail sent: 2186 mail, 0 included          9.00
+API calls: 12692 call, 100000 included    0.00
+Members: 6 user, 0 included               7.50
+Disk peak: 133 gb, 0 included             6.65
+Team: minimum usage                      36.85
+Setup, "white glove"                    150.00
+
+subtotal         609.98
+coupon spring   -122.00
+tax HST 13.00%    63.44
+total            551.42
+credit           -50.93
+due              500.49
+---
+INVOICE 2026-04/0002
+account  birch (Birch & Sons)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-16
+
+line                                  amount
+Pro "plus", 5 seats, 30 of 30 days    245.00
+API calls: 11207 call, 5000 included    9.81
+Disk peak: 54 gb, 10 included           4.40
+Mail sent: 920 mail, 100 included       5.00
+
+subtotal                264.21
+coupon heavy             -2.40
+tax GST and QST 14.98%   39.22
+total                   301.03
+due                     301.03
+---
+INVOICE 2026-04/0003
+account  dune (Dune Labs)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-01
+
+line                                 amount
+Free, 1 seat, 30 of 30 days            0.00
+API calls: 3290 call, 1000 included    5.73
+
+subtotal  5.73
+total     5.73
+due       5.73
+---
+INVOICE 2026-04/0004
+account  elm (Elm Bakery)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                                 amount
+Pro "plus", 1 seat, 30 of 30 days     49.00
+API calls: 7093 call, 5000 included    3.64
+
+subtotal        52.64
+coupon spring  -10.53
+tax GST 5.00%    2.11
+total           44.22
+due             44.22

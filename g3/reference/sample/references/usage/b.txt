@@ -1,0 +1,2 @@
+use id=1 account=acme meter=api on=2026-01-01 qty=6
+use id=3 account=acme meter=disk on=2026-01-01 qty=5

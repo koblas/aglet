@@ -1,0 +1,45 @@
+account id=acme name="Acme Corp" region=ON
+account id=birch name="Birch & Sons" region=QC terms=15
+account id=cedar name="Cedar School" region=ON exempt=yes
+account id=dune name="Dune Labs" region=ZZ terms=0
+account id=elm name="Elm Bakery" region=AB
+account id=fern name="Fern (never subscribed)" region=AB
+
+# acme: trial, a change in the middle of a month, coupons, credit
+subscribe account=acme on=2026-01-10 plan=pro seats=3
+redeem account=acme on=2026-01-10 coupon=welcome
+redeem account=acme on=2026-02-20 coupon=spring
+change account=acme on=2026-03-16 plan=team seats=2
+credit account=acme on=2026-03-31 amount=400.00 note="outage on the 12th"
+payment account=acme on=2026-03-01 amount=100.00
+payment account=acme on=2026-04-20 amount=60.55
+extra account=acme on=2026-04-20 amount=150.00 text="Setup, \"white glove\""
+alert id=acme-api account=acme meter=api above=12000
+alert id=acme-disk account=acme meter=disk above=100000
+
+# birch: leaves during its trial, returns, pays late
+subscribe account=birch on=2025-12-20 plan=pro
+cancel account=birch on=2025-12-28
+subscribe account=birch on=2026-01-31 plan=pro seats=2
+change account=birch on=2026-02-05 seats=4
+change account=birch on=2026-02-05 seats=5
+redeem account=birch on=2026-02-01 coupon=heavy
+
+# cedar: exempt, pays ahead, ends on the first of a month
+subscribe account=cedar on=2026-02-01 plan=team
+payment account=cedar on=2026-02-01 amount=1000.00
+cancel account=cedar on=2026-04-01
+credit account=cedar on=2026-04-02 amount=10.00
+
+# dune: a free plan in a region without tax
+subscribe account=dune on=2026-01-01 plan=free
+payment account=dune on=2026-04-01 amount=3.00
+
+# elm: two coupons that use up the whole amount. Out of date order on purpose
+redeem account=elm on=2026-03-05 coupon=welcome
+subscribe account=elm on=2026-02-25 plan=pro
+redeem account=elm on=2026-03-04 coupon=spring
+
+# fern: no subscription, but a charge made once. One day late in May
+extra account=fern on=2026-03-31 amount=80.00 text="Consulting"
+alert id=fern-api account=fern meter=api above=0

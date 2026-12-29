@@ -1,0 +1,27 @@
+# The price catalog of a small hosting company.
+meter id=api name="API calls" unit=call
+meter id=disk name="Disk peak" unit=gb agg=max
+meter id=members name="Members" unit=user agg=last
+meter id=mail name="Mail sent" unit=mail
+meter id=build name="Build minutes" unit=min
+
+plan id=free name="Free" fee=0.00
+plan id=pro name="Pro \"plus\"" fee=49.00 trial=14
+plan id=team name="Team" fee=199.99 minimum=60.00
+
+charge plan=free meter=api model=flat rate=0.0025 included=1000
+charge plan=pro meter=api model=graduated tiers=1000:0.002,10000:0.0015,*:0.000999 included=5000
+charge plan=pro meter=disk model=volume tiers=50:0.10,200:0.08,*:0.055 included=10
+charge plan=pro meter=mail model=package size=500 price=2.50 included=100
+charge plan=team meter=mail model=package size=1000 price=3.00
+charge plan=team meter=api model=flat rate=0.001 included=100000
+charge plan=team meter=members model=graduated tiers=5:0,*:7.5
+charge plan=team meter=disk model=volume tiers=500:0.05,*:0.04
+
+coupon id=spring kind=percent value=20 months=3
+coupon id=welcome kind=amount value=25.00 scope=fees months=1
+coupon id=heavy kind=percent value=12.5 scope=usage
+
+tax region=ON name=HST rate=13
+tax region=QC name="GST and QST" rate=14.98
+tax region=AB name=GST rate=5.00

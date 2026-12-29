@@ -1,0 +1,23 @@
+2026-04/0001 acme
+  debit receivable 500.49
+  debit account-credit 50.93
+  debit discounts 122.00
+  credit revenue-fees 399.98
+  credit revenue-usage 60.00
+  credit revenue-extra 150.00
+  credit tax-ON 63.44
+2026-04/0002 birch
+  debit receivable 301.03
+  debit discounts 2.40
+  credit revenue-fees 245.00
+  credit revenue-usage 19.21
+  credit tax-QC 39.22
+2026-04/0003 dune
+  debit receivable 5.73
+  credit revenue-usage 5.73
+2026-04/0004 elm
+  debit receivable 44.22
+  debit discounts 10.53
+  credit revenue-fees 49.00
+  credit revenue-usage 3.64
+  credit tax-AB 2.11

@@ -1,0 +1,5 @@
+accounts.txt:5: already subscribed
+accounts.txt:6: not subscribed
+accounts.txt:7: not subscribed
+accounts.txt:8: coupon already redeemed: half
+accounts.txt:10: not subscribed
