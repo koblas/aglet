@@ -1,0 +1,34 @@
+To: acme (Acme Corp)
+Date: 2026-05-01
+
+Dear Acme Corp, 18.69 of your account is up to 31 days late.
+Please pay it by 2026-05-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-02/0001  2026-03-31         31  18.69
+total         -                   -  18.69
+---
+To: birch (Birch & Sons)
+Date: 2026-05-01
+
+Dear Birch & Sons, 462.02 of your account is up to 46 days
+late. Your plan will be suspended on 2026-05-08 unless the
+full amount reaches us before that day.
+
+invoice       payable     days late    open
+2026-02/0002  2026-03-16         46  164.49
+2026-03/0002  2026-04-16         15  297.53
+total         -                   -  462.02
+---
+To: dune (Dune Labs)
+Date: 2026-05-01
+
+Dear Dune Labs, 6.70 of your account is up to 89 days late.
+Your plan will be suspended on 2026-05-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late  open
+2026-01/0002  2026-02-01         89  0.29
+2026-02/0004  2026-03-01         61  3.32
+2026-03/0004  2026-04-01         30  3.09
+total         -                   -  6.70

@@ -1,0 +1,18 @@
+EXPLAIN 2026-03/0005
+1. Pro "plus", 1 seat, 21 of 31 days
+   fee 49.00 x 1 x 21 / 31 = 33.19
+2. API calls: 6908 call, 5000 included
+   u-118 2026-03-12 3716
+   u-119 2026-03-12 3192
+   sum = 6908
+   included 5000 x 31 / 31 = 5000
+   billable 1908
+   tier 1: 1000 x 0.002
+   tier 2: 908 x 0.0015
+   graduated = 3.36
+3. Mail sent: 0 mail, 100 included
+   edge-3 2026-03-31 0
+   sum = 0
+   included 100 x 31 / 31 = 100
+   billable 0
+   package 0 x 2.50 = 0.00

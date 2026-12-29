@@ -1,0 +1,4 @@
+number        account  region  lines  subtotal   total     due
+2026-03/0001  acme     ON          9    386.14  349.07    0.00
+2026-03/0003  cedar    ON          5    259.99  259.99  259.99
+total         -        -          14    646.13  609.06  259.99

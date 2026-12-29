@@ -1,0 +1,31 @@
+EXPLAIN 2026-03/0003
+1. Team, 1 seat, 31 of 31 days
+   fee 199.99 x 1 x 31 / 31 = 199.99
+2. API calls: 86813 call, 100000 included
+   u-103 2026-03-04 30778
+   u-102 2026-03-13 27914
+   u-104 2026-03-21 28121
+   sum = 86813
+   included 100000 x 31 / 31 = 100000
+   billable 0
+   flat 0 x 0.001 = 0.00
+3. Members: 6 user, 0 included
+   u-105 2026-03-02 7
+   u-106 2026-03-03 7
+   u-107 2026-03-15 6
+   last = 6
+   billable 6
+   tier 1: 5 x 0
+   tier 2: 1 x 7.5
+   graduated = 7.50
+4. Disk peak: 304 gb, 0 included
+   u-108 2026-03-04 304
+   u-110 2026-03-04 130
+   u-109 2026-03-20 156
+   max = 304
+   billable 304
+   volume 304 x 0.05 = 15.20
+5. Team: minimum usage
+   minimum 60.00 x 31 / 31 = 60.00
+   usage 22.70
+   short 37.30

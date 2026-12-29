@@ -1,0 +1,13 @@
+line                before    after   change
+fee pro             147.00    71.13   -75.87
+fee team              0.00   206.44  +206.44
+usage pro/api         7.39     8.18    +0.79
+usage pro/disk        8.96    10.24    +1.28
+usage pro/mail       12.50     7.50    -5.00
+usage team/disk       0.00     4.65    +4.65
+usage team/mail       0.00     3.00    +3.00
+usage team/members    0.00    75.00   +75.00
+discounts           -35.17   -77.23   -42.06
+tax                  18.29    40.16   +21.87
+credit                0.00  -349.07  -349.07
+due                 158.97     0.00  -158.97

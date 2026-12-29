@@ -1,0 +1,37 @@
+catalog.txt:3: expected a record kind
+catalog.txt:4: malformed field at column 16
+catalog.txt:5: malformed field at column 15
+catalog.txt:6: malformed field at column 15
+catalog.txt:7: field id given twice
+catalog.txt:8: unknown record kind: metre
+catalog.txt:9: unknown field: colour
+catalog.txt:10: missing field: id
+catalog.txt:11: bad name: ""
+catalog.txt:12: bad agg: "min"
+catalog.txt:13: bad fee: "49"
+catalog.txt:14: bad trial: "366"
+catalog.txt:15: missing field: model
+catalog.txt:16: bad model: "linear"
+catalog.txt:17: unknown field: tiers
+catalog.txt:18: bad tiers: "10:1,10:2,*:3"
+catalog.txt:19: bad tiers: "10:1"
+catalog.txt:20: bad size: "0"
+catalog.txt:21: bad value: "100.01"
+catalog.txt:22: bad value: "50"
+catalog.txt:23: bad kind: "half"
+catalog.txt:24: bad region: "on"
+catalog.txt:25: unknown record kind: subscribe
+catalog.txt:27: bad minimum: "5"
+accounts.txt:1: bad id: "Acme"
+accounts.txt:2: bad exempt: "maybe"
+accounts.txt:3: bad on: "2026-02-29"
+accounts.txt:4: bad seats: "0"
+accounts.txt:5: missing field: plan
+accounts.txt:6: bad amount: "-5.00"
+accounts.txt:7: bad on: "28-02-2026"
+accounts.txt:8: malformed field at column 35
+accounts.txt:9: bad id: "-1"
+accounts.txt:10: bad text: "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+usage/a.txt:1: bad qty: "1234567890"
+usage/b.txt:2: bad on: "2100-01-01"
+usage/b.txt:3: missing field: id

@@ -1,0 +1,8 @@
+account  elm (Elm Bakery)
+
+date        event      detail                            amount  balance
+2026-02-25  subscribe  pro, 1 seat, trial to 2026-03-10       -     0.00
+2026-03-04  redeem     spring                                 -     0.00
+2026-03-05  redeem     welcome                                -     0.00
+2026-04-01  invoice    2026-03/0005                        4.45     4.45
+2026-05-01  invoice    2026-04/0004                       44.22    48.67

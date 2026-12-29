@@ -1,0 +1,6 @@
+number        account  region  lines  subtotal   total     due
+2026-03/0003  cedar    ON          5    259.99  259.99  259.99
+2026-03/0004  dune     ZZ          2      3.09    3.09    3.09
+2026-03/0005  elm      AB          3     36.55    4.45    4.45
+2026-03/0006  fern     AB          1     80.00   84.00   84.00
+total         -        -          11    379.63  351.53  351.53

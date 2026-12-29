@@ -1,0 +1,7 @@
+meter    records  quantity  billable  amount  unrated
+api           15    117977      9651   16.81        3
+build          1         0         0    0.00        1
+disk           9       545       527   32.16        0
+mail           9      2511      2326   15.00        3
+members        6         9         9   30.00        3
+total         40         -         -   93.97       10

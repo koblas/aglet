@@ -1,0 +1,16 @@
+[
+  {"line": "fee pro", "before": 71.13, "after": 0.00, "change": -71.13},
+  {"line": "fee team", "before": 206.44, "after": 399.98, "change": 193.54},
+  {"line": "usage pro/api", "before": 8.18, "after": 0.00, "change": -8.18},
+  {"line": "usage pro/disk", "before": 10.24, "after": 0.00, "change": -10.24},
+  {"line": "usage pro/mail", "before": 7.50, "after": 0.00, "change": -7.50},
+  {"line": "usage team/disk", "before": 4.65, "after": 6.65, "change": 2.00},
+  {"line": "usage team/mail", "before": 3.00, "after": 9.00, "change": 6.00},
+  {"line": "usage team/members", "before": 75.00, "after": 7.50, "change": -67.50},
+  {"line": "minimum team", "before": 0.00, "after": 36.85, "change": 36.85},
+  {"line": "extra", "before": 0.00, "after": 150.00, "change": 150.00},
+  {"line": "discounts", "before": -77.23, "after": -122.00, "change": -44.77},
+  {"line": "tax", "before": 40.16, "after": 63.44, "change": 23.28},
+  {"line": "credit", "before": -349.07, "after": -50.93, "change": 298.14},
+  {"line": "due", "before": 0.00, "after": 500.49, "change": 500.49}
+]

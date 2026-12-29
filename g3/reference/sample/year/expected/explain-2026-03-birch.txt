@@ -1,0 +1,31 @@
+EXPLAIN 2026-03/0002
+1. Pro "plus", 5 seats, 31 of 31 days
+   fee 49.00 x 5 x 31 / 31 = 245.00
+2. API calls: 8494 call, 5000 included
+   u-094 2026-03-05 3466
+   u-093 2026-03-10 1766
+   u-095 2026-03-18 3262
+   sum = 8494
+   included 5000 x 31 / 31 = 5000
+   billable 3494
+   tier 1: 1000 x 0.002
+   tier 2: 2494 x 0.0015
+   graduated = 5.74
+3. Disk peak: 60 gb, 10 included
+   edge-6 2026-03-01 60
+   u-097 2026-03-11 28
+   u-096 2026-03-20 56
+   u-098 2026-03-23 52
+   edge-5 2026-03-31 60
+   max = 60
+   included 10 x 31 / 31 = 10
+   billable 50
+   volume 50 x 0.1 = 5.00
+4. Mail sent: 966 mail, 100 included
+   u-101 2026-03-13 353
+   u-100 2026-03-15 436
+   u-099 2026-03-20 177
+   sum = 966
+   included 100 x 31 / 31 = 100
+   billable 866
+   package 2 x 2.50 = 5.00
