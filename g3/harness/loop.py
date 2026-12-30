@@ -29,7 +29,7 @@ G3 = HERE.parent
 REPO = G3.parent
 REFERENCE = G3 / "reference"
 sys.dont_write_bytecode = True
-sys.path[:0] = [str(REPO / "g1/harness"), str(REFERENCE)]
+sys.path[:0] = [str(HERE), str(REPO / "g1/harness"), str(REFERENCE)]  # HERE too: the tool server runs under -I
 import bench  # noqa: E402
 import harness as g1  # noqa: E402
 import testcode  # noqa: E402
