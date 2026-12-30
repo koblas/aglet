@@ -23,3 +23,6 @@ devenv.local.yaml
 
 # Builds of the Gate 3 versions
 /g3/agl/target/
+
+# Python caches (g3/tasks, .claude/scripts)
+__pycache__/
