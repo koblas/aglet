@@ -32,6 +32,7 @@ sys.dont_write_bytecode = True
 sys.path[:0] = [str(REPO / "g1/harness"), str(REFERENCE)]
 import bench  # noqa: E402
 import harness as g1  # noqa: E402
+import testcode  # noqa: E402
 import tools_mcp  # noqa: E402
 from check import check_input  # noqa: E402
 from models import SERVER, ClaudeCodeModel, ModelError  # noqa: E402
@@ -476,7 +477,7 @@ def workspace(task, lang, root):
 
 
 def changed(before, after, root):
-    """Lines added and removed, in all and in non-test files, and the patch."""
+    """Lines added and removed, in all and outside test code, and the patch."""
     with tempfile.TemporaryDirectory(dir=root) as scratch:
         for side, files in (("a", before), ("b", after)):
             for path, text in files.items():
@@ -488,14 +489,8 @@ def changed(before, after, root):
             return subprocess.run([*diff, *more, "a", "b"], cwd=scratch, capture_output=True, text=True).stdout
 
         # A moved file counts by its edits, not as a file removed and one added.
-        rows = [r.split("\t", 2) for r in git("--numstat", "-M").splitlines()]
-        patch = git("-M")
-    lines = {"added": 0, "removed": 0, "added_code": 0, "removed_code": 0, "files": len(rows)}
-    for added, removed, path in rows:
-        for key, n in (("added", added), ("removed", removed)):
-            lines[key] += int(n)
-            if not re.search(r"_test\.(agl|go)\b", path):
-                lines[f"{key}_code"] += int(n)
+        files, exact, patch = git("--name-only", "-M"), git("-U0", "-M", "--no-prefix"), git("-M")
+    lines = testcode.count(exact, before, after) | {"files": len(files.splitlines())}
     return lines, patch
 
 
@@ -580,8 +575,9 @@ MEASURES = {
     "Output tokens, thousands": lambda r: r["usage"].get("output_tokens", 0) / 1000,
     "Wall time, s": lambda r: r["wall_s"],
     "Tool calls": lambda r: sum(x["tool_calls"] for x in r["rounds"]),
-    "Lines changed": lambda r: r["lines"]["added"] + r["lines"]["removed"],
-    "Lines changed, no test files": lambda r: r["lines"]["added_code"] + r["lines"]["removed_code"],
+    # The gate judges the first; test lines stand beside it (the owner's ruling, LG-1 in docs/decisions.md).
+    "Lines changed": lambda r: r["lines"]["added_code"] + r["lines"]["removed_code"],
+    "Lines of tests changed": lambda r: r["lines"]["added"] + r["lines"]["removed"] - MEASURES["Lines changed"](r),
 }
 
 
@@ -604,9 +600,10 @@ def summary(records):
             ratio = f"{value['agl'] / value['go']:.2f}" if value.get("go") and "agl" in value else ""
             label = name + (", median" if name.startswith("Lines") else ", mean")
             out.append(f"| {label} | " + " | ".join(f"{value[x]:.2f}" for x in langs) + f" | {ratio} |")
-        out += ["", "| Task | Run | Language | Result | Cost | Tokens k | Wall s | Calls | Lines | Why |", "| --- |" + " --- |" * 9]
+        out += ["", "| Task | Run | Language | Result | Cost | Tokens k | Wall s | Calls | Lines | Test lines | Why |", "| --- |" + " --- |" * 10]
         for (task, run, lang), r in sorted(by.items()):
-            shown = [MEASURES[m](r) for m in ("Cost, USD", "Tokens, thousands", "Wall time, s", "Tool calls", "Lines changed")]
+            names = ("Cost, USD", "Tokens, thousands", "Wall time, s", "Tool calls", "Lines changed", "Lines of tests changed")
+            shown = [MEASURES[m](r) for m in names]
             out.append(f"| {task} | {run} | {lang} | {'pass' if r['success'] else 'fail'}, {r['stop']} | {shown[0]:.2f} | "
                        + " | ".join(f"{v:.0f}" for v in shown[1:]) + f" | {r['score']['why']} |")  # fmt: skip
         out.append("")
