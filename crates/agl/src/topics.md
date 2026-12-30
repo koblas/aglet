@@ -590,8 +590,9 @@ fn count(a: UInt8, b: Int32) -> Int {
 ## files
 
 `Io` reaches the world through its fields: `io.console` (`Console`), `io.fs` (`Fs`), `io.clock`
-(`Clock`), `io.log` (`Log`), `io.net` and others. Pass a function the narrowest one it needs. Their
-calls return `Result<_, … | Cancelled>`.
+(`Clock`), `io.log` (`Log`), `io.net` and others. Pass a function the narrowest one it needs. Calls
+that can block, printing included, return `Result<_, … | Cancelled>`; `io.log.info(text)` and
+`io.clock.now()` do not.
 
 ```agl
 module app

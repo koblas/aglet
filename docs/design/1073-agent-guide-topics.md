@@ -14,7 +14,7 @@ prints. No rule of the language changes and no text is lost but duplicates.
 
 **Two sources, one format.** `crates/agl/src/guide.md` is the core and `crates/agl/src/topics.md` the
 topics: one `# ` title, `## ` sections, hidden blocks, as in design 587. A topic is a section of
-`topics.md`; its heading is its name, one lower-case word. `guide::topic(name)` finds it. A diagnostic
+`topics.md`; its heading is its name, one lower-case word. `guide::topics()` returns them. A diagnostic
 name has at least three words joined by `-` (DOC-SPEC 14), so a topic never hides one.
 
 **What goes where.** The core holds what a writer needs before the first compile, and what no
@@ -55,3 +55,8 @@ No new diagnostic. `agl explain` with an unknown name: exit 2, nothing on standa
 | `guide.rs` fixtures | rejects | as in design 587 |
 | `cli.rs` `agl explain strings`, and with `--json` | accepts | GD-12 |
 | `cli.rs` `agl explain string` | rejects | exit 2, the topics on standard error |
+
+## Review
+
+- spec-reviewer (review, 3f29b937): fix-then-ship: 4 MAJOR (a block's value against a body's, function types, taking a tuple apart, the empty map) and 3 MINOR, all fixed
+- rust-reviewer (review, 3f29b937): ship: 2 MINOR (wrong file in a failure, a topic borrowing the package before it), both fixed

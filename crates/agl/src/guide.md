@@ -86,7 +86,8 @@ type Shape =
 
 type OrderId = new Int
 
-// A module constant. With two or more fields, every label is written, in order.
+// A module constant. With two or more fields, every label is written, in order;
+// a single field takes none.
 let unit_square: Shape = Rect(width: 1, height: 1)
 
 fn next_id(id: OrderId) -> OrderId {
@@ -97,7 +98,8 @@ fn right_by(p: Point, dx: Int) -> Point {
   Point(x: p.x + dx, ..p)
 }
 
-// A `match` covers every case. A bare name in a pattern is the field's own name.
+// A `match` covers every case. With two or more fields, a bare name in a
+// pattern is the field's own name; a single field takes any name.
 fn area(shape: Shape) -> Int {
   match shape {
     Circle(r) => 3 * r * r,
@@ -145,7 +147,8 @@ fn even_total(xs: List<Int>; limit: Int) -> Int {
   return total
 }
 
-// `guard let` binds or leaves. A lambda is `fn(params) { body }`.
+// `guard let` binds or leaves. A lambda is `fn(params) { body }`, and its type
+// `fn(Int) -> Int`.
 fn min_max(xs: List<Int>) -> Option<(Int, Int)> {
   guard let Some(first) = xs.first() else {
     return None
@@ -153,6 +156,15 @@ fn min_max(xs: List<Int>) -> Option<(Int, Int)> {
   let low = xs.fold(first, fn(m, x) { m.min(x) })
   let high = xs.fold(first, fn(m, x) { m.max(x) })
   return Some((low, high))
+}
+
+fn spread(xs: List<Int>) -> Int {
+  let (low, high) = min_max(xs).or((0, 0))
+  return high - low
+}
+
+fn twice(f: fn(Int) -> Int, x: Int) -> Int {
+  f(f(x))
 }
 ```
 
@@ -171,8 +183,9 @@ fn min_max(xs: List<Int>) -> Option<(Int, Int)> {
 
 ## Rules that differ from Go, Rust and TypeScript
 
-**A body with statements ends in `return`.** Only a body that is one expression is its own value. A
-function with no result needs no `return`.
+**A function or lambda body with statements ends in `return`.** Only a body that is one expression is
+its own value. A function with no result needs no `return`. A block in an `if` or a `match` arm is
+different: its last expression is its value, and `return` there leaves the whole function.
 
 **Parameters before `;` are positional; after it, labelled at every call.** Two positional parameters
 of one type, or a positional `Bool`, are errors.
@@ -195,6 +208,16 @@ fn priced(base: Int) -> Int {
   var price = clamp(base, low: 0, high: 500)
   add_tax(mut price, percent: 8)
   return price
+}
+
+fn fee(n: Int) -> Int {
+  let rate = if n < 10 {
+    1
+  } else {
+    let extra = n / 10
+    extra + 1
+  }
+  return n * rate
 }
 ```
 
@@ -255,6 +278,7 @@ fn load(files: Fs, path: String) -> Result<List<String>, fs.Error | Cancelled> {
 - `.unwrap()`: `match`, `?` or `.or(fallback)`. `if let`: `match` or `guard let`. `c ? a : b`:
   `if c { a } else { b }`.
 - `impl T { fn f(self) }`: `fn T.f(self)` at the top level. A built-in type takes no new methods.
+- `p.0`: `let (a, b) = p`, or `fn((a, b)) { … }` in a lambda.
 - Match guards and `1 | 2 =>`: one arm per value. An assignment in an arm needs braces:
   `_ => { x = 2 },`. An unused lambda parameter keeps its name, never `_`.
 - Tuples have no order. To sort on several keys, `impl Ord` for the item type.
@@ -523,7 +547,7 @@ No import is needed for these types. An index out of range, negative included, g
   `update(i, fn(mut x) { … })`, `update_all`, `remove(i)`, `slice(from:, to:)`, `map`, `filter`,
   `fold(start, fn(acc, x) { … })`, `any`, `all`, `find`, `contains`, `sort`, `sort_by(key)`,
   `reverse`, `enumerate`, `zip`, `seq`.
-- `Map`: `Map.from([(k, v)])`, `get`, `has`, `insert(k, v)`, `update(k, fn(mut v) { … })`, `remove`,
+- `Map`: `Map.from([(k, v)])`, empty `Map.from([])`, `get`, `has`, `insert(k, v)`, `update(k, fn(mut v) { … })`, `remove`,
   `keys`, `values`, `len`. `Set`: `Set.from([x])`, `insert`, `has`, `remove`, `to_list`. Neither has
   an order: sort what you show, or use `SortedMap` of `std.collections`.
 - `Option`: `or(fallback)`, `map`, `ok_or(error)`, `is_some`, `is_none`. `Result`: `map`, `map_err`,
@@ -553,4 +577,4 @@ with its signature. The other kinds are `find`, by signature shape (`"String, St
 | `channels` | Channels and `select` |
 | `testing` | Generated values, simulated input and files, reading a failure |
 | `habits` | Forms from other languages, with the AGL form of each |
-| `commands` | Every command, exit status, `--json`, reading a diagnostic |
+| `commands` | The usual commands, exit status, `--json`, reading a diagnostic |

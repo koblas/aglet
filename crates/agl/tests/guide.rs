@@ -81,7 +81,7 @@ struct Failure {
 
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "guide.md:{}: {}", self.line, self.message)
+        write!(f, "line {}: {}", self.line, self.message)
     }
 }
 
@@ -683,7 +683,7 @@ fn the_guide_holds() {
     let report: Vec<String> = fails.iter().map(ToString::to_string).collect();
     assert!(
         fails.is_empty(),
-        "{} failures:\n{}",
+        "{} failures in guide.md:\n{}",
         fails.len(),
         report.join("\n")
     );
@@ -691,7 +691,8 @@ fn the_guide_holds() {
 
 #[test]
 fn the_topics_hold() {
-    let fails = check_guide(guide::TOPICS, TOPIC_IDS, usize::MAX);
+    let mut fails = check_guide(guide::TOPICS, TOPIC_IDS, usize::MAX);
+    fails.extend(borrowed_packages(guide::TOPICS));
     let report: Vec<String> = fails.iter().map(ToString::to_string).collect();
     assert!(
         fails.is_empty(),
@@ -704,6 +705,38 @@ fn the_topics_hold() {
         assert!(size <= MAX_TOPIC_BYTES, "topic {} is {size} bytes", t.id);
         assert!(codes::lookup(&t.id).is_none(), "{} is a diagnostic", t.id);
     }
+}
+
+/// A `file=` block that is the first code block of its section: it would be
+/// checked against a package that its topic does not show.
+fn borrowed_packages(text: &str) -> Vec<Failure> {
+    let mut fails = Vec::new();
+    let mut in_fence = false;
+    let mut opened = false;
+    for (i, line) in text.lines().enumerate() {
+        if is_fence(line) {
+            in_fence = !in_fence;
+            if in_fence && line.contains(" file=") && !opened {
+                fails.push(Failure {
+                    line: i + 1,
+                    message: "a `file=` block before its topic opens a package".to_owned(),
+                });
+            }
+            opened |= in_fence;
+        } else if !in_fence && line.starts_with("## ") {
+            opened = false;
+        }
+    }
+    fails
+}
+
+#[test]
+fn a_topic_cannot_borrow_the_package_of_the_one_before() {
+    let block = "```agl file=src/a.agl\nx\n```\n";
+    let own = format!("## a\n```agl\nx\n```\n{block}");
+    assert!(borrowed_packages(&own).is_empty());
+    let fails = borrowed_packages(&format!("{own}## b\n{block}"));
+    assert!(matches!(fails.as_slice(), [f] if f.line == 9), "{fails:?}");
 }
 
 /// The guide's last section lists every topic once, in order, and no other.
