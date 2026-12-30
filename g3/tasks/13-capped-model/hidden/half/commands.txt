@@ -1,0 +1,5 @@
+0 explain-a.txt explain {} 2026-01 a
+0 explain-b.txt explain {} 2026-01 b
+0 explain-c.txt explain {} 2026-01 c
+0 explain-d.txt explain {} 2026-01 d
+0 bill.txt bill {} 2026-01

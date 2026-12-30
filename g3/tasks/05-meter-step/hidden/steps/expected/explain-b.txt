@@ -1,0 +1,22 @@
+EXPLAIN 2026-01/0002
+1. Plan, 1 seat, 31 of 31 days
+   fee 0.00 x 1 x 31 / 31 = 0.00
+2. Calls: 30 call, 30 included
+   u5 2026-01-02 30
+   sum = 30
+   included 30 x 31 / 31 = 30
+   billable 0
+   step 100 = 0
+   graduated = 0.00
+3. Disk: 21 gb, 0 included
+   u6 2026-01-02 21
+   max = 21
+   billable 21
+   step 10 = 30
+   volume 30 x 0.4 = 12.00
+4. Mail: 0 mail, 0 included
+   u7 2026-01-02 0
+   sum = 0
+   billable 0
+   step 7 = 0
+   package 0 x 1.00 = 0.00

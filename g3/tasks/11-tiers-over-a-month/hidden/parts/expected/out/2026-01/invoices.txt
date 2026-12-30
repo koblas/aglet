@@ -1,0 +1,57 @@
+INVOICE 2026-01/0001
+account  a (Three parts)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 1 seat, 10 of 31 days     0.00
+Units: 17 x, 10 included        7.00
+Volume: 10 x, 0 included       10.00
+Plan, 2 seats, 10 of 31 days    0.00
+Units: 16 x, 10 included        4.50
+Volume: 10 x, 0 included       10.00
+Plan, 3 seats, 10 of 31 days    0.00
+Units: 30 x, 10 included        4.80
+Plan, 4 seats, 1 of 31 days     0.00
+Units: 1 x, 1 included          0.00
+
+subtotal  36.30
+total     36.30
+due       36.30
+---
+INVOICE 2026-01/0002
+account  b (To another plan and back)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 1 seat, 10 of 31 days     0.00
+Units: 18 x, 10 included        8.00
+Other, 1 seat, 10 of 31 days    0.00
+Units: 7 x, 0 included         12.00
+Plan, 1 seat, 11 of 31 days     0.00
+Units: 20 x, 11 included        5.50
+
+subtotal  25.50
+total     25.50
+due       25.50
+---
+INVOICE 2026-01/0003
+account  c (Up to a bound)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 1 seat, 10 of 31 days     0.00
+Units: 20 x, 10 included       10.00
+Plan, 2 seats, 10 of 31 days    0.00
+Units: 20 x, 10 included        5.00
+Plan, 3 seats, 11 of 31 days    0.00
+Units: 12 x, 11 included        0.10
+
+subtotal  15.10
+total     15.10
+due       15.10

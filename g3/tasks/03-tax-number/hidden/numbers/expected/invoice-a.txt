@@ -1,0 +1,14 @@
+INVOICE 2026-01/0001
+account  a (Taxed)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+tax no   12345 6789 RT0001
+
+line                         amount
+Plan, 1 seat, 31 of 31 days  100.00
+
+subtotal        100.00
+tax HST 13.00%   13.00
+total           113.00
+due             113.00

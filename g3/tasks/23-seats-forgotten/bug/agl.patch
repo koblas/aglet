@@ -1,0 +1,22 @@
+--- a/src/timeline/timeline_test.agl
++++ b/src/timeline/timeline_test.agl
+@@ -52,7 +52,7 @@
+       event("2026-01-10", subscribe("pro")),
+       event("2026-01-20", account.Payment(money.Money(1))),
+       event("2026-02-05", account.Change(plan: None, seats: Some(4))),
+-      event("2026-02-05", account.Change(plan: Some(fields.Id("team")), seats: None)),
++      event("2026-02-05", account.Change(plan: Some(fields.Id("team")), seats: Some(4))),
+       event("2026-03-01", account.Cancel),
+       event("2026-04-01", subscribe("team")),
+     ],
+--- a/src/timeline/timeline.agl
++++ b/src/timeline/timeline.agl
+@@ -50,7 +50,7 @@
+         Subscription(
+           plan: plan.map(fn(id) { plans.plan(id) })
+             .or(current.plan),
+-          seats: seats.or(current.seats),
++          seats: seats.or(if plan.is_some() { 1 } else { current.seats }),
+           ..current,
+         ),
+       )

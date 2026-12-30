@@ -1,0 +1,7 @@
+meter id=m name="Units" unit=x
+meter id=v name="Volume" unit=x
+plan id=p name="Plan" fee=0.00
+plan id=q name="Other" fee=0.00
+charge plan=p meter=m model=graduated tiers=10:1,20:0.5,*:0.1 included=31
+charge plan=p meter=v model=volume tiers=10:1,*:0.1
+charge plan=q meter=m model=graduated tiers=5:2,*:1

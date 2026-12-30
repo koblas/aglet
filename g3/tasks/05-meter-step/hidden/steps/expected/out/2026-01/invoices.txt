@@ -1,0 +1,32 @@
+INVOICE 2026-01/0001
+account  a (Alpha)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 1 seat, 31 of 31 days     0.00
+Calls: 131 call, 30 included   17.50
+Disk: 20 gb, 0 included        10.00
+Mail: 8 mail, 0 included        2.00
+Ones: 13 x, 0 included          0.13
+
+subtotal  29.63
+total     29.63
+due       29.63
+---
+INVOICE 2026-01/0002
+account  b (Beta)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days    0.00
+Calls: 30 call, 30 included    0.00
+Disk: 21 gb, 0 included       12.00
+Mail: 0 mail, 0 included       0.00
+
+subtotal  12.00
+total     12.00
+due       12.00

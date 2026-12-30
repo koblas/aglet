@@ -1,0 +1,12 @@
+account id=a name="Taxed" region=ON
+account id=b name="Exempt" region=ON exempt=yes
+account id=c name="No number" region=QC
+account id=d name="No tax" region=XX
+account id=e name="Zero" region=ZR
+account id=f name="All exempt" region=EX exempt=yes
+subscribe account=a on=2026-01-01 plan=p
+subscribe account=b on=2026-01-01 plan=p
+subscribe account=c on=2026-01-01 plan=p
+subscribe account=d on=2026-01-01 plan=p
+subscribe account=e on=2026-01-01 plan=p
+subscribe account=f on=2026-01-01 plan=p

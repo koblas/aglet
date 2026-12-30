@@ -1,0 +1,13 @@
+INVOICE 2026-02/0001
+account  c (Three changes)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                           amount
+Other, 4 seats, 28 of 28 days  248.00
+Other: minimum usage             6.20
+
+subtotal  254.20
+total     254.20
+due       254.20

@@ -1,0 +1,13 @@
+INVOICE 2026-01/0001
+account  a (Since 2020-01-02)
+period   01/01/2026 to 31/01/2026
+issued   01/02/2026
+payable  01/02/2026
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+Units: 5 x, 0 included         0.50
+
+subtotal  10.50
+total     10.50
+due       10.50

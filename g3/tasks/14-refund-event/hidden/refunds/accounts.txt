@@ -1,0 +1,13 @@
+account id=a name="Paid, then given back" region=ON terms=0
+account id=b name="More back than paid" region=ON terms=0
+account id=c name="On the day" region=ON terms=0
+subscribe account=a on=2026-01-01 plan=p
+payment account=a on=2026-02-01 amount=25.00
+refund account=a on=2026-03-10 amount=20.00 note="Paid twice, by card"
+subscribe account=b on=2026-01-01 plan=p
+refund account=b on=2026-02-10 amount=50.00
+payment account=b on=2026-02-20 amount=30.00
+payment account=b on=2026-03-20 amount=30.00
+subscribe account=c on=2026-01-01 plan=p
+payment account=c on=2026-01-20 amount=10.00
+refund account=c on=2026-02-01 amount=0.01

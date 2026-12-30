@@ -1,0 +1,17 @@
+2026-05/0001 a
+  debit receivable 0.05
+  credit revenue-fees 0.05
+2026-05/0002 a2
+  debit receivable 0.15
+  credit revenue-fees 0.15
+2026-05/0003 b
+  debit receivable 0.25
+  credit revenue-usage 0.25
+2026-05/0004 c
+  debit receivable 0.06
+  credit revenue-usage 0.06
+2026-05/0005 d
+  debit receivable 0.07
+  debit discounts 0.04
+  credit revenue-extra 0.09
+  credit tax-ON 0.02

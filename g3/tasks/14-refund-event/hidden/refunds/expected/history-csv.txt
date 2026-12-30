@@ -1,0 +1,7 @@
+date,event,detail,amount,balance
+2026-01-01,subscribe,"p, 1 seat",,0.00
+2026-02-01,invoice,2026-01/0001,10.00,10.00
+2026-02-01,payment,,-25.00,-15.00
+2026-03-01,invoice,2026-02/0001,10.00,-5.00
+2026-03-10,refund,"Paid twice, by card",20.00,15.00
+2026-04-01,invoice,2026-03/0001,10.00,25.00

@@ -1,0 +1,13 @@
+0 revenue.txt report {} 2026-01 revenue --format md
+0 usage.txt report {} 2026-01 usage --format md
+0 tax.txt report {} 2026-01 tax --format md
+0 aging.txt report {} 2026-01 aging --format md
+0 alerts.txt report {} 2026-01 alerts --format md
+0 history-a.txt history {} 2026-01 a --format md
+0 history-b.txt history {} 2026-01 b --format md
+0 compare.txt compare {} 2026-02 b --format md
+0 find.txt find {} 2026-01 due>5 --format md
+0 find-none.txt find {} 2026-01 due>500 --format md
+0 twice.txt report {} 2026-01 tax --format md --format csv
+1 bad-value.txt report {} 2026-01 tax --format markdown
+1 bad-command.txt check {} --format md

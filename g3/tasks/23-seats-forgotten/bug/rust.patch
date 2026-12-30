@@ -1,0 +1,20 @@
+--- a/src/timeline.rs
++++ b/src/timeline.rs
+@@ -65,7 +65,7 @@
+                     plan: plan
+                         .as_ref()
+                         .map_or(current.plan, |plan| &catalog.plans[plan]),
+-                    seats: seats.unwrap_or(current.seats),
++                    seats: seats.unwrap_or(if plan.is_some() { 1 } else { current.seats }),
+                     ..current
+                 }))
+             }
+@@ -208,7 +208,7 @@
+     fn a_change_keeps_the_trial_of_the_subscribe() {
+         let input = input(
+             "subscribe account=a on=2026-01-25 plan=p seats=2\n\
+-             change account=a on=2026-01-30 plan=q\n",
++             change account=a on=2026-01-30 plan=q seats=2\n",
+         );
+         assert_eq!(parts(&input, "2026-01"), ["p 2 5 0", "q 2 2 0"]);
+         assert_eq!(parts(&input, "2026-02"), ["q 2 28 25"]);

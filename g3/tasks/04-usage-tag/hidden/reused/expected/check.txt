@@ -1,0 +1,3 @@
+usage/1.txt:4: usage u1 reused with other values
+usage/1.txt:5: usage u2 reused with other values
+usage/1.txt:6: usage u3 reused with other values

@@ -1,0 +1,11 @@
+account id=a name="Two coupons" region=ON
+account id=b name="One coupon" region=ON
+account id=c name="None" region=ON
+subscribe account=a on=2026-01-01 plan=p
+subscribe account=b on=2026-01-01 plan=p
+subscribe account=c on=2026-01-01 plan=p
+redeem account=a on=2026-01-01 coupon=z
+redeem account=a on=2026-01-02 coupon=b
+redeem account=a on=2026-01-03 coupon=c
+redeem account=a on=2026-01-04 coupon=d
+redeem account=b on=2026-01-05 coupon=z

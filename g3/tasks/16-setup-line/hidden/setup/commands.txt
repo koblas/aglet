@@ -1,0 +1,11 @@
+0 check.txt check {}
+0 bill-1.txt bill {} 2026-01
+0 bill-2.txt bill {} 2026-02
+0 explain-a.txt explain {} 2026-01 a
+0 explain-b.txt explain {} 2026-01 b
+0 compare-a.txt compare {} 2026-02 a
+0 compare-b.txt compare {} 2026-01 b
+0 revenue.txt report {} 2026-01 revenue
+0 revenue-csv.txt report {} 2026-01 revenue --format csv
+0 find.txt find {} 2026-01 plan=q
+0 history.txt history {} 2026-01 b

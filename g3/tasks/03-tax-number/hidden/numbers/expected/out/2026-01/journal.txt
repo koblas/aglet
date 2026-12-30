@@ -1,0 +1,20 @@
+2026-01/0001 a tax 12345 6789 RT0001
+  debit receivable 113.00
+  credit revenue-fees 100.00
+  credit tax-ON 13.00
+2026-01/0002 b
+  debit receivable 100.00
+  credit revenue-fees 100.00
+2026-01/0003 c
+  debit receivable 105.00
+  credit revenue-fees 100.00
+  credit tax-QC 5.00
+2026-01/0004 d
+  debit receivable 100.00
+  credit revenue-fees 100.00
+2026-01/0005 e tax ZR-1
+  debit receivable 100.00
+  credit revenue-fees 100.00
+2026-01/0006 f
+  debit receivable 100.00
+  credit revenue-fees 100.00

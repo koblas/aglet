@@ -1,0 +1,12 @@
+INVOICE 2026-01/0002
+account  b (Beta)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00

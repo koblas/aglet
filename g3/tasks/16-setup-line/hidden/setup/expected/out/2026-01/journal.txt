@@ -1,0 +1,27 @@
+2026-01/0001 a
+  debit receivable 63.28
+  debit discounts 63.00
+  credit revenue-fees 72.00
+  credit revenue-setup 40.00
+  credit revenue-usage 7.00
+  credit tax-ON 7.28
+2026-01/0002 b
+  debit receivable 80.90
+  credit revenue-fees 10.00
+  credit revenue-setup 59.98
+  credit revenue-usage 1.61
+  credit tax-ON 9.31
+2026-01/0003 c
+  debit discounts 71.19
+  credit revenue-fees 26.00
+  credit revenue-setup 40.00
+  credit revenue-usage 4.19
+  credit revenue-extra 1.00
+2026-01/0004 d
+  debit receivable 70.06
+  credit revenue-fees 62.00
+  credit tax-ON 8.06
+2026-01/0005 e
+  debit receivable 11.29
+  credit revenue-setup 9.99
+  credit tax-ON 1.30

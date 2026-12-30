@@ -1,0 +1,6 @@
+0 check.txt check {}
+0 explain.txt explain {} 2026-01 a
+0 alerts.txt report {} 2026-01 alerts
+0 alerts-csv.txt report {} 2026-01 alerts --format csv
+0 alerts-json.txt report {} 2026-01 alerts --format json
+0 invoice.txt invoice {} 2026-01 a

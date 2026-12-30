@@ -1,0 +1,16 @@
+INVOICE 2026-02/0001
+account  a (Stacked)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Plan, 3 seats, 28 of 28 days  300.00
+
+subtotal              300.00
+coupon half, capped   -20.00
+coupon ten, capped     -0.01
+coupon rest          -279.99
+tax HST 13.00%          0.00
+total                   0.00
+due                     0.00

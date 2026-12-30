@@ -1,0 +1,8 @@
+EXPLAIN 2026-01/0002
+1. Plan, 1 seat, 31 of 31 days
+   fee 0.00 x 1 x 31 / 31 = 0.00
+2. Units: 2 x, 0 included
+   b 2026-01-02 2
+   sum = 2
+   billable 2
+   capped 2 x 0.005 = 0.01

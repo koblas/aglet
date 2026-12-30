@@ -1,0 +1,47 @@
+INVOICE 2026-01/0001
+account  a (Leaves after a day)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                        amount
+Plan, 1 seat, 1 of 31 days    1.00
+Units: 9 x, 2 included        7.00
+
+subtotal  8.00
+total     8.00
+due       8.00
+---
+INVOICE 2026-01/0002
+account  b (A day at the end)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Other, 1 seat, 1 of 31 days    2.00
+Other: minimum usage           0.20
+
+subtotal  2.20
+total     2.20
+due       2.20
+---
+INVOICE 2026-01/0003
+account  c (Three changes)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                           amount
+Plan, 1 seat, 1 of 31 days       1.00
+Units: 9 x, 2 included           7.00
+Plan, 2 seats, 1 of 31 days      2.00
+Units: 9 x, 2 included           7.00
+Plan, 4 seats, 2 of 31 days      8.00
+Units: 9 x, 4 included           5.00
+Other, 4 seats, 27 of 31 days  216.00
+Other: minimum usage             5.40
+
+subtotal  251.40
+total     251.40
+due       251.40

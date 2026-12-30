@@ -1,0 +1,22 @@
+--- a/internal/timeline/timeline_test.go
++++ b/internal/timeline/timeline_test.go
+@@ -51,7 +51,7 @@
+ 			[]account.Event{
+ 				on("2026-01-01", account.Subscribe{Plan: "trial", Seats: 2}),
+ 				on("2026-01-03", account.Redeem{Coupon: "x"}),
+-				on("2026-01-05", account.Change{Plan: "basic"}),
++				on("2026-01-05", account.Change{Plan: "basic", Seats: 2}),
+ 				on("2026-01-07", account.Change{Seats: 3}),
+ 			},
+ 			[]string{
+--- a/internal/timeline/timeline.go
++++ b/internal/timeline/timeline.go
+@@ -34,7 +34,7 @@
+ 		}, true
+ 	case account.Change:
+ 		if a.Plan != "" {
+-			s.Plan = plans.Plan(a.Plan)
++			s = Subscription{Plan: plans.Plan(a.Plan), Seats: 1, TrialEnd: s.TrialEnd}
+ 		}
+ 		if a.Seats != 0 {
+ 			s.Seats = a.Seats

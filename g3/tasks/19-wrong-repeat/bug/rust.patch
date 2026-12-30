@@ -1,0 +1,23 @@
+--- a/src/usage.rs
++++ b/src/usage.rs
+@@ -37,6 +37,11 @@
+ }
+ 
+ impl UsageRecord {
++    /// Whether another record of the same id is the same measurement.
++    fn is_repeated_by(&self, other: &Self) -> bool {
++        self.account == other.account && self.on == other.on && self.quantity == other.quantity
++    }
++
+     /// Checks a record of a usage file on its own.
+     pub fn read(record: &Record) -> Result<Self, Mistake> {
+         if record.kind != "use" {
+@@ -87,7 +92,7 @@
+                         records.push(record);
+                         known
+                     }
+-                    Entry::Occupied(first) if records[*first.get()] == record => {
++                    Entry::Occupied(first) if records[*first.get()].is_repeated_by(&record) => {
+                         repeats += 1;
+                         known
+                     }

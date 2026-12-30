@@ -1,0 +1,62 @@
+To: a0 (Late a0)
+Date: 2026-03-01
+
+Dear Late a0, 10.00 of your account is up to 28 days late.
+Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-01/0001  2026-02-01         28  10.00
+total         -                   -  10.00
+---
+To: a27 (Late a27)
+Date: 2026-03-01
+
+Dear Late a27, 10.00 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late   open
+2026-01/0002  2026-02-01         28  10.00
+total         -                   -  10.00
+---
+To: b13 (Late b13)
+Date: 2026-03-01
+
+Dear Late b13, 10.00 of your account is up to 28 days late.
+Please pay it by 2026-03-28 to keep your plan running.
+
+invoice       payable     days late   open
+2026-01/0005  2026-02-01         28  10.00
+total         -                   -  10.00
+---
+To: b14 (Late b14)
+Date: 2026-03-01
+
+Dear Late b14, 10.00 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late   open
+2026-01/0006  2026-02-01         28  10.00
+total         -                   -  10.00
+---
+To: c5 (Late c5)
+Date: 2026-03-01
+
+Dear Late c5, 10.00 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late   open
+2026-01/0007  2026-02-11         18  10.00
+total         -                   -  10.00
+---
+To: z (No grace given)
+Date: 2026-03-01
+
+Dear No grace given, 6.00 of your account is up to 28 days
+late. Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late  open
+2026-01/0010  2026-02-01         28  6.00
+total         -                   -  6.00

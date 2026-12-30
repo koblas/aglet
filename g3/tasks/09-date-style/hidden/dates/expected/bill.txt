@@ -1,0 +1,9 @@
+period 2026-01
+invoices 2
+subtotal 15.50
+discounts 0.00
+tax 0.00
+total 15.50
+credit 0.00
+due 15.50
+unrated 0

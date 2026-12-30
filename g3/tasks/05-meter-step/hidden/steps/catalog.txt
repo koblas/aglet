@@ -1,0 +1,9 @@
+meter id=api name="Calls" unit=call step=100
+meter id=disk name="Disk" unit=gb agg=max step=10
+meter id=mail name="Mail" unit=mail step=7
+meter id=one name="Ones" unit=x step=1
+plan id=p name="Plan" fee=0.00 minimum=1.00
+charge plan=p meter=api model=graduated tiers=150:0.10,*:0.05 included=30
+charge plan=p meter=disk model=volume tiers=20:0.5,*:0.4
+charge plan=p meter=mail model=package size=10 price=1.00
+charge plan=p meter=one model=flat rate=0.01

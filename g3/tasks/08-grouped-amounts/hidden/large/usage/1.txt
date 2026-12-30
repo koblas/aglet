@@ -1,0 +1,2 @@
+use id=u1 account=a meter=m on=2026-01-02 qty=1234567
+use id=u2 account=a meter=m on=2026-02-02 qty=12

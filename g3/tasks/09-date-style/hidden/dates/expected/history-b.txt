@@ -1,0 +1,5 @@
+account  b (Later)
+
+date        event    detail              amount  balance
+02/01/2026  extra    Work of 2026-01-02    5.00     0.00
+01/02/2026  invoice  2026-01/0002          5.00     5.00

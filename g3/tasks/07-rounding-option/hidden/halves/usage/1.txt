@@ -1,0 +1,9 @@
+use id=u1 account=c meter=f on=2026-04-02 qty=1
+use id=u2 account=c meter=f on=2026-05-02 qty=3
+use id=u3 account=c meter=f on=2026-06-02 qty=5
+use id=u4 account=c meter=g on=2026-04-02 qty=8
+use id=u5 account=c meter=g on=2026-05-02 qty=28
+use id=u6 account=c meter=g on=2026-06-02 qty=48
+use id=u7 account=c meter=v on=2026-04-02 qty=9
+use id=u8 account=c meter=v on=2026-05-02 qty=30
+use id=u9 account=c meter=v on=2026-06-02 qty=50

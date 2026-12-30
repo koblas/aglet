@@ -1,0 +1,7 @@
+[
+  {"region": "EX", "name": "Ex", "rate": "5.00%", "number": "1, \"2\"", "taxable": 0.00, "exempt": 100.00, "tax": 0.00},
+  {"region": "ON", "name": "HST", "rate": "13.00%", "number": "12345 6789 RT0001", "taxable": 100.00, "exempt": 100.00, "tax": 13.00},
+  {"region": "QC", "name": "GST", "rate": "5.00%", "number": null, "taxable": 100.00, "exempt": 0.00, "tax": 5.00},
+  {"region": "XX", "name": null, "rate": null, "number": null, "taxable": 100.00, "exempt": 0.00, "tax": 0.00},
+  {"region": "ZR", "name": "Zero", "rate": "0.00%", "number": "ZR-1", "taxable": 100.00, "exempt": 0.00, "tax": 0.00}
+]

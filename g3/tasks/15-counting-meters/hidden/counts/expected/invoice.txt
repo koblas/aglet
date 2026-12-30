@@ -1,0 +1,17 @@
+INVOICE 2026-01/0001
+account  a (Alpha)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                            amount
+Plan, 1 seat, 11 of 31 days       0.00
+Jobs: 3 job, 0 included           2.50
+Active days: 2 day, 0 included    4.00
+Plan, 2 seats, 17 of 31 days      0.00
+Jobs: 2 job, 0 included           2.00
+Active days: 2 day, 0 included    4.00
+
+subtotal  12.50
+total     12.50
+due       12.50

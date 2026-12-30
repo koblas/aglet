@@ -1,0 +1,8 @@
+[
+  {"account": "acme", "current": 500.49, "1-30": 0.00, "31-60": 18.69, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "warning"},
+  {"account": "birch", "current": 301.03, "1-30": 297.53, "31-60": 164.49, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "suspend"},
+  {"account": "cedar", "current": 0.00, "1-30": 0.00, "31-60": 0.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 480.02, "grace": 0, "stage": "ok"},
+  {"account": "dune", "current": 5.73, "1-30": 3.09, "31-60": 0.00, "61-90": 3.61, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "suspend"},
+  {"account": "elm", "current": 48.67, "1-30": 0.00, "31-60": 0.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "ok"},
+  {"account": "fern", "current": 84.00, "1-30": 0.00, "31-60": 0.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "ok"}
+]

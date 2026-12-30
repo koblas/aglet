@@ -1,0 +1,5 @@
+plan id=p name="Plan" fee=100.00
+coupon id=z kind=percent value=10 months=2
+coupon id=b kind=amount value=95.00
+coupon id=c kind=percent value=50 scope=usage
+coupon id=d kind=percent value=10

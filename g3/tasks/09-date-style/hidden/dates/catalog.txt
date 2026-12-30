@@ -1,0 +1,4 @@
+meter id=m name="Units" unit=x
+plan id=p name="Plan" fee=10.00 trial=9
+charge plan=p meter=m model=flat rate=0.1
+coupon id=c kind=amount value=1.00

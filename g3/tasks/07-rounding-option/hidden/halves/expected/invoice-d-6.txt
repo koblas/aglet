@@ -1,0 +1,14 @@
+INVOICE 2026-06/0005
+account  d (Coupon and tax)
+period   2026-06-01 to 2026-06-30
+issued   2026-07-01
+payable  2026-07-31
+
+line         amount
+Three cents    0.03
+
+subtotal          0.03
+coupon c         -0.02
+tax Half 50.00%   0.00
+total             0.01
+due               0.01

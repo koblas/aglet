@@ -1,0 +1,47 @@
+INVOICE 2026-01/0001
+account  a (Over)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days    0.00
+Units: 83 x, 62 included      10.00
+More: 1 x, 0 included          0.00
+Plan: minimum usage            2.00
+
+subtotal  12.00
+total     12.00
+due       12.00
+---
+INVOICE 2026-01/0002
+account  b (Exactly)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days    0.00
+Units: 82 x, 62 included      10.00
+More: 0 x, 0 included          0.00
+Plan: minimum usage            2.00
+
+subtotal  12.00
+total     12.00
+due       12.00
+---
+INVOICE 2026-01/0003
+account  c (Under, in two parts)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 1 seat, 10 of 31 days     0.00
+Units: 38 x, 20 included        9.00
+Plan, 2 seats, 21 of 31 days    0.00
+Units: 70 x, 42 included       10.00
+
+subtotal  19.00
+total     19.00
+due       19.00

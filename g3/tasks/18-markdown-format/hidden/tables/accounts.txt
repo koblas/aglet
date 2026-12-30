@@ -1,0 +1,9 @@
+account id=a name="Alpha" region=ON terms=0
+account id=b name="Beta" region=XX
+subscribe account=a on=2026-01-01 plan=p
+credit account=a on=2026-01-02 amount=1.00 note="a|b\\c, \"d\""
+credit account=a on=2026-01-03 amount=1.00
+payment account=a on=2026-01-04 amount=1.00
+extra account=b on=2026-01-05 amount=3.00 text="|"
+extra account=b on=2026-02-05 amount=4.00 text="x"
+alert id=x account=a meter=m above=0

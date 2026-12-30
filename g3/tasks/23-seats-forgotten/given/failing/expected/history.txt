@@ -1,0 +1,6 @@
+account  a (Alpha)
+
+date        event      detail                           amount  balance
+2026-01-01  subscribe  p, 5 seats, trial to 2026-01-03       -     0.00
+2026-01-16  change     q, 5 seats                            -     0.00
+2026-02-01  invoice    2026-01/0001                     220.00   220.00

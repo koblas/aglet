@@ -1,0 +1,20 @@
+account id=a name="Starts" region=ON
+account id=b name="In and out" region=ON
+account id=c name="All of it off" region=ON
+account id=d name="No setup" region=ON
+subscribe account=a on=2026-01-03 plan=p seats=3
+redeem account=a on=2026-01-03 coupon=f
+redeem account=a on=2026-01-04 coupon=u
+change account=a on=2026-02-10 plan=q
+subscribe account=b on=2026-01-05 plan=q
+cancel account=b on=2026-01-05
+subscribe account=b on=2026-01-05 plan=p
+cancel account=b on=2026-01-20
+subscribe account=b on=2026-01-31 plan=q
+subscribe account=c on=2026-01-01 plan=p
+redeem account=c on=2026-01-01 coupon=g
+extra account=c on=2026-01-01 amount=1.00 text="First day"
+subscribe account=d on=2026-01-01 plan=r
+account id=e name="Only the setup" region=ON
+subscribe account=e on=2026-01-09 plan=q
+cancel account=e on=2026-01-09

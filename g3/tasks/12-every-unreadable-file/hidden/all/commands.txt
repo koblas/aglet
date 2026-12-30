@@ -1,0 +1,3 @@
+1 check.txt check {}
+1 bill.txt bill {} 2026-01
+1 one-job.txt check {} --jobs 1

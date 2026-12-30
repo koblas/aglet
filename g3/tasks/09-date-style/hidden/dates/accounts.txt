@@ -1,0 +1,8 @@
+account id=a name="Since 2020-01-02" region=ON terms=0
+account id=b name="Later" region=ON terms=5
+subscribe account=a on=2025-11-30 plan=p
+payment account=a on=2026-01-15 amount=1.00
+credit account=a on=2025-12-31 amount=1.00 note="from 2025-12-01"
+extra account=b on=2026-01-02 amount=5.00 text="Work of 2026-01-02"
+redeem account=a on=2026-02-01 coupon=c
+alert id=x account=a meter=m above=3

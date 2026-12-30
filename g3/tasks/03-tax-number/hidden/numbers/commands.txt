@@ -1,0 +1,7 @@
+0 check.txt check {}
+0 bill.txt bill {} 2026-01
+0 invoice-a.txt invoice {} 2026-01 a
+0 invoice-b.txt invoice {} 2026-01 b
+0 tax.txt report {} 2026-01 tax
+0 tax-csv.txt report {} 2026-01 tax --format csv
+0 tax-json.txt report {} 2026-01 tax --format json

@@ -1,0 +1,25 @@
+--- a/internal/money/money_test.go
++++ b/internal/money/money_test.go
+@@ -66,7 +66,6 @@
+ 		{Percent(5).String(), "0.05%"},
+ 		{Rate(50_000).String(), "0.05"},
+ 		{Rate(2_000_000).String(), "2"},
+-		{Rate(10_000_000).String(), "10"},
+ 		{Rate(0).String(), "0"},
+ 	}
+ 	for _, tt := range tests {
+--- a/internal/money/money.go
++++ b/internal/money/money.go
+@@ -69,8 +69,11 @@
+ 
+ // String prints r without the zeros that end its decimals.
+ func (r Rate) String() string {
++	if r == 0 {
++		return "0"
++	}
+ 	text := fmt.Sprintf("%d.%06d", r/1_000_000, r%1_000_000)
+-	return strings.TrimSuffix(strings.TrimRight(text, "0"), ".")
++	return strings.TrimRight(text, "0.")
+ }
+ 
+ // ParseCents reads 1 to 7 digits, a point and 2 digits.

@@ -1,0 +1,9 @@
+account  b (In and out)
+
+date        event      detail                          amount  balance
+2026-01-05  subscribe  q, 1 seat                            -     0.00
+2026-01-05  cancel     q                                    -     0.00
+2026-01-05  subscribe  p, 1 seat, trial to 2026-01-09       -     0.00
+2026-01-20  cancel     p                                    -     0.00
+2026-01-31  subscribe  q, 1 seat                            -     0.00
+2026-02-01  invoice    2026-01/0002                     80.90    80.90

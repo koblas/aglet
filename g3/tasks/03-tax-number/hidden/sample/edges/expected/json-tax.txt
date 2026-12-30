@@ -1,0 +1,4 @@
+[
+  {"region": "ON", "name": "HST", "rate": "13.00%", "number": null, "taxable": 45.96, "exempt": 0.00, "tax": 5.97},
+  {"region": "ZR", "name": "Zero \\ rate", "rate": "0.00%", "number": null, "taxable": 0.03, "exempt": 0.00, "tax": 0.00}
+]

@@ -1,0 +1,9 @@
+2026-03/0001 a
+  debit receivable 10.00
+  credit revenue-fees 10.00
+2026-03/0002 b
+  debit receivable 10.00
+  credit revenue-fees 10.00
+2026-03/0003 c
+  debit receivable 10.00
+  credit revenue-fees 10.00

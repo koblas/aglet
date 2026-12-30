@@ -1,0 +1,22 @@
+account id=a0 name="Late a0" region=ON terms=0 grace=0
+extra account=a0 on=2026-01-05 amount=10.00 text=Setup
+account id=a27 name="Late a27" region=ON terms=0 grace=27
+extra account=a27 on=2026-01-05 amount=10.00 text=Setup
+account id=a28 name="Late a28" region=ON terms=0 grace=28
+extra account=a28 on=2026-01-05 amount=10.00 text=Setup
+account id=a29 name="Late a29" region=ON terms=0 grace=29
+extra account=a29 on=2026-01-05 amount=10.00 text=Setup
+account id=b13 name="Late b13" region=ON terms=0 grace=13
+extra account=b13 on=2026-01-05 amount=10.00 text=Setup
+account id=b14 name="Late b14" region=ON terms=0 grace=14
+extra account=b14 on=2026-01-05 amount=10.00 text=Setup
+account id=c5 name="Late c5" region=ON terms=10 grace=5
+extra account=c5 on=2026-01-05 amount=10.00 text=Setup
+account id=d90 name="Late d90" region=ON terms=0 grace=90
+extra account=d90 on=2026-01-05 amount=10.00 text=Setup
+account id=z name="No grace given" region=ON terms=0
+extra account=z on=2026-01-05 amount=10.00 text=Setup
+payment account=z on=2026-03-01 amount=4.00
+account id=y name="One inside the grace" region=ON terms=0 grace=35
+extra account=y on=2026-01-05 amount=10.00 text=Setup
+extra account=y on=2026-02-05 amount=7.00 text=More

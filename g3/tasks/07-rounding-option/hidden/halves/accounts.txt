@@ -1,0 +1,13 @@
+account id=a name="Fee of half a month" region=XX
+account id=b name="Minimum of half a month" region=XX
+account id=c name="Usage" region=XX
+account id=d name="Coupon and tax" region=ON
+subscribe account=a on=2026-04-16 plan=p
+subscribe account=a2 on=2026-04-16 plan=p seats=3
+account id=a2 name="Three seats" region=XX
+subscribe account=b on=2026-04-16 plan=m
+subscribe account=c on=2026-04-01 plan=u
+extra account=d on=2026-04-01 amount=0.05 text="Five cents"
+extra account=d on=2026-05-01 amount=0.09 text="Nine cents"
+extra account=d on=2026-06-01 amount=0.03 text="Three cents"
+redeem account=d on=2026-05-01 coupon=c

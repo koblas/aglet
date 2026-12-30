@@ -1,0 +1,8 @@
+0 before.txt report {} 2025-12 coupons
+0 month-1.txt report {} 2026-01 coupons
+0 month-2.txt report {} 2026-02 coupons
+0 month-3.txt report {} 2026-03 coupons
+0 csv.txt report {} 2026-01 coupons --format csv
+0 json.txt report {} 2026-01 coupons --format json
+0 json-none.txt report {} 2025-12 coupons --format json
+1 unknown.txt report {} 2026-01 coupon

@@ -1,0 +1,10 @@
+meter id=a name="A" unit=x
+meter id=b name="B" unit=x
+meter id=c name="C" unit=x
+meter id=d name="D" unit=x
+plan id=p name="Plan" fee=1.00
+
+charge plan=p meter=a model=flat rate=100.000000
+charge plan=p meter=b model=graduated tiers=1:200.50,2:10.01,3:0,4:20,5:0.000100,*:30.0
+charge plan=p meter=c model=volume tiers=5:900,*:1.10
+charge plan=p meter=d model=volume tiers=5:900,*:010

@@ -1,0 +1,13 @@
+2026-01/0001 a
+  debit receivable 12,689,153.82
+  debit account-credit 5,000.00
+  debit discounts 1,234.56
+  credit revenue-fees 9,999,999.00
+  credit revenue-usage 1,235,000.00
+  credit tax-ON 1,460,389.38
+2026-01/0002 b
+  debit receivable 1,000.00
+  credit revenue-extra 1,000.00
+2026-01/0003 c
+  debit receivable 999.99
+  credit revenue-extra 999.99

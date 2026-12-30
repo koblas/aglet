@@ -1,0 +1,4 @@
+catalog.txt:1: bad cap: "0.00"
+catalog.txt:2: bad cap: "5"
+catalog.txt:3: bad months: "0"
+catalog.txt:4: unknown field: limit

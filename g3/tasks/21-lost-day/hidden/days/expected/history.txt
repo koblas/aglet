@@ -1,0 +1,9 @@
+account  c (Three changes)
+
+date        event      detail        amount  balance
+2026-01-01  subscribe  p, 1 seat          -     0.00
+2026-01-02  change     p, 2 seats         -     0.00
+2026-01-03  change     p, 3 seats         -     0.00
+2026-01-03  change     p, 4 seats         -     0.00
+2026-01-05  change     q, 4 seats         -     0.00
+2026-02-01  invoice    2026-01/0003  251.40   251.40

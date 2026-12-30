@@ -1,0 +1,14 @@
+ok
+meters 5
+plans 3
+charges 8
+coupons 3
+taxes 3
+accounts 6
+alerts 3
+events 24
+files 4
+records 170
+repeats 1
+warnings 1
+accounts.txt:4: warning: no tax for region ZZ

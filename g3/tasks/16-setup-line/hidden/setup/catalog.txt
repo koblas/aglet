@@ -1,0 +1,9 @@
+meter id=m name="Units" unit=x
+plan id=p name="Pro" fee=31.00 trial=5 minimum=5.00 setup=40.00
+plan id=q name="Quick" fee=0.00 setup=9.99
+plan id=r name="Regular" fee=62.00
+charge plan=p meter=m model=flat rate=0.1
+coupon id=f kind=percent value=50 scope=fees months=1
+coupon id=g kind=amount value=500.00 months=1
+coupon id=u kind=percent value=100 scope=usage
+tax region=ON name=HST rate=13

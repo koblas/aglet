@@ -1,0 +1,5 @@
+meter id=m name="Units" unit=x
+meter id=n name="More" unit=x
+plan id=p name="Plan" fee=0.00
+charge plan=p meter=m model=capped rate=0.005 cap=0.02
+charge plan=p meter=n model=capped rate=0.008 cap=0.02

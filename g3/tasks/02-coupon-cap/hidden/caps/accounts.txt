@@ -1,0 +1,12 @@
+account id=a name="Stacked" region=ON
+account id=b name="Exact" region=ON
+account id=c name="Amounts" region=ON
+subscribe account=a on=2026-01-01 plan=p seats=3
+redeem account=a on=2026-01-01 coupon=half
+redeem account=a on=2026-02-01 coupon=ten
+redeem account=a on=2026-02-01 coupon=rest
+subscribe account=b on=2026-01-01 plan=p
+redeem account=b on=2026-01-01 coupon=even
+subscribe account=c on=2026-01-01 plan=q
+redeem account=c on=2026-01-01 coupon=gift
+redeem account=c on=2026-01-01 coupon=wide

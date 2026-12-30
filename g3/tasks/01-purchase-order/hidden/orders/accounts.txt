@@ -1,0 +1,8 @@
+account id=a name="Alpha" region=ON po="PO-2026/77"
+account id=b name="Beta" region=ON
+account id=c name="Gamma" terms=5 po="4711, \"rush\"" region=ON
+account id=d name="Delta" region=ON po=" x "
+subscribe account=a on=2026-01-01 plan=p
+subscribe account=b on=2026-01-01 plan=p
+subscribe account=c on=2026-01-01 plan=p
+subscribe account=d on=2026-01-01 plan=p

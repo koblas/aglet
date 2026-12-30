@@ -1,0 +1,18 @@
+0 check.txt check {} --group
+0 bill.txt bill {} 2026-01 --group
+0 invoice.txt invoice {} 2026-01 a --group
+0 explain-1.txt explain {} 2026-01 a --group
+0 explain-2.txt explain {} 2026-02 a --group
+0 compare.txt compare {} 2026-02 a --group
+0 find.txt find --group {} 2026-01 due>1000
+0 revenue.txt report {} 2026-01 revenue --group
+0 usage.txt report {} 2026-01 usage --group
+0 tax.txt report {} 2026-01 tax --group
+0 aging.txt report {} 2026-02 aging --group
+0 history.txt history {} 2026-02 a --group
+0 remind.txt remind {} 2026-02 --group
+0 plain.txt report {} 2026-01 revenue
+0 csv.txt report {} 2026-01 revenue --format csv --group
+0 json.txt history {} 2026-02 a --group --format json
+0 text.txt compare {} 2026-02 a --group --format text
+1 filter.txt find {} 2026-01 due>1,000.00 --group

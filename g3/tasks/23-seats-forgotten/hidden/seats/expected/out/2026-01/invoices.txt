@@ -1,0 +1,32 @@
+INVOICE 2026-01/0001
+account  a (Many changes)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                          amount
+Plan, 7 seats, 2 of 31 days    14.00
+Other, 7 seats, 5 of 31 days   70.00
+Other, 3 seats, 5 of 31 days   30.00
+Plan, 3 seats, 5 of 31 days    15.00
+Other, 2 seats, 5 of 31 days   20.00
+Plan, 9 seats, 6 of 31 days    54.00
+
+subtotal  203.00
+total     203.00
+due       203.00
+---
+INVOICE 2026-01/0002
+account  b (Leaves and returns)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 4 seats, 7 of 31 days   28.00
+Other, 1 seat, 5 of 31 days   10.00
+Plan, 1 seat, 6 of 31 days     6.00
+
+subtotal  44.00
+total     44.00
+due       44.00

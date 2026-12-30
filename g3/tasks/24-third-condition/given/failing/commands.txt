@@ -1,0 +1,1 @@
+0 find.txt find {} 2026-01 region=ON_and_plan=p_and_due>5

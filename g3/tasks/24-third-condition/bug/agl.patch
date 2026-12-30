@@ -1,0 +1,11 @@
+--- a/src/filter/filter.agl
++++ b/src/filter/filter.agl
+@@ -105,7 +105,7 @@
+ 
+ fn Parser.both(mut self) -> Result<Filter, Mistake> {
+   var left = self.single()?
+-  while self.lexeme() == AndWord {
++  if self.lexeme() == AndWord {
+     self.skip()
+     left = Both(left: left, right: self.single()?)
+   }

@@ -1,0 +1,54 @@
+INVOICE 2026-01/0001
+account  a (Alpha)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+order    PO-2026/77
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00
+---
+INVOICE 2026-01/0002
+account  b (Beta)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00
+---
+INVOICE 2026-01/0003
+account  c (Gamma)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-06
+order    4711, "rush"
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00
+---
+INVOICE 2026-01/0004
+account  d (Delta)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+order     x
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00

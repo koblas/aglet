@@ -1,0 +1,7 @@
+line       before  after  change
+fee p        0.00  10.00  +10.00
+setup p      0.00  40.00  +40.00
+setup q      0.00  19.98  +19.98
+minimum p    0.00   1.61   +1.61
+tax          0.00   9.31   +9.31
+due          0.00  80.90  +80.90

@@ -1,0 +1,3 @@
+plan id=p name="Plan" fee=10.00
+plan id=q name="Other" fee=20.00
+tax region=ON name=HST rate=13

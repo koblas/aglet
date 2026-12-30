@@ -1,0 +1,8 @@
+account  c (Amounts)
+
+date        event      detail        amount  balance
+2026-01-01  subscribe  q, 1 seat          -     0.00
+2026-01-01  redeem     gift               -     0.00
+2026-01-01  redeem     wide               -     0.00
+2026-02-01  invoice    2026-01/0003   64.98    64.98
+2026-03-01  invoice    2026-02/0003   98.88   163.86

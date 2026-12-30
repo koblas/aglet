@@ -1,0 +1,2 @@
+catalog.txt:1: bad step: "0"
+catalog.txt:2: bad step: "1.5"

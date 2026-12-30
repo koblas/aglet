@@ -1,0 +1,4 @@
+coupon  kind     invoices  amount
+b       amount          1   90.00
+z       percent         2   20.00
+total   -               2  110.00

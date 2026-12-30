@@ -1,0 +1,5 @@
+account  a (A)
+
+date        event      detail        amount  balance
+2026-01-01  subscribe  used, 1 seat       -     0.00
+2026-02-01  invoice    2026-01/0001    1.00     1.00

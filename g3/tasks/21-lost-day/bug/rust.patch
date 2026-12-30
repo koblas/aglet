@@ -1,0 +1,46 @@
+--- a/src/compare.rs
++++ b/src/compare.rs
+@@ -122,7 +122,7 @@
+              charge plan=a-b meter=m model=flat rate=1\n",
+             "account id=x name=X region=ON\n\
+              subscribe account=x on=2026-01-01 plan=a\n\
+-             change account=x on=2026-01-02 seats=2\n\
++             change account=x on=2026-01-03 seats=2\n\
+              change account=x on=2026-02-01 plan=a-b\n\
+              credit account=x on=2026-02-01 amount=1.00\n",
+             "use id=1 account=x meter=m on=2026-01-01 qty=2\n\
+@@ -131,19 +131,19 @@
+         let ledger = Ledger::replay(&input, period("2026-02"));
+         let invoice = |month: &str| ledger.month(period(month)).first();
+         let expected = "line         before  after  change\n\
+-                        fee a         61.00   0.00  -61.00\n\
++                        fee a         60.00   0.00  -60.00\n\
+                         usage a-b/m    0.00   5.00   +5.00\n\
+                         usage a/m      2.00   0.00   -2.00\n\
+                         credit         0.00  -1.00   -1.00\n\
+-                        due           63.00   4.00  -59.00\n";
++                        due           62.00   4.00  -58.00\n";
+         assert_eq!(
+             compare(invoice("2026-01"), invoice("2026-02")).to_text(),
+             expected
+         );
+         let expected = "line       before  after  change\n\
+-                        fee a        0.00  61.00  +61.00\n\
++                        fee a        0.00  60.00  +60.00\n\
+                         usage a/m    0.00   2.00   +2.00\n\
+-                        due          0.00  63.00  +63.00\n";
++                        due          0.00  62.00  +62.00\n";
+         assert_eq!(compare(None, invoice("2026-01")).to_text(), expected);
+     }
+ }
+--- a/src/timeline.rs
++++ b/src/timeline.rs
+@@ -119,7 +119,7 @@
+         let Ok(next) = Subscription::after(current, event, catalog) else {
+             continue;
+         };
+-        if let Some(segment) = open.filter(|segment| segment.start < event.on) {
++        if let Some(segment) = open.filter(|segment| event.on.days_since(segment.start) > 1) {
+             segments.push(Segment {
+                 end: Some(event.on),
+                 ..segment

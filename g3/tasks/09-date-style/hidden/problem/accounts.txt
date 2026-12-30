@@ -1,0 +1,2 @@
+account id=a name=A region=ON
+payment account=a on=2026-02-30 amount=1.00

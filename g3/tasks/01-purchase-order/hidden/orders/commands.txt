@@ -1,0 +1,13 @@
+0 check.txt check {}
+0 bill.txt bill {} 2026-01
+0 invoice-a.txt invoice {} 2026-01 a
+0 invoice-b.txt invoice {} 2026-01 b
+0 find-all.txt find {} 2026-01 due>0
+0 find-none.txt find {} 2026-01 po=""
+0 find-not.txt find {} 2026-01 po!=""
+0 find-part.txt find {} 2026-01 po~47_or_po~2026
+0 find-exact.txt find {} 2026-01 po="PO-2026/77"
+0 find-csv.txt find {} 2026-01 due>0 --format csv
+0 find-json.txt find {} 2026-01 due>0 --format json
+1 bad-operator.txt find {} 2026-01 po>1
+0 find-other.txt find {} 2026-01 po!="PO-2026/77"

@@ -1,0 +1,12 @@
+INVOICE 2026-03/0001
+account  a (Paid, then given back)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-04-01
+
+line                         amount
+Plan, 1 seat, 31 of 31 days   10.00
+
+subtotal  10.00
+total     10.00
+due       10.00

@@ -1,0 +1,6 @@
+meter  records  quantity  billable  amount  unrated
+api          2       161       200   17.50        0
+disk         2        41        50   22.00        0
+mail         2         8        14    2.00        0
+one          1        13        13    0.13        0
+total        7         -         -   41.63        0

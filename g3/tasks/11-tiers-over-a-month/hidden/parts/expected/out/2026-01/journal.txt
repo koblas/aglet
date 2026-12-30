@@ -1,0 +1,9 @@
+2026-01/0001 a
+  debit receivable 36.30
+  credit revenue-usage 36.30
+2026-01/0002 b
+  debit receivable 25.50
+  credit revenue-usage 25.50
+2026-01/0003 c
+  debit receivable 15.10
+  credit revenue-usage 15.10

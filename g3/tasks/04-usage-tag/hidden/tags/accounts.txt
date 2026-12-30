@@ -1,0 +1,6 @@
+account id=a name="Alpha" region=ON
+subscribe account=a on=2026-01-01 plan=p
+alert id=all account=a meter=api above=100
+alert id=job account=a meter=api above=10 tag=job
+alert id=none account=a meter=api above=0 tag=nobody
+alert id=web account=a meter=api above=60 tag=web

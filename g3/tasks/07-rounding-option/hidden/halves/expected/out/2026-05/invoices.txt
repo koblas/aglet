@@ -1,0 +1,70 @@
+INVOICE 2026-05/0001
+account  a (Fee of half a month)
+period   2026-05-01 to 2026-05-31
+issued   2026-06-01
+payable  2026-07-01
+
+line                         amount
+Plan, 1 seat, 31 of 31 days    0.05
+
+subtotal  0.05
+total     0.05
+due       0.05
+---
+INVOICE 2026-05/0002
+account  a2 (Three seats)
+period   2026-05-01 to 2026-05-31
+issued   2026-06-01
+payable  2026-07-01
+
+line                          amount
+Plan, 3 seats, 31 of 31 days    0.15
+
+subtotal  0.15
+total     0.15
+due       0.15
+---
+INVOICE 2026-05/0003
+account  b (Minimum of half a month)
+period   2026-05-01 to 2026-05-31
+issued   2026-06-01
+payable  2026-07-01
+
+line                            amount
+Minimum, 1 seat, 31 of 31 days    0.00
+Minimum: minimum usage            0.25
+
+subtotal  0.25
+total     0.25
+due       0.25
+---
+INVOICE 2026-05/0004
+account  c (Usage)
+period   2026-05-01 to 2026-05-31
+issued   2026-06-01
+payable  2026-07-01
+
+line                          amount
+Usage, 1 seat, 31 of 31 days    0.00
+Flat: 3 x, 0 included           0.02
+Graduated: 28 x, 0 included     0.02
+Volume: 30 x, 0 included        0.02
+
+subtotal  0.06
+total     0.06
+due       0.06
+---
+INVOICE 2026-05/0005
+account  d (Coupon and tax)
+period   2026-05-01 to 2026-05-31
+issued   2026-06-01
+payable  2026-07-01
+
+line        amount
+Nine cents    0.09
+
+subtotal          0.09
+coupon c         -0.04
+tax Half 50.00%   0.02
+total             0.07
+due               0.07

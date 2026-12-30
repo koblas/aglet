@@ -1,0 +1,4 @@
+[
+  {"coupon": "b", "kind": "amount", "invoices": 1, "amount": 90.00},
+  {"coupon": "z", "kind": "percent", "invoices": 2, "amount": 20.00}
+]

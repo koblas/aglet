@@ -1,0 +1,6 @@
+use id=u1 account=a meter=api on=2026-01-02 qty=40 tag=web
+use id=u2 account=a meter=api on=2026-01-02 qty=40
+use id=u3 account=a meter=api on=2026-01-02 qty=40 tag=web
+use id=u1 account=a meter=api on=2026-01-02 qty=40
+use id=u2 account=a meter=api on=2026-01-02 qty=40 tag=web
+use id=u3 account=a meter=api on=2026-01-02 qty=40 tag=job

@@ -1,0 +1,22 @@
+--- a/src/money/money.agl
++++ b/src/money/money.agl
+@@ -65,12 +65,14 @@
+ /// Without the zeros at the end of its decimals: `0.05`, `2`.
+ pub fn Rate.show(self) -> String {
+   let millionths = self.value.abs()
+-  let whole = millionths / 1_000_000
+-  var decimals = digits.padded(millionths % 1_000_000, width: 6)
+-  while decimals.ends_with("0") {
+-    decimals = decimals.slice(from: 0, to: decimals.len() - 1)
++  if millionths == 0 {
++    return "0"
+   }
+-  return if decimals.is_empty() { f"{whole}" } else { f"{whole}.{decimals}" }
++  var text = f"{millionths / 1_000_000}.{digits.padded(millionths % 1_000_000, width: 6)}"
++  while text.ends_with("0") || text.ends_with(".") {
++    text = text.slice(from: 0, to: text.len() - 1)
++  }
++  return text
+ }
+ 
+ impl Show for Rate

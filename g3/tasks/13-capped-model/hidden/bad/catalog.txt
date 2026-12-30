@@ -1,0 +1,5 @@
+charge plan=p meter=a model=capped rate=1
+charge plan=p meter=b model=capped rate=1 cap=5
+charge plan=p meter=c model=capped cap=1.00
+charge plan=p meter=d model=flat rate=1 cap=1.00
+charge plan=p meter=e model=capped rate=1 cap=1.00 tiers=*:1

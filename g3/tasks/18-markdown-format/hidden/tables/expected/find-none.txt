@@ -1,0 +1,2 @@
+| number | account | region | lines | subtotal | total | due |
+| --- | --- | --- | ---: | ---: | ---: | ---: |

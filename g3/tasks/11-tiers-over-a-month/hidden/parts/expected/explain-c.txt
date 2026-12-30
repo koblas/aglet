@@ -1,0 +1,30 @@
+EXPLAIN 2026-01/0003
+1. Plan, 1 seat, 10 of 31 days
+   fee 0.00 x 1 x 10 / 31 = 0.00
+2. Units: 20 x, 10 included
+   c1 2026-01-02 20
+   sum = 20
+   included 31 x 10 / 31 = 10
+   billable 10
+   tier 1: 10 x 1
+   graduated = 10.00
+3. Plan, 2 seats, 10 of 31 days
+   fee 0.00 x 2 x 10 / 31 = 0.00
+4. Units: 20 x, 10 included
+   c2 2026-01-12 20
+   sum = 20
+   included 31 x 10 / 31 = 10
+   billable 10
+   before 10
+   tier 2: 10 x 0.5
+   graduated = 5.00
+5. Plan, 3 seats, 11 of 31 days
+   fee 0.00 x 3 x 11 / 31 = 0.00
+6. Units: 12 x, 11 included
+   c3 2026-01-22 12
+   sum = 12
+   included 31 x 11 / 31 = 11
+   billable 1
+   before 20
+   tier 3: 1 x 0.1
+   graduated = 0.10

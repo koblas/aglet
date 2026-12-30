@@ -1,0 +1,35 @@
+0 revenue-up-4.txt report {} 2026-04 revenue --rounding up
+0 usage-up-4.txt report {} 2026-04 usage --rounding up
+0 explain-c-up-4.txt explain {} 2026-04 c --rounding up
+0 find-up-4.txt find {} 2026-04 lines>0 --rounding up
+0 revenue-up-5.txt report {} 2026-05 revenue --rounding up
+0 usage-up-5.txt report {} 2026-05 usage --rounding up
+0 explain-c-up-5.txt explain {} 2026-05 c --rounding up
+0 find-up-5.txt find {} 2026-05 lines>0 --rounding up
+0 revenue-up-6.txt report {} 2026-06 revenue --rounding up
+0 usage-up-6.txt report {} 2026-06 usage --rounding up
+0 explain-c-up-6.txt explain {} 2026-06 c --rounding up
+0 find-up-6.txt find {} 2026-06 lines>0 --rounding up
+0 revenue-even-4.txt report {} 2026-04 revenue --rounding even
+0 usage-even-4.txt report {} 2026-04 usage --rounding even
+0 explain-c-even-4.txt explain {} 2026-04 c --rounding even
+0 find-even-4.txt find {} 2026-04 lines>0 --rounding even
+0 revenue-even-5.txt report {} 2026-05 revenue --rounding even
+0 usage-even-5.txt report {} 2026-05 usage --rounding even
+0 explain-c-even-5.txt explain {} 2026-05 c --rounding even
+0 find-even-5.txt find {} 2026-05 lines>0 --rounding even
+0 revenue-even-6.txt report {} 2026-06 revenue --rounding even
+0 usage-even-6.txt report {} 2026-06 usage --rounding even
+0 explain-c-even-6.txt explain {} 2026-06 c --rounding even
+0 find-even-6.txt find {} 2026-06 lines>0 --rounding even
+0 invoice-d-4.txt invoice {} 2026-04 d --rounding even
+0 invoice-d-5.txt invoice {} 2026-05 d --rounding even
+0 invoice-d-6.txt invoice {} 2026-06 d --rounding even
+0 explain-b.txt explain {} 2026-04 b --rounding even
+0 bill.txt bill {} 2026-05 --rounding even
+0 twice.txt report {} 2026-06 revenue --rounding even --rounding up
+0 check.txt check {} --rounding even
+1 bad-value.txt check {} --rounding down
+1 bad-missing.txt check {} --rounding
+1 bad-order.txt report {} 2026-04 revenue --rounding x --format x
+1 bad-command.txt nothing {} --rounding x

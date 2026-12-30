@@ -1,0 +1,11 @@
+--- a/src/filter.rs
++++ b/src/filter.rs
+@@ -218,7 +218,7 @@
+ 
+     fn both(&mut self) -> Result<Filter, FilterError> {
+         let mut all = vec![self.single()?];
+-        while self.take(&TokenKind::And) {
++        if self.take(&TokenKind::And) {
+             all.push(self.single()?);
+         }
+         Ok(Filter::All(all))
