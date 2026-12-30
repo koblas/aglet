@@ -5,8 +5,9 @@ Here are 30 changes to `tariff`, the program that `../reference/SPEC.md` specifi
 five kinds that the gate plan names. Ten more, two of each kind, are held out and not in this
 repository.
 
-The writer of the tasks saw no edits to the AGL guide. **A second reader has yet to check the tasks and
-their hidden tests. No run counts before that.**
+The writer of the tasks saw no edits to the AGL guide. A second reader, a session that did not write
+them and had not edited the guide either, checked the tasks and their hidden tests on 30 December 2026.
+Its findings are in the tasks, but for the open question below.
 
 | Kind | Tasks |
 | --- | --- |
@@ -55,18 +56,22 @@ Say the same in every language, before the prompt:
 
 - **Planted faults.** The plan wants hidden tests to catch at least 80% of planted faults. `verify`
   plants 5 to 21 for each task and all are caught, in the held-out set too. The faults are the task
-  writer's own, so this shows that the tests reach each rule, not that nothing slips through.
+  writer's own, so this shows that the tests reach each rule, not that nothing slips through. The
+  second reader planted 1,153 mechanical faults more in the open feature tasks and some by hand. The
+  gaps found that way are closed.
 - **The unchanged program fails** each task, so none passes by doing nothing.
 - **The bugs** are in all three versions. With one planted, a version builds, passes its unit tests and
   all 139 commands of `sample/`, and fails `failing/`. For that, a few unit tests that told the bug
   were changed by the patch, so the three versions tell equally little.
-- **Scoring** was tried on Go: 06 and 25 were solved and score 0 differences, and the
-  unchanged program fails both.
+- **Scoring** was tried on tasks 06 and 25. The writer solved both in Go, the second reader 06 in AGL
+  and 25 in Rust. All score 0 differences, and the unchanged Go program fails both.
 
 ## Limits
 
-- No task but those two was solved in a real version, and none in AGL or Rust. A restructuring was only
-  checked to be possible as a graph of modules.
+- No task but those two was solved in a real version. Restructurings 26 to 30 were only checked to be
+  possible as a graph of modules.
+- **Open question:** `score` does not run a version's own unit tests, so a tree where they fail can still
+  score 0 differences. Whether a run must also pass them is for the owner to rule.
 - The module rules for a restructuring are necessary, not sufficient. They read imports, so they do not
   see a module that has the right name and the wrong contents.
 - The tasks, the model and the hidden tests of these 30 are public. A model trained after December 2026
@@ -77,7 +82,7 @@ Say the same in every language, before the prompt:
 It is one archive, `gate-3/held-out/held-out.tgz` in the files of the aglet project, with this SHA-256:
 
 ```
-505a18d854bcedf52d11e703cb9e958ce74a8149f7273dfa0453e97df93aaa6e
+f6cb1f3faffb18899c5934cbe7f065a968e90212cb83dc835e2b2515318d9875
 ```
 
 Unpacked, it is a directory for `tasks.py --set DIR`, laid out like this one.

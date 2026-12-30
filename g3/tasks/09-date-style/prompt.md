@@ -11,6 +11,7 @@ default, or `dmy`.
   holds a date, and so is the value in a problem.
 - Rows that go by date still go by date, not by its text.
 - A value that is missing or is neither gives `--dates needs iso or dmy`. That is checked after
-  `--format`. It takes the next argument as its value, whatever it is, and of an option given twice the last counts, as with `--jobs`.
+  the value of `--format`. It takes the next argument as its value, whatever it is, and of an option
+  given twice the last counts, as with `--jobs`.
 
 The style must be passed to the code that prints. Do not keep it in a global or mutable static.

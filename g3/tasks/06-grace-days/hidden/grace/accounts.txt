@@ -17,3 +17,6 @@ extra account=d90 on=2026-01-05 amount=10.00 text=Setup
 account id=z name="No grace given" region=ON terms=0
 extra account=z on=2026-01-05 amount=10.00 text=Setup
 payment account=z on=2026-03-01 amount=4.00
+account id=y name="One inside the grace" region=ON terms=0 grace=35
+extra account=y on=2026-01-05 amount=10.00 text=Setup
+extra account=y on=2026-02-05 amount=7.00 text=More

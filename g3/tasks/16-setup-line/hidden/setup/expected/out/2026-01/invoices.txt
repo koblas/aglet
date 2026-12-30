@@ -66,3 +66,17 @@ subtotal        62.00
 tax HST 13.00%   8.06
 total           70.06
 due             70.06
+---
+INVOICE 2026-01/0005
+account  e (Only the setup)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line          amount
+Quick: setup    9.99
+
+subtotal         9.99
+tax HST 13.00%   1.30
+total           11.29
+due             11.29

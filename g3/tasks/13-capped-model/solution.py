@@ -20,4 +20,6 @@ FAULTS = [
     ("there is no allowance", '            bill = max(0, q - allow)\n', '            bill = max(0, q - allow) if ch["model"] != "capped" else q\n'),
     ("the cap goes by the days of the part", '            amt, psteps = price(ch, bill)\n', '            amt, psteps = price(dict(ch, cap=rnd(ch["cap"] * d, Dd)) if "cap" in ch else ch, bill)\n'),
     ("the line costs the amount before the cap", 'return ch["cap"], steps +', 'return amt, steps +'),
+    ("the amount is cut down, not rounded", 'amt = rnd(q * ch["rate"], 10000)\n        steps', 'amt = q * ch["rate"] // 10000\n        steps'),
+    ("the cap is compared before rounding", 'if amt > ch["cap"]:', 'if q * ch["rate"] > ch["cap"] * 10000:'),
 ]

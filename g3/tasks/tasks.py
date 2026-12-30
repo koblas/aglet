@@ -182,7 +182,10 @@ def verify(task: Task) -> bool:
 
 
 def modules(lang: str, root: Path) -> dict[str, set[str]]:
-    """The modules of a version and what each imports, tests left out. Names are lower case, without `_`."""
+    """The modules of a version and what each imports, tests left out. Names are lower case, without `_`.
+
+    No version nests modules and the prompts ask for none, so in Rust `super::` is the same as `crate::`.
+    """
     found: dict[str, set[str]] = {}
     base, suffix = {"agl": ("src", ".agl"), "go": ("internal", ".go"), "rust": ("src", ".rs")}[lang]
     for path in sorted((root / base).rglob(f"*{suffix}")):
@@ -193,8 +196,8 @@ def modules(lang: str, root: Path) -> dict[str, set[str]]:
         if lang == "rust":
             text = text.split("#[cfg(test)]\nmod tests")[0]
             owners = [p for p in parts if p != "mod"]
-            uses = re.findall(r"\bcrate::(\w+)", text)
-            for group in re.findall(r"\bcrate::\{(.*?)\};", text, re.S):
+            uses = re.findall(r"\b(?:crate|super)::(\w+)", text)
+            for group in re.findall(r"\b(?:crate|super)::\{(.*?)\};", text, re.S):
                 uses += re.findall(r"(\w+)", re.sub(r"::(\{[^}]*\}|\w+)", "", group))
         else:
             owners = list(parts[:-1])

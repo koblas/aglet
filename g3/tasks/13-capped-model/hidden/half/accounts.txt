@@ -1,0 +1,8 @@
+account id=a name="Uses 1" region=ON
+subscribe account=a on=2026-01-01 plan=p
+account id=b name="Uses 2" region=ON
+subscribe account=b on=2026-01-01 plan=p
+account id=c name="Uses 3" region=ON
+subscribe account=c on=2026-01-01 plan=p
+account id=d name="Uses 5" region=ON
+subscribe account=d on=2026-01-01 plan=p

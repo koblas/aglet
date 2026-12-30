@@ -21,3 +21,7 @@
   debit receivable 70.06
   credit revenue-fees 62.00
   credit tax-ON 8.06
+2026-01/0005 e
+  debit receivable 11.29
+  credit revenue-setup 9.99
+  credit tax-ON 1.30

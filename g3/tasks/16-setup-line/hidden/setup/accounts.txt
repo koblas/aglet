@@ -15,3 +15,6 @@ subscribe account=c on=2026-01-01 plan=p
 redeem account=c on=2026-01-01 coupon=g
 extra account=c on=2026-01-01 amount=1.00 text="First day"
 subscribe account=d on=2026-01-01 plan=r
+account id=e name="Only the setup" region=ON
+subscribe account=e on=2026-01-09 plan=q
+cancel account=e on=2026-01-09

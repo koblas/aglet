@@ -10,4 +10,4 @@ An `account` gets an optional field `grace`, a `count 0..90` with the default 0,
   `total` row.
 - In a letter of `remind`, the table and `up to <n> days late` still tell the days without grace. The
   date in the letter, by which a `warning` asks for the money or on which a `suspend` ends the plan,
-  is moved back by the days of grace.
+  is later by the days of grace.

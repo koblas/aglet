@@ -33,4 +33,6 @@ FAULTS = [
     ("the revenue total leaves it out", 'r["fee"] + r["setup"] + r["usage"]', 'r["fee"] + r["usage"]'),
     ("only the first subscription costs it", "    for s in segs:\n        start", "    lines = lines[:1]\n    for s in segs:\n        start"),
     ("it stands after the lines of the parts", '    for e in D.events.get(a, []):\n        if e["kind"] == "extra"', '    lines.sort(key=lambda x: x["kind"] == "setup")\n    for e in D.events.get(a, []):\n        if e["kind"] == "extra"'),
+    ("a filter on plan leaves it out", 'plans = {l["plan"] for l in inv["lines"] if l["plan"]}', 'plans = {l["plan"] for l in inv["lines"] if l["plan"] and l["kind"] != "setup"}'),
+    ("it does not count its account for the plan", 'r["acc"].add(inv["account"])', 'l["kind"] == "setup" or r["acc"].add(inv["account"])'),
 ]

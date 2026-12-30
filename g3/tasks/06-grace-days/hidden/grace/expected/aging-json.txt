@@ -7,5 +7,6 @@
   {"account": "b14", "current": 0.00, "1-30": 0.00, "31-60": 10.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 14, "stage": "warning"},
   {"account": "c5", "current": 0.00, "1-30": 0.00, "31-60": 10.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 5, "stage": "warning"},
   {"account": "d90", "current": 0.00, "1-30": 0.00, "31-60": 10.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 90, "stage": "ok"},
+  {"account": "y", "current": 0.00, "1-30": 0.00, "31-60": 17.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 35, "stage": "warning"},
   {"account": "z", "current": 0.00, "1-30": 0.00, "31-60": 6.00, "61-90": 0.00, "over 90": 0.00, "prepaid": 0.00, "grace": 0, "stage": "suspend"}
 ]

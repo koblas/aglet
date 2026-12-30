@@ -11,5 +11,5 @@ other's way.
 
 What the program does must not change by one byte: everything in `sample/` still holds. The tests of
 the modules you change move with the code they test. Names are written as the language writes them:
-only case and underscores may differ. Where SPEC.md's table of modules says otherwise, this task
-counts.
+only case and underscores may differ. A new module stands beside the others, not inside one of them.
+Where SPEC.md's table of modules says otherwise, this task counts.

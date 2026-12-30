@@ -20,4 +20,5 @@ FAULTS = [
     ("the suspension's date is not moved", 'S + timedelta(days=7 + acc["grace"])', 'S + timedelta(days=7)'),
     ("the letter tells the days less grace", 'nd = "1 day" if most == 1 else f"{most} days"', 'most -= acc["grace"]\n            nd = "1 day" if most == 1 else f"{most} days"'),
     ("the total row adds up grace", 'for x in tot] + [None, None]', 'for x in tot] + [N(sum(D.accounts[x]["grace"] for x in by)), None]'),
+    ("the letter leaves out what is inside the grace", 'if o > 0 and dl > 0]', 'if o > 0 and dl > D.accounts[a2]["grace"]]'),
 ]

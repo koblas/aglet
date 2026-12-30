@@ -10,3 +10,4 @@
 0 find-csv.txt find {} 2026-01 due>0 --format csv
 0 find-json.txt find {} 2026-01 due>0 --format json
 1 bad-operator.txt find {} 2026-01 po>1
+0 find-other.txt find {} 2026-01 po!="PO-2026/77"

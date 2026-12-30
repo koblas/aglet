@@ -11,6 +11,7 @@ default, or `even`.
 - It holds wherever an amount is rounded: fees, the price models, minimums, percent coupons and tax.
   An allowance is cut down, not rounded, and stays as it is.
 - A value that is missing or is neither gives `--rounding needs up or even`. That is checked after
-  `--format`. It takes the next argument as its value, whatever it is, and of an option given twice the last counts, as with `--jobs`.
+  the value of `--format`. It takes the next argument as its value, whatever it is, and of an option
+  given twice the last counts, as with `--jobs`.
 
 The mode must be passed to the code that rounds. Do not keep it in a global or mutable static.

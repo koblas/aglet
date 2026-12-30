@@ -21,4 +21,5 @@ FAULTS = [
     ("the column is aligned as a number", "[False, False, False, False, True, True, True, True], total)", "[False, False, False, True, True, True, True, True], total)"),
     ("an order is read as an id", '("po", t_text, OPT)', '("po", t_id, OPT)'),
     ("the empty cell of find is an empty text", """["po"]) if D.accounts[i["account"]]["po"] is not None else None""", """["po"] or "")"""),
+    ("!= with a text leaves out accounts without an order", """    _, f, op, v = node\n""", """    _, f, op, v = node\n    if f == "po" and op == "!=" and v and not D.accounts[inv["account"]]["po"]:\n        return False\n"""),
 ]
