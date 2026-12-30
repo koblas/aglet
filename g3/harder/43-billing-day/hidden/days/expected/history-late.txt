@@ -1,0 +1,12 @@
+account  late (Late, Inc)
+
+date        event      detail         amount  balance
+2026-02-27  extra      Early            4.00     0.00
+2026-02-28  invoice    2026-01/0002     4.60     4.60
+2026-02-28  subscribe  basic, 1 seat       -     4.60
+2026-03-27  redeem     fiver               -     4.60
+2026-03-28  invoice    2026-02/0002    12.65    17.25
+2026-04-05  payment    -               -1.00    16.25
+2026-04-28  invoice    2026-03/0002    12.65    28.90
+2026-04-28  payment    -               -1.00    27.90
+2026-05-28  invoice    2026-04/0002    12.65    40.55

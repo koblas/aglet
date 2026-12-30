@@ -1,0 +1,79 @@
+INVOICE 2026-02/0001
+account  ann (Ann)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-11
+
+line                              amount
+Basic, 2 seats, 9 of 28 days        6.43
+API calls: 100 call, 9 included     4.55
+Basic, 2 seats, 10 of 28 days      10.71
+API calls: 200 call, 10 included    9.50
+Basic, 2 seats, 9 of 28 days        9.64
+Users: 4 user, 0 included           6.00
+
+subtotal        46.83
+coupon tenth    -4.68
+tax HST 13.00%   5.48
+total           47.63
+due             47.63
+---
+INVOICE 2026-02/0002
+account  bob (Bob)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                               amount
+Pro, 1 seat, 4 of 28 days            7.00
+Pro: minimum usage                   2.86
+Pro, 2 seats, 17 of 28 days         59.50
+Pro: minimum usage                  12.14
+Pro, 1 seat, 2 of 28 days            3.50
+Disk, peak: 45 gb, 0 included       12.50
+Pro, 1 seat, 1 of 28 days            1.96
+Disk, peak: 46 gb, 0 included       12.50
+Pro, 1 seat, 4 of 28 days            7.86
+API calls: 5000 call, 14 included  160.58
+Disk, peak: 47 gb, 0 included       35.25
+
+subtotal  315.65
+total     315.65
+due       315.65
+---
+INVOICE 2026-02/0003
+account  cat (Cat)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Basic, 1 seat, 9 of 28 days     3.21
+Basic: minimum usage            1.93
+Basic, 1 seat, 10 of 28 days    5.36
+Basic: minimum usage            2.86
+Basic, 1 seat, 4 of 28 days     2.14
+Basic: minimum usage            1.14
+Pro, 1 seat, 5 of 28 days       9.82
+Pro: minimum usage              3.57
+
+subtotal        30.03
+tax HST 13.00%   3.90
+total           33.93
+due             33.93
+---
+INVOICE 2026-02/0004
+account  dan (Dan)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                           amount
+Long, 1 seat, 9 of 28 days       1.61
+Long, 1 seat, 17 of 28 days      3.64
+API calls: 9 call, 0 included    9.00
+
+subtotal        14.25
+tax HST 13.00%   1.85
+total           16.10
+due             16.10

@@ -1,0 +1,10 @@
+account  ann (Ann)
+
+date        event      detail          amount  balance
+2026-01-01  subscribe  basic, 2 seats       -     0.00
+2026-01-02  credit     Forever          15.00     0.00
+2026-01-03  credit     Soon              8.00     0.00
+2026-01-04  credit     By, March        30.00     0.00
+2026-01-05  credit     -                11.00     0.00
+2026-02-01  invoice    2026-01/0001      0.00     0.00
+2026-02-01  extra      Pen               1.00     0.00

@@ -1,0 +1,21 @@
+meter id=calls name="API calls" unit=call
+meter id=disk name="Disk, peak" unit=gb agg=max
+meter id=users name=Users unit=user agg=last
+charge plan=basic meter=calls model=flat from=2026-03-15 rate=0.10 included=31
+price plan=basic from=2026-03-10 fee=20.00
+price plan=basic from=2026-02-10 fee=15.00 minimum=8.00
+plan id=basic name=Basic fee=10.00 minimum=6.00
+plan id=pro name=Pro fee=49.00 trial=10 minimum=20.00 hold=40
+plan id=long name=Long fee=5.00 hold=3650
+charge plan=basic meter=calls model=flat rate=0.05 included=30
+charge plan=basic meter=users model=volume from=2026-02-20 tiers=5:1.5,*:0.9
+charge plan=pro meter=disk model=package size=10 price=2.50 included=5
+charge plan=pro meter=calls model=graduated tiers=100:0.05,1000:0.04,*:0.03 included=100
+charge plan=pro meter=disk model=flat from=2026-02-25 rate=0.75
+charge plan=long meter=calls model=flat from=2026-02-01 rate=1
+price plan=pro from=2026-03-01 minimum=60.00
+price plan=pro from=2026-02-20 fee=55.00
+price plan=pro from=2026-04-05 fee=55.00
+price plan=long from=2026-01-20 fee=6.00
+coupon id=tenth kind=percent value=10 months=3
+tax region=ON name=HST rate=13

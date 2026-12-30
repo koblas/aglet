@@ -40,3 +40,4 @@ jobs:
       - run: python3 -m unittest discover -s g1/harness -v
         env:
           G1_AGL: target/debug/agl
+      - run: python3 -m unittest discover -s g3/harness -v

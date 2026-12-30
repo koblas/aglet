@@ -1,0 +1,18 @@
+account  mid (Mid)
+
+date        event      detail          amount  balance
+2026-01-03  subscribe  basic, 2 seats       -     0.00
+2026-01-15  invoice    2025-12/0001     12.64    12.64
+2026-02-10  redeem     tenth                -    12.64
+2026-02-14  extra      Before            1.00    12.64
+2026-02-15  invoice    2026-01/0003     27.97    40.61
+2026-02-15  extra      After             2.00    40.61
+2026-02-15  payment    -                -5.00    35.61
+2026-03-14  credit     In                6.00    35.61
+2026-03-15  invoice    2026-02/0003     45.36    80.97
+2026-03-15  redeem     welcome              -    80.97
+2026-03-20  change     pro, 2 seats         -    80.97
+2026-04-14  credit     -                 2.00    80.97
+2026-04-15  invoice    2026-03/0003     91.28   172.25
+2026-04-15  credit     -                 3.00   172.25
+2026-04-15  payment    -                -7.00   165.25

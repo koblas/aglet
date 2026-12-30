@@ -1,0 +1,39 @@
+account id=ann name=Ann region=ON terms=10
+account id=bob name=Bob region=XX
+account id=cat name=Cat region=ON
+account id=dan name=Dan region=QC
+account id=none name=None region=QC
+account id=gus name=Gus region=XX
+subscribe account=ann on=2026-01-01 plan=basic seats=2
+subscribe account=bob on=2026-01-01 plan=basic
+subscribe account=cat on=2026-02-01 plan=basic seats=2
+subscribe account=dan on=2026-01-01 plan=basic seats=9
+subscribe account=none on=2026-01-01 plan=basic
+credit account=ann on=2026-01-02 amount=15.00 note=Forever
+credit account=ann on=2026-01-03 amount=8.00 note=Soon expires=2026-02-01
+credit account=ann on=2026-01-04 amount=30.00 note="By, March" expires=2026-03-31
+credit account=ann on=2026-01-05 amount=11.00 expires=2026-03-31 scope=usage
+credit account=ann on=2026-04-01 amount=9.00 note=Next
+credit account=ann on=2026-02-03 amount=25.00 note=Fees expires=2026-04-15 scope=fees
+credit account=bob on=2026-01-10 amount=4.00 scope=usage note=U1
+credit account=bob on=2026-01-11 amount=7.00 scope=usage note=U2 expires=2026-04-01
+credit account=bob on=2026-01-12 amount=6.00 scope=fees expires=2026-01-31 note=Never
+credit account=bob on=2026-01-13 amount=6.00 scope=fees expires=2026-02-28 note=F1
+credit account=bob on=2026-01-14 amount=70.00 scope=fees expires=2026-04-01 note=F2
+credit account=cat on=2026-01-20 amount=1000.00 scope=fees
+credit account=cat on=2026-01-21 amount=1000.00 scope=usage expires=2026-03-01 note=Big
+credit account=cat on=2026-02-21 amount=2.00 scope=all
+credit account=dan on=2026-04-30 amount=5.00 expires=2026-05-01 note=Short
+credit account=dan on=2026-02-10 amount=5.00 expires=2026-02-11 note=Day
+credit account=dan on=2026-01-10 amount=0.00 expires=2026-02-11 note=Zero
+extra account=bob on=2026-01-20 amount=20.00 text=Visit
+extra account=cat on=2026-02-20 amount=20.00 text=Visit
+extra account=ann on=2026-02-01 amount=1.00 text=Pen
+subscribe account=gus on=2026-01-01 plan=basic
+credit account=gus on=2026-01-02 amount=40.00 note=None
+credit account=gus on=2026-01-03 amount=40.00 note=Later expires=2026-04-02
+credit account=gus on=2026-01-04 amount=40.00 note=Sooner expires=2026-03-01
+payment account=gus on=2026-03-01 amount=3.00
+redeem account=cat on=2026-02-02 coupon=welcome
+redeem account=bob on=2026-02-02 coupon=tenth
+payment account=ann on=2026-04-01 amount=1.00

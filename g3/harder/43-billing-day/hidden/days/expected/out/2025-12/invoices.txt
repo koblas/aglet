@@ -1,0 +1,14 @@
+INVOICE 2025-12/0001
+account  mid (Mid)
+period   2025-12-15 to 2026-01-14
+issued   2026-01-15
+payable  2026-02-04
+
+line                             amount
+Basic, 2 seats, 12 of 31 days      7.74
+API calls: 80 call, 11 included    3.45
+
+subtotal        11.19
+tax HST 13.00%   1.45
+total           12.64
+due             12.64

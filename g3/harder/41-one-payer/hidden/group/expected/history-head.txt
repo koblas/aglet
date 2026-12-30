@@ -1,0 +1,19 @@
+account  head (Head "office")
+
+date        event      detail         amount  balance
+2026-02-01  invoice    2026-01/0001    18.76    18.76
+2026-02-10  credit     West gift       12.00    18.76
+2026-02-14  extra      Head  setup      7.77    18.76
+2026-02-20  payment    -              -20.00    -1.24
+2026-03-01  invoice    2026-02/0002    86.28    85.04
+2026-03-01  subscribe  basic, 1 seat       -    85.04
+2026-03-03  redeem     fiver               -    85.04
+2026-03-31  credit     -                4.00    85.04
+2026-04-01  invoice    2026-03/0003   217.05   302.09
+2026-04-01  payment    -              -15.00   287.09
+2026-04-01  credit     Outage         100.00   287.09
+2026-04-01  payment    -               -9.00   278.09
+2026-04-01  payment    -               -6.00   272.09
+2026-04-02  redeem     tenth               -   272.09
+2026-05-01  invoice    2026-04/0003     0.00   272.09
+2026-06-01  invoice    2026-05/0003    50.83   322.92

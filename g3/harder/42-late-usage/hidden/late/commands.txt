@@ -1,0 +1,59 @@
+0 check.txt check {}
+0 bill-2026-01.txt bill {} 2026-01
+0 remind-2026-01.txt remind {} 2026-01
+0 report-2026-01-revenue.txt report {} 2026-01 revenue
+0 report-2026-01-usage.txt report {} 2026-01 usage
+0 report-2026-01-tax.txt report {} 2026-01 tax
+0 report-2026-01-aging.txt report {} 2026-01 aging
+0 report-2026-01-alerts.txt report {} 2026-01 alerts
+0 bill-2026-02.txt bill {} 2026-02
+0 remind-2026-02.txt remind {} 2026-02
+0 report-2026-02-revenue.txt report {} 2026-02 revenue
+0 report-2026-02-usage.txt report {} 2026-02 usage
+0 report-2026-02-tax.txt report {} 2026-02 tax
+0 report-2026-02-aging.txt report {} 2026-02 aging
+0 report-2026-02-alerts.txt report {} 2026-02 alerts
+0 bill-2026-03.txt bill {} 2026-03
+0 remind-2026-03.txt remind {} 2026-03
+0 report-2026-03-revenue.txt report {} 2026-03 revenue
+0 report-2026-03-usage.txt report {} 2026-03 usage
+0 report-2026-03-tax.txt report {} 2026-03 tax
+0 report-2026-03-aging.txt report {} 2026-03 aging
+0 report-2026-03-alerts.txt report {} 2026-03 alerts
+0 bill-2026-04.txt bill {} 2026-04
+0 remind-2026-04.txt remind {} 2026-04
+0 report-2026-04-revenue.txt report {} 2026-04 revenue
+0 report-2026-04-usage.txt report {} 2026-04 usage
+0 report-2026-04-tax.txt report {} 2026-04 tax
+0 report-2026-04-aging.txt report {} 2026-04 aging
+0 report-2026-04-alerts.txt report {} 2026-04 alerts
+0 bill-2026-05.txt bill {} 2026-05
+0 remind-2026-05.txt remind {} 2026-05
+0 report-2026-05-revenue.txt report {} 2026-05 revenue
+0 report-2026-05-usage.txt report {} 2026-05 usage
+0 report-2026-05-tax.txt report {} 2026-05 tax
+0 report-2026-05-aging.txt report {} 2026-05 aging
+0 report-2026-05-alerts.txt report {} 2026-05 alerts
+0 history-ann.txt history {} 2026-05 ann
+0 history-bob.txt history {} 2026-05 bob
+0 history-cat.txt history {} 2026-05 cat
+0 history-dan.txt history {} 2026-05 dan
+0 history-eve.txt history {} 2026-05 eve
+0 explain-2026-01-ann.txt explain {} 2026-01 ann
+0 explain-2026-02-ann.txt explain {} 2026-02 ann
+0 explain-2026-03-ann.txt explain {} 2026-03 ann
+0 explain-2026-04-ann.txt explain {} 2026-04 ann
+0 explain-2026-05-ann.txt explain {} 2026-05 ann
+0 explain-2026-02-dan.txt explain {} 2026-02 dan
+0 explain-2026-03-dan.txt explain {} 2026-03 dan
+0 explain-2026-04-dan.txt explain {} 2026-04 dan
+0 explain-2026-05-dan.txt explain {} 2026-05 dan
+0 explain-2026-04-bob.txt explain {} 2026-04 bob
+0 explain-2026-02-cat.txt explain {} 2026-02 cat
+0 explain-2026-03-cat.txt explain {} 2026-03 cat
+0 explain-2026-03-eve.txt explain {} 2026-03 eve
+0 compare-1.txt compare {} 2026-04 ann
+0 compare-2.txt compare {} 2026-03 bob
+0 find-1.txt find {} 2026-04 plan_=_basic
+0 find-2.txt find {} 2026-04 plan_=_basic_and_not_plan_=_pro
+0 json-revenue.txt report {} 2026-04 revenue --format json

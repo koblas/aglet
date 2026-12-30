@@ -1,0 +1,17 @@
+use id=m1 account=mid meter=calls on=2026-01-14 qty=80
+use id=m2 account=mid meter=calls on=2026-01-15 qty=70
+use id=m3 account=mid meter=calls on=2026-02-14 qty=90
+use id=m4 account=mid meter=calls on=2026-03-14 qty=600
+use id=m5 account=mid meter=calls on=2026-03-15 qty=99
+use id=m6 account=mid meter=calls on=2026-04-14 qty=1200
+use id=m7 account=mid meter=users on=2026-04-15 qty=12
+use id=m8 account=mid meter=users on=2026-03-16 qty=3
+use id=l1 account=late meter=calls on=2026-03-27 qty=61
+use id=l2 account=late meter=calls on=2026-03-28 qty=62
+use id=l3 account=late meter=calls on=2026-02-27 qty=63
+use id=f1 account=first meter=calls on=2026-03-31 qty=64
+use id=f2 account=first meter=disk on=2026-03-31 qty=64
+use id=t1 account=ten meter=disk on=2026-03-09 qty=15
+use id=t2 account=ten meter=disk on=2026-03-10 qty=25
+use id=t3 account=ten meter=disk on=2026-04-10 qty=35
+use id=t4 account=ten meter=users on=2026-03-09 qty=1

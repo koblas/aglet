@@ -1,0 +1,42 @@
+INVOICE 2026-01/0001
+account  ann (Ann)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-11
+
+line                           amount
+Basic, 2 seats, 27 of 31 days   17.42
+Basic: minimum usage             5.23
+
+subtotal        22.65
+tax HST 13.00%   2.94
+total           25.59
+due             25.59
+---
+INVOICE 2026-01/0002
+account  bob (Bob)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                       amount
+Pro, 1 seat, 7 of 31 days   11.06
+Pro: minimum usage           4.52
+
+subtotal  15.58
+total     15.58
+due       15.58
+---
+INVOICE 2026-01/0003
+account  dan (Dan)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                         amount
+Long, 1 seat, 13 of 31 days    2.10
+
+subtotal        2.10
+tax HST 13.00%  0.27
+total           2.37
+due             2.37

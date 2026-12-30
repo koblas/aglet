@@ -1,0 +1,25 @@
+2026-01/0001 ann
+  debit account-credit 35.03
+  credit revenue-fees 20.00
+  credit revenue-usage 11.00
+  credit tax-ON 4.03
+2026-01/0002 bob
+  debit receivable 20.00
+  debit account-credit 16.00
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+  credit revenue-extra 20.00
+2026-01/0003 dan
+  debit receivable 110.38
+  credit revenue-fees 90.00
+  credit revenue-usage 6.00
+  credit tax-QC 14.38
+2026-01/0004 gus
+  debit account-credit 16.00
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+2026-01/0005 none
+  debit receivable 18.40
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+  credit tax-QC 2.40

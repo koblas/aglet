@@ -1,0 +1,22 @@
+2026-05/0001 aaa
+  debit receivable 16.00
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+2026-05/0002 alone
+  debit receivable 41.39
+  credit revenue-fees 30.00
+  credit revenue-usage 6.00
+  credit tax-QC 5.39
+2026-05/0003 head
+  debit receivable 50.83
+  debit account-credit 17.31
+  debit discounts 11.70
+  credit revenue-fees 60.00
+  credit revenue-usage 12.00
+  credit tax-ON 7.84
+2026-05/0004 quiet
+  debit receivable 247.47
+  credit revenue-fees 196.00
+  credit revenue-usage 20.00
+  credit revenue-extra 3.00
+  credit tax-ON 28.47

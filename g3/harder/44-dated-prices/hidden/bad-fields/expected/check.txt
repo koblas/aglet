@@ -1,0 +1,7 @@
+catalog.txt:2: bad hold: "3651"
+catalog.txt:3: missing field: fee
+catalog.txt:4: missing field: plan
+catalog.txt:5: bad from: "2026-13-01"
+catalog.txt:6: bad fee: "1"
+catalog.txt:7: bad from: "x"
+catalog.txt:8: missing field: rate

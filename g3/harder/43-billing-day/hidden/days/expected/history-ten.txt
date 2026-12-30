@@ -1,0 +1,10 @@
+account  ten (Ten)
+
+date        event      detail                            amount  balance
+2026-01-10  subscribe  pro, 1 seat, trial to 2026-01-19       -     0.00
+2026-02-10  invoice    2026-01/0004                       46.74    46.74
+2026-02-10  credit     -                                 500.00    46.74
+2026-03-10  invoice    2026-02/0004                        0.00    46.74
+2026-04-09  extra      Last                                3.00    46.74
+2026-04-10  invoice    2026-03/0004                        0.00    46.74
+2026-04-10  cancel     pro                                    -    46.74

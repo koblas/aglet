@@ -1,0 +1,17 @@
+EXPLAIN 2026-02/0001
+1. Basic, 2 seats, 14 of 28 days
+   fee 10.00 x 2 x 14 / 28 = 10.00
+2. Basic: minimum usage
+   minimum 6.00 x 14 / 28 = 3.00
+   usage 0.00
+   short 3.00
+3. Pro "plus", 2 seats, 14 of 28 days
+   fee 49.00 x 2 x 14 / 28 = 49.00
+4. Pro "plus": minimum usage
+   minimum 20.00 x 14 / 28 = 10.00
+   usage 0.00
+   short 10.00
+5. Basic: correction for 2026-01
+   cost 34.70
+   billed 17.10
+   short 17.60

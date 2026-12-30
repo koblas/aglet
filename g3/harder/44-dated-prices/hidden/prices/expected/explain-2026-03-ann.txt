@@ -1,0 +1,28 @@
+EXPLAIN 2026-03/0001
+1. Basic, 2 seats, 9 of 31 days
+   fee 15.00 x 2 x 9 / 31 = 8.71
+2. Basic: minimum usage
+   minimum 8.00 x 9 / 31 = 2.32
+   usage 0.00
+   short 2.32
+3. Basic, 3 seats, 5 of 31 days
+   fee 20.00 x 3 x 5 / 31 = 9.68
+4. API calls: 300 call, 4 included
+   a5 2026-03-14 300
+   sum = 300
+   included 30 x 5 / 31 = 4
+   billable 296
+   flat 296 x 0.05 = 14.80
+5. Basic, 3 seats, 17 of 31 days
+   fee 20.00 x 3 x 17 / 31 = 32.90
+6. API calls: 400 call, 17 included
+   a6 2026-03-15 400
+   sum = 400
+   included 31 x 17 / 31 = 17
+   billable 383
+   flat 383 x 0.1 = 38.30
+7. Users: 8 user, 0 included
+   a7 2026-03-15 8
+   last = 8
+   billable 8
+   volume 8 x 0.9 = 7.20

@@ -1,0 +1,11 @@
+EXPLAIN 2026-05/0001
+1. Pro "plus", 2 seats, 31 of 31 days
+   fee 49.00 x 2 x 31 / 31 = 98.00
+2. Pro "plus": minimum usage
+   minimum 20.00 x 31 / 31 = 20.00
+   usage 0.00
+   short 20.00
+3. Basic: correction for 2026-01
+   cost 63.70
+   billed 39.70
+   short 24.00

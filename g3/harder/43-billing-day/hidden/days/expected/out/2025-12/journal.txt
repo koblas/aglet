@@ -1,0 +1,5 @@
+2025-12/0001 mid
+  debit receivable 12.64
+  credit revenue-fees 7.74
+  credit revenue-usage 3.45
+  credit tax-ON 1.45

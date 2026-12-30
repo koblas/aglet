@@ -1,0 +1,12 @@
+account  dan (Dan)
+
+date        event      detail          amount  balance
+2026-01-01  subscribe  basic, 9 seats       -     0.00
+2026-01-10  credit     Zero              0.00     0.00
+2026-02-01  invoice    2026-01/0003    110.38   110.38
+2026-02-10  credit     Day               5.00   110.38
+2026-02-11  expired    Day              -5.00   110.38
+2026-03-01  invoice    2026-02/0004    110.38   220.76
+2026-04-01  invoice    2026-03/0004    110.38   331.14
+2026-04-30  credit     Short             5.00   331.14
+2026-05-01  invoice    2026-04/0004    105.38   436.52

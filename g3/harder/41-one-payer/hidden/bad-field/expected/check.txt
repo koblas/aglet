@@ -1,0 +1,3 @@
+accounts.txt:1: bad payer: "B"
+accounts.txt:2: bad terms: "x"
+accounts.txt:3: malformed field at column 31

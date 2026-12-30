@@ -1,0 +1,4 @@
+meter  records  quantity  billable  amount  unrated
+disk         1         0         0    0.00        1
+users        1         0         0    0.00        1
+total        2         -         -    0.00        2

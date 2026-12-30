@@ -1,0 +1,23 @@
+2026-02/0001 first
+  debit receivable 18.08
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+  credit tax-ON 2.08
+2026-02/0002 late
+  debit receivable 12.65
+  debit discounts 5.00
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+  credit tax-QC 1.65
+2026-02/0003 mid
+  debit receivable 45.36
+  debit account-credit 6.00
+  debit discounts 5.05
+  credit revenue-fees 20.00
+  credit revenue-usage 28.50
+  credit revenue-extra 2.00
+  credit tax-ON 5.91
+2026-02/0004 ten
+  debit account-credit 69.00
+  credit revenue-fees 49.00
+  credit revenue-usage 20.00

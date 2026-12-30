@@ -1,0 +1,6 @@
+line             before   after   change
+fee pro           79.82   55.00   -24.82
+usage pro/calls  160.58    0.00  -160.58
+usage pro/disk    60.25    0.00   -60.25
+minimum pro       15.00   60.00   +45.00
+due              315.65  115.00  -200.65

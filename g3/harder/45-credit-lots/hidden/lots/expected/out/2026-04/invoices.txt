@@ -1,0 +1,92 @@
+INVOICE 2026-04/0001
+account  ann (Ann)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-11
+
+line                           amount
+Basic, 2 seats, 30 of 30 days   20.00
+Basic: minimum usage             6.00
+
+subtotal        26.00
+tax HST 13.00%   3.38
+total           29.38
+credit          -9.00
+due             20.38
+---
+INVOICE 2026-04/0002
+account  bob (Bob)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal      16.00
+coupon tenth  -1.60
+total         14.40
+due           14.40
+---
+INVOICE 2026-04/0003
+account  cat (Cat)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                           amount
+Basic, 2 seats, 30 of 30 days   20.00
+Basic: minimum usage             6.00
+
+subtotal         26.00
+tax HST 13.00%    3.38
+total            29.38
+credit          -20.00
+due               9.38
+---
+INVOICE 2026-04/0004
+account  dan (Dan)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                           amount
+Basic, 9 seats, 30 of 30 days   90.00
+Basic: minimum usage             6.00
+
+subtotal              96.00
+tax GST, QST 14.98%   14.38
+total                110.38
+credit                -5.00
+due                  105.38
+---
+INVOICE 2026-04/0005
+account  gus (Gus)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal   16.00
+total      16.00
+credit    -16.00
+due         0.00
+---
+INVOICE 2026-04/0006
+account  none (None)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal             16.00
+tax GST, QST 14.98%   2.40
+total                18.40
+due                  18.40

@@ -1,0 +1,59 @@
+INVOICE 2026-01/0001
+account  ann (Ann)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-11
+
+line                              amount
+Basic, 2 seats, 27 of 31 days      17.42
+API calls: 260 call, 26 included   11.70
+Users: 6 user, 0 included           5.40
+
+subtotal        34.52
+tax HST 13.00%   4.49
+total           39.01
+due             39.01
+---
+INVOICE 2026-01/0002
+account  bob (Bob, Ltd)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                             amount
+Basic, 1 seat, 31 of 31 days      10.00
+API calls: 50 call, 30 included    1.00
+Basic: minimum usage               5.00
+
+subtotal  16.00
+total     16.00
+due       16.00
+---
+INVOICE 2026-01/0003
+account  cat (Cat)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                               amount
+Pro "plus", 1 seat, 19 of 31 days   30.03
+Pro "plus": minimum usage           12.26
+
+subtotal  42.29
+total     42.29
+due       42.29
+---
+INVOICE 2026-01/0004
+account  eve (Eve)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                               amount
+Pro "plus", 1 seat, 20 of 31 days   31.61
+Pro "plus": minimum usage           12.90
+
+subtotal        44.51
+tax HST 13.00%   5.79
+total           50.30
+due             50.30

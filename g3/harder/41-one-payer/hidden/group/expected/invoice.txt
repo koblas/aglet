@@ -1,0 +1,27 @@
+INVOICE 2026-03/0003
+account  head (Head "office")
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-04-11
+
+line                                      amount
+Basic, 1 seat, 31 of 31 days               10.00
+API calls: 333 call, 30 included           15.15
+east: Pro "plus", 1 seat, 31 of 31 days    49.00
+east: Disk, peak: 33 gb, 5 included         7.50
+east: API calls: 1500 call, 100 included   53.00
+east: On site                              30.00
+west: Basic, 2 seats, 10 of 31 days         6.45
+west: Users: 4 user, 0 included             6.00
+west: Basic, 5 seats, 21 of 31 days        33.87
+west: Users: 9 user, 0 included             8.10
+west: Plug, small                           1.05
+
+subtotal        220.12
+coupon fiver     -5.00
+coupon tenth    -13.95
+coupon tenth     -5.55
+tax HST 13.00%   25.43
+total           221.05
+credit           -4.00
+due             217.05

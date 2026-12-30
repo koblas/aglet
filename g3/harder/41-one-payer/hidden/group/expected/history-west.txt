@@ -1,0 +1,10 @@
+account  west (West, Inc)
+
+date        event      detail          amount  balance
+2026-01-10  subscribe  basic, 2 seats       -     0.00
+2026-01-15  redeem     tenth                -     0.00
+2026-02-10  credit     West gift        12.00     0.00
+2026-02-20  payment    -               -20.00     0.00
+2026-03-11  change     basic, 5 seats       -     0.00
+2026-03-30  extra      Plug, small       1.05     0.00
+2026-04-01  payment    -                -6.00     0.00

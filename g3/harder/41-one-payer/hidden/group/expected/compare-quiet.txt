@@ -1,0 +1,6 @@
+line         before   after   change
+fee pro       12.65  196.00  +183.35
+minimum pro    1.29   20.00   +18.71
+discounts     -6.33    0.00    +6.33
+tax            0.99   28.08   +27.09
+due            8.60  244.08  +235.48

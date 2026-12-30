@@ -1,0 +1,30 @@
+To: late (Late, Inc)
+Date: 2026-03-28
+
+Dear Late, Inc, 4.60 of your account is up to 28 days late.
+Please pay it by 2026-04-11 to keep your plan running.
+
+invoice       payable     days late  open
+2026-01/0002  2026-02-28         28  4.60
+total         -                   -  4.60
+---
+To: mid (Mid)
+Date: 2026-03-15
+
+Dear Mid, 35.61 of your account is up to 39 days late.
+Please pay it by 2026-03-29 to keep your plan running.
+
+invoice       payable     days late   open
+2025-12/0001  2026-02-04         39   7.64
+2026-01/0003  2026-03-07          8  27.97
+total         -                   -  35.61
+---
+To: ten (Ten)
+Date: 2026-03-10
+
+Dear Ten, 46.74 of your account is up to 23 days late.
+Please pay it by 2026-03-24 to keep your plan running.
+
+invoice       payable     days late   open
+2026-01/0004  2026-02-15         23  46.74
+total         -                   -  46.74

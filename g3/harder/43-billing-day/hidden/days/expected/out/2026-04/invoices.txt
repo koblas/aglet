@@ -1,0 +1,46 @@
+INVOICE 2026-04/0001
+account  first (First)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal        16.00
+tax HST 13.00%   2.08
+total           18.08
+due             18.08
+---
+INVOICE 2026-04/0002
+account  late (Late, Inc)
+period   2026-04-28 to 2026-05-27
+issued   2026-05-28
+payable  2026-05-28
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal             16.00
+coupon fiver         -5.00
+tax GST, QST 14.98%   1.65
+total                12.65
+due                  12.65
+---
+INVOICE 2026-04/0003
+account  mid (Mid)
+period   2026-04-15 to 2026-05-14
+issued   2026-05-15
+payable  2026-06-04
+
+line                                amount
+Pro "plus", 2 seats, 30 of 30 days   98.00
+Pro "plus": minimum usage            20.00
+
+subtotal        118.00
+tax HST 13.00%   15.34
+total           133.34
+credit           -3.00
+due             130.34

@@ -1,0 +1,21 @@
+To: alone (Alone)
+Date: 2026-05-01
+
+Dear Alone, 10.39 of your account is up to 31 days late.
+Please pay it by 2026-05-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-02/0001  2026-03-31         31  10.39
+total         -                   -  10.39
+---
+To: head (Head "office")
+Date: 2026-05-01
+
+Dear Head "office", 272.09 of your account is up to 51 days
+late. Your plan will be suspended on 2026-05-08 unless the
+full amount reaches us before that day.
+
+invoice       payable     days late    open
+2026-02/0002  2026-03-11         51   55.04
+2026-03/0003  2026-04-11         20  217.05
+total         -                   -  272.09

@@ -1,0 +1,3 @@
+meter  records  quantity  billable  amount  unrated
+calls        3       700       670   33.50        1
+total        3         -         -   33.50        1

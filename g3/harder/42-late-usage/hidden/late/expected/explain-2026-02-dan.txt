@@ -1,0 +1,26 @@
+EXPLAIN 2026-02/0004
+1. Basic, 1 seat, 10 of 28 days
+   fee 10.00 x 1 x 10 / 28 = 3.57
+2. Users: 5 user, 0 included
+   d1 2026-02-05 5
+   last = 5
+   billable 5
+   volume 5 x 1.5 = 7.50
+3. Basic, 2 seats, 10 of 28 days
+   fee 10.00 x 2 x 10 / 28 = 7.14
+4. Basic: minimum usage
+   minimum 6.00 x 10 / 28 = 2.14
+   usage 0.00
+   short 2.14
+5. Pro "plus", 2 seats, 4 of 28 days
+   fee 49.00 x 2 x 4 / 28 = 14.00
+6. Pro "plus": minimum usage
+   minimum 20.00 x 4 / 28 = 2.86
+   usage 0.00
+   short 2.86
+7. Basic, 2 seats, 4 of 28 days
+   fee 10.00 x 2 x 4 / 28 = 2.86
+8. Basic: minimum usage
+   minimum 6.00 x 4 / 28 = 0.86
+   usage 0.00
+   short 0.86

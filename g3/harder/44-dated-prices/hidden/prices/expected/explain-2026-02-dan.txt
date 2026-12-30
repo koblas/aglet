@@ -1,0 +1,10 @@
+EXPLAIN 2026-02/0004
+1. Long, 1 seat, 9 of 28 days
+   fee 5.00 x 1 x 9 / 28 = 1.61
+2. Long, 1 seat, 17 of 28 days
+   fee 6.00 x 1 x 17 / 28 = 3.64
+3. API calls: 9 call, 0 included
+   d2 2026-02-13 9
+   sum = 9
+   billable 9
+   flat 9 x 1 = 9.00

@@ -1,0 +1,9 @@
+account  alone (Alone)
+
+date        event      detail          amount  balance
+2026-02-01  subscribe  basic, 3 seats       -     0.00
+2026-03-01  invoice    2026-02/0001     41.39    41.39
+2026-03-01  payment    -               -31.00    10.39
+2026-04-01  invoice    2026-03/0002     41.39    51.78
+2026-05-01  invoice    2026-04/0002     41.39    93.17
+2026-06-01  invoice    2026-05/0002     41.39   134.56

@@ -1,0 +1,19 @@
+account id=ann name=Ann region=ON terms=10
+account id=bob name=Bob region=QC
+account id=cat name=Cat region=ON
+account id=dan name=Dan region=ON
+account id=eve name=Eve region=QC
+subscribe account=ann on=2026-01-05 plan=basic seats=2
+change account=ann on=2026-03-10 seats=3
+subscribe account=bob on=2026-01-15 plan=pro
+change account=bob on=2026-02-05 seats=2
+change account=bob on=2026-02-22 plan=pro seats=1
+subscribe account=cat on=2026-02-01 plan=basic
+change account=cat on=2026-02-24 plan=pro
+subscribe account=dan on=2026-01-19 plan=long
+cancel account=dan on=2026-02-10
+subscribe account=dan on=2026-02-12 plan=long
+subscribe account=eve on=2026-03-28 plan=pro
+change account=eve on=2026-04-01 plan=basic
+change account=eve on=2026-04-03 plan=pro
+redeem account=ann on=2026-02-01 coupon=tenth

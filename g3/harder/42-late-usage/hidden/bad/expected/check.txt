@@ -1,0 +1,3 @@
+usage/1.txt:1: bad known: "2026-01-09"
+usage/1.txt:2: bad known: "2026-02-30"
+usage/1.txt:3: bad on: "2026-01-32"

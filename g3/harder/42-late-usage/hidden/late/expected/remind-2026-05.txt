@@ -1,0 +1,67 @@
+To: ann (Ann)
+Date: 2026-06-01
+
+Dear Ann, 409.48 of your account is up to 110 days late.
+Your plan will be suspended on 2026-06-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late    open
+2026-01/0001  2026-02-11        110   39.01
+2026-02/0001  2026-03-11         82  101.25
+2026-03/0001  2026-04-11         51  155.94
+2026-04/0001  2026-05-11         21  113.28
+total         -                   -  409.48
+---
+To: bob (Bob, Ltd)
+Date: 2026-06-01
+
+Dear Bob, Ltd, 31.19 of your account is up to 62 days late.
+Your plan will be suspended on 2026-06-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-02/0002  2026-03-31         62  20.60
+2026-03/0002  2026-05-01         31   1.89
+2026-04/0002  2026-05-31          1   8.70
+total         -                   -  31.19
+---
+To: cat (Cat)
+Date: 2026-06-01
+
+Dear Cat, 262.03 of your account is up to 90 days late. Your
+plan will be suspended on 2026-06-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late    open
+2026-01/0003  2026-03-03         90   42.29
+2026-02/0003  2026-03-31         62   69.00
+2026-03/0003  2026-05-01         31   81.74
+2026-04/0003  2026-05-31          1   69.00
+total         -                   -  262.03
+---
+To: dan (Dan)
+Date: 2026-06-01
+
+Dear Dan, 173.04 of your account is up to 62 days late. Your
+plan will be suspended on 2026-06-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late    open
+2026-02/0004  2026-03-31         62   46.25
+2026-03/0004  2026-05-01         31   29.38
+2026-04/0004  2026-05-31          1   97.41
+total         -                   -  173.04
+---
+To: eve (Eve)
+Date: 2026-06-01
+
+Dear Eve, 130.19 of your account is up to 90 days late. Your
+plan will be suspended on 2026-06-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late    open
+2026-01/0004  2026-03-03         90   50.30
+2026-02/0005  2026-03-31         62   16.39
+2026-03/0005  2026-05-01         31   47.11
+2026-04/0005  2026-05-31          1   16.39
+total         -                   -  130.19

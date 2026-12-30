@@ -1,0 +1,18 @@
+2026-01/0001 ann
+  debit receivable 39.01
+  credit revenue-fees 17.42
+  credit revenue-usage 17.10
+  credit tax-ON 4.49
+2026-01/0002 bob
+  debit receivable 16.00
+  credit revenue-fees 10.00
+  credit revenue-usage 6.00
+2026-01/0003 cat
+  debit receivable 42.29
+  credit revenue-fees 30.03
+  credit revenue-usage 12.26
+2026-01/0004 eve
+  debit receivable 50.30
+  credit revenue-fees 31.61
+  credit revenue-usage 12.90
+  credit tax-ON 5.79

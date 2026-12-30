@@ -1,0 +1,21 @@
+use id=b1 account=bob meter=calls on=2026-01-15 qty=50
+use id=b2 account=bob meter=calls on=2026-01-16 qty=60 known=2026-02-02
+use id=b3 account=bob meter=calls on=2026-01-17 qty=300 known=2026-04-15
+use id=b4 account=bob meter=users on=2026-02-17 qty=9 known=2026-03-15
+use id=b5 account=bob meter=calls on=2026-02-18 qty=170 known=2026-05-01
+use id=b5 account=bob meter=calls on=2026-02-18 qty=170 known=2026-05-01
+use id=b6 account=bob meter=calls on=2026-03-18 qty=170 known=2026-04-01
+use id=b7 account=bob meter=calls on=2026-02-19 qty=1
+use id=b7 account=bob meter=calls on=2026-02-19 qty=1 known=2026-02-19
+use id=c1 account=cat meter=calls on=2026-01-05 qty=900 known=2026-02-05
+use id=c2 account=cat meter=disk on=2026-01-20 qty=5 known=2026-02-05
+use id=c3 account=cat meter=disk on=2026-01-21 qty=95 known=2026-03-05
+use id=c4 account=cat meter=users on=2026-01-21 qty=95 known=2026-03-05
+use id=d1 account=dan meter=users on=2026-02-05 qty=5
+use id=d2 account=dan meter=users on=2026-02-06 qty=6 known=2026-03-05
+use id=d3 account=dan meter=users on=2026-02-15 qty=20 known=2026-04-05
+use id=d4 account=dan meter=calls on=2026-02-27 qty=250 known=2026-04-05
+use id=d5 account=dan meter=calls on=2026-03-22 qty=850 known=2026-04-05
+use id=d6 account=dan meter=users on=2026-02-07 qty=4 known=2026-05-05
+use id=e1 account=eve meter=calls on=2026-01-20 qty=950 known=2026-03-02
+use id=e2 account=eve meter=calls on=2026-02-20 qty=430 known=2026-03-02

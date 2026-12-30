@@ -1,0 +1,8 @@
+account id=a name=A region=ON payer=b
+account id=b name=B region=ON
+account id=c name=C region=ON payer=c
+account id=d name=D region=ON payer=a
+account id=e name=E region=ON payer=nobody
+account id=f name=F region=ON payer=e
+account id=b name=B region=ON
+subscribe account=a on=2026-01-01 plan=none

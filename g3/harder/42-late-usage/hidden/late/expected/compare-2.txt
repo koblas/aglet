@@ -1,0 +1,7 @@
+line              before  after  change
+fee basic          10.00   0.00  -10.00
+minimum basic       6.00   0.00   -6.00
+correction basic    0.00   2.10   +2.10
+extra               8.00   0.00   -8.00
+discounts          -2.40  -0.21   +2.19
+due                21.60   1.89  -19.71

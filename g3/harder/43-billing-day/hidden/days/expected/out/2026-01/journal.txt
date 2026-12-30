@@ -1,0 +1,20 @@
+2026-01/0001 first
+  debit receivable 0.58
+  credit revenue-fees 0.32
+  credit revenue-usage 0.19
+  credit tax-ON 0.07
+2026-01/0002 late
+  debit receivable 4.60
+  credit revenue-extra 4.00
+  credit tax-QC 0.60
+2026-01/0003 mid
+  debit receivable 27.97
+  debit discounts 2.75
+  credit revenue-fees 20.00
+  credit revenue-usage 6.50
+  credit revenue-extra 1.00
+  credit tax-ON 3.22
+2026-01/0004 ten
+  debit receivable 46.74
+  credit revenue-fees 33.19
+  credit revenue-usage 13.55

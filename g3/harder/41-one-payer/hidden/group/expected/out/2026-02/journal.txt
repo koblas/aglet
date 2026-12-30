@@ -1,0 +1,18 @@
+2026-02/0001 alone
+  debit receivable 41.39
+  credit revenue-fees 30.00
+  credit revenue-usage 6.00
+  credit tax-QC 5.39
+2026-02/0002 head
+  debit receivable 86.28
+  debit account-credit 12.00
+  debit discounts 8.80
+  credit revenue-fees 44.50
+  credit revenue-usage 43.50
+  credit revenue-extra 7.77
+  credit tax-ON 11.31
+2026-02/0003 quiet
+  debit receivable 244.08
+  credit revenue-fees 196.00
+  credit revenue-usage 20.00
+  credit tax-ON 28.08

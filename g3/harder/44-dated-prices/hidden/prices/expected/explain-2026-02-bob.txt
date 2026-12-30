@@ -1,0 +1,45 @@
+EXPLAIN 2026-02/0002
+1. Pro, 1 seat, 4 of 28 days
+   fee 49.00 x 1 x 4 / 28 = 7.00
+2. Pro: minimum usage
+   minimum 20.00 x 4 / 28 = 2.86
+   usage 0.00
+   short 2.86
+3. Pro, 2 seats, 17 of 28 days
+   fee 49.00 x 2 x 17 / 28 = 59.50
+4. Pro: minimum usage
+   minimum 20.00 x 17 / 28 = 12.14
+   usage 0.00
+   short 12.14
+5. Pro, 1 seat, 2 of 28 days
+   fee 49.00 x 1 x 2 / 28 = 3.50
+6. Disk, peak: 45 gb, 0 included
+   b2 2026-02-23 45
+   max = 45
+   included 5 x 2 / 28 = 0
+   billable 45
+   package 5 x 2.50 = 12.50
+7. Pro, 1 seat, 1 of 28 days
+   fee 55.00 x 1 x 1 / 28 = 1.96
+8. Disk, peak: 46 gb, 0 included
+   b3 2026-02-24 46
+   max = 46
+   included 5 x 1 / 28 = 0
+   billable 46
+   package 5 x 2.50 = 12.50
+9. Pro, 1 seat, 4 of 28 days
+   fee 55.00 x 1 x 4 / 28 = 7.86
+10. API calls: 5000 call, 14 included
+   b5 2026-02-26 5000
+   sum = 5000
+   included 100 x 4 / 28 = 14
+   billable 4986
+   tier 1: 100 x 0.05
+   tier 2: 900 x 0.04
+   tier 3: 3986 x 0.03
+   graduated = 160.58
+11. Disk, peak: 47 gb, 0 included
+   b4 2026-02-25 47
+   max = 47
+   billable 47
+   flat 47 x 0.75 = 35.25

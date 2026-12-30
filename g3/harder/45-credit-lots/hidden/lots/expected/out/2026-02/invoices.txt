@@ -1,0 +1,95 @@
+INVOICE 2026-02/0001
+account  ann (Ann)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-11
+
+line                           amount
+Basic, 2 seats, 28 of 28 days   20.00
+Basic: minimum usage             6.00
+Pen                              1.00
+
+subtotal         27.00
+tax HST 13.00%    3.51
+total            30.51
+credit          -30.51
+due               0.00
+---
+INVOICE 2026-02/0002
+account  bob (Bob)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                              amount
+Basic, 1 seat, 28 of 28 days       10.00
+API calls: 300 call, 30 included   13.50
+
+subtotal       23.50
+coupon tenth   -2.35
+total          21.15
+credit        -15.00
+due             6.15
+---
+INVOICE 2026-02/0003
+account  cat (Cat)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                              amount
+Basic, 2 seats, 28 of 28 days      20.00
+API calls: 430 call, 30 included   20.00
+Visit                              20.00
+
+subtotal         60.00
+coupon welcome  -10.00
+tax HST 13.00%    6.50
+total            56.50
+credit          -42.00
+due              14.50
+---
+INVOICE 2026-02/0004
+account  dan (Dan)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                           amount
+Basic, 9 seats, 28 of 28 days   90.00
+Basic: minimum usage             6.00
+
+subtotal              96.00
+tax GST, QST 14.98%   14.38
+total                110.38
+due                  110.38
+---
+INVOICE 2026-02/0005
+account  gus (Gus)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Basic, 1 seat, 28 of 28 days   10.00
+Basic: minimum usage            6.00
+
+subtotal   16.00
+total      16.00
+credit    -16.00
+due         0.00
+---
+INVOICE 2026-02/0006
+account  none (None)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Basic, 1 seat, 28 of 28 days   10.00
+Basic: minimum usage            6.00
+
+subtotal             16.00
+tax GST, QST 14.98%   2.40
+total                18.40
+due                  18.40

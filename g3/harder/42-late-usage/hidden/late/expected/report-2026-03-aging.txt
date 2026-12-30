@@ -1,0 +1,7 @@
+account  current    1-30  31-60  61-90  over 90  prepaid  stage
+ann       155.94  101.25  39.01   0.00     0.00     0.00  suspend
+bob         1.89   20.60   0.00   0.00     0.00     0.00  reminder
+cat        81.74  111.29   0.00   0.00     0.00     0.00  warning
+dan        29.38   46.25   0.00   0.00     0.00     0.00  reminder
+eve        47.11   66.69   0.00   0.00     0.00     0.00  warning
+total     316.06  346.08  39.01   0.00     0.00     0.00  -

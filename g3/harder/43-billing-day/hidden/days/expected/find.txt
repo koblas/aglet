@@ -1,0 +1,5 @@
+number        account  region  lines  subtotal   total     due
+2026-03/0001  first    ON          3     16.00   18.08   18.08
+2026-03/0002  late     QC          3     16.00   12.65   12.65
+2026-03/0003  mid      ON          5    139.18   93.28   91.28
+total         -        -          11    171.18  124.01  122.01

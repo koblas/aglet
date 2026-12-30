@@ -1,0 +1,8 @@
+meter id=m name=M unit=u
+plan id=a name=A fee=1.00 hold=3651
+price plan=a from=2026-01-01
+price from=2026-01-01 fee=1.00
+price plan=a from=2026-13-01 minimum=1.00
+price plan=a from=2026-01-02 fee=1
+charge plan=a meter=m model=flat from=x rate=y
+charge plan=a meter=m model=flat from=2026-01-01

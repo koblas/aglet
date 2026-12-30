@@ -1,0 +1,13 @@
+account  ann (Ann)
+
+date        event      detail          amount  balance
+2026-01-05  subscribe  basic, 2 seats       -     0.00
+2026-02-01  invoice    2026-01/0001     39.01    39.01
+2026-02-15  change     pro, 2 seats         -    39.01
+2026-03-01  invoice    2026-02/0001    101.25   140.26
+2026-03-02  redeem     fiver                -   140.26
+2026-04-01  invoice    2026-03/0001    155.94   296.20
+2026-04-02  redeem     welcome              -   296.20
+2026-04-09  extra      Visit             5.00   296.20
+2026-05-01  invoice    2026-04/0001    113.28   409.48
+2026-06-01  invoice    2026-05/0001    154.81   564.29

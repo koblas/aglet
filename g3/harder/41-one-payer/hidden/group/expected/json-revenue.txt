@@ -1,0 +1,5 @@
+[
+  {"plan": null, "accounts": 2, "fees": 0.00, "usage": 0.00, "extra": 31.05, "total": 31.05},
+  {"plan": "basic", "accounts": 4, "fees": 84.19, "usage": 37.57, "extra": 0.00, "total": 121.76},
+  {"plan": "pro", "accounts": 2, "fees": 245.00, "usage": 80.50, "extra": 0.00, "total": 325.50}
+]

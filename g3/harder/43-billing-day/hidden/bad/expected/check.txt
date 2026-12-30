@@ -1,0 +1,3 @@
+accounts.txt:1: bad day: "0"
+accounts.txt:2: bad day: "29"
+accounts.txt:4: bad terms: "400"

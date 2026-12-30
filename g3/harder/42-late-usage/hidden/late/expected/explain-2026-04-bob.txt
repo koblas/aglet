@@ -1,0 +1,5 @@
+EXPLAIN 2026-04/0002
+1. Basic: correction for 2026-01
+   cost 19.00
+   billed 6.00
+   short 13.00

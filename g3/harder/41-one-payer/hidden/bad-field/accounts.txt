@@ -1,0 +1,3 @@
+account id=a name=A region=ON payer=B
+account id=b name=B region=ON terms=x payer=-
+account id=c name=C region=ON payer=

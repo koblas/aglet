@@ -1,0 +1,4 @@
+account id=a name=A region=ON day=0
+account id=b name=B region=ON day=29
+account id=c name=C region=ON day=28
+account id=d name=D region=ON terms=400 day=1

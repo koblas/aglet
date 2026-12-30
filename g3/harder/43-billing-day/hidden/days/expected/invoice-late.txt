@@ -1,0 +1,13 @@
+INVOICE 2026-01/0002
+account  late (Late, Inc)
+period   2026-01-28 to 2026-02-27
+issued   2026-02-28
+payable  2026-02-28
+
+line   amount
+Early    4.00
+
+subtotal             4.00
+tax GST, QST 14.98%  0.60
+total                4.60
+due                  4.60
