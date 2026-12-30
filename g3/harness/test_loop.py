@@ -10,6 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import loop  # noqa: E402
+import testcode  # noqa: E402
 
 TASK = loop.G3 / "tasks/19-wrong-repeat"
 
@@ -99,7 +100,7 @@ class Summary(unittest.TestCase):
     def record(self, lang, cost, task="06", stop="green"):
         return {"model_id": "m", "task": task, "run": 0, "lang": lang, "success": stop == "green", "stop": stop, "wall_s": 10,
                 "usage": {"cost_usd": cost, "input_tokens": 1000, "cache_read_input_tokens": 9000}, "rounds": [{"tool_calls": 3}],
-                "lines": {"added": 1, "removed": 1, "added_code": 1, "removed_code": 1}, "score": {"why": ""}}  # fmt: skip
+                "lines": {"added": 1, "removed": 1, "added_code": 1, "removed_code": 0}, "score": {"why": ""}}  # fmt: skip
 
     def test_only_tasks_that_every_language_finished_are_compared(self):
         text = loop.summary([self.record("agl", 3), self.record("go", 2), self.record("agl", 99, "07"),
@@ -107,6 +108,73 @@ class Summary(unittest.TestCase):
         self.assertIn("1 task runs that each language finished", text)
         self.assertIn("| Cost, USD, mean | 3.00 | 2.00 | 1.50 |", text)
         self.assertIn("| Tokens, thousands, mean | 10.00 | 10.00 | 1.00 |", text)
+
+    def test_the_judged_lines_leave_tests_out_and_test_lines_stand_beside(self):
+        text = loop.summary([self.record("agl", 3), self.record("go", 2)])
+        self.assertIn("| Lines changed, median | 1.00 | 1.00 | 1.00 |", text)
+        self.assertIn("| Lines of tests changed, median | 1.00 | 1.00 | 1.00 |", text)
+
+
+class TestCode(unittest.TestCase):
+    """The same change, code and tests, counts the same in every language."""
+
+    def changed(self, before, after):
+        with tempfile.TemporaryDirectory() as root:
+            lines, _ = loop.changed(before, after, root)
+        return tuple(lines[k] for k in ("added", "removed", "added_code", "removed_code"))
+
+    def test_every_language_leaves_its_tests_out(self):
+        apart = {"agl": ("src/a/a.agl", "src/a/a_test.agl"), "go": ("internal/a/a.go", "internal/a/a_test.go")}
+        for lang, (code, test) in apart.items():
+            with self.subTest(lang=lang):
+                got = self.changed({code: "x\n", test: "t\n"}, {code: "y\nz\n", test: "u\nv\nw\n"})
+                self.assertEqual(got, (5, 2, 2, 1))
+        rust = "%s\n#[cfg(test)]\nmod tests {\n    %s\n}\n"
+        got = self.changed({"src/a.rs": rust % ("x", "t")}, {"src/a.rs": rust % ("y\nz", "u\n    v\n    w")})
+        self.assertEqual(got, (5, 2, 2, 1))
+
+    def test_test_code_outside_a_test_file(self):
+        files = {
+            "spec/app.agl": "a\n",
+            "internal/help/help.go": 'package help\n\nimport (\n\t"testing"\n)\n',
+            "internal/a/a.go": 'package a\n\n// "testing" is only named here\nvar s = "testing"\n',
+            "src/lib.rs": "mod a;\n#[cfg(test)]\nmod help;\n",
+            "src/help.rs": "x\n",
+            "src/help/more.rs": "x\n",
+            "src/a.rs": "x\n#[cfg(test)]\nmod deep;\n",
+            "src/a/deep.rs": "x\n",
+            "src/deep.rs": "x\n",
+            "tests/all.rs": "x\n",
+        }
+        whole = {p for p, lines in testcode.test_lines(files).items() if 1 in lines}
+        self.assertEqual(whole, {"spec/app.agl", "internal/help/help.go", "src/help.rs", "src/help/more.rs",
+                                 "src/a/deep.rs", "tests/all.rs"})  # fmt: skip
+
+    def test_a_rust_test_item_ends_where_its_body_does(self):
+        text = """fn a() {}
+#[cfg(test)]
+pub fn b(x: [u8; 2]) -> char {
+    let _ = ("}", r#"}"}"#, b'}'); // }
+    '}'
+}
+fn c<'a>(x: &'a str) {}
+#[cfg(test)]
+use x::{y, z};
+#[cfg(not(test))]
+fn d() {}
+#[test]
+#[should_panic]
+fn e() {
+}
+fn f() {}
+"""
+        self.assertEqual(testcode.test_lines({"src/a.rs": text})["src/a.rs"], {2, 3, 4, 5, 6, 8, 9, 12, 13, 14, 15})
+
+    def test_a_changed_line_that_looks_like_a_header_is_a_line(self):
+        self.assertEqual(self.changed({"src/a.agl": "-- a/x\n"}, {"src/a.agl": "++ b/y\n@@ -1 +1 @@\n"}), (2, 1, 2, 1))
+
+    def test_a_new_and_a_deleted_test_file(self):
+        self.assertEqual(self.changed({"src/a_test.agl": "x\n"}, {"src/b.agl": "p\nq\n"}), (2, 1, 2, 0))
 
 
 if __name__ == "__main__":
