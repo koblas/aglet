@@ -7,7 +7,7 @@ repository.
 
 The writer of the tasks saw no edits to the AGL guide. A second reader, a session that did not write
 them and had not edited the guide either, checked the tasks and their hidden tests on 30 December 2026.
-Its findings are in the tasks, but for the open question below.
+Its findings are worked into the tasks.
 
 | Kind | Tasks |
 | --- | --- |
@@ -38,7 +38,9 @@ python3 g3/tasks/tasks.py score 06 --lang go --tree DIR -- DIR/tariff
 ```
 
 `score` runs a changed program on all of `sample/` as the task leaves it, on the task's own inputs, and
-checks the module rules of a restructuring. It exits 0 when nothing differs.
+checks the module rules of a restructuring. It then runs the version's own unit tests in `DIR`, with
+`agl test`, `go test ./...` or `cargo test`, so that tool must be on the `PATH`. It exits 0, and the run
+passes, only when nothing differs and the unit tests pass. The owner ruled so on 30 December 2026.
 
 ## Running one
 
@@ -70,8 +72,8 @@ Say the same in every language, before the prompt:
 
 - No task but those two was solved in a real version. Restructurings 26 to 30 were only checked to be
   possible as a graph of modules.
-- **Open question:** `score` does not run a version's own unit tests, so a tree where they fail can still
-  score 0 differences. Whether a run must also pass them is for the owner to rule.
+- `score` sees whether the unit tests pass, not whether they are good. A model that deletes a failing
+  test passes it, so read the changes to the tests too.
 - The module rules for a restructuring are necessary, not sufficient. They read imports, so they do not
   see a module that has the right name and the wrong contents.
 - The tasks, the model and the hidden tests of these 30 are public. A model trained after December 2026

@@ -8,7 +8,8 @@ usage: tasks.py [--set DIR] build  [TASK ...]
 build   writes the expected files of a task from the model and the task's solution.py.
 verify  checks that those files are up to date, that the program as given fails the task, and how
         many of the task's planted faults its hidden tests catch.
-score   runs a task's hidden tests on a program that a model changed. Exits 0 when all pass.
+score   runs a task's hidden tests on a program that a model changed, and the program's own unit tests
+        in --tree. Exits 0 when all pass. `agl`, `go` or `cargo` must be on the PATH.
 
 DIR holds the tasks; it is this directory unless --set names another, such as the held-out set.
 """
@@ -18,6 +19,7 @@ import contextlib
 import io
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 from concurrent.futures import ProcessPoolExecutor
@@ -31,6 +33,7 @@ sys.path.insert(0, str(REFERENCE))
 from check import check_input, tree  # noqa: E402
 
 LANGUAGES = ("agl", "go", "rust")
+UNIT_TESTS = {"agl": ["agl", "test"], "go": ["go", "test", "./..."], "rust": ["cargo", "test"]}
 CATCH = 0.8
 
 
@@ -269,13 +272,26 @@ def verify_structure(task: Task) -> bool:
 # --- scoring ---
 
 
+def unit_tests(lang: str, root: Path) -> list[str]:
+    """What is wrong with a version's own unit tests: nothing, or that they fail, with their last lines."""
+    command = UNIT_TESTS[lang]
+    if not shutil.which(command[0]):
+        raise SystemExit(f"score needs {command[0]} on the PATH to run the unit tests")
+    ran = subprocess.run(command, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    if ran.returncode == 0:
+        return []
+    return [f"unit tests: {' '.join(command)} fails"] + [f"  {line}" for line in ran.stdout.splitlines()[-20:]]
+
+
 def score(task: Task, lang: str, root: Path, extra: list[str], program: list[str]) -> bool:
     wrong = [f"structure: {rule}" for rule in broken(task.structure["rules"], modules(lang, root))] if task.structure else []
     with task.inputs() as inputs, tempfile.TemporaryDirectory() as scratch:
         for source in inputs:
             wrong += check_input(program, extra, source, Path(scratch) / source.name)[1]
-    print("\n".join(wrong + [f"{task.name}: {len(wrong)} differences"]))
-    return not wrong
+    failed = unit_tests(lang, root)
+    tests = "fail" if failed else "pass"
+    print("\n".join(wrong + failed + [f"{task.name}: {len(wrong)} differences, unit tests {tests}"]))
+    return not wrong and not failed
 
 
 def work(action: str, root: Path) -> tuple[bool, str]:
