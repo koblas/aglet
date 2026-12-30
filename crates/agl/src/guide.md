@@ -171,7 +171,9 @@ fn twice(f: fn(Int) -> Int, x: Int) -> Int {
 - `let` binds once; `var` can be assigned, and so can its fields. A name is bound once in a block. An
   unused binding is an error; so is a changed `var` that nothing reads.
 - A type is written only where nothing else gives it: `var xs: List<Int> = []`.
-- `Int` is 64-bit and traps on overflow. Nothing converts implicitly: `n.to_float()`.
+- `Int` is 64-bit and traps on overflow. No number becomes a `Float` by itself: `n.to_float()`.
+- `len` gives a `Natural`, so a `var` that starts from it and may go below 0 needs its type:
+  `var i: Int = xs.len()`.
 - `f"{expr}"` interpolates any type with `Show`; `\{` is a brace there. A placeholder holds no string
   literal: bind it to a name first.
 - `'a'` is a `Char`, not a number: `for c in s.chars()`.
@@ -267,6 +269,8 @@ fn load(files: Fs, path: String) -> Result<List<String>, fs.Error | Cancelled> {
 }
 ```
 
+`e is T` must use `e`. To tell a type apart without its value, match the others and end with `Err(_)`.
+
 **Refinements are proved by the checker.** `type Percent = Int in 0..=100` is an `Int` kept in range;
 `Natural` is 0 and up, `Positive` 1 and up. A comparison, a `match` arm or an `assert` narrows a name.
 `Percent.of(n)` gives an `Option`. A divisor must be known not to be 0: take a `Positive`, or test
@@ -280,7 +284,8 @@ fn load(files: Fs, path: String) -> Result<List<String>, fs.Error | Cancelled> {
 - `impl T { fn f(self) }`: `fn T.f(self)` at the top level. A built-in type takes no new methods.
 - `p.0`: `let (a, b) = p`, or `fn((a, b)) { … }` in a lambda.
 - Match guards and `1 | 2 =>`: one arm per value. An assignment in an arm needs braces:
-  `_ => { x = 2 },`. An unused lambda parameter keeps its name, never `_`.
+  `_ => { x = 2 },`. An unused lambda parameter keeps its name, never `_` alone; an unused part of a
+  tuple is `_`: `fn((_, x)) { x }`.
 - Tuples have no order. To sort on several keys, `impl Ord` for the item type.
 
 <!--
@@ -532,6 +537,60 @@ module app
 
 fn by_pair(pairs: List<(Int, Int)>) -> List<(Int, Int)> {
   pairs.sort()
+}
+```
+
+```agl reject=name-binding-unused
+module app
+
+type A = { n: Int }
+
+type B = { n: Int }
+
+fn f(r: Result<Int, A | B>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e is A) => 0,
+    Err(_) => 1,
+  }
+}
+```
+
+```agl reject=contract-refinement-not-proved
+module app
+
+fn f(xs: List<Int>) -> Int {
+  var i = xs.len()
+  i = i - 1
+  return i
+}
+```
+
+```agl
+module app
+
+type Blank = { line: Int }
+
+type TooLarge = { limit: Int }
+
+fn advice(r: Result<Int, Blank | TooLarge>) -> String {
+  match r {
+    Ok(_) => "fine",
+    Err(e is TooLarge) => f"stay under {e.limit}",
+    Err(_) => "write a number",
+  }
+}
+
+fn sum_of_values(pairs: List<(String, Int)>) -> Int {
+  pairs.fold(0, fn(sum, (_, n)) { sum + n })
+}
+
+fn last_filled(xs: List<String>) -> Int {
+  var i: Int = xs.len()
+  while i > 0 && xs.get(i - 1).or("").is_empty() {
+    i = i - 1
+  }
+  return i - 1
 }
 ```
 -->
