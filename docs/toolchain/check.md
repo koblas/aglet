@@ -150,6 +150,8 @@ outside the package. The next run reuses them for each file whose text and
 surroundings are the same. An edit inside one function body checks that file
 again; an edit outside function bodies checks the types of every file again.
 The kept results change how long a run takes, never what it reports.
+`agl build` also [keeps what it compiled](build.md#what-is-kept-between-builds)
+in the same directory, for a program of about 1,000 lines or more.
 
 | Setting | Where the file goes |
 | --- | --- |

@@ -9,8 +9,10 @@
 //! crate neither writes files nor runs clang; the `agl` binary does.
 
 mod emit;
+mod units;
 
 use agl_ir::{Loc, Program};
+pub use units::SPLIT_FROM;
 
 /// The `agl-rt` runtime as a static library for this target, built by
 /// `build.rs`; clang links it with each module of a plain build. It checks
@@ -43,6 +45,9 @@ pub struct Options {
     /// non-integration test is a root, and `main` runs the one `argv[1]`
     /// names under a simulated `Io` with seed 0. No command sets it.
     pub tests: bool,
+    /// The bytes of module text from which [`emit_units`] cuts it into units:
+    /// [`SPLIT_FROM`], but for a test (`AGL_BUILD_SPLIT_FROM`).
+    pub split_from: usize,
 }
 
 impl Options {
@@ -87,5 +92,12 @@ impl BuildError {
 
 /// The LLVM module for `prog`, or the first construct it does not compile.
 pub fn emit(prog: &Program, opts: Options) -> Result<String, BuildError> {
-    emit::module(prog, opts)
+    emit::modules(prog, opts, usize::MAX).map(|units| units.concat())
+}
+
+/// As [`emit`], cut into units that link into the same program when the
+/// module is long enough ([`Options::split_from`]; design 1074).
+pub fn emit_units(prog: &Program, opts: Options) -> Result<Vec<String>, BuildError> {
+    let from = opts.split_from;
+    emit::modules(prog, opts, from)
 }

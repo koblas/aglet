@@ -44,6 +44,7 @@ mod view;
 
 use self::list::Written;
 use self::task::Passes;
+use crate::units::{self, At, SITE_KINDS};
 use crate::{BuildError, Options};
 use agl_ir::walk::{binds, mutated};
 use agl_ir::{
@@ -65,10 +66,6 @@ const MAX_DEPTH: usize = 2_000;
 /// call copies the walk of the blocks outside it, so code doubles per
 /// level; past this the build refuses (BK-4).
 const MAX_DEFER_NESTING: usize = 8;
-
-/// A return-trace entry is a location index times this plus its [`Site`]
-/// (`agl-rt` `SITE_KINDS`).
-const SITE_KINDS: usize = 41;
 
 /// The kinds of return-trace site, in `agl-rt`'s `SITE_LABELS` order
 #[derive(Clone, Copy)]
@@ -215,7 +212,7 @@ fn int_named(name: &str) -> Option<IntTy> {
 const STATIC_COUNT: i64 = 1 << 62;
 
 /// The bytes of `s` as an LLVM `c"…"` body.
-fn c_bytes(s: &[u8]) -> String {
+pub(crate) fn c_bytes(s: &[u8]) -> String {
     let mut out = String::new();
     for &b in s {
         if b.is_ascii_graphic() && b != b'"' && b != b'\\' || b == b' ' {
@@ -359,7 +356,9 @@ struct Module<'p> {
     gives_up: bool,
 }
 
-pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
+/// The module of `prog`: one text, or those [`units::split`] cuts it into when
+/// it has at least `split_from` bytes.
+pub(crate) fn modules(prog: &Program, opts: Options, split_from: usize) -> R<Vec<String>> {
     let lams = closure::lams(prog);
     let consts = konst::funcs(prog);
     let tests = opts.tests;
@@ -393,7 +392,7 @@ pub(crate) fn module(prog: &Program, opts: Options) -> R<String> {
     if m.dynamic_baked {
         return no("a run-time call site outside a function value", None);
     }
-    Ok(m.finish())
+    Ok(m.finish(split_from))
 }
 
 impl<'p> Module<'p> {
@@ -604,18 +603,18 @@ impl<'p> Module<'p> {
     /// The location index of `l`, its run-time site. [`Loc::DYNAMIC`] has
     /// none: it marks [`Module::dynamic_baked`], and [`Fn::site`] gives the
     /// run-time one instead.
-    fn loc(&mut self, l: Loc) -> usize {
+    fn loc(&mut self, l: Loc) -> At {
         if l == Loc::DYNAMIC {
             self.dynamic_baked = true;
-            return 0;
+            return At::new(0);
         }
         let key = (l.file, l.line, l.col);
         if let Some(&i) = self.loc_ix.get(&key) {
-            return i;
+            return At::new(i);
         }
         self.locs.push(l);
         self.loc_ix.insert(key, self.locs.len() - 1);
-        self.locs.len() - 1
+        At::new(self.locs.len() - 1)
     }
 
     fn type_info(&self, ty: TypeId) -> R<&'p agl_ir::TypeInfo> {
@@ -866,7 +865,7 @@ impl<'p> Module<'p> {
         Ok(())
     }
 
-    fn finish(mut self) -> String {
+    fn finish(mut self, split_from: usize) -> Vec<String> {
         let mut head =
             String::from("%str = type { ptr, i64, i64 }\n%trace = type { [16 x i32], i32 }\n\n");
         for (i, s) in self.strings.iter().enumerate() {
@@ -880,30 +879,19 @@ impl<'p> Module<'p> {
             "{} = private global {{ i64, ptr }} {{ i64 {STATIC_COUNT}, ptr null }}, align 8",
             closure::STD_ENV
         );
-        let mut table = Vec::new();
-        for (i, l) in self.locs.clone().iter().enumerate() {
-            let file = self
-                .prog
-                .files
-                .get(l.file as usize)
-                .map_or("?", String::as_str);
-            let text = format!("{file}:{}:{}\0", l.line, l.col);
-            let _ = writeln!(
-                head,
-                "@loc{i} = private unnamed_addr constant [{} x i8] c\"{}\"",
-                text.len(),
-                c_bytes(text.as_bytes())
-            );
-            table.push(format!("ptr @loc{i}"));
-        }
-        if table.is_empty() {
-            table.push("ptr null".into());
-        }
+        let locs: Vec<String> = self
+            .locs
+            .iter()
+            .map(|l| {
+                let file = self.prog.files.get(l.file as usize);
+                format!("{}:{}:{}", file.map_or("?", String::as_str), l.line, l.col)
+            })
+            .collect();
+        // Where the table of the locations goes.
+        let table = head.len();
         let _ = writeln!(
             head,
-            "@agl_locs = constant [{} x ptr] [{}]\n@agl_calls_limit = constant i64 {}\n@agl_stack_mask = constant i64 {}\n@agl_heap_bytes = constant i64 {}\n",
-            table.len(),
-            table.join(", "),
+            "@agl_calls_limit = constant i64 {}\n@agl_stack_mask = constant i64 {}\n@agl_heap_bytes = constant i64 {}\n",
             i64_of(self.opts.calls),
             stack_len(self.opts.stack_bytes) - 1,
             i64_of(self.opts.heap_bytes)
@@ -941,7 +929,12 @@ impl<'p> Module<'p> {
         head.push_str("attributes #0 = { uwtable \"probe-stack\"=\"inline-asm\" }\n");
         debug_assert_eq!(late_slot(&head), None, "a stack slot past the entry block");
         debug_assert_eq!(miscalled(&head), None, "a runtime call its declare refuses");
-        head
+        if head.len() >= split_from {
+            return units::split(&head, &locs);
+        }
+        let locs: Vec<_> = locs.iter().map(|l| Some(l.as_str())).collect();
+        head.insert_str(table, &units::loc_table(&locs));
+        vec![units::whole(&head)]
     }
 
     /// Whether the program's `par_map` may run on several workers, so that
@@ -2865,7 +2858,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.line(&format!("{a} = add i32 {m}, {kind}"));
                 a
             }
-            _ => (self.m.loc(loc) * SITE_KINDS + kind).to_string(),
+            _ => self.m.loc(loc).trace(kind).to_string(),
         }
     }
 
@@ -5108,7 +5101,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 "{to} = getelementptr {rl}, ptr {rp}, i32 0, i32 2"
             ));
             self.line(&format!("store %trace {tr}, ptr {to}"));
-            let at = self.m.loc(loc) * SITE_KINDS + Site::Try as usize;
+            let at = self.m.loc(loc).trace(Site::Try as usize);
             self.line(&format!("call void @agl_trace_push(ptr {to}, i32 {at})"));
             let out = self.load(ret, &rp)?;
             self.give(rl, rp);
@@ -6235,6 +6228,10 @@ mod tests {
         }
     }
 
+    fn module(prog: &Program, opts: Options) -> R<String> {
+        crate::emit(prog, opts)
+    }
+
     const OPTS: Options = Options {
         calls: 100,
         stack_bytes: 1 << 20,
@@ -6242,6 +6239,7 @@ mod tests {
         naive_counts: false,
         simulate: None,
         tests: false,
+        split_from: crate::SPLIT_FROM,
     };
 
     /// `body` (after `module app`) lowered and emitted, on a large

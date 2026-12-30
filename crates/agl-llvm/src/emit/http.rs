@@ -7,7 +7,7 @@
 //! `real_http.rs`. The streaming members are refused (#217).
 
 use super::net::{CANCELLED, DENIED, FAILED, PROTOCOL, REFUSED, RESET, UNREACHABLE};
-use super::{Fn, R, SITE_KINDS, Site, V, no};
+use super::{At, Fn, R, Site, V, no};
 use agl_ir::{Loc, Shape, ValTy};
 use std::fmt::Write as _;
 
@@ -17,7 +17,7 @@ struct Out {
     slot: String,
     res: ValTy,
     err: ValTy,
-    trace: usize,
+    trace: At,
     done: String,
 }
 
@@ -93,7 +93,7 @@ impl Fn<'_, '_> {
             slot: self.alloca(&rl),
             res,
             err,
-            trace: self.m.loc(loc) * SITE_KINDS + site as usize,
+            trace: self.m.loc(loc).trace(site as usize),
             done: self.label("httpdone"),
         })
     }
@@ -598,7 +598,7 @@ impl Fn<'_, '_> {
         k: usize,
         item: &ValTy,
         ret: &ValTy,
-        at: usize,
+        at: At,
         loc: Loc,
     ) -> R<()> {
         let method = self.http_ty("Method", loc)?;

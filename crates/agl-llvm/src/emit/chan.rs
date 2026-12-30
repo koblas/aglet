@@ -124,7 +124,7 @@ impl Fn<'_, '_> {
             self.line(&format!("store {rl} {}, ptr {slot}", r.op));
             self.br(&done);
         }
-        let at = self.m.loc(site.1) * super::SITE_KINDS + site.0 as usize;
+        let at = self.m.loc(site.1).trace(site.0 as usize);
         for ((_, e), l) in errs.iter().zip(&labels) {
             self.start(l);
             let ev = self.build(e, Some(0), &[])?;

@@ -395,7 +395,7 @@ impl Fn<'_, '_> {
             self.start(u);
             self.undriven(&at.to_string());
         }
-        let trace = at * super::SITE_KINDS + site as usize;
+        let trace = at.trace(site as usize);
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
             let r = match (*code, &out) {
@@ -798,7 +798,7 @@ impl Fn<'_, '_> {
             self.start(u);
             self.undriven(&at.to_string());
         }
-        let trace = at * super::SITE_KINDS + site as usize;
+        let trace = at.trace(site as usize);
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
             let r = match (*code, &got) {

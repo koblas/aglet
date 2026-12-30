@@ -316,6 +316,7 @@ pub fn options(limits: agl_interp::Limits) -> agl_llvm::Options {
         naive_counts: false,
         simulate: None,
         tests: false,
+        split_from: agl_llvm::SPLIT_FROM,
     }
 }
 
@@ -331,10 +332,12 @@ pub fn emit_tests(prog: &agl_ir::Program, opts: agl_llvm::Options) -> Result<Str
     agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))
 }
 
+const NO_MAIN: &str = "agl: no `pub fn main` in the root module";
+
 /// The module of `prog`'s executable. `Err` as [`link_at`].
 pub fn emit(prog: &agl_ir::Program, opts: agl_llvm::Options) -> Result<String, String> {
     if prog.main.is_none() {
-        return Err("agl: no `pub fn main` in the root module".into());
+        return Err(NO_MAIN.into());
     }
     agl_llvm::emit(prog, opts).map_err(|e| e.text(prog))
 }
@@ -342,7 +345,11 @@ pub fn emit(prog: &agl_ir::Program, opts: agl_llvm::Options) -> Result<String, S
 /// Links the emitted module `ll` into the executable `out`, optimised at
 /// `level`. `Err` as [`link_at`].
 pub fn link_module(ll: &str, out: &Path, level: Level) -> Result<(), String> {
-    crate::build::link(ll, out, level).map_err(|why| format!("agl: internal error: {why}"))
+    link_units(&[ll.to_string()], out, level)
+}
+
+fn link_units(units: &[String], out: &Path, level: Level) -> Result<(), String> {
+    crate::build::link(units, out, level).map_err(|why| format!("agl: internal error: {why}"))
 }
 
 /// [`link_at`] the level of a plain `agl build`.
@@ -360,7 +367,11 @@ pub fn link_at(
     opts: agl_llvm::Options,
     level: Level,
 ) -> Result<(), String> {
-    link_module(&emit(prog, opts)?, out, level)
+    if prog.main.is_none() {
+        return Err(NO_MAIN.into());
+    }
+    let units = agl_llvm::emit_units(prog, opts).map_err(|e| e.text(prog))?;
+    link_units(&units, out, level)
 }
 
 #[cfg(test)]
