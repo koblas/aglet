@@ -2,6 +2,7 @@
 
 import io
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,6 +25,17 @@ class Score(unittest.TestCase):
             loop.score(loop.G3 / "harder/42-late-usage", "go", Path(root) / "ws", {}, root)
         argv = execute.call_args.args[0]
         self.assertEqual(argv[2:6], ["--set", str(loop.G3 / "harder"), "score", "42-late-usage"])
+
+
+class Serve(unittest.TestCase):
+    def test_the_server_starts_the_way_claude_code_starts_it(self):
+        ask = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}) + "\n"
+        with tempfile.TemporaryDirectory() as root:
+            # -I, as in models.py: Python then leaves the directory of loop.py off its path.
+            argv = [sys.executable, "-I", loop.__file__, "serve", "--lang", "go", "--ws", root, "--log", f"{root}/log"]
+            r = subprocess.run(argv, input=ask, capture_output=True, text=True, timeout=60, cwd=root)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+        self.assertIn("run_samples", [t["name"] for t in json.loads(r.stdout)["result"]["tools"]])
 
 
 class Tools(unittest.TestCase):
