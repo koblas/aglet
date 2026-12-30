@@ -142,7 +142,7 @@ TOOLS = [
 ]
 AGL_TOOLS = [
     g1._tool("agl_fix", "Run `agl fix`: apply the safe fixes of the package's diagnostics."),
-    g1._tool("agl_explain", "Run `agl explain CODE`: the rule, an example and the fix for a diagnostic.", {"code": S}, ["code"]),
+    g1._tool("agl_explain", "Run `agl explain CODE`: the rule, an example and the fix for a diagnostic, or a topic that the guide lists.", {"code": S}, ["code"]),
     g1._tool(
         "agl_query",
         "Run `agl query KIND NAME`. KIND is " + ", ".join(QUERIES) + ".",

@@ -440,7 +440,7 @@ For more information, try '--help'.
 ## See also
 
 - [`agl explain`](explain.md) answers what a diagnostic means.
-- [`agl guide`](guide.md) prints the language reference.
+- [`agl guide`](guide.md) prints the core of the language.
 - [`agl api`](api.md) writes a module's interface to a file.
 - [The specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
   "Finding things with `agl query`" and "Queries and refactors".

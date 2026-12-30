@@ -214,7 +214,7 @@ quiet for 200 ms, stopping
 | [`agl fix`](toolchain/fix.md) | Applies every `safe` fix, the `format` rewrites included; `--review` also applies `review` fixes | Built |
 | [`agl test`](toolchain/test.md) | Checks the package, then runs its tests, doc-comment examples and laws in a simulated world | Built without the test cache: every test runs each time |
 | [`agl run`](toolchain/run.md) | Checks the package, then runs `main` in the interpreter | Built for the console, the clock, `Rand`, `Fs`, `Net`, `Proc` and `http` (plain HTTP/1.1; the streaming calls are not built yet) |
-| [`agl api`](toolchain/api.md), [`agl query`](toolchain/query.md), [`agl guide`](toolchain/guide.md) | Writes the interface files, answers questions about the checked code, prints a language reference sized for a model | Built |
+| [`agl api`](toolchain/api.md), [`agl query`](toolchain/query.md), [`agl guide`](toolchain/guide.md) | Writes the interface files, answers questions about the checked code, prints the core of the language, sized for a model | Built |
 | [`agl build`](toolchain/build.md) | Compiles through the Rust backend | Not built yet (Phase 2); exits with status 2 |
 
 <!-- agl: new -->

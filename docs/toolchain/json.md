@@ -287,6 +287,8 @@ place as three flat fields, where a diagnostic carries a `span`.
 
 Printed by `agl explain <name>`: one object with `code`, `summary`, `explain`
 and `provisional`. A real one is on [`agl explain`](explain.md#with-json).
+`agl explain <topic>` prints one object with `topic`, the name, and `body`, the
+topic's Markdown.
 
 ## Guide
 

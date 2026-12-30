@@ -60,8 +60,8 @@ HEADING = {"agl": "AGL", "go": "Go"}
 SYSTEM = {
     "agl": """\
 You are writing a solution in AGL, a new programming language. Its reference \
-is below, between <agl-guide> tags. You have no other documentation, no \
-internet, and no other AGL source.
+is below, between <agl-guide> tags, with a list of topics that `agl_explain` \
+prints. You have no other documentation, no internet, and no other AGL source.
 
 Your workspace is an AGL package: `agl.toml` is at its root and your code goes \
 in `src/`, in `module app`. You may write tests of your own in files ending in \
@@ -133,7 +133,7 @@ TOOLS = {
         _tool("agl_run", "Run `agl run`: run `main` in the interpreter with the real Io."),
         _tool(
             "agl_explain",
-            "Run `agl explain CODE`: the rule, an example and the fix for one diagnostic.",
+            "Run `agl explain CODE`: the rule, an example and the fix for one diagnostic, or a topic that the guide lists.",
             {"code": {"type": "string"}},
             ["code"],
         ),

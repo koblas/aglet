@@ -19,8 +19,8 @@ JSON output.
 | [`agl build`](build.md) | Compiles a package to native code | Integers, records, sums, `match`, loops and the console; the rest is not built yet |
 | [`agl api`](api.md) | Writes the `api.agli` interface files, verifies them, or labels the change since a git revision | Yes |
 | [`agl query`](query.md) | Answers a question about a package from the checked code | Yes, for nine questions |
-| [`agl explain`](explain.md) | Prints the rule, an example and the fix for one diagnostic | Yes |
-| [`agl guide`](guide.md) | Prints a compact language reference sized for a model's context | Yes |
+| [`agl explain`](explain.md) | Prints the rule, an example and the fix for one diagnostic, or one topic of the language | Yes |
+| [`agl guide`](guide.md) | Prints the core of the language, sized for a model's context, and lists the topics | Yes |
 | [`agl lex`, `agl parse`](lex-parse.md) | Print the token stream and the syntax tree of one file. Aids of the bootstrap compiler, not in the specification | Yes |
 
 `--json` is a global flag: it goes before or after the command, and makes the
