@@ -185,8 +185,13 @@ INIT_KEYS = (
 )  # fmt: skip
 
 
-# Built-in plugins the CLI loads whatever the settings say; any other plugin fails the round.
-BUILTIN_PLUGINS = {"cc-plugin-agents-md", "cc-plugin-privacy", "cc-plugin-plugin-authoring", "cc-plugin-telemetry"}
+# Built-in plugins the CLI loads whatever the settings say; any other plugin fails the round, and so
+# does one of these names from anywhere but the CLI itself. No flag turns them off. After adding one,
+# run isolation_probe.py: it shows whether anything new reaches the model.
+BUILTIN_PLUGINS = {
+    "cc-plugin-agents-md", "cc-plugin-privacy", "cc-plugin-plugin-authoring", "cc-plugin-telemetry",
+    "cc-plugin-flag", "cc-plugin-flag-gate", "cc-plugin-verbs",  # seen in 2.1.352
+}  # fmt: skip
 
 # Files the CLI would read as instructions if they were in the workspace or above it.
 INSTRUCTION_FILES = ("CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", ".claude")
@@ -216,9 +221,10 @@ def check_init(init, tools, cwd):
     for k in ("slash_commands", "skills"):
         if init.get(k):
             bad.append(f"{k}: {init[k]}")
-    plugins = [p.get("name") for p in init.get("plugins") or []]
-    if [p for p in plugins if p not in BUILTIN_PLUGINS]:
-        bad.append(f"plugins: {[p for p in plugins if p not in BUILTIN_PLUGINS]}")
+    loaded = init.get("plugins") or []
+    plugins = [p.get("name") for p in loaded if p.get("name") not in BUILTIN_PLUGINS or p.get("path", "builtin") != "builtin"]
+    if plugins:
+        bad.append(f"plugins: {plugins}")
     if init.get("memory_paths"):
         bad.append(f"memory: {init['memory_paths']}")
     if init.get("additional_directories"):

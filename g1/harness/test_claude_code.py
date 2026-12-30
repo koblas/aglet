@@ -153,6 +153,7 @@ class StreamTest(unittest.TestCase):
             {"skills": ["caveman"]},
             {"slash_commands": ["agl-slice"]},
             {"plugins": [{"name": "caveman", "path": "/p", "source": "caveman@caveman"}]},
+            {"plugins": [{"name": "cc-plugin-verbs", "path": "/p", "source": "cc-plugin-verbs@p"}]},
             {"memory_paths": {"auto": "/m"}},
             {"additional_directories": ["/repo"]},
             {"output_style": "Concise"},
