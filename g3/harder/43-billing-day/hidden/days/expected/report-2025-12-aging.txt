@@ -1,0 +1,3 @@
+account  current  1-30  31-60  61-90  over 90  prepaid  stage
+mid        12.64  0.00   0.00   0.00     0.00     0.00  ok
+total      12.64  0.00   0.00   0.00     0.00     0.00  -

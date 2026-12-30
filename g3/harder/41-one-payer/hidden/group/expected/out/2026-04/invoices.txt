@@ -1,0 +1,68 @@
+INVOICE 2026-04/0001
+account  aaa (First)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal  16.00
+total     16.00
+due       16.00
+---
+INVOICE 2026-04/0002
+account  alone (Alone)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                             amount
+Basic, 3 seats, 30 of 30 days     30.00
+API calls: 80 call, 30 included    2.50
+Basic: minimum usage               3.50
+
+subtotal             36.00
+tax GST, QST 14.98%   5.39
+total                41.39
+due                  41.39
+---
+INVOICE 2026-04/0003
+account  head (Head "office")
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-11
+
+line                                    amount
+Basic, 1 seat, 30 of 30 days             10.00
+Basic: minimum usage                      6.00
+east: Pro "plus", 1 seat, 7 of 30 days   11.43
+east: Pro "plus": minimum usage           4.67
+west: Basic, 5 seats, 30 of 30 days      50.00
+west: Basic: minimum usage                6.00
+
+subtotal         88.10
+coupon fiver     -5.00
+coupon tenth     -8.31
+coupon tenth     -1.61
+tax HST 13.00%    9.51
+total            82.69
+credit          -82.69
+due               0.00
+---
+INVOICE 2026-04/0004
+account  quiet (Quiet)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-01
+
+line                                      amount
+busy: Pro "plus", 4 seats, 30 of 30 days  196.00
+busy: Disk, peak: 8 gb, 5 included          2.50
+busy: Pro "plus": minimum usage            17.50
+
+subtotal        216.00
+tax HST 13.00%   28.08
+total           244.08
+due             244.08

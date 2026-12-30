@@ -1,0 +1,7 @@
+accounts.txt:1: bad payer: "b"
+accounts.txt:3: bad payer: "c"
+accounts.txt:4: bad payer: "a"
+accounts.txt:5: no such payer: nobody
+accounts.txt:6: bad payer: "e"
+accounts.txt:7: duplicate account: b
+accounts.txt:8: no such plan: none

@@ -1,0 +1,65 @@
+INVOICE 2026-02/0001
+account  first (First)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                          amount
+Basic, 1 seat, 28 of 28 days   10.00
+Basic: minimum usage            6.00
+
+subtotal        16.00
+tax HST 13.00%   2.08
+total           18.08
+due             18.08
+---
+INVOICE 2026-02/0002
+account  late (Late, Inc)
+period   2026-02-28 to 2026-03-27
+issued   2026-03-28
+payable  2026-03-28
+
+line                             amount
+Basic, 1 seat, 28 of 28 days      10.00
+API calls: 61 call, 30 included    1.55
+Basic: minimum usage               4.45
+
+subtotal             16.00
+coupon fiver         -5.00
+tax GST, QST 14.98%   1.65
+total                12.65
+due                  12.65
+---
+INVOICE 2026-02/0003
+account  mid (Mid)
+period   2026-02-15 to 2026-03-14
+issued   2026-03-15
+payable  2026-04-04
+
+line                              amount
+Basic, 2 seats, 28 of 28 days      20.00
+API calls: 600 call, 30 included   28.50
+After                               2.00
+
+subtotal        50.50
+coupon tenth    -5.05
+tax HST 13.00%   5.91
+total           51.36
+credit          -6.00
+due             45.36
+---
+INVOICE 2026-02/0004
+account  ten (Ten)
+period   2026-02-10 to 2026-03-09
+issued   2026-03-10
+payable  2026-03-15
+
+line                               amount
+Pro "plus", 1 seat, 28 of 28 days   49.00
+Disk, peak: 15 gb, 5 included        2.50
+Pro "plus": minimum usage           17.50
+
+subtotal   69.00
+total      69.00
+credit    -69.00
+due         0.00

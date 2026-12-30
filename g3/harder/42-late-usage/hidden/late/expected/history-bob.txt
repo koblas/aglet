@@ -1,0 +1,14 @@
+account  bob (Bob, Ltd)
+
+date        event      detail         amount  balance
+2026-01-01  subscribe  basic, 1 seat       -     0.00
+2026-02-01  invoice    2026-01/0002    16.00    16.00
+2026-02-02  redeem     tenth               -    16.00
+2026-02-09  extra      Visit            8.00    16.00
+2026-03-01  invoice    2026-02/0002    21.60    37.60
+2026-03-01  cancel     basic               -    37.60
+2026-03-01  payment    -              -17.00    20.60
+2026-04-01  invoice    2026-03/0002     1.89    22.49
+2026-04-01  credit     -                3.00    22.49
+2026-05-01  invoice    2026-04/0002     8.70    31.19
+2026-06-01  invoice    2026-05/0002     7.05    38.24

@@ -1,0 +1,47 @@
+0 check.txt check {}
+0 bill-2026-01.txt bill {} 2026-01
+0 remind-2026-01.txt remind {} 2026-01
+0 report-2026-01-revenue.txt report {} 2026-01 revenue
+0 report-2026-01-usage.txt report {} 2026-01 usage
+0 report-2026-01-tax.txt report {} 2026-01 tax
+0 report-2026-01-aging.txt report {} 2026-01 aging
+0 report-2026-01-alerts.txt report {} 2026-01 alerts
+0 bill-2026-02.txt bill {} 2026-02
+0 remind-2026-02.txt remind {} 2026-02
+0 report-2026-02-revenue.txt report {} 2026-02 revenue
+0 report-2026-02-usage.txt report {} 2026-02 usage
+0 report-2026-02-tax.txt report {} 2026-02 tax
+0 report-2026-02-aging.txt report {} 2026-02 aging
+0 report-2026-02-alerts.txt report {} 2026-02 alerts
+0 bill-2026-03.txt bill {} 2026-03
+0 remind-2026-03.txt remind {} 2026-03
+0 report-2026-03-revenue.txt report {} 2026-03 revenue
+0 report-2026-03-usage.txt report {} 2026-03 usage
+0 report-2026-03-tax.txt report {} 2026-03 tax
+0 report-2026-03-aging.txt report {} 2026-03 aging
+0 report-2026-03-alerts.txt report {} 2026-03 alerts
+0 bill-2026-04.txt bill {} 2026-04
+0 remind-2026-04.txt remind {} 2026-04
+0 report-2026-04-revenue.txt report {} 2026-04 revenue
+0 report-2026-04-usage.txt report {} 2026-04 usage
+0 report-2026-04-tax.txt report {} 2026-04 tax
+0 report-2026-04-aging.txt report {} 2026-04 aging
+0 report-2026-04-alerts.txt report {} 2026-04 alerts
+0 history-ann.txt history {} 2026-04 ann
+0 history-bob.txt history {} 2026-04 bob
+0 history-cat.txt history {} 2026-04 cat
+0 history-dan.txt history {} 2026-04 dan
+0 history-gus.txt history {} 2026-04 gus
+0 explain-2026-02-cat.txt explain {} 2026-02 cat
+0 report-2025-12-credit.txt report {} 2025-12 credit
+0 report-2026-01-credit.txt report {} 2026-01 credit
+0 report-2026-02-credit.txt report {} 2026-02 credit
+0 report-2026-03-credit.txt report {} 2026-03 credit
+0 report-2026-04-credit.txt report {} 2026-04 credit
+0 report-2026-05-credit.txt report {} 2026-05 credit
+0 history-ann-01.txt history {} 2026-01 ann
+0 csv-history.txt history {} 2026-05 bob --format csv
+0 json-credit.txt report {} 2026-03 credit --format json
+0 find.txt find {} 2026-02 credit_>_10
+0 compare.txt compare {} 2026-02 bob
+1 fail-report.txt report {} 2026-02 credits

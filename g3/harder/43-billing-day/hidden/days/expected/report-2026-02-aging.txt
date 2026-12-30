@@ -1,0 +1,6 @@
+account  current   1-30  31-60  61-90  over 90  prepaid  stage
+first      18.66   0.00   0.00   0.00     0.00     0.00  ok
+late       12.65   4.60   0.00   0.00     0.00     0.00  warning
+mid        45.36  27.97   7.64   0.00     0.00     0.00  warning
+ten         0.00  46.74   0.00   0.00     0.00     0.00  warning
+total      76.67  79.31   7.64   0.00     0.00     0.00  -

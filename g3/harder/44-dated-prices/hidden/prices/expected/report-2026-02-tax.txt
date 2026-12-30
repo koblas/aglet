@@ -1,0 +1,4 @@
+region  name    rate  taxable  exempt    tax
+ON      HST   13.00%    86.43    0.00  11.23
+QC      -          -   315.65    0.00   0.00
+total   -          -   402.08    0.00  11.23

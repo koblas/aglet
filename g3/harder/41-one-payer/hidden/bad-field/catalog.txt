@@ -1,0 +1,15 @@
+meter id=calls name="API calls" unit=call
+meter id=disk name="Disk, peak" unit=gb agg=max
+meter id=users name=Users unit=user agg=last
+plan id=basic name=Basic fee=10.00 minimum=6.00
+plan id=pro name="Pro \"plus\"" fee=49.00 trial=10 minimum=20.00
+charge plan=basic meter=calls model=flat rate=0.05 included=30
+charge plan=pro meter=disk model=package size=10 price=2.50 included=5
+charge plan=pro meter=calls model=graduated tiers=100:0.05,1000:0.04,*:0.03 included=100
+charge plan=basic meter=users model=volume tiers=5:1.5,*:0.9
+coupon id=tenth kind=percent value=10 months=3
+coupon id=fiver kind=amount value=5.00 scope=usage
+coupon id=uses kind=percent value=25 scope=usage months=6
+coupon id=welcome kind=percent value=50 scope=fees months=1
+tax region=ON name=HST rate=13
+tax region=QC name="GST, QST" rate=14.98

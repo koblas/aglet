@@ -508,8 +508,8 @@ def score(task, lang, ws, env, root):
         built = steps(lang, "build", tree, env)
         if built["rc"]:
             return {"passed": False, "why": "the build fails", "tail": built["out"][-3000:]}
-        r = execute([sys.executable, str(G3 / "tasks/tasks.py"), "score", task.name, "--lang", lang, "--tree", str(tree),
-                     "--", str(tree / PROGRAM)], tree, env, 600)  # fmt: skip
+        r = execute([sys.executable, str(G3 / "tasks/tasks.py"), "--set", str(task.parent), "score", task.name,
+                     "--lang", lang, "--tree", str(tree), "--", str(tree / PROGRAM)], tree, env, 600)  # fmt: skip
     last = r["out"].strip().splitlines()[-1:] or [""]
     return {"passed": r["rc"] == 0, "why": last[0], "tail": r["out"][-3000:]}
 
@@ -624,7 +624,7 @@ def run(a):
     agl = Path(a.agl).resolve()
     if not agl.exists():
         raise SystemExit(f"no agl at {agl}: run `cargo build --release -p agl`")
-    found = sorted(p.parent for p in (G3 / "tasks").glob("*/prompt.md"))
+    found = sorted(p.parent for p in a.set.resolve().glob("*/prompt.md"))
     tasks = [t for t in found if any(t.name.startswith(x) for x in a.tasks)]
     langs = a.lang.split(",")
     if not tasks or not set(langs) <= set(LANGUAGES):
@@ -678,6 +678,7 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("run")
     p.add_argument("tasks", nargs="+")
+    p.add_argument("--set", type=Path, default=G3 / "tasks", help="the directory of the tasks")
     p.add_argument("--lang", default="agl,go,rust")
     p.add_argument("--runs", type=int, default=1)
     p.add_argument("--model", default="claude-opus-5-6")

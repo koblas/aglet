@@ -1,0 +1,7 @@
+EXPLAIN 2026-04/0001
+1. Basic, 3 seats, 30 of 30 days
+   fee 20.00 x 3 x 30 / 30 = 60.00
+2. Basic: minimum usage
+   minimum 8.00 x 30 / 30 = 8.00
+   usage 0.00
+   short 8.00

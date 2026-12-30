@@ -1,0 +1,22 @@
+2026-03/0001 aaa
+  debit receivable 6.19
+  credit revenue-fees 3.87
+  credit revenue-usage 2.32
+2026-03/0002 alone
+  debit receivable 41.39
+  credit revenue-fees 30.00
+  credit revenue-usage 6.00
+  credit tax-QC 5.39
+2026-03/0003 head
+  debit receivable 217.05
+  debit account-credit 4.00
+  debit discounts 24.50
+  credit revenue-fees 99.32
+  credit revenue-usage 89.75
+  credit revenue-extra 31.05
+  credit tax-ON 25.43
+2026-03/0004 quiet
+  debit receivable 244.08
+  credit revenue-fees 196.00
+  credit revenue-usage 20.00
+  credit tax-ON 28.08

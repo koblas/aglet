@@ -1,0 +1,9 @@
+account  cat (Cat)
+
+date        event      detail                            amount  balance
+2026-01-03  subscribe  pro, 1 seat, trial to 2026-01-12       -     0.00
+2026-02-01  invoice    2026-01/0003                       42.29    42.29
+2026-03-01  invoice    2026-02/0003                       69.00   111.29
+2026-04-01  invoice    2026-03/0003                       81.74   193.03
+2026-05-01  invoice    2026-04/0003                       69.00   262.03
+2026-06-01  invoice    2026-05/0003                       69.00   331.03

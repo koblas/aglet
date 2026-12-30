@@ -1,0 +1,32 @@
+INVOICE 2026-01/0001
+account  head (Head "office")
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-11
+
+line                                   amount
+west: Basic, 2 seats, 22 of 31 days     14.19
+west: API calls: 90 call, 21 included    3.45
+west: Basic: minimum usage               0.81
+
+subtotal        18.45
+coupon tenth    -1.85
+tax HST 13.00%   2.16
+total           18.76
+due             18.76
+---
+INVOICE 2026-01/0002
+account  quiet (Quiet)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-02-01
+
+line                                     amount
+busy: Pro "plus", 4 seats, 2 of 31 days   12.65
+busy: Pro "plus": minimum usage            1.29
+
+subtotal        13.94
+coupon welcome  -6.33
+tax HST 13.00%   0.99
+total            8.60
+due              8.60

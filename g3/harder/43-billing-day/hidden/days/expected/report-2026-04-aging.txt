@@ -1,0 +1,6 @@
+account  current    1-30  31-60  61-90  over 90  prepaid  stage
+first      36.16    0.00  18.66   0.00     0.00     0.00  suspend
+late       12.65   12.65   0.00  15.25     0.00     0.00  suspend
+mid       130.34   91.28  23.97   0.00     0.00     0.00  warning
+ten         0.00    0.00   0.00  46.74     0.00     0.00  suspend
+total     179.15  103.93  42.63  61.99     0.00     0.00  -

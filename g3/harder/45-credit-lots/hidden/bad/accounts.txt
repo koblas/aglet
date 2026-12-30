@@ -1,0 +1,6 @@
+account id=a name=A region=ON
+credit account=a on=2026-01-10 amount=1.00 expires=2026-01-10
+credit account=a on=2026-01-10 amount=1.00 expires=2026-01-09
+credit account=a on=2026-01-10 amount=1.00 expires=2026-01-11 scope=extra
+credit account=a on=2026-01-10 amount=1.00 expires=never scope=all
+credit account=a on=2026-01-10 amount=1.00 expires=2026-01-11 scope=fees

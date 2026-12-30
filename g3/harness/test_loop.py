@@ -6,11 +6,23 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import loop  # noqa: E402
 
 TASK = loop.G3 / "tasks/19-wrong-repeat"
+
+
+class Score(unittest.TestCase):
+    def test_a_task_is_scored_from_its_own_set(self):
+        done = {"rc": 0, "out": "ok"}
+        with (tempfile.TemporaryDirectory() as root, mock.patch.object(loop, "steps", return_value=done),
+              mock.patch.object(loop, "execute", return_value=done) as execute):  # fmt: skip
+            (Path(root) / "ws").mkdir()
+            loop.score(loop.G3 / "harder/42-late-usage", "go", Path(root) / "ws", {}, root)
+        argv = execute.call_args.args[0]
+        self.assertEqual(argv[2:6], ["--set", str(loop.G3 / "harder"), "score", "42-late-usage"])
 
 
 class Tools(unittest.TestCase):

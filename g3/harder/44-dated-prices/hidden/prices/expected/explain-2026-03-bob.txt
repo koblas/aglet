@@ -1,0 +1,7 @@
+EXPLAIN 2026-03/0002
+1. Pro, 1 seat, 31 of 31 days
+   fee 55.00 x 1 x 31 / 31 = 55.00
+2. Pro: minimum usage
+   minimum 60.00 x 31 / 31 = 60.00
+   usage 0.00
+   short 60.00

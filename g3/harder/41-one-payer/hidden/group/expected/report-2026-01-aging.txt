@@ -1,0 +1,4 @@
+account  current  1-30  31-60  61-90  over 90  prepaid  stage
+head       18.76  0.00   0.00   0.00     0.00     0.00  ok
+quiet       8.60  0.00   0.00   0.00     0.00     0.00  ok
+total      27.36  0.00   0.00   0.00     0.00     0.00  -

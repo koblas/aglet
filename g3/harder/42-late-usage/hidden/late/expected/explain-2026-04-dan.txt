@@ -1,0 +1,15 @@
+EXPLAIN 2026-04/0004
+1. Basic, 2 seats, 30 of 30 days
+   fee 10.00 x 2 x 30 / 30 = 20.00
+2. Basic: minimum usage
+   minimum 6.00 x 30 / 30 = 6.00
+   usage 0.00
+   short 6.00
+3. Basic: correction for 2026-02
+   cost 35.70
+   billed 10.50
+   short 25.20
+4. Basic: correction for 2026-03
+   cost 41.00
+   billed 6.00
+   short 35.00

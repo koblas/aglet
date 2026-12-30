@@ -1,0 +1,13 @@
+account  cat (Cat)
+
+date        event      detail           amount  balance
+2026-01-20  credit     -               1000.00     0.00
+2026-01-21  credit     Big             1000.00     0.00
+2026-02-01  subscribe  basic, 2 seats        -     0.00
+2026-02-02  redeem     welcome               -     0.00
+2026-02-20  extra      Visit             20.00     0.00
+2026-02-21  credit     -                  2.00     0.00
+2026-03-01  invoice    2026-02/0003      14.50    14.50
+2026-03-01  expired    Big             -980.00    14.50
+2026-04-01  invoice    2026-03/0003       9.38    23.88
+2026-05-01  invoice    2026-04/0003       9.38    33.26

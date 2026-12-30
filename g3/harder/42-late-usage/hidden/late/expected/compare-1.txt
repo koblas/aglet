@@ -1,0 +1,10 @@
+line              before   after  change
+fee pro            98.00   98.00    0.00
+usage pro/disk      2.50    0.00   -2.50
+minimum pro        17.50   20.00   +2.50
+correction basic    0.00   16.25  +16.25
+correction pro     25.00   15.00  -10.00
+extra               0.00    5.00   +5.00
+discounts          -5.00  -54.00  -49.00
+tax                17.94   13.03   -4.91
+due               155.94  113.28  -42.66

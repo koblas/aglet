@@ -1,0 +1,10 @@
+To: mid (Mid)
+Date: 2026-02-15
+
+Dear Mid, 7.64 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late  open
+2025-12/0001  2026-02-04         11  7.64
+total         -                   -  7.64

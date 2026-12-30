@@ -1,0 +1,46 @@
+To: first (First)
+Date: 2026-04-01
+
+Dear First, 18.66 of your account is up to 29 days late.
+Please pay it by 2026-04-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-01/0001  2026-03-03         29   0.58
+2026-02/0001  2026-03-31          1  18.08
+total         -                   -  18.66
+---
+To: late (Late, Inc)
+Date: 2026-04-28
+
+Dear Late, Inc, 15.25 of your account is up to 59 days late.
+Your plan will be suspended on 2026-05-05 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0002  2026-02-28         59   2.60
+2026-02/0002  2026-03-28         31  12.65
+total         -                   -  15.25
+---
+To: mid (Mid)
+Date: 2026-04-15
+
+Dear Mid, 73.97 of your account is up to 70 days late. Your
+plan will be suspended on 2026-04-22 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late   open
+2025-12/0001  2026-02-04         70   0.64
+2026-01/0003  2026-03-07         39  27.97
+2026-02/0003  2026-04-04         11  45.36
+total         -                   -  73.97
+---
+To: ten (Ten)
+Date: 2026-04-10
+
+Dear Ten, 46.74 of your account is up to 54 days late. Your
+plan will be suspended on 2026-04-17 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0004  2026-02-15         54  46.74
+total         -                   -  46.74

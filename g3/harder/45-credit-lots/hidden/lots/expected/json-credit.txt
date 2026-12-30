@@ -1,0 +1,7 @@
+[
+  {"account": "ann", "granted": 89.00, "used": 84.00, "expired": 5.00, "left": 0.00},
+  {"account": "bob", "granted": 93.00, "used": 41.00, "expired": 52.00, "left": 0.00},
+  {"account": "cat", "granted": 2002.00, "used": 62.00, "expired": 980.00, "left": 960.00},
+  {"account": "dan", "granted": 5.00, "used": 0.00, "expired": 5.00, "left": 0.00},
+  {"account": "gus", "granted": 120.00, "used": 48.00, "expired": 8.00, "left": 64.00}
+]

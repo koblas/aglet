@@ -1,0 +1,29 @@
+account id=mid name=Mid region=ON day=15 terms=20
+account id=late name="Late, Inc" region=QC day=28 terms=0
+account id=first name=First region=ON
+account id=ten name=Ten region=XX day=10 terms=5
+subscribe account=mid on=2026-01-03 plan=basic seats=2
+change account=mid on=2026-03-20 plan=pro
+subscribe account=late on=2026-02-28 plan=basic
+subscribe account=first on=2026-01-31 plan=basic
+subscribe account=ten on=2026-01-10 plan=pro
+cancel account=ten on=2026-04-10
+extra account=mid on=2026-02-14 amount=1.00 text=Before
+extra account=mid on=2026-02-15 amount=2.00 text=After
+extra account=late on=2026-02-27 amount=4.00 text=Early
+extra account=ten on=2026-04-09 amount=3.00 text=Last
+redeem account=mid on=2026-02-10 coupon=tenth
+redeem account=mid on=2026-03-15 coupon=welcome
+redeem account=late on=2026-03-27 coupon=fiver
+credit account=mid on=2026-03-14 amount=6.00 note=In
+credit account=mid on=2026-04-14 amount=2.00
+credit account=mid on=2026-04-15 amount=3.00
+credit account=ten on=2026-02-10 amount=500.00
+payment account=mid on=2026-02-15 amount=5.00
+payment account=mid on=2026-04-15 amount=7.00
+payment account=mid on=2026-04-16 amount=50.00
+payment account=late on=2026-04-28 amount=1.00
+payment account=late on=2026-04-05 amount=1.00
+alert id=m1 account=mid meter=calls above=100
+alert id=l1 account=late meter=calls above=60
+alert id=t1 account=ten meter=disk above=10

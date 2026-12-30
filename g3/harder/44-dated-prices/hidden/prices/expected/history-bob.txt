@@ -1,0 +1,11 @@
+account  bob (Bob)
+
+date        event      detail                            amount  balance
+2026-01-15  subscribe  pro, 1 seat, trial to 2026-01-24       -     0.00
+2026-02-01  invoice    2026-01/0002                       15.58    15.58
+2026-02-05  change     pro, 2 seats                           -    15.58
+2026-02-22  change     pro, 1 seat                            -    15.58
+2026-03-01  invoice    2026-02/0002                      315.65   331.23
+2026-04-01  invoice    2026-03/0002                      115.00   446.23
+2026-05-01  invoice    2026-04/0002                      115.00   561.23
+2026-06-01  invoice    2026-05/0002                      115.00   676.23

@@ -1,0 +1,5 @@
+plan   accounts    fees  usage  extra   total
+-             1    0.00   0.00   3.00    3.00
+basic         4  100.00  24.00   0.00  124.00
+pro           1  196.00  20.00   0.00  216.00
+total         5  296.00  44.00   3.00  343.00

@@ -1,0 +1,50 @@
+INVOICE 2026-02/0001
+account  alone (Alone)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-31
+
+line                           amount
+Basic, 3 seats, 28 of 28 days   30.00
+Basic: minimum usage             6.00
+
+subtotal             36.00
+tax GST, QST 14.98%   5.39
+total                41.39
+due                  41.39
+---
+INVOICE 2026-02/0002
+account  head (Head "office")
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-11
+
+line                                     amount
+Head  setup                                7.77
+east: Pro "plus", 1 seat, 14 of 28 days   24.50
+east: Pro "plus": minimum usage           10.00
+west: Basic, 2 seats, 28 of 28 days       20.00
+west: API calls: 700 call, 30 included    33.50
+
+subtotal         95.77
+coupon tenth     -3.45
+coupon tenth     -5.35
+tax HST 13.00%   11.31
+total            98.28
+credit          -12.00
+due              86.28
+---
+INVOICE 2026-02/0003
+account  quiet (Quiet)
+period   2026-02-01 to 2026-02-28
+issued   2026-03-01
+payable  2026-03-01
+
+line                                      amount
+busy: Pro "plus", 4 seats, 28 of 28 days  196.00
+busy: Pro "plus": minimum usage            20.00
+
+subtotal        216.00
+tax HST 13.00%   28.08
+total           244.08
+due             244.08

@@ -1,0 +1,12 @@
+2026-01/0001 head
+  debit receivable 18.76
+  debit discounts 1.85
+  credit revenue-fees 14.19
+  credit revenue-usage 4.26
+  credit tax-ON 2.16
+2026-01/0002 quiet
+  debit receivable 8.60
+  debit discounts 6.33
+  credit revenue-fees 12.65
+  credit revenue-usage 1.29
+  credit tax-ON 0.99

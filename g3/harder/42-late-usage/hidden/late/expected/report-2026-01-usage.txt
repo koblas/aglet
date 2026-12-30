@@ -1,0 +1,5 @@
+meter  records  quantity  billable  amount  unrated
+calls        9       310       254   12.70        0
+disk         2         0         0    0.00        0
+users        4         6         6    5.40        1
+total       15         -         -   18.10        1

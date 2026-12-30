@@ -1,0 +1,20 @@
+2026-02/0001 ann
+  debit receivable 47.63
+  debit discounts 4.68
+  credit revenue-fees 26.78
+  credit revenue-usage 20.05
+  credit tax-ON 5.48
+2026-02/0002 bob
+  debit receivable 315.65
+  credit revenue-fees 79.82
+  credit revenue-usage 235.83
+2026-02/0003 cat
+  debit receivable 33.93
+  credit revenue-fees 20.53
+  credit revenue-usage 9.50
+  credit tax-ON 3.90
+2026-02/0004 dan
+  debit receivable 16.10
+  credit revenue-fees 5.25
+  credit revenue-usage 9.00
+  credit tax-ON 1.85

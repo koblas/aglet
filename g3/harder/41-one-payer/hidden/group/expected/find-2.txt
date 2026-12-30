@@ -1,0 +1,4 @@
+number        account  region  lines  subtotal  total    due
+2026-03/0001  aaa      ON          2      6.19   6.19   6.19
+2026-03/0002  alone    QC          2     36.00  41.39  41.39
+total         -        -           4     42.19  47.58  47.58

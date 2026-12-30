@@ -1,0 +1,9 @@
+EXPLAIN 2025-12/0001
+1. Basic, 2 seats, 12 of 31 days
+   fee 10.00 x 2 x 12 / 31 = 7.74
+2. API calls: 80 call, 11 included
+   m1 2026-01-14 80
+   sum = 80
+   included 30 x 12 / 31 = 11
+   billable 69
+   flat 69 x 0.05 = 3.45

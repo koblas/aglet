@@ -1,0 +1,6 @@
+account  current   1-30  31-60  61-90  over 90  prepaid  stage
+aaa         6.19   0.00   0.00   0.00     0.00     0.00  ok
+alone      41.39  10.39   0.00   0.00     0.00     0.00  reminder
+head      217.05  55.04   0.00   0.00     0.00     0.00  warning
+quiet       0.00   0.00   0.00   0.00     0.00     3.24  ok
+total     264.63  65.43   0.00   0.00     0.00     3.24  -

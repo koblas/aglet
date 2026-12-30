@@ -1,0 +1,25 @@
+EXPLAIN 2026-03/0003
+1. Basic, 2 seats, 5 of 31 days
+   fee 10.00 x 2 x 5 / 31 = 3.23
+2. API calls: 99 call, 4 included
+   m5 2026-03-15 99
+   sum = 99
+   included 30 x 5 / 31 = 4
+   billable 95
+   flat 95 x 0.05 = 4.75
+3. Users: 3 user, 0 included
+   m8 2026-03-16 3
+   last = 3
+   billable 3
+   volume 3 x 1.5 = 4.50
+4. Pro "plus", 2 seats, 26 of 31 days
+   fee 49.00 x 2 x 26 / 31 = 82.19
+5. API calls: 1200 call, 83 included
+   m6 2026-04-14 1200
+   sum = 1200
+   included 100 x 26 / 31 = 83
+   billable 1117
+   tier 1: 100 x 0.05
+   tier 2: 900 x 0.04
+   tier 3: 117 x 0.03
+   graduated = 44.51

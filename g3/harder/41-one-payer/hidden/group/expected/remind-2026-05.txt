@@ -1,0 +1,45 @@
+To: aaa (First)
+Date: 2026-06-01
+
+Dear First, 22.19 of your account is up to 31 days late.
+Please pay it by 2026-06-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-03/0001  2026-05-01         31   6.19
+2026-04/0001  2026-05-31          1  16.00
+total         -                   -  22.19
+---
+To: alone (Alone)
+Date: 2026-06-01
+
+Dear Alone, 93.17 of your account is up to 62 days late.
+Your plan will be suspended on 2026-06-08 unless the full
+amount reaches us before that day.
+
+invoice       payable     days late   open
+2026-02/0001  2026-03-31         62  10.39
+2026-03/0002  2026-05-01         31  41.39
+2026-04/0002  2026-05-31          1  41.39
+total         -                   -  93.17
+---
+To: head (Head "office")
+Date: 2026-06-01
+
+Dear Head "office", 272.09 of your account is up to 82 days
+late. Your plan will be suspended on 2026-06-08 unless the
+full amount reaches us before that day.
+
+invoice       payable     days late    open
+2026-02/0002  2026-03-11         82   55.04
+2026-03/0003  2026-04-11         51  217.05
+total         -                   -  272.09
+---
+To: quiet (Quiet)
+Date: 2026-06-01
+
+Dear Quiet, 240.84 of your account is up to 31 days late.
+Please pay it by 2026-06-15 to keep your plan running.
+
+invoice       payable     days late    open
+2026-04/0004  2026-05-01         31  240.84
+total         -                   -  240.84

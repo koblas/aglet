@@ -1,0 +1,14 @@
+account  gus (Gus)
+
+date        event      detail         amount  balance
+2026-01-01  subscribe  basic, 1 seat       -     0.00
+2026-01-02  credit     None            40.00     0.00
+2026-01-03  credit     Later           40.00     0.00
+2026-01-04  credit     Sooner          40.00     0.00
+2026-02-01  invoice    2026-01/0004     0.00     0.00
+2026-03-01  invoice    2026-02/0005     0.00     0.00
+2026-03-01  expired    Sooner          -8.00     0.00
+2026-03-01  payment    -               -3.00    -3.00
+2026-04-01  invoice    2026-03/0005     0.00    -3.00
+2026-04-02  expired    Later          -24.00    -3.00
+2026-05-01  invoice    2026-04/0005     0.00    -3.00

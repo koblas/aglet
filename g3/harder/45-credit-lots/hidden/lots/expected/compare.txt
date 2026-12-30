@@ -1,0 +1,8 @@
+line               before   after  change
+fee basic           10.00   10.00    0.00
+usage basic/calls    0.00   13.50  +13.50
+minimum basic        6.00    0.00   -6.00
+extra               20.00    0.00  -20.00
+discounts            0.00   -2.35   -2.35
+credit             -16.00  -15.00   +1.00
+due                 20.00    6.15  -13.85

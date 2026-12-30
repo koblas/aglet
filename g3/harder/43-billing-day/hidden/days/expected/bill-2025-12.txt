@@ -1,0 +1,9 @@
+period 2025-12
+invoices 1
+subtotal 11.19
+discounts 0.00
+tax 1.45
+total 12.64
+credit 0.00
+due 12.64
+unrated 0

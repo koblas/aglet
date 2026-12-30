@@ -1,0 +1,6 @@
+account  current   1-30   31-60  61-90  over 90  prepaid  stage
+aaa        16.00  16.00    6.19   0.00     0.00     0.00  warning
+alone      41.39  41.39   41.39  10.39     0.00     0.00  suspend
+head       50.83   0.00  217.05  55.04     0.00     0.00  suspend
+quiet     247.47   0.00  240.84   0.00     0.00     0.00  warning
+total     355.69  57.39  505.47  65.43     0.00     0.00  -

@@ -1,0 +1,55 @@
+To: ann (Ann)
+Date: 2026-05-01
+
+Dear Ann, 9.92 of your account is up to 20 days late. Please
+pay it by 2026-05-15 to keep your plan running.
+
+invoice       payable     days late  open
+2026-03/0001  2026-04-11         20  9.92
+total         -                   -  9.92
+---
+To: bob (Bob)
+Date: 2026-05-01
+
+Dear Bob, 26.15 of your account is up to 59 days late. Your
+plan will be suspended on 2026-05-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0002  2026-03-03         59  20.00
+2026-02/0002  2026-03-31         31   6.15
+total         -                   -  26.15
+---
+To: cat (Cat)
+Date: 2026-05-01
+
+Dear Cat, 14.50 of your account is up to 31 days late.
+Please pay it by 2026-05-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-02/0003  2026-03-31         31  14.50
+total         -                   -  14.50
+---
+To: dan (Dan)
+Date: 2026-05-01
+
+Dear Dan, 220.76 of your account is up to 59 days late. Your
+plan will be suspended on 2026-05-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late    open
+2026-01/0003  2026-03-03         59  110.38
+2026-02/0004  2026-03-31         31  110.38
+total         -                   -  220.76
+---
+To: none (None)
+Date: 2026-05-01
+
+Dear None, 36.80 of your account is up to 59 days late. Your
+plan will be suspended on 2026-05-08 unless the full amount
+reaches us before that day.
+
+invoice       payable     days late   open
+2026-01/0005  2026-03-03         59  18.40
+2026-02/0006  2026-03-31         31  18.40
+total         -                   -  36.80

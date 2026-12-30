@@ -1,0 +1,93 @@
+INVOICE 2026-03/0001
+account  ann (Ann)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-04-11
+
+line                              amount
+Basic, 2 seats, 31 of 31 days      20.00
+API calls: 100 call, 30 included    3.50
+Basic: minimum usage                2.50
+
+subtotal         26.00
+tax HST 13.00%    3.38
+total            29.38
+credit          -18.46
+due              10.92
+---
+INVOICE 2026-03/0002
+account  bob (Bob)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                          amount
+Basic, 1 seat, 31 of 31 days   10.00
+Basic: minimum usage            6.00
+
+subtotal       16.00
+coupon tenth   -1.60
+total          14.40
+credit        -10.00
+due             4.40
+---
+INVOICE 2026-03/0003
+account  cat (Cat)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                           amount
+Basic, 2 seats, 31 of 31 days   20.00
+Users: 4 user, 0 included        6.00
+
+subtotal         26.00
+tax HST 13.00%    3.38
+total            29.38
+credit          -20.00
+due               9.38
+---
+INVOICE 2026-03/0004
+account  dan (Dan)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                           amount
+Basic, 9 seats, 31 of 31 days   90.00
+Basic: minimum usage             6.00
+
+subtotal              96.00
+tax GST, QST 14.98%   14.38
+total                110.38
+due                  110.38
+---
+INVOICE 2026-03/0005
+account  gus (Gus)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                          amount
+Basic, 1 seat, 31 of 31 days   10.00
+Basic: minimum usage            6.00
+
+subtotal   16.00
+total      16.00
+credit    -16.00
+due         0.00
+---
+INVOICE 2026-03/0006
+account  none (None)
+period   2026-03-01 to 2026-03-31
+issued   2026-04-01
+payable  2026-05-01
+
+line                          amount
+Basic, 1 seat, 31 of 31 days   10.00
+Basic: minimum usage            6.00
+
+subtotal             16.00
+tax GST, QST 14.98%   2.40
+total                18.40
+due                  18.40

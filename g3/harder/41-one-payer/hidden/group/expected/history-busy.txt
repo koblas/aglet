@@ -1,0 +1,7 @@
+account  busy (Busy)
+
+date        event      detail                              amount  balance
+2026-01-20  subscribe  pro, 4 seats, trial to 2026-01-29        -     0.00
+2026-01-21  redeem     welcome                                  -     0.00
+2026-03-10  payment    -                                  -500.00     0.00
+2026-05-05  extra      Cable                                 3.00     0.00

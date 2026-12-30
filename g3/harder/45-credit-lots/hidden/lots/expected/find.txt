@@ -1,0 +1,6 @@
+number        account  region  lines  subtotal   total    due
+2026-02/0001  ann      ON          3     27.00   30.51   0.00
+2026-02/0002  bob      XX          2     23.50   21.15   6.15
+2026-02/0003  cat      ON          3     60.00   56.50  14.50
+2026-02/0005  gus      XX          2     16.00   16.00   0.00
+total         -        -          10    126.50  124.16  20.65

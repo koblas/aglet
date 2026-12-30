@@ -1,0 +1,20 @@
+To: alone (Alone)
+Date: 2026-04-01
+
+Dear Alone, 10.39 of your account is past the day it was
+payable. If you have paid in the last few days, please
+ignore this letter.
+
+invoice       payable     days late   open
+2026-02/0001  2026-03-31          1  10.39
+total         -                   -  10.39
+---
+To: head (Head "office")
+Date: 2026-04-01
+
+Dear Head "office", 55.04 of your account is up to 21 days
+late. Please pay it by 2026-04-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-02/0002  2026-03-11         21  55.04
+total         -                   -  55.04

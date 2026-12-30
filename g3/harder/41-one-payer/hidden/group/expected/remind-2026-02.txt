@@ -1,0 +1,9 @@
+To: quiet (Quiet)
+Date: 2026-03-01
+
+Dear Quiet, 8.60 of your account is up to 28 days late.
+Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late  open
+2026-01/0002  2026-02-01         28  8.60
+total         -                   -  8.60

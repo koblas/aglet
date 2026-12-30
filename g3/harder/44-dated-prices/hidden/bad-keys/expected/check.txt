@@ -1,0 +1,5 @@
+catalog.txt:4: duplicate price: a/2026-01-01
+catalog.txt:5: no such plan: b
+catalog.txt:9: duplicate charge: a/m/2026-01-01
+catalog.txt:10: duplicate charge: a/m
+catalog.txt:11: no such meter: n

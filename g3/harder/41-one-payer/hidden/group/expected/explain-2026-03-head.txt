@@ -1,0 +1,44 @@
+EXPLAIN 2026-03/0003
+1. Basic, 1 seat, 31 of 31 days
+   fee 10.00 x 1 x 31 / 31 = 10.00
+2. API calls: 333 call, 30 included
+   h1 2026-03-04 333
+   sum = 333
+   included 30 x 31 / 31 = 30
+   billable 303
+   flat 303 x 0.05 = 15.15
+3. east: Pro "plus", 1 seat, 31 of 31 days
+   fee 49.00 x 1 x 31 / 31 = 49.00
+4. east: Disk, peak: 33 gb, 5 included
+   e3 2026-03-06 33
+   max = 33
+   included 5 x 31 / 31 = 5
+   billable 28
+   package 3 x 2.50 = 7.50
+5. east: API calls: 1500 call, 100 included
+   e2 2026-03-04 1500
+   sum = 1500
+   included 100 x 31 / 31 = 100
+   billable 1400
+   tier 1: 100 x 0.05
+   tier 2: 900 x 0.04
+   tier 3: 400 x 0.03
+   graduated = 53.00
+6. east: On site
+   extra 2026-03-02 = 30.00
+7. west: Basic, 2 seats, 10 of 31 days
+   fee 10.00 x 2 x 10 / 31 = 6.45
+8. west: Users: 4 user, 0 included
+   w3 2026-03-10 4
+   last = 4
+   billable 4
+   volume 4 x 1.5 = 6.00
+9. west: Basic, 5 seats, 21 of 31 days
+   fee 10.00 x 5 x 21 / 31 = 33.87
+10. west: Users: 9 user, 0 included
+   w4 2026-03-12 9
+   last = 9
+   billable 9
+   volume 9 x 0.9 = 8.10
+11. west: Plug, small
+   extra 2026-03-30 = 1.05

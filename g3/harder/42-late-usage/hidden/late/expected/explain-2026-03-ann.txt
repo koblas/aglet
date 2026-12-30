@@ -1,0 +1,17 @@
+EXPLAIN 2026-03/0001
+1. Pro "plus", 2 seats, 31 of 31 days
+   fee 49.00 x 2 x 31 / 31 = 98.00
+2. Disk, peak: 10 gb, 5 included
+   a10 2026-03-23 10
+   max = 10
+   included 5 x 31 / 31 = 5
+   billable 5
+   package 1 x 2.50 = 2.50
+3. Pro "plus": minimum usage
+   minimum 20.00 x 31 / 31 = 20.00
+   usage 2.50
+   short 17.50
+4. Pro "plus": correction for 2026-02
+   cost 35.00
+   billed 10.00
+   short 25.00

@@ -1,0 +1,8 @@
+account  eve (Eve)
+
+date        event      detail                            amount  balance
+2026-03-28  subscribe  pro, 1 seat, trial to 2026-04-06       -     0.00
+2026-04-01  change     basic, 1 seat                          -     0.00
+2026-04-03  change     pro, 1 seat                            -     0.00
+2026-05-01  invoice    2026-04/0005                       92.00    92.00
+2026-06-01  invoice    2026-05/0005                      115.00   207.00

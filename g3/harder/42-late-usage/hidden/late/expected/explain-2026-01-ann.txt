@@ -1,0 +1,15 @@
+EXPLAIN 2026-01/0001
+1. Basic, 2 seats, 27 of 31 days
+   fee 10.00 x 2 x 27 / 31 = 17.42
+2. API calls: 260 call, 26 included
+   a1 2026-01-10 60
+   a2 2026-01-12 200
+   sum = 260
+   included 30 x 27 / 31 = 26
+   billable 234
+   flat 234 x 0.05 = 11.70
+3. Users: 6 user, 0 included
+   a5 2026-01-22 6
+   last = 6
+   billable 6
+   volume 6 x 0.9 = 5.40

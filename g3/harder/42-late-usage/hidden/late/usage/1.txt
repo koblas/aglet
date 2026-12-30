@@ -1,0 +1,11 @@
+use id=a1 account=ann meter=calls on=2026-01-10 qty=60
+use id=a2 account=ann meter=calls on=2026-01-12 qty=200 known=2026-01-31
+use id=a3 account=ann meter=calls on=2026-01-20 qty=400 known=2026-02-01
+use id=a4 account=ann meter=calls on=2026-01-21 qty=100 known=2026-04-30
+use id=a5 account=ann meter=users on=2026-01-22 qty=6 known=2026-01-22
+use id=a6 account=ann meter=users on=2026-01-25 qty=2 known=2026-02-10
+use id=a7 account=ann meter=calls on=2026-02-20 qty=900 known=2026-03-09
+use id=a8 account=ann meter=calls on=2026-02-03 qty=300 known=2026-04-09
+use id=a9 account=ann meter=disk on=2026-02-23 qty=55 known=2026-04-10
+use id=a10 account=ann meter=disk on=2026-03-23 qty=10
+use id=a11 account=ann meter=users on=2026-01-28 qty=30 known=2026-05-20

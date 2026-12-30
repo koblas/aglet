@@ -15,7 +15,7 @@ It needs `agl`, Go and Rust, and for a real model Claude Code with a login. It u
 `claude -p` (`g1/harness/README.md` says what that cuts off). Results go outside the repository, to
 `~/.cache/aglet-bench/runs/`, or to `--out DIR`. The same command with the same `--out` goes on where it
 stopped. `--budget` (50 USD) stops it from starting more runs. The cost is what the API would charge; a
-subscription is not billed it.
+subscription is not billed it. `--set DIR` takes the tasks from another directory, such as `../harder`.
 
 ## A run
 

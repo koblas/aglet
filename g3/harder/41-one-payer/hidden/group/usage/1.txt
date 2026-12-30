@@ -1,0 +1,7 @@
+use id=w1 account=west meter=calls on=2026-01-12 qty=90
+use id=w2 account=west meter=calls on=2026-02-12 qty=700
+use id=w3 account=west meter=users on=2026-03-10 qty=4
+use id=w4 account=west meter=users on=2026-03-12 qty=9
+use id=e1 account=east meter=calls on=2026-02-10 qty=400
+use id=e2 account=east meter=calls on=2026-03-04 qty=1500
+use id=e3 account=east meter=disk on=2026-03-06 qty=33

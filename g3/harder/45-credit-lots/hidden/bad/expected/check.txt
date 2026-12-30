@@ -1,0 +1,4 @@
+accounts.txt:2: bad expires: "2026-01-10"
+accounts.txt:3: bad expires: "2026-01-09"
+accounts.txt:4: bad scope: "extra"
+accounts.txt:5: bad expires: "never"

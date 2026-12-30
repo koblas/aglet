@@ -1,0 +1,13 @@
+EXPLAIN 2026-01/0001
+1. west: Basic, 2 seats, 22 of 31 days
+   fee 10.00 x 2 x 22 / 31 = 14.19
+2. west: API calls: 90 call, 21 included
+   w1 2026-01-12 90
+   sum = 90
+   included 30 x 22 / 31 = 21
+   billable 69
+   flat 69 x 0.05 = 3.45
+3. west: Basic: minimum usage
+   minimum 6.00 x 22 / 31 = 4.26
+   usage 3.45
+   short 0.81

@@ -1,0 +1,82 @@
+INVOICE 2026-04/0001
+account  ann (Ann)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-11
+
+line                                amount
+Pro "plus", 2 seats, 30 of 30 days   98.00
+Pro "plus": minimum usage            20.00
+Basic: correction for 2026-01         5.00
+Basic: correction for 2026-02        11.25
+Pro "plus": correction for 2026-02   15.00
+Visit                                 5.00
+
+subtotal        154.25
+coupon fiver     -5.00
+coupon welcome  -49.00
+tax HST 13.00%   13.03
+total           113.28
+due             113.28
+---
+INVOICE 2026-04/0002
+account  bob (Bob, Ltd)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                           amount
+Basic: correction for 2026-01   13.00
+
+subtotal      13.00
+coupon tenth  -1.30
+total         11.70
+credit        -3.00
+due            8.70
+---
+INVOICE 2026-04/0003
+account  cat (Cat)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                               amount
+Pro "plus", 1 seat, 30 of 30 days   49.00
+Pro "plus": minimum usage           20.00
+
+subtotal  69.00
+total     69.00
+due       69.00
+---
+INVOICE 2026-04/0004
+account  dan (Dan)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                           amount
+Basic, 2 seats, 30 of 30 days   20.00
+Basic: minimum usage             6.00
+Basic: correction for 2026-02   25.20
+Basic: correction for 2026-03   35.00
+
+subtotal        86.20
+tax HST 13.00%  11.21
+total           97.41
+due             97.41
+---
+INVOICE 2026-04/0005
+account  eve (Eve)
+period   2026-04-01 to 2026-04-30
+issued   2026-05-01
+payable  2026-05-31
+
+line                          amount
+Basic, 1 seat, 30 of 30 days   10.00
+Basic: minimum usage            6.00
+
+subtotal        16.00
+coupon uses     -1.50
+tax HST 13.00%   1.89
+total           16.39
+due             16.39

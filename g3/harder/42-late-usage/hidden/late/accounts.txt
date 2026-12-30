@@ -1,0 +1,26 @@
+account id=ann name=Ann region=ON terms=10
+account id=bob name="Bob, Ltd" region=QC exempt=yes
+account id=cat name=Cat region=XX
+account id=dan name=Dan region=ON
+account id=eve name=Eve region=ON
+subscribe account=ann on=2026-01-05 plan=basic seats=2
+change account=ann on=2026-02-15 plan=pro
+subscribe account=bob on=2026-01-01 plan=basic
+cancel account=bob on=2026-03-01
+subscribe account=cat on=2026-01-03 plan=pro
+subscribe account=dan on=2026-02-01 plan=basic
+change account=dan on=2026-02-11 seats=2
+change account=dan on=2026-02-21 plan=pro
+change account=dan on=2026-02-25 plan=basic
+redeem account=ann on=2026-03-02 coupon=fiver
+redeem account=bob on=2026-02-02 coupon=tenth
+subscribe account=eve on=2026-01-02 plan=pro
+change account=eve on=2026-02-01 plan=basic
+redeem account=eve on=2026-02-02 coupon=uses
+redeem account=ann on=2026-04-02 coupon=welcome
+extra account=ann on=2026-04-09 amount=5.00 text=Visit
+extra account=bob on=2026-02-09 amount=8.00 text=Visit
+credit account=bob on=2026-04-01 amount=3.00
+payment account=bob on=2026-03-01 amount=17.00
+alert id=x account=ann meter=calls above=100
+alert id=y account=bob meter=calls above=200

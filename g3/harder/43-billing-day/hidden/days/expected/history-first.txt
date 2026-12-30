@@ -1,0 +1,8 @@
+account  first (First)
+
+date        event      detail         amount  balance
+2026-01-31  subscribe  basic, 1 seat       -     0.00
+2026-02-01  invoice    2026-01/0001     0.58     0.58
+2026-03-01  invoice    2026-02/0001    18.08    18.66
+2026-04-01  invoice    2026-03/0001    18.08    36.74
+2026-05-01  invoice    2026-04/0001    18.08    54.82

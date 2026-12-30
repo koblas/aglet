@@ -1,0 +1,9 @@
+account  east (East)
+
+date        event      detail                            amount  balance
+2026-02-05  subscribe  pro, 1 seat, trial to 2026-02-14       -     0.00
+2026-02-20  redeem     tenth                                  -     0.00
+2026-03-02  extra      On site                            30.00     0.00
+2026-04-01  credit     Outage                            100.00     0.00
+2026-04-01  payment    -                                  -9.00     0.00
+2026-04-08  cancel     pro                                    -     0.00

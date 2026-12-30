@@ -1,0 +1,13 @@
+EXPLAIN 2026-03/0004
+1. busy: Pro "plus", 4 seats, 31 of 31 days
+   fee 49.00 x 4 x 31 / 31 = 196.00
+2. busy: API calls: 50 call, 100 included
+   b1 2026-03-04 50
+   sum = 50
+   included 100 x 31 / 31 = 100
+   billable 0
+   graduated = 0.00
+3. busy: Pro "plus": minimum usage
+   minimum 20.00 x 31 / 31 = 20.00
+   usage 0.00
+   short 20.00

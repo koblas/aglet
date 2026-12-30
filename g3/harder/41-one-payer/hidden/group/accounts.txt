@@ -1,0 +1,36 @@
+# members stand before their payer and events are out of date order
+account id=west name="West, Inc" region=QC payer=head exempt=yes terms=5
+account id=head name="Head \"office\"" region=ON terms=10
+account id=east name=East region=XX payer=head
+account id=alone name=Alone region=QC
+account id=quiet name=Quiet region=ON terms=0
+account id=busy name=Busy region=QC payer=quiet
+account id=aaa name=First region=ON exempt=yes
+subscribe account=west on=2026-01-10 plan=basic seats=2
+subscribe account=east on=2026-02-05 plan=pro
+subscribe account=head on=2026-03-01 plan=basic
+subscribe account=alone on=2026-02-01 plan=basic seats=3
+subscribe account=busy on=2026-01-20 plan=pro seats=4
+change account=west on=2026-03-11 seats=5
+cancel account=east on=2026-04-08
+subscribe account=aaa on=2026-03-20 plan=basic
+extra account=head on=2026-02-14 amount=7.77 text="Head  setup"
+extra account=east on=2026-03-02 amount=30.00 text="On site"
+extra account=west on=2026-03-30 amount=1.05 text="Plug, small"
+extra account=busy on=2026-05-05 amount=3.00 text=Cable
+redeem account=west on=2026-01-15 coupon=tenth
+redeem account=head on=2026-03-03 coupon=fiver
+redeem account=east on=2026-02-20 coupon=tenth
+redeem account=head on=2026-04-02 coupon=tenth
+redeem account=busy on=2026-01-21 coupon=welcome
+credit account=west on=2026-02-10 amount=12.00 note="West gift"
+credit account=head on=2026-03-31 amount=4.00
+credit account=east on=2026-04-01 amount=100.00 note=Outage
+payment account=west on=2026-02-20 amount=20.00
+payment account=head on=2026-04-01 amount=15.00
+payment account=east on=2026-04-01 amount=9.00
+payment account=west on=2026-04-01 amount=6.00
+payment account=busy on=2026-03-10 amount=500.00
+payment account=alone on=2026-03-01 amount=31.00
+alert id=much account=west meter=calls above=100
+alert id=big account=east meter=calls above=300

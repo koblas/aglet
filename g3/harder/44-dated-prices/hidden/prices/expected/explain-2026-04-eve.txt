@@ -1,0 +1,12 @@
+EXPLAIN 2026-04/0005
+1. Pro, 1 seat, 24 of 30 days
+   fee 55.00 x 1 x 24 / 30 = 44.00
+2. Disk, peak: 21 gb, 0 included
+   e1 2026-04-20 21
+   max = 21
+   billable 21
+   flat 21 x 0.75 = 15.75
+3. Pro: minimum usage
+   minimum 60.00 x 24 / 30 = 48.00
+   usage 15.75
+   short 32.25

@@ -1,0 +1,57 @@
+0 check.txt check {}
+0 bill-2026-01.txt bill {} 2026-01
+0 remind-2026-01.txt remind {} 2026-01
+0 report-2026-01-revenue.txt report {} 2026-01 revenue
+0 report-2026-01-usage.txt report {} 2026-01 usage
+0 report-2026-01-tax.txt report {} 2026-01 tax
+0 report-2026-01-aging.txt report {} 2026-01 aging
+0 report-2026-01-alerts.txt report {} 2026-01 alerts
+0 bill-2026-02.txt bill {} 2026-02
+0 remind-2026-02.txt remind {} 2026-02
+0 report-2026-02-revenue.txt report {} 2026-02 revenue
+0 report-2026-02-usage.txt report {} 2026-02 usage
+0 report-2026-02-tax.txt report {} 2026-02 tax
+0 report-2026-02-aging.txt report {} 2026-02 aging
+0 report-2026-02-alerts.txt report {} 2026-02 alerts
+0 bill-2026-03.txt bill {} 2026-03
+0 remind-2026-03.txt remind {} 2026-03
+0 report-2026-03-revenue.txt report {} 2026-03 revenue
+0 report-2026-03-usage.txt report {} 2026-03 usage
+0 report-2026-03-tax.txt report {} 2026-03 tax
+0 report-2026-03-aging.txt report {} 2026-03 aging
+0 report-2026-03-alerts.txt report {} 2026-03 alerts
+0 bill-2026-04.txt bill {} 2026-04
+0 remind-2026-04.txt remind {} 2026-04
+0 report-2026-04-revenue.txt report {} 2026-04 revenue
+0 report-2026-04-usage.txt report {} 2026-04 usage
+0 report-2026-04-tax.txt report {} 2026-04 tax
+0 report-2026-04-aging.txt report {} 2026-04 aging
+0 report-2026-04-alerts.txt report {} 2026-04 alerts
+0 bill-2026-05.txt bill {} 2026-05
+0 remind-2026-05.txt remind {} 2026-05
+0 report-2026-05-revenue.txt report {} 2026-05 revenue
+0 report-2026-05-usage.txt report {} 2026-05 usage
+0 report-2026-05-tax.txt report {} 2026-05 tax
+0 report-2026-05-aging.txt report {} 2026-05 aging
+0 report-2026-05-alerts.txt report {} 2026-05 alerts
+0 history-head.txt history {} 2026-05 head
+0 history-west.txt history {} 2026-05 west
+0 history-east.txt history {} 2026-05 east
+0 history-busy.txt history {} 2026-05 busy
+0 history-quiet.txt history {} 2026-05 quiet
+0 history-alone.txt history {} 2026-05 alone
+0 explain-2026-03-head.txt explain {} 2026-03 head
+0 explain-2026-01-head.txt explain {} 2026-01 head
+0 explain-2026-02-head.txt explain {} 2026-02 head
+0 explain-2026-03-quiet.txt explain {} 2026-03 quiet
+1 fail-member.txt invoice {} 2026-03 west
+1 fail-compare.txt compare {} 2026-03 west
+0 invoice.txt invoice {} 2026-03 head
+0 compare-head.txt compare {} 2026-03 head
+0 compare-quiet.txt compare {} 2026-02 quiet
+0 find-1.txt find {} 2026-03 plan_=_pro
+0 find-2.txt find {} 2026-03 region_=_QC_or_exempt_=_yes
+0 find-3.txt find {} 2026-03 lines_>_4_and_name_~_office
+0 find-4.txt find {} 2026-03 account_=_west
+0 csv-history.txt history {} 2026-04 head --format csv
+0 json-revenue.txt report {} 2026-03 revenue --format json

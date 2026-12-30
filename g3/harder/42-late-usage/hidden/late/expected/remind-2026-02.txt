@@ -1,0 +1,9 @@
+To: ann (Ann)
+Date: 2026-03-01
+
+Dear Ann, 39.01 of your account is up to 18 days late.
+Please pay it by 2026-03-15 to keep your plan running.
+
+invoice       payable     days late   open
+2026-01/0001  2026-02-11         18  39.01
+total         -                   -  39.01
