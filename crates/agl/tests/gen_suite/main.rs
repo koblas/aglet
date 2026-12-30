@@ -275,7 +275,9 @@ fn any_part_of_a_program_checks() {
 
 /// The suite must see what it is for: a build that leaves out one count
 /// fails it. This runs it with a clang that builds each module without the
-/// first call that starts with `call` in each of the program's functions.
+/// first call that starts with `call` in each of the program's functions. In a
+/// program cut into units (design 1074) a helper has a name like theirs, so
+/// there it is left out of the helpers too.
 fn without(name: &str, call: &str, env: &[(&str, &str)]) -> Output {
     let cc = Path::new(env!("CARGO_TARGET_TMPDIR"))
         .join(format!("gen_suite-{name}-{}", std::process::id()));
@@ -283,7 +285,7 @@ fn without(name: &str, call: &str, env: &[(&str, &str)]) -> Output {
     std::fs::write(
         &cc,
         format!(
-            "#!/bin/sh\nfor a; do\n  shift\n  case $a in\n  *.ll)\n    awk '/^define / {{ left = / @f[0-9]+\\(/ }} left && index($0, \"  call void @{call}\") == 1 {{ left = 0; next }} {{ print }}' \"$a\" >\"$a.edited.ll\" || exit 1\n    a=$a.edited.ll\n    ;;\n  esac\n  set -- \"$@\" \"$a\"\ndone\nexec '{clang}' \"$@\"\n"
+            "#!/bin/sh\nfor a; do\n  shift\n  case $a in\n  *.ll)\n    awk '/^define / {{ left = / @(f[0-9]+|u[0-9a-f]+[.][0-9]+)\\(/ }} left && index($0, \"  call void @{call}\") == 1 {{ left = 0; next }} {{ print }}' \"$a\" >\"$a.edited.ll\" || exit 1\n    a=$a.edited.ll\n    ;;\n  esac\n  set -- \"$@\" \"$a\"\ndone\nexec '{clang}' \"$@\"\n"
         ),
     )
     .unwrap();

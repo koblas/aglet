@@ -5,7 +5,7 @@
 //! `agl_rt_proc_run`, which starts the program, pumps its pipes and reaps
 //! it. An `Err` starts its return trace at the call (AR-2).
 
-use super::{Fn, R, Site, V, no};
+use super::{At, Fn, R, Site, V, no};
 use agl_ir::{IntTy, Loc, Shape, ValTy};
 
 /// What `agl_rt_proc_run` writes (`agl-rt` `proc.rs` `ProcOut`).
@@ -76,7 +76,7 @@ impl Fn<'_, '_> {
         self.line(&format!(
             "{tp} = getelementptr {rl}, ptr {slot}, i32 0, i32 2"
         ));
-        let trace = self.m.loc(loc) * super::SITE_KINDS + Site::Run as usize;
+        let trace = self.m.loc(loc).trace(Site::Run as usize);
         self.line(&format!("call void @agl_trace_push(ptr {tp}, i32 {trace})"));
         self.load(res, &slot)
     }
@@ -116,7 +116,7 @@ impl Fn<'_, '_> {
         }
         let rl = self.lty(&res)?;
         let slot = self.alloca(&rl);
-        let trace = self.m.loc(loc) * super::SITE_KINDS + Site::Run as usize;
+        let trace = self.m.loc(loc).trace(Site::Run as usize);
         let c = self.t();
         self.line(&format!("{c} = call i1 @agl_rt_io_point(ptr {})", io.op));
         let (stop, run, ok, fail, done) = (
@@ -195,7 +195,7 @@ impl Fn<'_, '_> {
     }
 
     /// Stores `Err(e)` of `res` in `slot`, its trace started at `trace`.
-    fn proc_err(&mut self, res: &ValTy, e: V, slot: &str, trace: usize) -> R<()> {
+    fn proc_err(&mut self, res: &ValTy, e: V, slot: &str, trace: At) -> R<()> {
         let rl = self.lty(res)?;
         let r = self.build(res, Some(1), &[e])?;
         self.line(&format!("store {rl} {}, ptr {slot}", r.op));

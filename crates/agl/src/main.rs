@@ -295,6 +295,10 @@ fn build_cmd(root: &Path, release: bool, output: Option<&Path>, json: bool) -> u
     };
     let opts = agl_llvm::Options {
         naive_counts: std::env::var_os("AGL_BUILD_NAIVE_COUNTS").is_some_and(|v| v == "1"),
+        split_from: std::env::var("AGL_BUILD_SPLIT_FROM")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(agl_llvm::SPLIT_FROM),
         ..driver::options(report.limits)
     };
     match driver::link_at(&program, &out, opts, level) {

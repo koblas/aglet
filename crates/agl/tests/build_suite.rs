@@ -261,8 +261,9 @@ fn build_suite(shard: Shard) {
     }
     let naive = NAIVE.iter().map(|name| (*name, Mode::Naive));
     let release = RELEASE.iter().map(|name| (*name, Mode::Release));
+    let units = UNITS.iter().map(|name| (*name, Mode::Units));
     let skip = skip_list();
-    for (name, mode) in shard.take(naive.chain(release).collect()) {
+    for (name, mode) in shard.take(naive.chain(release).chain(units).collect()) {
         check(
             &root().join(name),
             &format!("{name} ({mode:?})"),
@@ -329,6 +330,25 @@ const NAIVE: [&str; 4] = [
     "0035-build-borrowed-slots",
     "0037-build-counted-strings",
     "0038-build-made-parts-held-past-try",
+];
+
+/// The cases also built with `AGL_BUILD_SPLIT_FROM=0`, in several units
+/// (BK-162), as only a large program is otherwise: generic code, collections
+/// and their helpers, each way out of a function, tasks, a package's stream,
+/// constants, a `Seq` that traps, JSON and `par_map`.
+const UNITS: [&str; 12] = [
+    "0013-build-generic-instances",
+    "0023-build-map-set-trees",
+    "0032-build-release-every-exit",
+    "0055-build-three-tasks-draw",
+    "0111-build-stream-package-fill",
+    "0151-build-time-members",
+    "0193-build-assert-proves-checks",
+    "0231-build-constant-first-read-by-a-task",
+    "0243-build-seq-trap-live",
+    "0271-build-json-float-refine",
+    "0369-build-par-map-gives-up-in-constant",
+    "1159-build-release-constants",
 ];
 
 /// The cases also built with `agl build --release` (BK-140): collections,
@@ -425,6 +445,8 @@ enum Mode {
     Naive,
     /// With `--release`; see [`RELEASE`].
     Release,
+    /// In several units; see [`UNITS`].
+    Units,
 }
 
 /// Runs `exe`, built of `case`, with `more` in its environment, and gives its
@@ -620,6 +642,9 @@ fn check(
         }
         Mode::Release => {
             cmd.arg("--release");
+        }
+        Mode::Units => {
+            cmd.env("AGL_BUILD_SPLIT_FROM", "0");
         }
     }
     let Some(built) = output_within(cmd, None) else {

@@ -168,7 +168,7 @@ impl Fn<'_, '_> {
             "switch i32 {st}, label %{first} [ {} ]",
             cases.join(" ")
         ));
-        let trace = self.m.loc(loc) * super::SITE_KINDS + site as usize;
+        let trace = self.m.loc(loc).trace(site as usize);
         for (code, l) in codes.iter().zip(&labels) {
             self.start(l);
             let e = match *code {

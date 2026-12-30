@@ -38,6 +38,100 @@ pub fn lower(root: &Path, b: Build, checks: Checks) -> (Report, Option<agl_ir::P
     )
 }
 
+/// The most the objects kept may take, in bytes: past it the ones used
+/// longest ago go, down to half.
+const OBJECTS_ROOM: u64 = 512 * 1024 * 1024;
+
+/// How long an object stays that no build uses.
+const OBJECT_LIFE: Duration = Duration::from_secs(7 * 24 * 60 * 60);
+
+/// The objects that `agl build` keeps (design 1074), each a file `<digest>.o`
+/// in a directory of their own. As with a check's results, the build is right
+/// without them, so what cannot be read or written is passed over.
+pub struct Objects(PathBuf);
+
+impl Objects {
+    pub fn open() -> Option<Objects> {
+        dir(&|name| std::env::var_os(name)).map(|d| Objects(d.join("objects")))
+    }
+
+    /// Where the object with digest `of` is, or would be.
+    pub fn place(&self, of: u128) -> PathBuf {
+        self.0.join(format!("{of:032x}.o"))
+    }
+
+    /// Whether an object is at `at`. Notes that it was used.
+    pub fn has(&self, at: &Path) -> bool {
+        let there = std::fs::symlink_metadata(at).is_ok_and(|m| m.is_file() && m.len() > 0);
+        if there {
+            let _ = std::fs::File::options()
+                .append(true)
+                .open(at)
+                .and_then(|f| f.set_modified(SystemTime::now()));
+        }
+        there
+    }
+
+    /// Keeps the object `made` at `at`.
+    pub fn keep(&self, made: &Path, at: &Path) {
+        if let Ok(bytes) = std::fs::read(made) {
+            let _ = put(at, &bytes);
+        }
+    }
+
+    /// Removes the objects no build used for [`OBJECT_LIFE`], and more when
+    /// they take over [`OBJECTS_ROOM`].
+    pub fn prune(&self) {
+        self.prune_to(OBJECTS_ROOM);
+    }
+
+    fn prune_to(&self, room: u64) {
+        let now = SystemTime::now();
+        let Ok(entries) = std::fs::read_dir(&self.0) else {
+            return;
+        };
+        let mut kept: Vec<(Duration, u64, PathBuf)> = entries
+            .flatten()
+            .filter(|e| e.file_name().to_str().is_some_and(is_object))
+            .filter_map(|e| {
+                let m = e.metadata().ok().filter(std::fs::Metadata::is_file)?;
+                let age = now.duration_since(m.modified().ok()?).unwrap_or_default();
+                Some((age, m.len(), e.path()))
+            })
+            .collect();
+        kept.sort();
+        let full = kept.iter().map(|(_, len, _)| len).sum::<u64>() > room;
+        let mut sum = 0;
+        for (age, len, path) in kept {
+            sum += len;
+            if age > OBJECT_LIFE || (full && sum > room / 2) {
+                let _ = std::fs::remove_file(path);
+            }
+        }
+    }
+}
+
+/// Whether `name` is an object's, or that of the temporary file [`put`]
+/// writes for one.
+fn is_object(name: &str) -> bool {
+    name.split_at_checked(32).is_some_and(|(hash, rest)| {
+        hash.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            && (rest == ".o" || (rest.starts_with('.') && rest.ends_with(".tmp")))
+    })
+}
+
+/// A 128-bit digest of `parts`, of two hashes that each start from their own
+/// prefix. Like `check`'s it is that of one build of `agl`, which may change
+/// with another.
+pub fn digest(parts: &[&[u8]]) -> u128 {
+    let [a, b] = [0x5au8, 0xc3].map(|prefix| {
+        let mut h = DefaultHasher::new();
+        (prefix, parts).hash(&mut h);
+        u128::from(h.finish())
+    });
+    (a << 64) | b
+}
+
 fn with<T>(
     root: &Path,
     b: Build,
@@ -90,9 +184,15 @@ fn file_name(root: &Path) -> String {
     format!("{PREFIX}{:016x}", h.finish())
 }
 
-/// Puts `bytes` at `at` whole, through a file beside it, then removes the
+/// Puts `bytes` at `at` as [`put`] does, then removes the
 /// files of packages not checked lately.
 fn save(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    put(at, bytes)?;
+    at.parent().map_or(Ok(()), prune)
+}
+
+/// Puts `bytes` at `at` whole, through a file beside it.
+fn put(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let Some(dir) = at.parent() else {
         return Ok(());
     };
@@ -104,9 +204,8 @@ fn save(at: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let done = create(&tmp, bytes).and_then(|()| std::fs::rename(&tmp, at));
     if done.is_err() {
         let _ = std::fs::remove_file(&tmp);
-        return done;
     }
-    prune(dir)
+    done
 }
 
 /// Writes `bytes` to a new file at `at`, where nothing may be.
@@ -198,6 +297,40 @@ mod tests {
         assert_eq!(std::fs::read(&theirs).expect("read"), b"theirs");
         assert_eq!(std::fs::read(&at).expect("read"), b"ours");
         assert!(at.symlink_metadata().expect("there").is_file());
+        std::fs::remove_dir_all(&dir).expect("remove");
+    }
+
+    #[test]
+    fn only_objects_unused_for_a_week_or_past_the_room_go() {
+        let dir = std::env::temp_dir().join(format!("agl-1074-prune-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let objects = Objects(dir.clone());
+        let day = Duration::from_secs(24 * 60 * 60);
+        let put_aged = |at: &Path, days: u32| {
+            put(at, &[0; 100]).expect("put");
+            let file = std::fs::File::options()
+                .append(true)
+                .open(at)
+                .expect("open");
+            file.set_modified(SystemTime::now() - day * days)
+                .expect("age");
+        };
+        let at = |n: u128| objects.place(n);
+        for (n, days) in [(1, 1), (2, 2), (3, 3), (4, 8)] {
+            put_aged(&at(n), days);
+        }
+        let theirs = dir.join("notes.o");
+        put_aged(&theirs, 90);
+        let there = || [1, 2, 3, 4].map(|n| at(n).exists());
+
+        objects.prune_to(1000);
+        assert_eq!(there(), [true, true, true, false]);
+        // A use makes the oldest the newest.
+        assert!(objects.has(&at(3)));
+        objects.prune_to(250);
+        assert_eq!(there(), [false, false, true, false]);
+        assert!(theirs.exists());
+        assert!(!objects.has(&at(4)));
         std::fs::remove_dir_all(&dir).expect("remove");
     }
 }

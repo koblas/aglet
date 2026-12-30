@@ -2273,3 +2273,119 @@ fn a_pipe_in_place_of_the_kept_results_is_not_read() {
     assert!(status.success());
     assert!(at.is_file(), "written in its place");
 }
+
+/// `agl build` with `flags` in the package `at`, kept in `cache`, through a
+/// clang that adds a line to `calls` for each unit it compiles. Every program
+/// is cut into units.
+#[cfg(unix)]
+fn build_counted(at: &Path, cache: &Path, flags: &[&str]) -> (usize, Output) {
+    use std::os::unix::fs::PermissionsExt;
+    let (cc, calls) = (at.join("cc"), at.join("calls"));
+    if !cc.exists() {
+        let text = "#!/bin/sh\ncase \" $* \" in *' -c '*) echo unit >>\"$CALLS\" ;; esac\nexec \"$REAL_CLANG\" \"$@\"\n";
+        std::fs::write(&cc, text).unwrap();
+        std::fs::set_permissions(&cc, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    std::fs::write(&calls, "").unwrap();
+    let real = std::env::var("AGL_CLANG").unwrap_or_else(|_| "clang".into());
+    let o = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(["build", "-o", "prog"])
+        .args(flags)
+        .current_dir(at)
+        .env("AGL_CLANG", "./cc")
+        .env("REAL_CLANG", real)
+        .env("CALLS", &calls)
+        .env("AGL_BUILD_SPLIT_FROM", "0")
+        .env("AGL_CACHE_DIR", cache)
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 0, "{o:?}");
+    let ran = Command::new(at.join("prog")).output().expect("run prog");
+    (read(&calls).lines().count(), ran)
+}
+
+/// A program of three modules that ends in a trap, whose trace names a
+/// location in two of them.
+#[cfg(unix)]
+fn package_of_units(name: &str) -> PathBuf {
+    let main = "module app\n\nimport app.a\nimport app.b\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  io.console.print(f\"{a.sum([1, 2, 3])} {b.limit} {b.names()}\")?\n  io.console.print(f\"{b.over(args.len())}\")?\n  return Ok(())\n}\n";
+    let a = "module app.a\n\npub fn sum(xs: List<Int>) -> Int {\n  var n = 0\n  for x in xs.seq().map(fn(x) { x * 2 }) {\n    n = n + x\n  }\n  return n\n}\n";
+    let b = "module app.b\n\npub let limit: Int = 4\n\npub fn names() -> String {\n  return [\"a\", \"b\"].map(fn(s) { f\"{s}{limit}\" }).get(1).or(\"\")\n}\n\npub fn over(n: Int) -> Int {\n  let xs = [1, 2]\n  assert xs.len() == n, \"none\"\n  return n\n}\n";
+    let files = [
+        ("src/main.agl", main),
+        ("src/a/a.agl", a),
+        ("src/b/b.agl", b),
+    ];
+    package(name, &files)
+}
+
+/// BK-163: a wrapper named by a path is known by its own text, not by the
+/// `clang` on the `PATH`.
+#[cfg(unix)]
+#[test]
+fn build_compiles_again_when_the_named_clang_changed() {
+    let d = package_of_units("build-units-wrapper");
+    let cache = d.join("cache");
+    let (all, first) = build_counted(&d, &cache, &[]);
+    let cc = d.join("cc");
+    std::fs::write(&cc, read(&cc) + "# changed\n").unwrap();
+    assert_eq!(build_counted(&d, &cache, &[]), (all, first));
+}
+
+/// BK-162, BK-163: a build compiles the units whose text it has not seen, and
+/// the program is the one a build from nothing gives.
+#[cfg(unix)]
+#[test]
+fn build_compiles_only_the_units_an_edit_changes() {
+    let d = package_of_units("build-units");
+    let cache = d.join("cache");
+    let (all, first) = build_counted(&d, &cache, &[]);
+    assert!(all >= 4, "{all} units");
+    let out = String::from_utf8_lossy(&first.stdout).into_owned();
+    assert_eq!(out, "12 4 b4\n", "{first:?}");
+    assert_eq!(first.status.code(), Some(101), "{first:?}");
+    let trace = String::from_utf8_lossy(&first.stderr).into_owned();
+    assert!(trace.contains("src/b/b.agl:11:3"), "{trace}");
+    assert!(trace.contains("src/main.agl:8:"), "{trace}");
+
+    let (again, same) = build_counted(&d, &cache, &[]);
+    assert_eq!((again, &same), (0, &first), "nothing changed");
+    // The other level is another object.
+    let (release, same) = build_counted(&d, &cache, &["--release"]);
+    assert_eq!(release, all, "a first release");
+    assert_eq!(same.stdout, first.stdout);
+
+    // A line more in one function: its unit, that of `main`, which inlines it,
+    // and the one with the locations.
+    let b = read(&d.join("src/b/b.agl"));
+    let edited = b.replace("  let xs", "  let _ = n + 1\n  let xs");
+    assert_ne!(edited, b);
+    std::fs::write(d.join("src/b/b.agl"), edited).unwrap();
+    let (some, ran) = build_counted(&d, &cache, &[]);
+    assert_eq!((some, all), (3, 6));
+    let scratch = build_counted(&d, Path::new(""), &[]);
+    assert_eq!(scratch, (all, ran));
+    let trace = String::from_utf8_lossy(&scratch.1.stderr).into_owned();
+    assert!(trace.contains("src/b/b.agl:12:3"), "{trace}");
+}
+
+/// BK-163: an object that is damaged is made again, one no build used for a
+/// week goes, and a cache directory that cannot be made changes nothing.
+#[cfg(unix)]
+#[test]
+fn build_does_without_what_was_kept() {
+    let d = package_of_units("build-units-damaged");
+    let cache = d.join("cache");
+    let (all, first) = build_counted(&d, &cache, &[]);
+    let objects = cache.join("objects");
+    let kept = names(&objects);
+    assert_eq!(kept.len(), all);
+    for name in &kept {
+        std::fs::write(objects.join(name), "no object").unwrap();
+    }
+    assert_eq!(build_counted(&d, &cache, &[]), (all, first.clone()));
+    assert_eq!(build_counted(&d, &cache, &[]), (0, first.clone()));
+    std::fs::write(d.join("file"), "").unwrap();
+    assert_eq!(build_counted(&d, &d.join("file"), &[]), (all, first));
+    assert_eq!(read(&d.join("file")), "");
+}

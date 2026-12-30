@@ -12,7 +12,7 @@
 
 use super::helper::Helper;
 use super::stream::BUFFER;
-use super::{Fn, R, SITE_KINDS, Site, V, no};
+use super::{At, Fn, R, Site, V, no};
 use agl_ir::{IntTy, Loc, Shape, ValTy};
 
 /// `fs.Error`'s variants, in the order the runtime numbers them: its
@@ -118,7 +118,7 @@ impl Fn<'_, '_> {
         };
         let rl = self.lty(&res)?;
         let slot = self.alloca(&rl);
-        let trace = self.m.loc(loc) * SITE_KINDS + site as usize;
+        let trace = self.m.loc(loc).trace(site as usize);
         let done = self.label("fsdone");
         let go = self.cancelled_or_go(io, &res, (&slot, &done), trace, loc)?;
         self.start(&go);
@@ -260,7 +260,7 @@ impl Fn<'_, '_> {
         };
         let rl = self.lty(&res)?;
         let slot = self.alloca(&rl);
-        let trace = self.m.loc(loc) * SITE_KINDS + Site::ReadLine as usize;
+        let trace = self.m.loc(loc).trace(Site::ReadLine as usize);
         let done = self.label("lineread");
         let go = self.cancelled_or_go(io, &res, (&slot, &done), trace, loc)?;
         self.start(&go);
@@ -349,7 +349,7 @@ impl Fn<'_, '_> {
         io: &V,
         res: &ValTy,
         (slot, done): (&str, &str),
-        trace: usize,
+        trace: At,
         loc: Loc,
     ) -> R<String> {
         let c = self.t();
@@ -369,7 +369,7 @@ impl Fn<'_, '_> {
     }
 
     /// Stores `Err(e)` of `res` in `slot`, its trace started at `trace`.
-    fn err_at(&mut self, res: &ValTy, e: V, slot: &str, trace: usize) -> R<()> {
+    fn err_at(&mut self, res: &ValTy, e: V, slot: &str, trace: At) -> R<()> {
         let rl = self.lty(res)?;
         let r = self.build(res, Some(1), &[e])?;
         self.line(&format!("store {rl} {}, ptr {slot}", r.op));

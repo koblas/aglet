@@ -149,6 +149,21 @@ level. The level changes how fast a program runs, not what it prints or how it
 traps. Both write to the same place, so a release replaces the plain build before
 it.
 
+## What is kept between builds
+
+A program under 512 KiB in the form given to clang, some 1,000 lines of AGL, is
+compiled whole at each build. A longer one has at least a part for each module,
+compiled side by side. `agl build` keeps what clang made of each part, outside
+the package, and uses it again where nothing changed: an edit in one function
+compiles the parts that hold that function or inline it. A plain build and a release keep their own
+parts.
+
+What is kept changes how long a build takes, never the program it gives. It goes
+in `objects` in the directory where `agl check` [keeps its
+results](check.md#what-is-kept-between-runs), and `AGL_CACHE_DIR` set and empty
+keeps nothing. Deleting it is safe. A part that no build used for 7 days is
+removed, and the oldest go first when all of them take over 512 MiB.
+
 ## What a release leaves out
 
 The clauses of private functions and records are checks a package makes of

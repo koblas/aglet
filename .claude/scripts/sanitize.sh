@@ -195,8 +195,12 @@ fail() {
 checks() {
 	LC_ALL=C grep -Eaq "$1" "$2"
 }
+# A program in several units (design 1074) comes as one `-c` call for each,
+# then a link of the objects.
+unit=
 case " $* " in
-*".ll "*) ;;
+*" -c "*".ll "*) unit=1 ;;
+*".ll "* | */libagl_rt.a*) ;;
 *) exec "$clang" "$@" ;;
 esac
 swapped=
@@ -217,12 +221,19 @@ for a; do
 			# stores it; one with a weaker order says nothing.
 			awk '
 				{ print }
-				/^  %f[0-9]* = load atomic i8, ptr @cd[0-9]+ acquire,/ { print "  call void @agl_rt_race_take(ptr " $7 ")" }
+				/^  %f[0-9]* = load atomic i8, ptr @(cd[0-9]+|u[0-9a-f]+[.][0-9]+) acquire,/ { print "  call void @agl_rt_race_take(ptr " $7 ")" }
 				END { print "declare void @agl_rt_race_take(ptr)" }
 			' "$a.san.ll" >"$a.flags.ll" && mv "$a.flags.ll" "$a.san.ll" || exit 1
-			printf '@agl_sanitize_tasks = constant [%d x i8] c"%s\\00"\n' $((${#tasks} + 1)) "$tasks" >>"$a.san.ll"
+			# Once in the program, beside a table that is.
+			grep -q '^@agl_locs = ' "$a" && printf '@agl_sanitize_tasks = constant [%d x i8] c"%s\\00"\n' $((${#tasks} + 1)) "$tasks" >>"$a.san.ll"
 		fi
 		"$clang" -w -O0 -c "-fsanitize=$kind" "$a.san.ll" -o "$a.san.o" || exit 1
+		# What is left is `-o` and its file. A unit may load nothing, so its
+		# object is not asked for checks.
+		if [ -n "$unit" ]; then
+			[ "$1" = -o ] || fail "a unit is compiled in a way not known here"
+			exec cp "$a.san.o" "$2"
+		fi
 		checks "$module_checks" "$a.san.o" || fail "the compiled module has no checks"
 		a=$a.san.o
 		;;
@@ -335,9 +346,10 @@ module_control() {
 }
 
 # compiled <case> <name> [wrapper]: the case's program, with the runtime that
-# has faults.
+# has faults. As one module, however long it is: the controls look for its
+# functions by the names they have there (design 1074).
 compiled() {
-	(cd "conformance/$1" && AGL_CLANG=$run/${3:-cc-control} "$target/debug/agl" build -o "$run/$2") || failed=1
+	(cd "conformance/$1" && AGL_BUILD_SPLIT_FROM=999999999 AGL_CLANG=$run/${3:-cc-control} "$target/debug/agl" build -o "$run/$2") || failed=1
 }
 # seeded <fault> <name> [argument...]: runs that program with the fault. The
 # stats are on, as the suites have them, so that a freed object must really be
