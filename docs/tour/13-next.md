@@ -77,8 +77,9 @@ the compiler rejects.
   are built.
 - `agl explain <name>` prints the rule, an example and the fix for one
   diagnostic, such as `agl explain call-return-missing`.
-- `agl guide` prints a compact reference to the language. Every example in
-  it is checked by the toolchain.
+- `agl guide` prints the core of the language and lists further topics.
+  `agl explain strings` prints the topic `strings`. The toolchain checks every
+  example in them.
 - `agl query members <type>` lists the fields and methods of a type, so you
   do not guess a method name from another language.
 

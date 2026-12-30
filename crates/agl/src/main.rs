@@ -59,8 +59,14 @@ enum Command {
     Lex { file: PathBuf },
     /// Print the syntax tree of one file (bootstrap debugging aid).
     Parse { file: PathBuf },
-    /// Print the rule, an example and the fix for one diagnostic.
-    Explain { code: String },
+    /// Print the rule, an example and the fix for one diagnostic, or one topic
+    /// of the language that `agl guide` lists.
+    Explain {
+        /// A diagnostic's name, such as `call-return-missing`, or a topic,
+        /// such as `strings`.
+        #[arg(value_name = "NAME")]
+        code: String,
+    },
     /// Apply the safe fixes of the package in the current directory.
     Fix {
         /// Also apply review fixes, which change behaviour or guess intent.
@@ -118,7 +124,7 @@ enum Command {
         #[arg(long, value_name = "REV")]
         diff: Option<String>,
     },
-    /// Print a compact language reference.
+    /// Print the core of the language, and the topics `agl explain` prints.
     Guide,
     /// Answer a question about the package in the current directory.
     Query {
@@ -1195,11 +1201,29 @@ fn lex_file(path: &Path, json: bool) -> u8 {
 
 fn explain(code: &str, json: bool) -> u8 {
     let Some(c) = codes::lookup(code) else {
+        let topics = match guide::topics() {
+            Ok(t) => t,
+            Err(e) => {
+                errln!("agl: topics: {e}");
+                return USAGE;
+            }
+        };
+        if let Some(t) = topics.iter().find(|t| t.id == code) {
+            if json {
+                outln!("{}", serde_json::json!({ "topic": t.id, "body": t.body }));
+            } else {
+                outln!("# {}\n\n{}", t.title, t.body);
+            }
+            return OK;
+        }
         errln!("agl: no diagnostic {code} is defined yet");
         if is_old_number(code) {
             errln!(
                 "agl: diagnostics are named now, such as `type-value-mismatch`; see docs/toolchain/diagnostics.md"
             );
+        } else {
+            let ids: Vec<&str> = topics.iter().map(|t| t.id.as_str()).collect();
+            errln!("agl: topics: {}", ids.join(", "));
         }
         return USAGE;
     };

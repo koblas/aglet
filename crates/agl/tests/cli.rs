@@ -976,6 +976,35 @@ fn explain_prints_a_name_its_summary_and_whether_it_is_provisional() {
 }
 
 #[test]
+fn explain_prints_a_topic_of_the_guide() {
+    let want = guide::topics().expect("topics");
+    let topic = want.iter().find(|t| t.id == "strings").expect("strings");
+    let o = explain("strings");
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8(o.stdout).expect("utf-8");
+    assert_eq!(out, format!("# strings\n\n{}\n", topic.body));
+
+    let o = guide_cmd(&["--json", "explain", "strings"]);
+    assert_eq!(code(&o), 0, "{o:?}");
+    let out = String::from_utf8(o.stdout).expect("utf-8");
+    assert_eq!(out.lines().count(), 1, "{out}");
+    let v: serde_json::Value = serde_json::from_str(&out).expect("json");
+    assert_eq!(
+        v,
+        serde_json::json!({ "topic": "strings", "body": topic.body })
+    );
+}
+
+#[test]
+fn explain_lists_the_topics_for_an_unknown_name() {
+    let o = explain("string");
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert!(o.stdout.is_empty());
+    let err = String::from_utf8(o.stderr).expect("utf-8");
+    assert!(err.contains("agl: topics: strings, lists, "), "{err}");
+}
+
+#[test]
 fn explain_rejects_an_unknown_name_and_points_an_old_number_at_the_names() {
     for (name, hint) in [
         ("type-value-mismatchx", false),

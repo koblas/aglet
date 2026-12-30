@@ -1,10 +1,17 @@
 # `agl guide`
 
-`agl guide` prints a compact reference to the language on standard output:
-one Markdown document, at most 40,000 bytes, sized to be put whole into a
-model's context before it writes AGL. It reads no file, so it works anywhere.
-Every code block in it is checked by aglet's own tests: each example passes
-the checker, the formatter and its tests as written.
+`agl guide` prints the core of the language on standard output: one Markdown
+document, at most 12,000 bytes, sized to stay in a model's context while it
+writes AGL. It reads no file, so it works anywhere. Every code block in it is
+checked by aglet's own tests: each example passes the checker, the formatter
+and its tests as written.
+
+The core leaves out what a program needs only sometimes, such as channels or
+the full list of string calls. That is in topics:
+[`agl explain <topic>`](explain.md#a-topic) prints one, and the last section of
+the core lists them. A model pays for the core in every request and for a topic
+only once it has read it. The cost is a second command for whoever wants the
+whole reference.
 
 ## Synopsis
 
@@ -16,7 +23,7 @@ agl guide [--json]
 <!-- agl: run guide -->
 
 The output is too long to show here. It starts with `# AGL guide`, and each
-`##` heading is one section. There are nine:
+`##` heading is one section. There are six:
 
 | `id` with `--json` | Section |
 | --- | --- |
@@ -24,13 +31,10 @@ The output is too long to show here. It starts with `# AGL guide`, and each
 | `a-whole-program-and-its-test` | A whole program and its test |
 | `declarations-and-types` | Declarations and types |
 | `rules-that-differ-from-go-rust-and-typescript` | Rules that differ from Go, Rust and TypeScript |
-| `standard-library-at-a-glance` | Standard library at a glance |
-| `effects-files-time-tasks-and-channels` | Effects: files, time, tasks and channels |
-| `tests` | Tests |
-| `commands` | Commands |
-| `reading-a-diagnostic` | Reading a diagnostic |
+| `standard-library` | Standard library |
+| `topics` | Topics |
 
-`agl guide` is the reference. These pages explain, with one feature per page;
+`agl guide` states the rules. These pages explain, with one feature per page;
 [llms.txt](https://koblas.github.io/aglet/llms.txt) is the short list of
 mistakes to avoid.
 
@@ -40,7 +44,7 @@ mistakes to avoid.
 | --- | --- |
 | `--json` | Prints the guide as one JSON object with its sections: [JSON output](json.md#guide) |
 
-`agl guide` takes no topic argument: it prints the whole guide every time.
+`agl guide` takes no topic argument: a topic is an argument of `agl explain`.
 
 ## Exit status
 
@@ -61,7 +65,7 @@ and leaves the rest out of its context.
 
 ## See also
 
-- [`agl explain`](explain.md) prints the rule behind one diagnostic.
+- [`agl explain`](explain.md) prints the rule behind one diagnostic, or one topic.
 - [`agl query`](query.md) answers questions about a package and the standard
   library.
 - [A tour of AGL](../tour/index.md): the same ground, one lesson at a time.

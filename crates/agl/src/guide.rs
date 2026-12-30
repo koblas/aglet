@@ -1,11 +1,18 @@
-//! `agl guide`: the compact language reference (spec section 14), kept in
-//! `guide.md` and printed without its HTML comments. Comments hold the hidden
-//! code blocks that pin claims for the guide's test without being printed.
+//! `agl guide`: the core of the language (spec section 14), kept in `guide.md`,
+//! and the topics that `agl explain <topic>` prints, one `## ` section each of
+//! `topics.md`. Both print without their HTML comments. Comments hold the
+//! hidden code blocks that pin claims for the guide's test without being
+//! printed.
 
 use serde_json::json;
 
 /// The guide's source, comments included.
 pub const SOURCE: &str = include_str!("guide.md");
+
+/// The topics' source, in the guide's format, comments included. Each section
+/// is one topic, headed by its name: one lower-case word, so it is never a
+/// diagnostic's name, which has at least three.
+pub const TOPICS: &str = include_str!("topics.md");
 
 /// One `## ` section of the printed guide.
 #[derive(Debug, PartialEq, Eq)]
@@ -35,6 +42,11 @@ impl Guide {
             .collect();
         json!({ "title": self.title, "sections": sections }).to_string()
     }
+}
+
+/// The topics, in source order.
+pub fn topics() -> Result<Vec<Section>, String> {
+    split(&strip(TOPICS)).map(|g| g.sections)
 }
 
 /// Whether `line` opens or closes a code fence. Every scanner of the guide

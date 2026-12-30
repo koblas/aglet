@@ -3,12 +3,12 @@
 > aglet is the bootstrap compiler, written in Rust, for AGL (a working name): a statically typed programming language designed for code that agents write and people review. It has no `null`, no exceptions and no hidden effects. The command is `agl`, source files end in `.agl`, and a program is a package with an `agl.toml`.
 
 This file is for a model that is about to write AGL. Read it before the first line of code.
-The full reference, with every example checked by the toolchain, is printed by `agl guide`.
+The core of the language is printed by `agl guide`, and each further topic by `agl explain <topic>`. Every example in both is checked by the toolchain.
 
 ## Before you write AGL
 
 1. Do not write AGL from the habits of Go, Rust, Python or TypeScript. Most borrowed forms are rejected, each with a diagnostic that names the AGL form.
-2. Run `agl guide` once and keep it in context. It is the reference; these pages explain.
+2. Run `agl guide` once and keep it in context. It lists the topics it leaves out, such as `strings`, `tasks` and `testing`: run `agl explain <topic>` before you first use one.
 3. Work in a package: a directory with `agl.toml` and `src/main.agl`. Run `agl check` from that directory. A single-file `agl check file.agl` skips the package checks.
 4. After each edit run `agl check`. No output and exit status 0 means the package is clean.
 5. Read the diagnostic name: it says what is wrong. `agl explain <name>` prints the rule, an example and the fix.
@@ -194,8 +194,8 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 - [`agl build`](https://koblas.github.io/aglet/toolchain/build/): compiles integer, record, sum and console programs to an executable; refuses the rest
 - [`agl api`](https://koblas.github.io/aglet/toolchain/api/): interface files, `--check`, `--diff <rev>`
 - [`agl query`](https://koblas.github.io/aglet/toolchain/query/): `members`, `find`, `def`, `refs`, `callers`, `impls`, `copies`, `overflow`, `interval`
-- [`agl explain`](https://koblas.github.io/aglet/toolchain/explain/): the rule behind a diagnostic name
-- [`agl guide`](https://koblas.github.io/aglet/toolchain/guide/): the language reference, and its sections as JSON
+- [`agl explain`](https://koblas.github.io/aglet/toolchain/explain/): the rule behind a diagnostic name, or one topic of the language
+- [`agl guide`](https://koblas.github.io/aglet/toolchain/guide/): the core of the language, its list of topics, and its sections as JSON
 - [`agl lex` and `agl parse`](https://koblas.github.io/aglet/toolchain/lex-parse/): tokens and the syntax tree of one file
 
 ## Source

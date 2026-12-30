@@ -1,5 +1,5 @@
-//! The guide's own conformance test (design 587). Every code block of
-//! `src/guide.md` is a case: `agl` blocks build packages that must parse,
+//! The guide's own conformance test (designs 587 and 1073). Every code block of
+//! `src/guide.md` and `src/topics.md` is a case: `agl` blocks build packages that must parse,
 //! format to themselves, check clean and pass `agl test`; `reject=` blocks
 //! must give exactly the diagnostic they name; `text output`, `toml` and `sh`
 //! blocks must match what the toolchain prints, writes and accepts. Every
@@ -37,8 +37,12 @@ const GLOBAL_FLAGS: &[&str] = &["--json"];
 /// The manifest of every package a block opens.
 const MANIFEST: &str = "[package]\nname = \"app\"\nversion = \"0.1.0\"\nedition = \"2027\"\n";
 
-/// The printed guide's cap: about 11,400 tokens at 3.5 bytes a token (decision GD-9).
-const MAX_BYTES: usize = 40_000;
+/// The cap on what `agl guide` prints: about 6,500 tokens at the 1.8 bytes a
+/// token measured in the gate 3 trial (decision GD-13).
+const MAX_BYTES: usize = 12_000;
+
+/// The cap on one topic (decision GD-13).
+const MAX_TOPIC_BYTES: usize = 5_000;
 
 /// The guide's sections, in outline order.
 const SECTION_IDS: &[&str] = &[
@@ -46,11 +50,26 @@ const SECTION_IDS: &[&str] = &[
     "a-whole-program-and-its-test",
     "declarations-and-types",
     "rules-that-differ-from-go-rust-and-typescript",
-    "standard-library-at-a-glance",
-    "effects-files-time-tasks-and-channels",
-    "tests",
+    "standard-library",
+    "topics",
+];
+
+/// The topics, in the order the guide lists them.
+const TOPIC_IDS: &[&str] = &[
+    "strings",
+    "lists",
+    "maps",
+    "options",
+    "sequences",
+    "methods",
+    "refinements",
+    "files",
+    "time",
+    "tasks",
+    "channels",
+    "testing",
+    "habits",
     "commands",
-    "reading-a-diagnostic",
 ];
 
 /// One broken rule, at a 1-based line of the guide's source.
@@ -62,7 +81,7 @@ struct Failure {
 
 impl std::fmt::Display for Failure {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "guide.md:{}: {}", self.line, self.message)
+        write!(f, "line {}: {}", self.line, self.message)
     }
 }
 
@@ -664,10 +683,72 @@ fn the_guide_holds() {
     let report: Vec<String> = fails.iter().map(ToString::to_string).collect();
     assert!(
         fails.is_empty(),
-        "{} failures:\n{}",
+        "{} failures in guide.md:\n{}",
         fails.len(),
         report.join("\n")
     );
+}
+
+#[test]
+fn the_topics_hold() {
+    let mut fails = check_guide(guide::TOPICS, TOPIC_IDS, usize::MAX);
+    fails.extend(borrowed_packages(guide::TOPICS));
+    let report: Vec<String> = fails.iter().map(ToString::to_string).collect();
+    assert!(
+        fails.is_empty(),
+        "{} failures in topics.md:\n{}",
+        fails.len(),
+        report.join("\n")
+    );
+    for t in guide::topics().expect("topics") {
+        let size = t.body.len();
+        assert!(size <= MAX_TOPIC_BYTES, "topic {} is {size} bytes", t.id);
+        assert!(codes::lookup(&t.id).is_none(), "{} is a diagnostic", t.id);
+    }
+}
+
+/// A `file=` block that is the first code block of its section: it would be
+/// checked against a package that its topic does not show.
+fn borrowed_packages(text: &str) -> Vec<Failure> {
+    let mut fails = Vec::new();
+    let mut in_fence = false;
+    let mut opened = false;
+    for (i, line) in text.lines().enumerate() {
+        if is_fence(line) {
+            in_fence = !in_fence;
+            if in_fence && line.contains(" file=") && !opened {
+                fails.push(Failure {
+                    line: i + 1,
+                    message: "a `file=` block before its topic opens a package".to_owned(),
+                });
+            }
+            opened |= in_fence;
+        } else if !in_fence && line.starts_with("## ") {
+            opened = false;
+        }
+    }
+    fails
+}
+
+#[test]
+fn a_topic_cannot_borrow_the_package_of_the_one_before() {
+    let block = "```agl file=src/a.agl\nx\n```\n";
+    let own = format!("## a\n```agl\nx\n```\n{block}");
+    assert!(borrowed_packages(&own).is_empty());
+    let fails = borrowed_packages(&format!("{own}## b\n{block}"));
+    assert!(matches!(fails.as_slice(), [f] if f.line == 9), "{fails:?}");
+}
+
+/// The guide's last section lists every topic once, in order, and no other.
+#[test]
+fn the_guide_lists_every_topic() {
+    let g = guide::split(&guide::strip(guide::SOURCE)).expect("split");
+    let body = &g.sections.last().expect("a last section").body;
+    let listed: Vec<&str> = body
+        .lines()
+        .filter_map(|l| l.strip_prefix("| `")?.split('`').next())
+        .collect();
+    assert_eq!(listed, TOPIC_IDS);
 }
 
 /// Each fixture breaks one rule: the expected section ids, the byte cap, and
