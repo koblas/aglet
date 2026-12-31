@@ -70,6 +70,4 @@ These have no diagnostic of their own: the construct does not exist.
 ## Not in version 0.1
 
 The specification, section 0, lists what 0.1 leaves for later: macros, reflection,
-type aliases, default arguments, a package registry and a proof tier. It lists
-interface-typed values too, and `agl` has them in a limited form:
-[Interface values](interfaces.md#interface-values).
+type aliases, default arguments, a package registry and a proof tier.

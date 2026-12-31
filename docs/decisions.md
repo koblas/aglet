@@ -2221,7 +2221,7 @@ DOC-SPEC 12: `agl build --release` keeps `requires` on `pub` functions and the i
 
 ## Interface-typed values (design 1081)
 
-Ordered by the owner as step 3 of gate G3, in a limited form (gate plan; ruling L9 of the suitability review). DOC-SPEC 0, 6 and 15 still say that an interface is not a type.
+Ordered by the owner as step 3 of gate G3, in a limited form (gate plan; ruling L9 of the suitability review). Written into DOC-SPEC 0, 6 and 15 at rev 938, with the owner's yes (card, 31 December 2026).
 
 | Id | Question | Choice | Pinned by |
 | --- | --- | --- | --- |

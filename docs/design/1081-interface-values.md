@@ -1,6 +1,6 @@
 # 1081: interface-typed values, limited form
 
-**Implements:** a change to DOC-SPEC 0, 6 and 15, which say an interface is not a type (gate G3, step 3). **Pitfalls:** IMP-23. **Status:** built
+**Implements:** DOC-SPEC 0, 6 and 15 as changed at rev 938 (gate G3, step 3); before, they said an interface is not a type. **Pitfalls:** IMP-23. **Status:** built
 
 ## Scope
 
