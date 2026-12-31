@@ -1,0 +1,127 @@
+module tariff.money
+
+import tariff.digits
+
+/// An amount in cents. Only a balance or a change is ever negative.
+pub type Money = new Int
+
+/// A price for one unit, in millionths of the currency unit.
+pub type Rate = new Int
+
+/// A percentage, in hundredths of a percent.
+pub type Percent = new Int
+
+pub let Money.zero: Money = Money(0)
+
+pub fn Money.add(self, other: Money) -> Money {
+  Money(self.value + other.value)
+}
+
+impl Add for Money
+
+pub fn Money.sub(self, other: Money) -> Money {
+  Money(self.value - other.value)
+}
+
+impl Sub for Money
+
+pub fn Money.cmp(self, other: Money) -> Ordering {
+  self.value.cmp(other.value)
+}
+
+impl Ord for Money
+
+pub fn Money.times(self, count: Int) -> Money {
+  Money(self.value * count)
+}
+
+pub fn Money.min(self, other: Money) -> Money {
+  Money(self.value.min(other.value))
+}
+
+pub fn Money.is_zero(self) -> Bool {
+  self == Money.zero
+}
+
+/// `part` of `whole` shares of the amount, rounded.
+pub fn Money.share(self; part: Int, whole: Positive) -> Money {
+  Money(rounded(self.value * part, by: whole))
+}
+
+/// The percentage of the amount, rounded.
+pub fn Money.portion(self, percent: Percent) -> Money {
+  Money(rounded(self.value * percent.value, by: 10_000))
+}
+
+/// Two decimals, with a `-` in front when below 0.
+pub fn Money.show(self) -> String {
+  let sign = if self.value < 0 { "-" } else { "" }
+  let cents = self.value.abs()
+  return f"{sign}{cents / 100}.{digits.padded(cents % 100, width: 2)}"
+}
+
+impl Show for Money
+
+/// Without the zeros at the end of its decimals: `0.05`, `2`.
+pub fn Rate.show(self) -> String {
+  let millionths = self.value.abs()
+  let whole = millionths / 1_000_000
+  var decimals = digits.padded(millionths % 1_000_000, width: 6)
+  while decimals.ends_with("0") {
+    decimals = decimals.slice(from: 0, to: decimals.len() - 1)
+  }
+  return if decimals.is_empty() { f"{whole}" } else { f"{whole}.{decimals}" }
+}
+
+impl Show for Rate
+
+/// Two decimals and the sign: `13.00%`.
+pub fn Percent.show(self) -> String { f"{Money(self.value)}%" }
+
+impl Show for Percent
+
+/// Reads an amount: 1 to 7 digits, a point and 2 digits.
+pub fn amount(text: String) -> Option<Money> {
+  let point = text.find(".")?
+  if text.len() - point != 3 {
+    return None
+  }
+  return scaled(text, whole: 7, places: 2).map(fn(cents) { Money(cents) })
+}
+
+/// Reads a rate: 1 to 3 digits, then optionally a point and 1 to 6 digits.
+pub fn rate(text: String) -> Option<Rate> {
+  scaled(text, whole: 3, places: 6).map(fn(millionths) { Rate(millionths) })
+}
+
+/// Reads a percentage up to 100, with at most 2 decimals.
+pub fn percent(text: String) -> Option<Percent> {
+  let hundredths = scaled(text, whole: 3, places: 2)?
+  return if hundredths <= 10_000 { Some(Percent(hundredths)) } else { None }
+}
+
+/// `n / by` to the nearest integer, halves up, for an `n` that is not negative.
+pub fn rounded(n: Int; by: Positive) -> Int {
+  (2 * n + by) / (2 * by)
+}
+
+/// The amount of `units * rate`, or of a sum of such products.
+pub fn of_millionths(sum: Int) -> Money {
+  Money(rounded(sum, by: 10_000))
+}
+
+pub fn total(amounts: List<Money>) -> Money {
+  amounts.fold(Money.zero, fn(sum, each) { sum + each })
+}
+
+// A decimal number as a whole number of units of 10^-places.
+fn scaled(text: String; whole: Positive, places: Positive) -> Option<Int> {
+  let (front, back) = match text.find(".") {
+    Some(at) => (text.slice(from: 0, to: at), text.slice(from: at + 1, to: text.len())),
+    None => (text, "0"),
+  }
+  let units = digits.parse(front, most: whole)?
+  let decimals = digits.parse(back, most: places)?
+  let missing = (places - back.len()).max(0)
+  return Some(units * 10.pow(places) + decimals * 10.pow(missing))
+}

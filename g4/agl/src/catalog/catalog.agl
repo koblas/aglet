@@ -1,0 +1,166 @@
+module tariff.catalog
+
+import tariff.fields
+import tariff.money
+import tariff.problem
+
+/// How the usage of a stretch of days becomes one quantity.
+pub type Aggregate = | Sum | Max | Last
+
+pub type Meter = { id: fields.Id, name: String, unit: fields.Id, aggregate: Aggregate }
+
+pub type Plan = {
+  id: fields.Id,
+  name: String,
+  fee: money.Money,
+  trial: fields.Count,
+  minimum: money.Money,
+}
+
+/// The units above the tier before it, up to `bound`; the last has no bound.
+pub type Tier = { bound: Option<fields.Count>, rate: money.Rate }
+
+pub type PackageSize = Int in 1..=999_999_999
+
+pub type Model =
+  | Flat(rate: money.Rate)
+  | Graduated(tiers: List<Tier>)
+  | Volume(tiers: List<Tier>)
+  | Package(size: PackageSize, price: money.Money)
+
+pub type Charge = { plan: fields.Id, meter: fields.Id, model: Model, included: fields.Count }
+
+/// What a coupon takes off.
+pub type Reduction =
+  | PercentOff(percent: money.Percent)
+  | AmountOff(amount: money.Money)
+
+/// The lines a coupon works on.
+pub type Scope = | AllLines | FeeLines | UsageLines
+
+pub type Coupon = {
+  id: fields.Id,
+  reduction: Reduction,
+  scope: Scope,
+  months: Option<fields.Count>,
+}
+
+pub type Tax = { region: String, name: String, rate: money.Percent }
+
+/// One record of `catalog.txt`.
+pub type Entry =
+  | MeterEntry(meter: Meter)
+  | PlanEntry(plan: Plan)
+  | ChargeEntry(charge: Charge)
+  | CouponEntry(coupon: Coupon)
+  | TaxEntry(tax: Tax)
+
+/// The catalog of an input whose references have been checked.
+pub type Catalog = {
+  meters: Map<fields.Id, Meter>,
+  plans: Map<fields.Id, Plan>,
+  charges: Map<fields.Id, List<Charge>>,
+  coupons: Map<fields.Id, Coupon>,
+  taxes: Map<String, Tax>,
+}
+
+pub fn Aggregate.show(self) -> String {
+  match self {
+    Sum => "sum",
+    Max => "max",
+    Last => "last",
+  }
+}
+
+impl Show for Aggregate
+
+pub fn Entry.key(self) -> problem.Key {
+  match self {
+    MeterEntry(meter) => problem.Key(subject: problem.Meter, id: meter.id.value),
+    PlanEntry(plan) => problem.Key(subject: problem.Plan, id: plan.id.value),
+    ChargeEntry(charge) => problem.Key(subject: problem.Charge, id: charge.key()),
+    CouponEntry(coupon) => problem.Key(subject: problem.Coupon, id: coupon.id.value),
+    TaxEntry(tax) => problem.Key(subject: problem.Tax, id: tax.region),
+  }
+}
+
+/// The keys the record refers to, in the order of its fields.
+pub fn Entry.references(self) -> List<problem.Key> {
+  match self {
+    ChargeEntry(charge) => [
+      problem.Key(subject: problem.Plan, id: charge.plan.value),
+      problem.Key(subject: problem.Meter, id: charge.meter.value),
+    ],
+    MeterEntry(_) => [],
+    PlanEntry(_) => [],
+    CouponEntry(_) => [],
+    TaxEntry(_) => [],
+  }
+}
+
+/// The charge's plan and meter: `pro/api`.
+pub fn Charge.key(self) -> String { f"{self.plan}/{self.meter}" }
+
+pub fn Catalog.from(entries: List<Entry>) -> Catalog {
+  var catalog = Catalog(
+    meters: Map.from([]),
+    plans: Map.from([]),
+    charges: Map.from([]),
+    coupons: Map.from([]),
+    taxes: Map.from([]),
+  )
+  for entry in entries {
+    match entry {
+      MeterEntry(meter) => catalog.meters.insert(meter.id, meter),
+      PlanEntry(plan) => catalog.plans.insert(plan.id, plan),
+      ChargeEntry(charge) => {
+        let known = catalog.charges.update(charge.plan, fn(mut all) { all.push(charge) })
+        if known.is_none() {
+          catalog.charges.insert(charge.plan, [charge])
+        }
+      },
+      CouponEntry(coupon) => catalog.coupons.insert(coupon.id, coupon),
+      TaxEntry(tax) => catalog.taxes.insert(tax.region, tax),
+    }
+  }
+  return catalog
+}
+
+/// The meter with this id. The id comes from a record that has been checked.
+pub fn Catalog.meter(self, id: fields.Id) -> Meter {
+  guard let Some(meter) = self.meters.get(id) else {
+    assert false, "a checked record names a known meter"
+  }
+  return meter
+}
+
+/// The plan with this id. The id comes from a record that has been checked.
+pub fn Catalog.plan(self, id: fields.Id) -> Plan {
+  guard let Some(plan) = self.plans.get(id) else {
+    assert false, "a checked record names a known plan"
+  }
+  return plan
+}
+
+/// The coupon with this id. The id comes from a record that has been checked.
+pub fn Catalog.coupon(self, id: fields.Id) -> Coupon {
+  guard let Some(coupon) = self.coupons.get(id) else {
+    assert false, "a checked record names a known coupon"
+  }
+  return coupon
+}
+
+/// The charges of a plan, in the order of the file.
+pub fn Catalog.charges_of(self, plan: fields.Id) -> List<Charge> {
+  self.charges.get(plan).or([])
+}
+
+/// The plan's charge for the meter, if it has one.
+pub fn Catalog.charge(self; plan: fields.Id, meter: fields.Id) -> Option<Charge> {
+  self.charges_of(plan)
+    .find(fn(charge) { charge.meter == meter })
+}
+
+pub fn Catalog.tax(self, region: String) -> Option<Tax> {
+  self.taxes.get(region)
+}

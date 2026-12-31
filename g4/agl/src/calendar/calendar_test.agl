@@ -1,0 +1,94 @@
+module tariff.calendar
+
+fn day(text: String) -> Date {
+  guard let Some(found) = date(text) else {
+    assert false, "a date"
+  }
+  return found
+}
+
+fn test_only_real_days_are_dates(t: Test) {
+  for good in ["2000-01-01", "2024-02-29", "2000-02-29", "2099-12-31"] {
+    t.equal(date(good).map(fn(d) { f"{d}" }), want: Some(good))
+  }
+  for bad in ["2026-02-29", "2026-13-01", "2026-00-01", "2026-01-00", "2026-04-31", "1999-12-31"] {
+    t.equal(date(bad), want: None)
+  }
+  for bad in [
+    "2100-01-01",
+    "28-02-2026",
+    "2026-1-01",
+    "2026-01-1",
+    "2026-01-011",
+    "2026/01/01",
+    "",
+  ] {
+    t.equal(date(bad), want: None)
+  }
+}
+
+fn test_only_real_months_are_periods(t: Test) {
+  t.equal(period("2026-12").map(fn(p) { f"{p}" }), want: Some("2026-12"))
+  for bad in ["2026-13", "2026-00", "2026-1", "2026", "2026-01-01", "1999-12"] {
+    t.equal(period(bad), want: None)
+  }
+}
+
+fn test_arithmetic_crosses_months_and_years(t: Test) {
+  t.equal(day("2024-02-28").plus(2), want: day("2024-03-01"))
+  t.equal(day("2026-05-01").since(day("2026-03-31")), want: 31)
+  t.equal(day("2026-12-31").period().plus(1).first_day(), want: day("2027-01-01"))
+}
+
+fn test_a_month_knows_its_days(t: Test) {
+  t.equal(day("2024-02-10").period().days(), want: 29)
+  t.equal(day("2026-02-10").period().last_day(), want: day("2026-02-28"))
+}
+
+type DayOfCentury = Int in 0..=36_524
+
+fn test_every_day_reads_back(t: Test) {
+  t.forall<DayOfCentury>(fn(each, n) {
+    let some = day("2000-01-01").plus(n)
+    each.equal(date(f"{some}"), want: Some(some))
+  })
+}
+
+fn test_spans_meet_in_their_common_days(t: Test) {
+  let january = day("2026-01-01").period().span()
+  let later = Span(from: day("2026-01-30"), until: day("2026-02-10"))
+  t.equal(january.meet(later).days(), want: 2)
+  t.equal(day("2026-03-01").period().span().meet(january).days(), want: 0)
+  t.check(that: january.has(day("2026-01-31")), reason: "the last day is in")
+  t.check(that: !january.has(day("2026-02-01")), reason: "the end is out")
+}
+
+fn test_nothing_stands_before_or_after_a_date(t: Test) {
+  for bad in ["2026-01-01 ", "02026-01-01", "2026-00-10"] {
+    t.equal(date(bad), want: None)
+  }
+}
+
+fn test_periods_go_from_2000_to_2099(t: Test) {
+  for good in ["2000-01", "2099-12"] {
+    t.equal(period(good).map(fn(p) { f"{p}" }), want: Some(good))
+  }
+  for bad in ["", "2100-01"] {
+    t.equal(period(bad), want: None)
+  }
+}
+
+fn test_the_length_of_a_month(t: Test) {
+  let days = ["2026-01-01", "2026-02-01", "2028-02-01", "2026-12-01"].map(fn(text) {
+    day(text).period().days()
+  })
+  t.equal(days, want: [31, 28, 29, 31])
+}
+
+fn test_a_month_holds_its_first_to_its_last_day(t: Test) {
+  let last = day("2099-12-01").period()
+  t.equal(f"{last.plus(1).first_day()}", want: "2100-01-01")
+  let days = [last.first_day(), last.last_day(), last.first_day().plus(-1), last.last_day().plus(1)]
+  t.equal(days.map(fn(each) { last.span().has(each) }), want: [true, true, false, false])
+  t.equal(last.last_day().period(), want: last)
+}

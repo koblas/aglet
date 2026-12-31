@@ -37,3 +37,23 @@ func TestCells(t *testing.T) {
 		}
 	}
 }
+
+func TestWidths(t *testing.T) {
+	columns := []Column{Left("name"), Right("amount"), Left("note")}
+	table := Table{
+		Columns: columns,
+		Rows: [][]Cell{
+			{Text("a longer name"), Amount(5), Text("x")},
+			{Text("b"), Change(120_000), Empty{}},
+			{Text("c"), Deduction(0), Text("")},
+		},
+		Total: []Cell{Text("total"), Count(7), Empty{}},
+	}
+	const want = "name             amount  note\na longer name      0.05  x\nb              +1200.00  -\nc                 -0.00\ntotal                 7  -\n"
+	if got := table.String(); got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+	if got := (Table{Columns: columns}).String(); got != "name  amount  note\n" {
+		t.Errorf("without rows: got %q", got)
+	}
+}

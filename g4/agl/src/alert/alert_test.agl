@@ -1,0 +1,43 @@
+module tariff.alert
+
+import tariff.account
+import tariff.calendar
+import tariff.fields
+import tariff.usage
+
+let watch: account.Alert = account.Alert(
+  id: fields.Id("a"),
+  account: fields.Id("acme"),
+  meter: fields.Id("api"),
+  above: 100,
+)
+
+fn reading(on: String; meter: String, qty: fields.Count) -> usage.Reading {
+  guard let Some(day) = calendar.date(on) else {
+    assert false, "a date"
+  }
+  return usage.Reading(
+    id: fields.Id(on),
+    account: watch.account,
+    meter: fields.Id(meter),
+    on: day,
+    qty: qty,
+  )
+}
+
+fn test_an_alert_is_reached_above_its_limit(t: Test) {
+  let first = reading("2026-01-01", meter: "api", qty: 100)
+  let other = reading("2026-01-02", meter: "disk", qty: 900)
+  let over = reading("2026-01-03", meter: "api", qty: 1)
+  let later = reading("2026-01-04", meter: "api", qty: 9)
+  t.equal(reached(watch, [first, other]), want: None)
+  t.equal(
+    reached(watch, [first, other, over, later]),
+    want: Some(Reached(alert: watch, on: over.on, quantity: 110)),
+  )
+}
+
+fn test_no_usage_is_above_0(t: Test) {
+  let none = reading("2026-02-01", meter: "api", qty: 0)
+  t.equal(reached(account.Alert(above: 0, ..watch), [none]), want: None)
+}

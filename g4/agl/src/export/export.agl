@@ -1,0 +1,58 @@
+module tariff.export
+
+import std.string
+import tariff.table
+
+/// The table as CSV, without its total.
+pub fn csv(of: table.Table) -> List<String> {
+  var lines = [string.join(of.columns.map(fn(column) { column.name }), separator: ",")]
+  for row in of.rows {
+    lines.push(string.join(row.map(csv_cell), separator: ","))
+  }
+  return lines
+}
+
+/// The table as a JSON array with an object for each row, without its total.
+pub fn json(of: table.Table) -> List<String> {
+  if of.rows.is_empty() {
+    return ["[]"]
+  }
+  var lines = ["["]
+  for (i, row) in of.rows.enumerate() {
+    let members = of.columns.zip(row)
+      .map(fn((column, cell)) { f"{json_string(column.name)}: {json_cell(cell)}" })
+    let object = string.join(members, separator: ", ")
+    let comma = if i + 1 < of.rows.len() { "," } else { "" }
+    lines.push(f"  \{{object}\}{comma}")
+  }
+  lines.push("]")
+  return lines
+}
+
+fn csv_cell(cell: table.Cell) -> String {
+  match cell {
+    table.Text(text) => csv_text(text),
+    _ => cell.plain(),
+  }
+}
+
+fn csv_text(text: String) -> String {
+  if !text.contains(",") && !text.contains("\"") {
+    return text
+  }
+  let doubled = text.replace(from: "\"", to: "\"\"")
+  return f"\"{doubled}\""
+}
+
+fn json_cell(cell: table.Cell) -> String {
+  match cell {
+    table.Text(text) => json_string(text),
+    table.Empty => "null",
+    _ => cell.plain(),
+  }
+}
+
+fn json_string(text: String) -> String {
+  let escaped = text.replace(from: "\\", to: "\\\\").replace(from: "\"", to: "\\\"")
+  return f"\"{escaped}\""
+}

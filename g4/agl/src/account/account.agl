@@ -1,0 +1,150 @@
+module tariff.account
+
+import tariff.calendar
+import tariff.fields
+import tariff.money
+import tariff.problem
+
+pub type Seats = Int in 1..=9999
+
+pub type Account = {
+  id: fields.Id,
+  name: String,
+  region: String,
+  exempt: Bool,
+  terms: fields.Count,
+}
+
+/// Watches an account's usage of a meter within each month.
+pub type Alert = { id: fields.Id, account: fields.Id, meter: fields.Id, above: fields.Count }
+
+pub type Action =
+  | Subscribe(plan: fields.Id, seats: Seats)
+  | Change(plan: Option<fields.Id>, seats: Option<Seats>)
+  | Cancel
+  | Redeem(coupon: fields.Id)
+  | Credit(amount: money.Money, note: Option<String>)
+  | Extra(amount: money.Money, text: String)
+  | Payment(amount: money.Money)
+
+pub type Event = { account: fields.Id, on: calendar.Date, action: Action }
+
+/// One record of `accounts.txt`.
+pub type Entry =
+  | AccountEntry(account: Account)
+  | AlertEntry(alert: Alert)
+  | EventEntry(event: Event)
+
+/// Everything `accounts.txt` holds. Accounts and alerts go by id, and the
+/// events of an account by date and then their order in the file.
+pub type Book = {
+  accounts: List<Account>,
+  alerts: List<Alert>,
+  events: Map<fields.Id, List<Event>>,
+}
+
+/// The name of the event, as its record spells it.
+pub fn Action.show(self) -> String {
+  match self {
+    Subscribe(plan: _, ..) => "subscribe",
+    Change(plan: _, ..) => "change",
+    Cancel => "cancel",
+    Redeem(_) => "redeem",
+    Credit(amount: _, ..) => "credit",
+    Extra(amount: _, ..) => "extra",
+    Payment(_) => "payment",
+  }
+}
+
+impl Show for Action
+
+/// The key the record defines. An event has none.
+pub fn Entry.key(self) -> Option<problem.Key> {
+  match self {
+    AccountEntry(account) => Some(account_key(account.id)),
+    AlertEntry(alert) => Some(problem.Key(subject: problem.Alert, id: alert.id.value)),
+    EventEntry(_) => None,
+  }
+}
+
+/// The keys the record refers to, in the order of its fields.
+pub fn Entry.references(self) -> List<problem.Key> {
+  match self {
+    AccountEntry(_) => [],
+    AlertEntry(alert) => [
+      account_key(alert.account),
+      problem.Key(subject: problem.Meter, id: alert.meter.value),
+    ],
+    EventEntry(event) => {
+      var keys = [account_key(event.account)]
+      match event.action {
+        Subscribe(plan, ..) => keys.push(plan_key(plan)),
+        Change(plan: Some(plan), ..) => keys.push(plan_key(plan)),
+        Redeem(coupon) => keys.push(problem.Key(subject: problem.Coupon, id: coupon.value)),
+        _ => {},
+      }
+      return keys
+    },
+  }
+}
+
+fn account_key(id: fields.Id) -> problem.Key {
+  problem.Key(subject: problem.Account, id: id.value)
+}
+
+fn plan_key(id: fields.Id) -> problem.Key {
+  problem.Key(subject: problem.Plan, id: id.value)
+}
+
+/// Takes the entries in the order of the file.
+pub fn Book.from(entries: List<Entry>) -> Book {
+  var accounts: List<Account> = []
+  var alerts: List<Alert> = []
+  var events: Map<fields.Id, List<Event>> = Map.from([])
+  for entry in entries {
+    match entry {
+      AccountEntry(account) => accounts.push(account),
+      AlertEntry(alert) => alerts.push(alert),
+      EventEntry(event) => {
+        let known = events.update(event.account, fn(mut all) { all.push(event) })
+        if known.is_none() {
+          events.insert(event.account, [event])
+        }
+      },
+    }
+  }
+  events.update_all(fn(id, mut all) {
+    all = all.sort_by(fn(event) { event.on })
+  })
+  return Book(
+    accounts: accounts.sort_by(fn(account) { account.id }),
+    alerts: alerts.sort_by(fn(alert) { alert.id }),
+    events: events,
+  )
+}
+
+pub fn Book.account(self, id: fields.Id) -> Option<Account> {
+  self.accounts.find(fn(account) { account.id == id })
+}
+
+pub fn Book.events_of(self, id: fields.Id) -> List<Event> {
+  self.events.get(id).or([])
+}
+
+/// The day of the first event of all.
+pub fn Book.first_day(self) -> Option<calendar.Date> {
+  self.events.values()
+    .seq()
+    .filter_map(fn(events) { events.first() })
+    .map(fn(event) { event.on })
+    .min()
+}
+
+/// `1 seat`, `2 seats`.
+pub fn seats_text(seats: Seats) -> String {
+  if seats == 1 {
+    "1 seat"
+  } else {
+    f"{seats} seats"
+  }
+}

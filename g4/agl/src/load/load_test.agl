@@ -1,0 +1,242 @@
+module tariff.load
+
+import std.testing
+import tariff.calendar
+import tariff.fields
+import tariff.source
+
+let good_catalog: String = """
+    meter id=api name=API unit=call
+    plan id=pro name=Pro fee=49.00
+    charge plan=pro meter=api model=flat rate=0.01
+    coupon id=half kind=percent value=50
+    tax region=ON name=HST rate=13"""
+
+let good_accounts: String = """
+    subscribe account=acme on=2026-01-01 plan=pro
+    # The account may come later.
+    account id=acme name=Acme region=ON"""
+
+fn problems(t: Test; catalog: String, accounts: String, readings: List<String>)
+  -> Result<List<String>, source.Unreadable | Cancelled>
+{
+  testing.file(t.io, "in/catalog.txt", content: catalog)
+  testing.file(t.io, "in/accounts.txt", content: accounts)
+  for (i, text) in readings.enumerate() {
+    testing.file(t.io, f"in/usage/{i}.txt", content: text)
+  }
+  return match load(t.io, "in", jobs: 2, verbose: false) {
+    Ok(_) => Ok([]),
+    Err(e is Invalid) => Ok(e.problems.map(fn(each) { each.show() })),
+    Err(e is source.Unreadable) => Err(e),
+    Err(e is Cancelled) => Err(e),
+  }
+}
+
+fn test_counts_include_repeats(t: Test) -> Result<(), source.Unreadable | Invalid | Cancelled> {
+  testing.file(t.io, "in/catalog.txt", content: good_catalog)
+  testing.file(t.io, "in/accounts.txt", content: good_accounts)
+  let line = "use id=1 account=acme meter=api on=2026-01-01 qty=5"
+  testing.file(t.io, "in/usage/a.txt", content: f"{line}\n\n{line}\n")
+  testing.file(t.io, "in/usage/b.txt", content: line)
+  let input = load(t.io, "in", jobs: 4, verbose: true)?
+  let want = Counts(
+    meters: 1,
+    plans: 1,
+    charges: 1,
+    coupons: 1,
+    taxes: 1,
+    accounts: 1,
+    alerts: 0,
+    events: 1,
+    files: 2,
+    records: 3,
+    repeats: 2,
+  )
+  t.equal(input.counts, want: want)
+  t.equal(testing.log_lines(t.io).len(), want: 2)
+  return Ok(())
+}
+
+fn test_a_file_that_is_missing_goes_before_problems(t: Test) {
+  testing.file(t.io, "in/catalog.txt", content: "Meter")
+  let got = load(t.io, "in", jobs: 1, verbose: false).map(fn(input) { input.counts })
+  t.equal(got, want: Err(source.Unreadable("accounts.txt")))
+}
+
+fn test_stage_1_problems_hide_the_later_ones(t: Test) -> Result<(), source.Unreadable | Cancelled> {
+  let got = problems(
+    t,
+    catalog: "plan id=pro\nplan id=pro name=Pro fee=1.00\nplan id=pro name=Pro fee=1.00",
+    accounts: "cancel account=nobody on=2026-01-01",
+    readings: ["use", "\nmeter id=1"],
+  )?
+  t.equal(
+    got,
+    want: [
+      "catalog.txt:1: missing field: name",
+      "usage/0.txt:1: missing field: id",
+      "usage/1.txt:2: unknown record kind: meter",
+    ],
+  )
+  return Ok(())
+}
+
+fn test_stage_2_checks_keys_and_references(t: Test) -> Result<(), source.Unreadable | Cancelled> {
+  let got = problems(
+    t,
+    catalog: f"{good_catalog}\nplan id=pro name=Pro fee=1.00\ncharge plan=x meter=y model=flat rate=1",
+    accounts: f"{good_accounts}\nredeem account=acme on=2026-01-01 coupon=none",
+    readings: [
+      "use id=1 account=acme meter=api on=2026-01-01 qty=5",
+      "use id=1 account=apex meter=none on=2026-01-01 qty=5\nuse id=2 account=acme meter=none on=2026-01-01 qty=5",
+    ],
+  )?
+  t.equal(
+    got,
+    want: [
+      "catalog.txt:6: duplicate plan: pro",
+      "catalog.txt:7: no such plan: x",
+      "accounts.txt:4: no such coupon: none",
+      "usage/1.txt:1: usage 1 reused with other values",
+      "usage/1.txt:2: no such meter: none",
+    ],
+  )
+  return Ok(())
+}
+
+fn test_stage_3_follows_events_by_date(t: Test) -> Result<(), source.Unreadable | Cancelled> {
+  let accounts = """
+      account id=acme name=Acme region=ON
+      cancel account=acme on=2026-03-01
+      subscribe account=acme on=2026-02-01 plan=pro
+      subscribe account=acme on=2026-01-01 plan=pro
+      cancel account=acme on=2026-03-02"""
+  let got = problems(t, catalog: good_catalog, accounts: accounts, readings: [])?
+  t.equal(got, want: ["accounts.txt:3: already subscribed", "accounts.txt:5: not subscribed"])
+  return Ok(())
+}
+
+let two_plain: String = """
+    account id=b name=B region=ON
+    account id=a name=A region=ON"""
+
+let small_catalog: String = """
+    meter id=api name=API unit=call
+    plan id=pro name=Pro fee=10.00
+    charge plan=pro meter=api model=flat rate=1
+    coupon id=half kind=percent value=50"""
+
+fn test_skipped_lines_count(t: Test) -> Result<(), source.Unreadable | Cancelled> {
+  let got = problems(t, catalog: "\n  \n# note\nmetre\n", accounts: "", readings: [])?
+  t.equal(got, want: ["catalog.txt:4: unknown record kind: metre"])
+  return Ok(())
+}
+
+fn test_a_duplicate_goes_before_a_reference(t: Test) -> Result<(), source.Unreadable | Cancelled> {
+  let line = "charge plan=p meter=m model=flat"
+  let got = problems(t, catalog: f"{line} rate=1\n{line} rate=2", accounts: "", readings: [])?
+  t.equal(got, want: ["catalog.txt:1: no such plan: p", "catalog.txt:2: duplicate charge: p/m"])
+  return Ok(())
+}
+
+fn test_a_meter_and_a_plan_can_share_an_id_and_come_late(t: Test)
+  -> Result<(), source.Unreadable | Cancelled>
+{
+  let got = problems(
+    t,
+    catalog: """
+        charge plan=x meter=x model=flat rate=1
+        plan id=x name=X fee=1.00
+        meter id=x name=X unit=u""",
+    accounts: "",
+    readings: [],
+  )?
+  t.equal(got, want: [])
+  return Ok(())
+}
+
+fn test_a_repeat_has_the_problem_of_the_first(t: Test)
+  -> Result<(), source.Unreadable | Cancelled>
+{
+  let line = "use id=1 account=c meter=api on=2026-01-01"
+  let got = problems(
+    t,
+    catalog: small_catalog,
+    accounts: two_plain,
+    readings: [f"{line} qty=1\n{line} qty=1\n{line} qty=2"],
+  )?
+  t.equal(
+    got,
+    want: [
+      "usage/0.txt:1: no such account: c",
+      "usage/0.txt:2: no such account: c",
+      "usage/0.txt:3: usage 1 reused with other values",
+    ],
+  )
+  return Ok(())
+}
+
+fn test_events_are_checked_by_date_and_printed_by_line(t: Test)
+  -> Result<(), source.Unreadable | Cancelled>
+{
+  let events = """
+      cancel account=a on=2026-03-01
+      cancel account=a on=2026-02-01
+      subscribe account=a on=2026-01-01 plan=pro
+      subscribe account=a on=2026-01-01 plan=pro
+      redeem account=a on=2026-01-01 coupon=half
+      redeem account=b on=2026-01-01 coupon=half
+      redeem account=a on=2025-01-01 coupon=half"""
+  let got = problems(t, catalog: small_catalog, accounts: f"{two_plain}\n{events}", readings: [])?
+  t.equal(
+    got,
+    want: [
+      "accounts.txt:3: not subscribed",
+      "accounts.txt:6: already subscribed",
+      "accounts.txt:7: coupon already redeemed: half",
+    ],
+  )
+  return Ok(())
+}
+
+fn test_the_input_that_is_loaded(t: Test) -> Result<(), source.Unreadable | Invalid | Cancelled> {
+  testing.file(
+    t.io,
+    "in/catalog.txt",
+    content: f"{small_catalog}\nmeter id=m name=M unit=u\ncharge plan=pro meter=m model=flat rate=1",
+  )
+  testing.file(
+    t.io,
+    "in/accounts.txt",
+    content: f"{two_plain}\nextra account=a on=2026-01-01 amount=1.00 text=T",
+  )
+  let line = "use id=1 account=a meter=api on=2026-01-02 qty=1"
+  testing.file(t.io, "in/usage/a.txt", content: line)
+  testing.file(t.io, "in/usage/b.txt", content: line)
+  let input = load(t.io, "in", jobs: 8, verbose: true)?
+  t.equal(input.counts.charges, want: 2)
+  t.equal((input.counts.accounts, input.counts.events), want: (2, 1))
+  t.equal((input.counts.files, input.counts.records, input.counts.repeats), want: (2, 2, 1))
+  t.equal(input.book.accounts.map(fn(each) { each.id.value }), want: ["a", "b"])
+  guard let Some(january) = calendar.period("2026-01") else {
+    t.fail("a period")
+  }
+  // A repeat is counted, but it is not usage.
+  t.equal(input.readings.of(fields.Id("a"), january).len(), want: 1)
+  let logged = testing.log_lines(t.io)
+  for name in ["usage/a.txt", "usage/b.txt"] {
+    t.check(that: logged.any(fn(each) { each.contains(name) }), reason: name)
+  }
+  return Ok(())
+}
+
+fn test_the_first_file_that_cannot_be_read_is_named(t: Test) {
+  testing.file(t.io, "in/catalog.txt", content: "")
+  testing.file(t.io, "in/accounts.txt", content: "")
+  testing.file(t.io, "in/usage/gone-1.txt/x", content: "")
+  testing.file(t.io, "in/usage/good.txt", content: "")
+  testing.file(t.io, "in/usage/gone-2.txt/x", content: "")
+  let got = load(t.io, "in", jobs: 2, verbose: false).map(fn(input) { input.counts })
+  t.equal(got, want: Err(source.Unreadable("usage/gone-1.txt")))
+}

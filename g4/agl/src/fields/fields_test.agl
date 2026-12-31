@@ -1,0 +1,88 @@
+module tariff.fields
+
+import std.list
+import std.string
+import tariff.problem
+import tariff.record
+
+let shape: List<Spec> = [required("id"), required("name"), optional("trial")]
+
+fn line(fields: List<(String, String)>) -> record.Record {
+  record.Record(
+    kind: "plan",
+    fields: fields.map(fn((name, value)) { record.Field(name: name, value: value) }),
+  )
+}
+
+fn test_check_finds_unknown_before_missing(t: Test) {
+  t.equal(check(line([("name", "x"), ("id", "y")]), shape), want: Ok(()))
+  let both = line([("name", "x"), ("colour", "red"), ("size", "1")])
+  t.equal(check(both, shape), want: Err(problem.UnknownField("colour")))
+  t.equal(check(line([]), shape), want: Err(problem.MissingField("id")))
+}
+
+fn test_read_names_the_bad_value(t: Test) {
+  let plan = line([("id", "Pro"), ("trial", "14")])
+  t.equal(read(plan, "id", id), want: Err(problem.BadValue(name: "id", value: "Pro")))
+  t.equal(read(plan, "trial", count), want: Ok(14))
+  t.equal(read_optional(plan, "minimum", count), want: Ok(None))
+  t.equal(read_optional(plan, "trial", count), want: Ok(Some(14)))
+}
+
+fn test_ids(t: Test) {
+  t.equal(id("a-1"), want: Some(Id("a-1")))
+  t.equal(id("7"), want: Some(Id("7")))
+  t.check(that: id("abcdefghijklmnopqrstuvwx").is_some(), reason: "24 are allowed")
+  for bad in ["", "-a", "A", "a_b", "abcdefghijklmnopqrstuvwxy"] {
+    t.equal(id(bad), want: None)
+  }
+}
+
+fn test_texts_hold_1_to_60_characters(t: Test) {
+  t.check(that: text(string.concat(list.repeat("x", count: 60))).is_some(), reason: "60")
+  t.equal(text(string.concat(list.repeat("x", count: 61))), want: None)
+  t.equal(text(""), want: None)
+}
+
+fn test_other_types(t: Test) {
+  t.equal(region("ON"), want: Some("ON"))
+  t.equal(region("on"), want: None)
+  t.equal(region("ONT"), want: None)
+  t.equal(count("000000012"), want: Some(12))
+  t.equal(count("1234567890"), want: None)
+  t.equal(count_within("366", low: 0, high: 365), want: None)
+  t.equal(count_within("0", low: 1, high: 365), want: None)
+  t.equal(flag("yes"), want: Some(true))
+  t.equal(flag("maybe"), want: None)
+}
+
+fn test_the_ends_of_each_type(t: Test) {
+  for good in ["a", "0-", "a-b"] {
+    t.equal(id(good), want: Some(Id(good)))
+  }
+  t.equal(text(" "), want: Some(" "))
+  for (good, n) in [("0", 0), ("007", 7), ("999999999", 999_999_999)] {
+    t.equal(count(good).map(fn(found) { found + 0 }), want: Some(n))
+  }
+  for bad in ["", "-1", "+1", "1.0", "0000000001"] {
+    t.equal(count(bad), want: None)
+  }
+  for good in ["1", "64", "000000064"] {
+    t.check(that: count_within(good, low: 1, high: 64).is_some(), reason: good)
+  }
+  for bad in ["0", "65", ""] {
+    t.equal(count_within(bad, low: 1, high: 64), want: None)
+  }
+  t.equal(flag("no"), want: Some(false))
+  for bad in ["", "Yes", "true"] {
+    t.equal(flag(bad), want: None)
+  }
+}
+
+fn test_a_missing_field_goes_before_a_bad_one(t: Test) {
+  t.equal(check(line([("id", "BAD")]), shape), want: Err(problem.MissingField("name")))
+  t.equal(
+    read(line([("name", "")]), "name", text),
+    want: Err(problem.BadValue(name: "name", value: "")),
+  )
+}

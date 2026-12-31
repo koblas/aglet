@@ -130,3 +130,81 @@ func TestLetters(t *testing.T) {
 	one := "To: a (A)\nDate: 2026-02-01\n\n" + strings.Repeat("word ", 11) + "word\nword\n\ninvoice\n"
 	expect(t, render.Letters([]reminder.Letter{letter, letter}), one+"---\n"+one)
 }
+
+func TestAMonthOfTwoPlans(t *testing.T) {
+	data := datatest.Load(t, `meter id=api name="API calls" unit=call
+plan id=pro name=Pro fee=31.00
+plan id=team name=Team fee=62.00 minimum=10.00
+charge plan=pro meter=api model=flat rate=0.01 included=100
+charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+coupon id=half kind=percent value=50 months=1
+tax region=ON name=HST rate=10
+`, `account id=acme name=Acme region=ON
+subscribe account=acme on=2026-01-01 plan=pro
+change account=acme on=2026-01-11 plan=team
+extra account=acme on=2026-01-12 amount=5.00 text="Setup "
+redeem account=acme on=2026-01-01 coupon=half
+credit account=acme on=2026-01-01 amount=2.00
+`, "use id=1 account=acme meter=api on=2026-01-20 qty=300\nuse id=2 account=acme meter=api on=2026-01-05 qty=400\n")
+	period, _ := calendar.ParsePeriod("2026-01")
+	invoices := ledger.Replay(data, period).Invoices(period)
+	if len(invoices) != 1 {
+		t.Fatalf("got %d invoices", len(invoices))
+	}
+	expect(t, render.Invoices(invoices), `INVOICE 2026-01/0001
+account  acme (Acme)
+period   2026-01-01 to 2026-01-31
+issued   2026-02-01
+payable  2026-03-03
+
+line                              amount
+Pro, 1 seat, 10 of 31 days         10.00
+API calls: 400 call, 32 included    3.68
+Team, 1 seat, 21 of 31 days        42.00
+API calls: 300 call, 0 included     4.00
+Team: minimum usage                 2.77
+Setup                               5.00
+
+subtotal         67.45
+coupon half     -33.73
+tax HST 10.00%    3.37
+total            37.09
+credit           -2.00
+due              35.09
+`)
+	expect(t, render.Explanation(invoices[0]), `EXPLAIN 2026-01/0001
+1. Pro, 1 seat, 10 of 31 days
+   fee 31.00 x 1 x 10 / 31 = 10.00
+2. API calls: 400 call, 32 included
+   2 2026-01-05 400
+   sum = 400
+   included 100 x 10 / 31 = 32
+   billable 368
+   flat 368 x 0.01 = 3.68
+3. Team, 1 seat, 21 of 31 days
+   fee 62.00 x 1 x 21 / 31 = 42.00
+4. API calls: 300 call, 0 included
+   1 2026-01-20 300
+   sum = 300
+   billable 300
+   tier 1: 100 x 0.02
+   tier 2: 200 x 0.01
+   graduated = 4.00
+5. Team: minimum usage
+   minimum 10.00 x 21 / 31 = 6.77
+   usage 4.00
+   short 2.77
+6. Setup
+   extra 2026-01-12 = 5.00
+`)
+	expect(t, render.Summary(period, invoices, 1), `period 2026-01
+invoices 1
+subtotal 67.45
+discounts 33.73
+tax 3.37
+total 37.09
+credit 2.00
+due 35.09
+unrated 1
+`)
+}

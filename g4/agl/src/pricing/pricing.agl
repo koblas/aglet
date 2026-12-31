@@ -1,0 +1,68 @@
+module tariff.pricing
+
+import tariff.catalog
+import tariff.money
+
+/// An amount and how it came about.
+pub type Price = { amount: money.Money, steps: List<Step> }
+
+/// One step on the way to an amount. A `TierStep` is not rounded by itself.
+pub type Step =
+  | FlatStep(units: Int, rate: money.Rate)
+  | TierStep(tier: Int, units: Int, rate: money.Rate)
+  | VolumeStep(units: Int, rate: money.Rate)
+  | PackageStep(packages: Int, price: money.Money)
+
+/// The price of `units` billable units.
+pub fn price(model: catalog.Model, units: Int) -> Price {
+  match model {
+    catalog.Flat(rate) => Price(
+      amount: at_rate(units, rate),
+      steps: [FlatStep(units: units, rate: rate)],
+    ),
+    catalog.Graduated(tiers) => graduated(tiers, units),
+    catalog.Volume(tiers) => volume(tiers, units),
+    catalog.Package(size, price: each) => {
+      let packages = (units + size - 1) / size
+      Price(amount: each.times(packages), steps: [PackageStep(packages: packages, price: each)])
+    },
+  }
+}
+
+fn at_rate(units: Int, rate: money.Rate) -> money.Money {
+  money.of_millionths(units * rate.value)
+}
+
+fn graduated(tiers: List<catalog.Tier>, units: Int) -> Price {
+  var steps: List<Step> = []
+  var sum = 0
+  var below = 0
+  for (i, tier) in tiers.enumerate() {
+    let top = tier.bound.map(fn(bound) { units.min(bound) })
+      .or(units)
+    let taken = top - below
+    if taken <= 0 {
+      break
+    }
+    steps.push(TierStep(tier: i + 1, units: taken, rate: tier.rate))
+    sum = sum + taken * tier.rate.value
+    below = top
+  }
+  return Price(amount: money.of_millionths(sum), steps: steps)
+}
+
+fn volume(tiers: List<catalog.Tier>, units: Int) -> Price {
+  let reached = tiers.find(fn(tier) {
+    match tier.bound {
+      Some(bound) => bound >= units,
+      None => true,
+    }
+  })
+  guard let Some(tier) = reached else {
+    assert false, "the last tier has no bound"
+  }
+  return Price(
+    amount: at_rate(units, tier.rate),
+    steps: [VolumeStep(units: units, rate: tier.rate)],
+  )
+}

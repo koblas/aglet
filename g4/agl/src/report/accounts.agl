@@ -1,0 +1,130 @@
+module tariff.report
+
+import std.collections
+import tariff.account
+import tariff.aging
+import tariff.alert
+import tariff.catalog
+import tariff.invoice
+import tariff.ledger
+import tariff.money
+import tariff.table
+import tariff.usage
+
+type Taxed = { taxable: money.Money, exempt: money.Money, tax: money.Money }
+
+fn taxes(invoices: List<invoice.Invoice>, plans: catalog.Catalog) -> table.Table {
+  var regions: collections.SortedMap<String, Taxed> = collections.SortedMap.empty()
+  for each in invoices {
+    let sum = regions.get(each.account.region)
+      .or(Taxed(taxable: money.Money.zero, exempt: money.Money.zero, tax: money.Money.zero))
+    regions.insert(
+      each.account.region,
+      if each.account.exempt {
+        Taxed(exempt: sum.exempt + each.taxable(), ..sum)
+      } else {
+        Taxed(taxable: sum.taxable + each.taxable(), tax: sum.tax + each.tax(), ..sum)
+      },
+    )
+  }
+  let all = regions.values()
+  return table.Table(
+    columns: [
+      table.left("region"),
+      table.left("name"),
+      table.right("rate"),
+      table.right("taxable"),
+      table.right("exempt"),
+      table.right("tax"),
+    ],
+    rows: regions.entries()
+      .map(fn((region, sum)) {
+        let rule = plans.tax(region)
+        return [
+          table.Text(region),
+          rule.map(fn(tax) { table.Text(tax.name) })
+            .or(table.Empty),
+          rule.map(fn(tax) { table.Text(tax.rate.show()) })
+            .or(table.Empty),
+          table.Amount(sum.taxable),
+          table.Amount(sum.exempt),
+          table.Amount(sum.tax),
+        ]
+      }),
+    total: Some(
+      [
+        table.Text("total"),
+        table.Empty,
+        table.Empty,
+        table.Amount(money.total(all.map(fn(sum) { sum.taxable }))),
+        table.Amount(money.total(all.map(fn(sum) { sum.exempt }))),
+        table.Amount(money.total(all.map(fn(sum) { sum.tax }))),
+      ],
+    ),
+  )
+}
+
+let buckets: List<(String, aging.Bucket)> = [
+  ("current", aging.NotLate),
+  ("1-30", aging.To30),
+  ("31-60", aging.To60),
+  ("61-90", aging.To90),
+  ("over 90", aging.Over90),
+]
+
+fn aged(book: ledger.Ledger) -> table.Table {
+  var rows: List<List<table.Cell>> = []
+  var standings: List<aging.Standing> = []
+  for client in book.clients {
+    let invoices = book.invoices_of(client.account.id)
+    if invoices.is_empty() {
+      continue
+    }
+    let standing = aging.standing(invoices, client.events, book.until)
+    var row = [table.Text(client.account.id.value)]
+    row.append(buckets.map(fn((_, bucket)) { table.Amount(standing.within(bucket)) }))
+    row.append([table.Amount(standing.prepaid), table.Text(standing.stage().show())])
+    rows.push(row)
+    standings.push(standing)
+  }
+  var columns = [table.left("account")]
+  columns.append(buckets.map(fn((name, _)) { table.right(name) }))
+  columns.append([table.right("prepaid"), table.left("stage")])
+  var total = [table.Text("total")]
+  total.append(
+    buckets.map(fn((_, bucket)) {
+      table.Amount(money.total(standings.map(fn(each) { each.within(bucket) })))
+    }),
+  )
+  total.append([table.Amount(money.total(standings.map(fn(each) { each.prepaid }))), table.Empty])
+  return table.Table(columns: columns, rows: rows, total: Some(total))
+}
+
+fn alerts(watched: List<account.Alert>, readings: usage.Readings, book: ledger.Ledger)
+  -> table.Table
+{
+  let reached = watched.seq()
+    .filter_map(fn(each) { alert.reached(each, readings.of(each.account, book.until)) })
+    .to_list()
+  return table.Table(
+    columns: [
+      table.left("alert"),
+      table.left("account"),
+      table.left("meter"),
+      table.right("above"),
+      table.left("reached"),
+      table.right("quantity"),
+    ],
+    rows: reached.map(fn(each) {
+      [
+        table.Text(each.alert.id.value),
+        table.Text(each.alert.account.value),
+        table.Text(each.alert.meter.value),
+        table.Count(each.alert.above),
+        table.Text(each.on.show()),
+        table.Count(each.quantity),
+      ]
+    }),
+    total: None,
+  )
+}

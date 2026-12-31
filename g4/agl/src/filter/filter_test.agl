@@ -1,0 +1,131 @@
+module tariff.filter
+
+import tariff.money
+
+fn region(value: String) -> Filter {
+  TextTest(field: Region, operator: Is, value: value)
+}
+
+fn failure(text: String) -> String {
+  match parse(text) {
+    Ok(_) => "no mistake",
+    Err(mistake) => mistake.show(),
+  }
+}
+
+fn test_and_binds_tighter_than_or_and_not_tightest(t: Test) {
+  let want = Either(left: region("A"), right: Both(left: Not(region("B")), right: region("C")))
+  t.equal(parse("region = A or not region = B and region = C"), want: Ok(want))
+  let grouped = Both(left: Either(left: region("A"), right: region("B")), right: region("C"))
+  t.equal(parse("(region=A or region=B)and region=C"), want: Ok(grouped))
+}
+
+fn test_values_have_the_type_of_their_field(t: Test) {
+  t.equal(
+    parse("due >= 100"),
+    want: Ok(AmountTest(field: Due, operator: AtLeast, value: money.Money(10_000))),
+  )
+  t.equal(
+    parse("tax<\"0.50\""),
+    want: Ok(AmountTest(field: Tax, operator: Below, value: money.Money(50))),
+  )
+  t.equal(parse("lines != 3"), want: Ok(LinesTest(operator: NotEqualTo, value: 3)))
+  t.equal(parse("exempt != yes"), want: Ok(ExemptTest(false)))
+  t.equal(
+    parse("name ~ \"a \\\"b\\\" and\""),
+    want: Ok(TextTest(field: AccountName, operator: Contains, value: "a \"b\" and")),
+  )
+}
+
+fn test_a_mistake_in_a_token_comes_first(t: Test) {
+  t.equal(failure("colour = red &"), want: "14: unexpected character")
+  t.equal(failure("due ! 5"), want: "5: unexpected character")
+  t.equal(failure("name = \"a\\n\""), want: "8: malformed quote")
+}
+
+fn test_a_filter_starts_with_a_field(t: Test) {
+  for (text, at) in [
+    ("", 1),
+    ("   ", 4),
+    ("and", 1),
+    ("\"due\" > 1", 1),
+    ("not", 4),
+    ("()", 2),
+    ("= 1", 1),
+  ] {
+    t.equal(failure(text), want: f"{at}: expected a field")
+  }
+  t.equal(failure("Due > 1"), want: "1: unknown field Due")
+}
+
+fn test_operators_and_values(t: Test) {
+  t.equal(failure("due 5"), want: "5: expected an operator")
+  t.equal(failure("due ~ 5"), want: "5: ~ does not go with due")
+  t.equal(failure("exempt < yes"), want: "8: < does not go with exempt")
+  t.equal(failure("plan >= x"), want: "6: >= does not go with plan")
+  t.equal(failure("region = and"), want: "10: expected a value")
+  t.equal(failure("lines = 1.00"), want: "9: bad value \"1.00\"")
+  t.equal(failure("exempt = maybe"), want: "10: bad value \"maybe\"")
+}
+
+fn test_brackets_and_the_end(t: Test) {
+  t.equal(failure("(due > 1 due > 2)"), want: "10: expected )")
+  t.equal(failure("due > 1)"), want: "8: expected and, or or the end")
+  t.equal(failure("due > 1 not due > 2"), want: "9: expected and, or or the end")
+}
+
+fn is_a() -> Filter {
+  TextTest(field: AccountId, operator: Is, value: "a")
+}
+
+fn test_more_filters(t: Test) {
+  let named = TextTest(field: AccountName, operator: Contains, value: "b \"c\"")
+  let lines = LinesTest(operator: AtLeast, value: 3)
+  for (text, want) in [
+    ("account=a", is_a()),
+    ("account=\"a\"", is_a()),
+    (
+      "account=a or name~\"b \\\"c\\\"\" and lines>=3",
+      Either(left: is_a(), right: Both(left: named, right: lines)),
+    ),
+    (
+      "(account=a or name~\"b \\\"c\\\"\")and lines>=3",
+      Both(left: Either(left: is_a(), right: named), right: lines),
+    ),
+    (
+      "account=a or account=a or lines >= 3",
+      Either(left: Either(left: is_a(), right: is_a()), right: lines),
+    ),
+    ("not account=a and lines>=3", Both(left: Not(is_a()), right: lines)),
+    ("not not (account=a)", Not(Not(is_a()))),
+    ("due=5", AmountTest(field: Due, operator: EqualTo, value: money.Money(500))),
+    ("due<=\"5.00\"", AmountTest(field: Due, operator: AtMost, value: money.Money(500))),
+    ("exempt!=no", ExemptTest(true)),
+    ("plan=\"and\"", TextTest(field: PlanId, operator: Is, value: "and")),
+    ("region=Not", region("Not")),
+  ] {
+    t.equal(parse(text), want: Ok(want))
+  }
+}
+
+fn test_more_mistakes(t: Test) {
+  for (text, want) in [
+    ("due=1 and", "10: expected a field"),
+    ("due", "4: expected an operator"),
+    ("due~", "4: ~ does not go with due"),
+    ("due=", "5: expected a value"),
+    ("due=not", "5: expected a value"),
+    ("due==5", "5: expected a value"),
+    ("due=5.0", "5: bad value \"5.0\""),
+    ("due=-5", "5: bad value \"-5\""),
+    ("exempt = \"y\\\"n\"", "10: bad value \"y\"n\""),
+    ("(due=1", "7: expected )"),
+    // Mistakes in the tokens come first, wherever they are.
+    ("colour = !", "10: unexpected character"),
+    ("colour = \t", "10: unexpected character"),
+    ("colour = \"x", "10: malformed quote"),
+    ("colour = \"\\x\" !", "10: malformed quote"),
+  ] {
+    t.equal(failure(text), want: want)
+  }
+}

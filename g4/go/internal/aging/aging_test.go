@@ -1,6 +1,7 @@
 package aging
 
 import (
+	"slices"
 	"testing"
 
 	"tariff/internal/account"
@@ -48,5 +49,48 @@ func TestStandingAt(t *testing.T) {
 	paid := StandingAt(january+2, invoices, []account.Event{pay("2026-01-01", 1600)})
 	if len(paid.Open) != 0 || paid.Prepaid != 100 || paid.Stage != OK {
 		t.Errorf("got %+v", paid)
+	}
+}
+
+func TestPaymentsCoverTheOldestFirst(t *testing.T) {
+	january, _ := calendar.ParsePeriod("2026-01")
+	// Three invoices of 31.00, issued on the first of February, March and April.
+	open := func(terms int, date string, amount money.Cents) Standing {
+		var invoices []*invoice.Invoice
+		for i := range calendar.Period(3) {
+			invoices = append(invoices, &invoice.Invoice{Account: account.Account{TermDays: terms}, Period: january + i, Due: 3100})
+		}
+		on, _ := calendar.ParseDate(date)
+		return StandingAt(january+2, invoices, []account.Event{{On: on, Action: account.Payment{Amount: amount}}})
+	}
+	type left struct {
+		amount money.Cents
+		late   int
+	}
+	tests := []struct {
+		name    string
+		got     Standing
+		want    []left
+		stage   Stage
+		prepaid money.Cents
+	}{
+		{"one and a part", open(30, "2026-04-01", 4000), []left{{2200, 1}, {3100, -30}}, Reminder, 0},
+		{"a payment too late to count", open(0, "2026-04-02", 4000), []left{{3100, 59}, {3100, 31}, {3100, 0}}, Suspend, 0},
+		{"all and more", open(0, "2026-01-01", 10000), nil, OK, 700},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got []left
+			for _, o := range tt.got.Open {
+				got = append(got, left{o.Amount, o.DaysLate})
+			}
+			if !slices.Equal(got, tt.want) || tt.got.Stage != tt.stage || tt.got.Prepaid != tt.prepaid {
+				t.Errorf("got %v, %s, prepaid %s", got, tt.got.Stage, tt.got.Prepaid)
+			}
+		})
+	}
+	first := tests[0].got
+	if first.Buckets != [BucketCount]money.Cents{Current: 3100, Late30: 2200} || len(first.Late()) != 1 {
+		t.Errorf("got buckets %v and %d late", first.Buckets, len(first.Late()))
 	}
 }

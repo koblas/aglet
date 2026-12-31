@@ -73,3 +73,46 @@ func TestLogIsByDateThenReadOrder(t *testing.T) {
 		t.Errorf("an account without usage has %d records", n)
 	}
 }
+
+func parse(t *testing.T, line string) (Record, problem.Problem) {
+	t.Helper()
+	rec, wrong := record.Parse(line)
+	if wrong != nil {
+		t.Fatal(wrong)
+	}
+	return Read(rec)
+}
+
+func TestAQuantityHasNoSign(t *testing.T) {
+	if _, got := parse(t, "use id=1 account=a meter=m on=2026-01-01 qty=-1"); got != (problem.BadValue{Name: "qty", Value: "-1"}) {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestTheOrderOfTheFieldsMakesNoDifference(t *testing.T) {
+	set := NewSet()
+	first, wrong := parse(t, "use id=1 account=a meter=m on=2026-01-01 qty=5")
+	if got := set.Add(first); wrong != nil || got != New {
+		t.Errorf("got %d, %v, want a new one", got, wrong)
+	}
+	again, wrong := parse(t, "use id=1 qty=5 on=2026-01-01 meter=m account=a")
+	if got := set.Add(again); wrong != nil || got != Repeat {
+		t.Errorf("got %d, %v, want a repeat", got, wrong)
+	}
+}
+
+func TestALogKeepsAccountsApart(t *testing.T) {
+	set := NewSet()
+	for _, line := range []string{"use id=1 account=a meter=m on=2026-01-20 qty=1", "use id=2 account=b meter=m on=2026-01-01 qty=1"} {
+		r, wrong := parse(t, line)
+		if wrong != nil {
+			t.Fatal(wrong)
+		}
+		set.Add(r)
+	}
+	january, _ := calendar.ParsePeriod("2026-01")
+	got := set.Log().Of("a", "m", january.First(), (january + 1).First())
+	if len(got) != 1 || got[0].ID != "1" {
+		t.Errorf("got %v", got)
+	}
+}

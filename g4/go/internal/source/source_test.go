@@ -115,3 +115,17 @@ func TestWriteOutput(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestRead(t *testing.T) {
+	dir := t.TempDir()
+	write(t, dir, "catalog.txt", "# empty")
+	write(t, dir, "usage/old.txt/c.txt", "")
+	if got, err := Read(os.DirFS(dir), "catalog.txt"); err != nil || got != "# empty" {
+		t.Errorf("got %q, %v", got, err)
+	}
+	for _, name := range []string{"accounts.txt", "usage/old.txt"} {
+		if _, err := Read(os.DirFS(dir), name); err == nil || err.Error() != "cannot read "+name {
+			t.Errorf("%s: got %v", name, err)
+		}
+	}
+}

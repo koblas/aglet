@@ -1,0 +1,25 @@
+module tariff.digits
+
+fn test_parse_takes_only_digits(t: Test) {
+  t.equal(parse("007", most: 3), want: Some(7))
+  t.equal(parse("1234", most: 3), want: None)
+  for bad in ["", "-1", "+1", "1 ", "1_0", "0x1"] {
+    t.equal(parse(bad, most: 9), want: None)
+  }
+}
+
+fn test_exactly_wants_the_full_width(t: Test) {
+  t.equal(exactly("03", width: 2), want: Some(3))
+  t.equal(exactly("3", width: 2), want: None)
+}
+
+fn test_padded_never_cuts(t: Test) {
+  t.equal(padded(7, width: 4), want: "0007")
+  t.equal(padded(12345, width: 4), want: "12345")
+}
+
+fn test_a_point_or_a_word_is_no_number(t: Test) {
+  t.equal(parse("000000064", most: 9), want: Some(64))
+  t.equal(parse("999999999", most: 9), want: Some(999_999_999))
+  t.equal(parse("1.0", most: 9), want: None)
+}

@@ -1,0 +1,92 @@
+module tariff.compare
+
+import std.collections
+import tariff.invoice
+import tariff.money
+import tariff.table
+
+// The amounts of the two months for one row.
+type Pair = { before: money.Money, after: money.Money }
+
+// The sums of an invoice's lines by their row. An extra line has no name.
+type Rows = {
+  fees: collections.SortedMap<String, Pair>,
+  usage: collections.SortedMap<String, Pair>,
+  minimums: collections.SortedMap<String, Pair>,
+}
+
+/// How an account's month differs from the month before. A month without an
+/// invoice counts as all 0.
+pub fn table_of(; before: Option<invoice.Invoice>, after: Option<invoice.Invoice>) -> table.Table {
+  var named = Rows(
+    fees: collections.SortedMap.empty(),
+    usage: collections.SortedMap.empty(),
+    minimums: collections.SortedMap.empty(),
+  )
+  for line in lines_of(before) {
+    named.add(line, Pair(before: line.amount, after: money.Money.zero))
+  }
+  for line in lines_of(after) {
+    named.add(line, Pair(before: money.Money.zero, after: line.amount))
+  }
+  let sum = fn(value: fn(invoice.Invoice) -> money.Money) {
+    Pair(
+      before: before.map(value).or(money.Money.zero),
+      after: after.map(value).or(money.Money.zero),
+    )
+  }
+  let due = sum(fn(each) { each.due() })
+  var pairs = named.fees.entries()
+  pairs.append(named.usage.entries())
+  pairs.append(named.minimums.entries())
+  pairs.append(
+    [
+      ("extra", sum(fn(each) { each.sums.extra })),
+      ("discounts", sum(fn(each) { money.Money.zero - each.discounted() })),
+      ("tax", sum(fn(each) { each.tax() })),
+      ("credit", sum(fn(each) { money.Money.zero - each.credit })),
+    ],
+  )
+  var rows = pairs.filter(fn((_, pair)) { !pair.is_zero() })
+  rows.push(("due", due))
+  return table.Table(
+    columns: [
+      table.left("line"),
+      table.right("before"),
+      table.right("after"),
+      table.right("change"),
+    ],
+    rows: rows.map(fn((name, pair)) {
+      [
+        table.Text(name),
+        table.Amount(pair.before),
+        table.Amount(pair.after),
+        table.Change(pair.after - pair.before),
+      ]
+    }),
+    total: None,
+  )
+}
+
+fn lines_of(from: Option<invoice.Invoice>) -> List<invoice.Line> {
+  from.map(fn(each) { each.lines })
+    .or([])
+}
+
+fn Pair.is_zero(self) -> Bool {
+  self.before.is_zero() && self.after.is_zero()
+}
+
+fn Rows.add(mut self, line: invoice.Line, amounts: Pair) {
+  match line.detail {
+    invoice.Fee(plan, ..) => add_to(mut self.fees, f"fee {plan.id}", amounts),
+    invoice.Usage(plan: _, charge, ..) => add_to(mut self.usage, f"usage {charge.key()}", amounts),
+    invoice.Minimum(plan, ..) => add_to(mut self.minimums, f"minimum {plan.id}", amounts),
+    invoice.Extra(on: _, ..) => {},
+  }
+}
+
+fn add_to(sums: mut collections.SortedMap<String, Pair>, name: String, amounts: Pair) {
+  let sum = sums.get(name).or(Pair(before: money.Money.zero, after: money.Money.zero))
+  sums.insert(name, Pair(before: sum.before + amounts.before, after: sum.after + amounts.after))
+}

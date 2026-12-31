@@ -1,0 +1,177 @@
+module tariff.load
+
+import tariff.account
+import tariff.catalog
+import tariff.fields
+import tariff.problem
+import tariff.record
+import tariff.timeline
+import tariff.usage
+
+// A record and the line it stands on.
+type Row<T> = { place: problem.Place, item: T }
+
+// A file after stage 1.
+type Page<T> = { rows: List<Row<T>>, problems: List<problem.Problem> }
+
+// All files after stage 1. The usage files are one page, in read order.
+type Sheet = {
+  catalog: Page<catalog.Entry>,
+  accounts: Page<account.Entry>,
+  usage: Page<usage.Reading>,
+}
+
+// What a record of the catalog or the accounts defines and refers to.
+type Link = { place: problem.Place, key: Option<problem.Key>, references: List<problem.Key> }
+
+// What stage 2 finds: problems, or the readings without the repeats.
+type References = { problems: List<problem.Problem>, readings: List<usage.Reading>, repeats: Int }
+
+// Stage 1: each line of a file alone.
+fn read_page<T>(
+  file: problem.File,
+  text: String,
+  read: fn(record.Record) -> Result<T, problem.Flaw>,
+)
+  -> Page<T>
+{
+  var page: Page<T> = Page(rows: [], problems: [])
+  for (i, line) in text.split("\n").enumerate() {
+    let place = problem.Place(file: file, line: i + 1)
+    match read_line(line, read) {
+      Ok(Some(item)) => page.rows.push(Row(place: place, item: item)),
+      Ok(None) => {},
+      Err(flaw) => page.problems.push(problem.Problem(place: place, flaw: flaw)),
+    }
+  }
+  return page
+}
+
+fn read_line<T>(line: String, read: fn(record.Record) -> Result<T, problem.Flaw>)
+  -> Result<Option<T>, problem.Flaw>
+{
+  match record.parse(line)? {
+    Some(found) => Ok(Some(read(found)?)),
+    None => Ok(None),
+  }
+}
+
+fn joined<T>(pages: List<Page<T>>) -> Page<T> {
+  var all: Page<T> = Page(rows: [], problems: [])
+  for page in pages {
+    all.rows.append(page.rows)
+    all.problems.append(page.problems)
+  }
+  return all
+}
+
+fn Page<T>.items(self) -> List<T> {
+  self.rows.map(fn(row) { row.item })
+}
+
+fn Sheet.problems(self) -> List<problem.Problem> {
+  var all = self.catalog.problems
+  all.append(self.accounts.problems)
+  all.append(self.usage.problems)
+  return all
+}
+
+// Stage 2: keys and references.
+fn check_references(sheet: Sheet) -> References {
+  let links = links_of(sheet)
+  let known = links.seq()
+    .filter_map(fn(link) { link.key })
+    .to_set()
+  var found = References(problems: [], readings: [], repeats: 0)
+  var defined: Set<problem.Key> = Set.from([])
+  for link in links {
+    match link.flaw(defined, known: known) {
+      Some(flaw) => found.problems.push(problem.Problem(place: link.place, flaw: flaw)),
+      None => {},
+    }
+    match link.key {
+      Some(key) => defined.insert(key),
+      None => {},
+    }
+  }
+  var seen = usage.Seen.none()
+  for row in sheet.usage.rows {
+    let novelty = seen.add(row.item)
+    let flaw = match novelty {
+      usage.Reused => Some(problem.ReusedUsage(row.item.id.value)),
+      usage.New => dangling(row.item.references(), known),
+      usage.Repeat => dangling(row.item.references(), known),
+    }
+    match flaw {
+      Some(wrong) => found.problems.push(problem.Problem(place: row.place, flaw: wrong)),
+      None => {},
+    }
+    match novelty {
+      usage.New => found.readings.push(row.item),
+      usage.Repeat => {
+        found.repeats = found.repeats + 1
+      },
+      usage.Reused => {},
+    }
+  }
+  return found
+}
+
+fn links_of(sheet: Sheet) -> List<Link> {
+  var links = sheet.catalog
+    .rows
+    .map(fn(row) {
+      Link(place: row.place, key: Some(row.item.key()), references: row.item.references())
+    })
+  links.append(
+    sheet.accounts
+      .rows
+      .map(fn(row) {
+        Link(place: row.place, key: row.item.key(), references: row.item.references())
+      }),
+  )
+  return links
+}
+
+// `defined` holds the keys of the lines before this one, `known` those of all.
+fn Link.flaw(self, defined: Set<problem.Key>; known: Set<problem.Key>) -> Option<problem.Flaw> {
+  match self.key {
+    Some(key) => if defined.has(key) { return Some(problem.DuplicateKey(key)) },
+    None => {},
+  }
+  return dangling(self.references, known)
+}
+
+// The first reference to something no line defines.
+fn dangling(references: List<problem.Key>, known: Set<problem.Key>) -> Option<problem.Flaw> {
+  references.find(fn(key) { !known.has(key) })
+    .map(fn(key) { problem.NoSuch(key) })
+}
+
+// Stage 3: the events of each account in their order.
+fn check_events(sheet: Sheet) -> List<problem.Problem> {
+  let plans = catalog.Catalog.from(sheet.catalog.items())
+  var states: Map<fields.Id, timeline.State> = Map.from([])
+  var problems: List<problem.Problem> = []
+  for (place, event) in events_by_date(sheet.accounts) {
+    var state = states.get(event.account).or(timeline.State.start())
+    match state.apply(event, plans) {
+      Ok(_) => states.insert(event.account, state),
+      Err(flaw) => problems.push(problem.Problem(place: place, flaw: flaw)),
+    }
+  }
+  return problems.sort()
+}
+
+fn events_by_date(page: Page<account.Entry>) -> List<(problem.Place, account.Event)> {
+  page.rows.seq()
+    .filter_map(fn(row) {
+      match row.item {
+        account.EventEntry(event) => Some((row.place, event)),
+        account.AccountEntry(_) => None,
+        account.AlertEntry(_) => None,
+      }
+    })
+    .to_list()
+    .sort_by(fn((_, event)) { event.on })
+}

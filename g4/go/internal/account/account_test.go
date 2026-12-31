@@ -30,6 +30,7 @@ func TestRead(t *testing.T) {
 		{"alert id=x account=a meter=api above=0", Alert{ID: "x", Account: "a", Meter: "api"}},
 		{"subscribe account=a on=2026-01-10 plan=pro", event(Subscribe{Plan: "pro", Seats: 1})},
 		{"change account=a on=2026-01-10 seats=9999", event(Change{Seats: 9999})},
+		{"change account=a on=2026-01-10 seats=2", event(Change{Seats: 2})},
 		{"change account=a on=2026-01-10 plan=pro", event(Change{Plan: "pro"})},
 		{"cancel account=a on=2026-01-10", event(Cancel{})},
 		{"redeem account=a on=2026-01-10 coupon=c", event(Redeem{Coupon: "c"})},
@@ -53,6 +54,9 @@ func TestReadProblems(t *testing.T) {
 		{"meter id=a", problem.UnknownKind{Kind: "meter"}},
 		{"change account=a on=2026-01-10", problem.MissingField{Name: "plan"}},
 		{"change account=a", problem.MissingField{Name: "on"}},
+		{"change on=2026-01-10", problem.MissingField{Name: "account"}},
+		{"change account=A on=2026-01-10", problem.MissingField{Name: "plan"}},
+		{"subscribe account=a on=2026-01-10 plan=pro seats=10000", problem.BadValue{Name: "seats", Value: "10000"}},
 		{"change account=a on=never", problem.MissingField{Name: "plan"}},
 		{"change account=a on=2026-01-10 seats=0", problem.BadValue{Name: "seats", Value: "0"}},
 		{"change account=a on=2026-01-10 plan=P", problem.BadValue{Name: "plan", Value: "P"}},
@@ -75,5 +79,18 @@ func TestReferencesAreInFieldOrder(t *testing.T) {
 	change := Event{Account: "a", Action: Change{Seats: 2}}
 	if got, want := change.References(), []record.Key{{Kind: "account", ID: "a"}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestAChangeOfPlanRefersToThePlan(t *testing.T) {
+	event, wrong := read(t, "change account=a on=2026-01-01 plan=pro")
+	if wrong != nil {
+		t.Fatal(wrong)
+	}
+	if got, want := event.References(), []record.Key{{Kind: "account", ID: "a"}, {Kind: "plan", ID: "pro"}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if _, ok := event.(interface{ Key() record.Key }); ok {
+		t.Error("an event has a key, so two of them could not be alike")
 	}
 }

@@ -35,3 +35,13 @@ func TestJSON(t *testing.T) {
 		t.Errorf("without rows: got %q", got)
 	}
 }
+
+func TestCSVQuotesOnlyWhereItMust(t *testing.T) {
+	plain := table.Table{Columns: sample.Columns, Rows: [][]table.Cell{{table.Text("c"), table.Deduction(0), table.Count(7)}}}
+	if got, want := CSV(plain), "name,amount,days late\nc,-0.00,7\n"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got, want := CSV(table.Table{Columns: sample.Columns, Total: sample.Total}), "name,amount,days late\n"; got != want {
+		t.Errorf("without rows: got %q, want %q", got, want)
+	}
+}

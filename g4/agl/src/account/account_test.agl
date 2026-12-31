@@ -1,0 +1,179 @@
+module tariff.account
+
+import tariff.calendar
+import tariff.fields
+import tariff.money
+import tariff.problem
+import tariff.record
+
+fn entry(line: String) -> Result<Entry, problem.Flaw> {
+  guard let Some(found) = record.parse(line)? else {
+    return Err(problem.NoKind)
+  }
+  return read(found)
+}
+
+fn action(line: String) -> Result<Action, problem.Flaw> {
+  match entry(line)? {
+    EventEntry(event) => Ok(event.action),
+    _ => Err(problem.NoKind),
+  }
+}
+
+fn test_defaults_fill_what_is_left_out(t: Test) {
+  let acme = Account(id: fields.Id("acme"), name: "Acme", region: "ON", exempt: false, terms: 30)
+  t.equal(entry("account id=acme name=Acme region=ON"), want: Ok(AccountEntry(acme)))
+  t.equal(
+    action("subscribe account=a on=2026-01-01 plan=pro"),
+    want: Ok(Subscribe(plan: fields.Id("pro"), seats: 1)),
+  )
+  t.equal(
+    action("credit account=a on=2026-01-01 amount=5.00"),
+    want: Ok(Credit(amount: money.Money(500), note: None)),
+  )
+}
+
+fn test_a_change_needs_a_plan_or_seats(t: Test) {
+  t.equal(
+    action("change account=a on=2026-01-01 seats=2"),
+    want: Ok(Change(plan: None, seats: Some(2))),
+  )
+  t.equal(action("change account=A on=2026-01-01"), want: Err(problem.MissingField("plan")))
+  t.equal(action("change on=2026-01-01"), want: Err(problem.MissingField("account")))
+}
+
+fn test_values_out_of_range_are_bad(t: Test) {
+  t.equal(
+    action("subscribe account=a on=2026-01-01 plan=pro seats=10000"),
+    want: Err(problem.BadValue(name: "seats", value: "10000")),
+  )
+  t.equal(
+    entry("account id=a name=A region=ON terms=366"),
+    want: Err(problem.BadValue(name: "terms", value: "366")),
+  )
+  t.equal(entry("meter id=a"), want: Err(problem.UnknownKind("meter")))
+}
+
+fn test_references_follow_the_order_of_the_fields(t: Test) -> Result<(), problem.Flaw> {
+  let alert = entry("alert id=x account=a meter=api above=5")?
+  t.equal(
+    alert.references()
+      .map(fn(key) { key.show() }),
+    want: ["account: a", "meter: api"],
+  )
+  let change = entry("change account=a on=2026-01-01 plan=pro")?
+  t.equal(
+    change.references()
+      .map(fn(key) { key.show() }),
+    want: ["account: a", "plan: pro"],
+  )
+  t.equal(change.key(), want: None)
+  return Ok(())
+}
+
+fn test_a_book_sorts_events_by_date_then_file(t: Test) -> Result<(), problem.Flaw> {
+  let book = Book.from(
+    [
+      entry("cancel account=b on=2026-03-01")?,
+      entry("payment account=b on=2026-01-01 amount=1.00")?,
+      entry("account id=b name=B region=ON")?,
+      entry("payment account=b on=2026-01-01 amount=2.00")?,
+      entry("account id=a name=A region=ON")?,
+    ],
+  )
+  t.equal(book.accounts.map(fn(account) { account.id.value }), want: ["a", "b"])
+  let actions = book.events_of(fields.Id("b"))
+    .map(fn(event) { event.action })
+  t.equal(actions, want: [Payment(money.Money(100)), Payment(money.Money(200)), Cancel])
+  t.equal(
+    book.first_day()
+      .map(fn(day) { f"{day}" }),
+    want: Some("2026-01-01"),
+  )
+  t.equal(book.events_of(fields.Id("a")), want: [])
+  t.equal(book.account(fields.Id("c")), want: None)
+  return Ok(())
+}
+
+fn test_seats_text(t: Test) {
+  t.equal([seats_text(1), seats_text(2)], want: ["1 seat", "2 seats"])
+}
+
+// The event of a line on 2026-01-10 for the account `a`.
+fn event_of(action: Action) -> Result<Entry, problem.Flaw> {
+  guard let Some(day) = calendar.date("2026-01-10") else {
+    assert false, "a date"
+  }
+  return Ok(EventEntry(Event(account: fields.Id("a"), on: day, action: action)))
+}
+
+fn test_every_kind_of_record_is_read(t: Test) {
+  let exempt = Account(id: fields.Id("a"), name: "A", region: "ON", exempt: true, terms: 0)
+  t.equal(entry("account id=a name=A region=ON exempt=yes terms=0"), want: Ok(AccountEntry(exempt)))
+  let watch = Alert(id: fields.Id("x"), account: fields.Id("a"), meter: fields.Id("api"), above: 0)
+  t.equal(entry("alert id=x account=a meter=api above=0"), want: Ok(AlertEntry(watch)))
+  t.equal(
+    entry("change account=a on=2026-01-10 seats=9999"),
+    want: event_of(Change(plan: None, seats: Some(9999))),
+  )
+  t.equal(
+    entry("change account=a on=2026-01-10 plan=pro"),
+    want: event_of(Change(plan: Some(fields.Id("pro")), seats: None)),
+  )
+  t.equal(entry("cancel account=a on=2026-01-10"), want: event_of(Cancel))
+  t.equal(entry("redeem account=a on=2026-01-10 coupon=c"), want: event_of(Redeem(fields.Id("c"))))
+  t.equal(
+    entry("extra account=a on=2026-01-10 amount=1.00 text=T"),
+    want: event_of(Extra(amount: money.Money(100), text: "T")),
+  )
+  t.equal(
+    entry("payment account=a on=2026-01-10 amount=1.00"),
+    want: event_of(Payment(money.Money(100))),
+  )
+}
+
+fn test_the_first_problem_of_a_record_is_the_one_given(t: Test) {
+  for (line, want) in [
+    ("change account=a", problem.MissingField("on")),
+    ("change account=a on=never", problem.MissingField("plan")),
+    ("change account=a on=2026-01-10 seats=0", problem.BadValue(name: "seats", value: "0")),
+    ("change account=a on=2026-01-10 plan=P", problem.BadValue(name: "plan", value: "P")),
+    ("cancel account=a on=2026-01-10 plan=pro", problem.UnknownField("plan")),
+    (
+      "credit account=a on=2026-01-10 amount=1.00 note=\"\"",
+      problem.BadValue(name: "note", value: ""),
+    ),
+    // The order is that of the kind's fields, not that of the line.
+    ("account region=on name=\"\" id=BAD", problem.BadValue(name: "id", value: "BAD")),
+    ("account id=BAD name=A", problem.MissingField("region")),
+  ] {
+    t.equal(entry(line), want: Err(want))
+  }
+}
+
+fn test_a_change_of_seats_refers_to_no_plan(t: Test) -> Result<(), problem.Flaw> {
+  let change = entry("change account=a on=2026-01-01 seats=2")?
+  t.equal(
+    change.references()
+      .map(fn(key) { key.show() }),
+    want: ["account: a"],
+  )
+  return Ok(())
+}
+
+fn test_a_book_finds_an_account_by_its_id(t: Test) -> Result<(), problem.Flaw> {
+  let book = Book.from(
+    [
+      entry("account id=a name=A region=ON")?,
+      entry("account id=b name=B region=ON")?,
+      entry("account id=d name=D region=ON")?,
+    ],
+  )
+  t.equal(
+    book.account(fields.Id("d"))
+      .map(fn(account) { account.name }),
+    want: Some("D"),
+  )
+  t.equal(book.account(fields.Id("c")), want: None)
+  return Ok(())
+}

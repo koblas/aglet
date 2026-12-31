@@ -115,3 +115,55 @@ func TestTotals(t *testing.T) {
 		t.Error("a month without lines has an invoice")
 	}
 }
+
+func TestLinesGoByPartWithExtrasLast(t *testing.T) {
+	data := datatest.Load(t, `meter id=api name="API calls" unit=call
+plan id=pro name=Pro fee=31.00
+plan id=team name=Team fee=62.00 minimum=10.00
+charge plan=pro meter=api model=flat rate=0.01 included=100
+charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+tax region=ON name=HST rate=10
+`, `account id=a name=A region=ON exempt=yes
+extra account=a on=2026-01-01 amount=5.00 text="Setup, on site"
+subscribe account=a on=2026-01-01 plan=pro
+change account=a on=2026-01-11 plan=team seats=2
+`, "use id=1 account=a meter=api on=2026-01-20 qty=300\nuse id=2 account=a meter=api on=2026-01-05 qty=400\n")
+	c := &invoice.Customer{
+		Account:  data.Accounts[0],
+		Events:   data.Events["a"],
+		Segments: timeline.Segments(data.Events["a"], data.Catalog),
+		Catalog:  data.Catalog,
+		Usage:    data.Usage,
+	}
+	inv, ok := c.Invoice(period("2026-01"), 0)
+	if !ok {
+		t.Fatal("no invoice")
+	}
+	var got []string
+	for _, line := range inv.Lines {
+		plan, hasPlan := invoice.PlanOf(line)
+		got = append(got, fmt.Sprintf("%s = %s (%s, %t)", line.Text(), line.Cost(), plan, hasPlan))
+	}
+	want := []string{
+		"Pro, 1 seat, 10 of 31 days = 10.00 (pro, true)",
+		"API calls: 400 call, 32 included = 3.68 (pro, true)",
+		"Team, 2 seats, 21 of 31 days = 84.00 (team, true)",
+		"API calls: 300 call, 0 included = 4.00 (team, true)",
+		"Team: minimum usage = 2.77 (team, true)",
+		"Setup, on site = 5.00 (, false)",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if inv.Tax != nil || inv.Total != inv.Taxable {
+		t.Errorf("an exempt account pays %+v", inv.Tax)
+	}
+}
+
+func TestAPlaceIsNeverCut(t *testing.T) {
+	for place, want := range map[int]string{7: "2026-01/0007", 12345: "2026-01/12345"} {
+		if got := (&invoice.Invoice{Period: period("2026-01"), Place: place}).Number(); got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+}

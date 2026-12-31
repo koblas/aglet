@@ -18,6 +18,9 @@ func TestAssess(t *testing.T) {
 	if got := Assess(account.Account{Region: "ZR"}, taxes, 1000); got == nil || got.Amount != 0 {
 		t.Errorf("a tax of 0 is %+v, want it to be there", got)
 	}
+	if got := Assess(account.Account{Region: "ON"}, taxes, 0); got == nil || got.Amount != 0 {
+		t.Errorf("the tax on nothing is %+v, want it to be there", got)
+	}
 	if got := Assess(account.Account{Region: "ON", Exempt: true}, taxes, 1000); got != nil {
 		t.Errorf("an exempt account pays %+v", got)
 	}

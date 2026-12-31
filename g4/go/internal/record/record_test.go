@@ -47,6 +47,10 @@ func TestParseProblems(t *testing.T) {
 		{"plan2 id=a", problem.NoKind{}},
 		{"id=a", problem.NoKind{}},
 		{"plan id", problem.MalformedField{Column: 6}},
+		{`meter  id=disk name="Disk"unit=gb`, problem.MalformedField{Column: 16}},
+		{"plan id= a", problem.MalformedField{Column: 6}},
+		{"=x", problem.NoKind{}},
+		{"\tmeter", problem.NoKind{}},
 		{"  plan  id=", problem.MalformedField{Column: 9}},
 		{"plan =a", problem.MalformedField{Column: 6}},
 		{"plan id =a", problem.MalformedField{Column: 6}},
@@ -58,6 +62,7 @@ func TestParseProblems(t *testing.T) {
 		{`plan id="a\n"`, problem.MalformedField{Column: 6}},
 		{"plan\tid=a", problem.NoKind{}},
 		{"plan b=1 a=1 a=2 b=2", problem.RepeatedField{Name: "a"}},
+		{"plan a=1 b=2 b=3 a=4", problem.RepeatedField{Name: "b"}},
 		{"plan a=1 a=2 b", problem.MalformedField{Column: 14}},
 	}
 	for _, tt := range tests {
