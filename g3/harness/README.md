@@ -67,9 +67,55 @@ sizing and does not count toward the gate. All 30 runs passed, for 14.19 USD at 
 The line counts were taken again from the saved patches with `testcode.py`. The records of the trial itself
 still count Rust's tests as program lines, so `summary` on them shows Rust too high.
 
+## The second trial, the same day
+
+The same five tasks in AGL and Go, side by side, with the shorter `agl guide` (#1075, #1078) and an `agl build` that
+keeps compiled parts (#1076). One run each, three at once. All 20 passed, for 9.53 USD. It does not count toward the
+gate either.
+
+| AGL / Go | Opus 5.6 | Sonnet 5.6 |
+| --- | --- | --- |
+| Cost | 1.15 | 1.17 |
+| Total tokens | 1.36 | 1.40 |
+| Wall time | 1.07 | 1.07 |
+| Lines changed, median | 1.00 | 0.87 |
+| Lines of tests changed, median | 1.29 | 1.98 |
+
+On the other 25 open tasks, run the same way, all 100 runs passed for 50.60 USD. Over all 30, AGL / Go was, for
+Opus and Sonnet: cost 1.05 and 1.15, tokens 1.13 and 1.38, wall time 0.98 and 1.05, lines changed 0.77 and 0.82.
+
+## The gate run
+
+On 30 and 31 December 2026, at `e23be3c6`: the ten held-out tasks, five runs each, in AGL, Go and Rust, three at once,
+with Opus 5.6, Sonnet 5.6 and Haiku 5.5 at high effort. All 450 runs passed, for 188.16 USD at API prices. AGL meets
+every line of row LG-1.
+
+| AGL / Go (90% range) | Line | Opus 5.6 | Sonnet 5.6 | Haiku 5.5, reported only |
+| --- | --- | --- | --- | --- |
+| Cost | 1.25 Opus, 1.5 Sonnet | 1.05 (0.95 to 1.17) | 1.07 (0.94 to 1.21) | 1.28 (1.08 to 1.64) |
+| Total tokens | 1.5 | 0.99 (0.83 to 1.21) | 1.35 (1.17 to 1.58) | 1.10 (1.01 to 1.22) |
+| Wall time | 1.1 | 0.99 (0.88 to 1.15) | 1.01 (0.92 to 1.13) | 1.07 (1.00 to 1.16) |
+| Lines changed, median | 1.0 | 0.91 (0.62 to 1.36) | 0.98 (0.76 to 1.33) | 0.95 (0.67 to 1.48) |
+| Lines of tests changed, median | none | 1.21 | 1.81 | 1.00 |
+
+The ranges come from resampling the ten tasks. Those for time and lines reach past the line, and so does Sonnet's for
+tokens, so another ten tasks could land on the other side.
+
+| Mean, median for lines | Opus: AGL, Go, Rust | Sonnet: AGL, Go, Rust | Haiku: AGL, Go, Rust |
+| --- | --- | --- | --- |
+| Cost, USD | 0.75, 0.71, 0.65 | 0.43, 0.40, 0.37 | 0.17, 0.14, 0.13 |
+| Total tokens, thousands | 267, 270, 203 | 422, 312, 266 | 2297, 2095, 1728 |
+| Wall time, s | 78, 78, 70 | 80, 79, 71 | 207, 193, 177 |
+| Lines changed | 44.5, 49, 67.5 | 47.5, 48.5, 67.5 | 49.5, 52, 64 |
+
+The run stopped once, for seven hours, when the machine lost its connection. Three runs of one task broke (Sonnet in Go,
+Sonnet in Rust, Haiku in AGL) and were repeated, so for that task the languages did not all run on the same day. No
+transcript names a hidden test, a solution or the held-out directory. The raw records stay on the owner's machine,
+because they hold the held-out tasks.
+
 ## Limits
 
 - Code that a model writes runs as your user when it is built and tested. It gets no login, but it could
   read the checkout by an absolute path. Look for such paths in the transcripts, or run it in a
   container.
-- It drives Claude models only. A model of a second vendor needs a class like `ClaudeCode`.
+- It drives Claude models only. The gate leaves a second vendor out (row LG-3); one would need a class like `ClaudeCode`.
