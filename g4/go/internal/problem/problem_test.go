@@ -1,0 +1,55 @@
+package problem
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestMessages(t *testing.T) {
+	tests := []struct {
+		problem Problem
+		want    string
+	}{
+		{NoKind{}, "expected a record kind"},
+		{MalformedField{Column: 16}, "malformed field at column 16"},
+		{RepeatedField{Name: "id"}, "field id given twice"},
+		{UnknownKind{Kind: "metre"}, "unknown record kind: metre"},
+		{UnknownField{Name: "colour"}, "unknown field: colour"},
+		{MissingField{Name: "id"}, "missing field: id"},
+		{BadValue{Name: "name", Value: `a "b" \`}, `bad name: "a "b" \"`},
+		{DuplicateKey{Kind: "charge", Key: "pro/api"}, "duplicate charge: pro/api"},
+		{ReusedUsage{ID: "u-1"}, "usage u-1 reused with other values"},
+		{NoSuch{Kind: "plan", ID: "team"}, "no such plan: team"},
+		{AlreadySubscribed{}, "already subscribed"},
+		{NotSubscribed{}, "not subscribed"},
+		{CouponRedeemed{ID: "half"}, "coupon already redeemed: half"},
+	}
+	for _, tt := range tests {
+		if got := tt.problem.Error(); got != tt.want {
+			t.Errorf("%T: got %q, want %q", tt.problem, got, tt.want)
+		}
+	}
+}
+
+func TestSortGoesByFileThenLine(t *testing.T) {
+	at := func(file int, name string, line int) Located {
+		return Located{File: file, Name: name, Line: line, Problem: NoKind{}}
+	}
+	first, second, third := at(0, "z.txt", 10), at(1, "a.txt", 2), at(1, "a.txt", 11)
+	got := []Located{third, second, first}
+	Sort(got)
+	if want := []Located{first, second, third}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if got, want := first.String(), "z.txt:10: expected a record kind"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}
+
+func TestListErrorCounts(t *testing.T) {
+	for n, want := range map[int]string{1: "1 problem in the input", 2: "2 problems in the input"} {
+		if got := (&ListError{Problems: make([]Located, n)}).Error(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+}

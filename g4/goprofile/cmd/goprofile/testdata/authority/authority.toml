@@ -1,0 +1,17 @@
+[default]
+allow = []
+
+[module."."]
+allow = ["fs", "stdio", "env", "clock", "net"]
+
+[module."allowed"]
+allow = ["fs", "clock"]
+
+[module."gone"]
+allow = []
+
+[module."pure"]
+allow = ["files"]
+
+[dependency."dep.example/good"]
+allow = []

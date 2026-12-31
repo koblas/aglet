@@ -1,0 +1,113 @@
+// profileSource makes values for the generated tests. It takes its decisions
+// from bytes, so that a fuzzer can steer it, and repeats zero after the end.
+type profileSource struct {
+	data  []byte
+	depth int
+}
+
+func (s *profileSource) byte() byte {
+	if len(s.data) == 0 {
+		return 0
+	}
+	b := s.data[0]
+	s.data = s.data[1:]
+	return b
+}
+
+func (s *profileSource) below(n int) int { return int(s.byte()) % n }
+
+func (s *profileSource) bits() uint64 {
+	var n uint64
+	for range 8 {
+		n = n<<8 | uint64(s.byte())
+	}
+	return n
+}
+
+// integer prefers small numbers and the edges of the type.
+func (s *profileSource) integer(bits int, signed bool) uint64 {
+	switch s.below(8) {
+	case 0:
+		return s.bits()
+	case 1: // the largest
+		if signed {
+			return 1<<(bits-1) - 1
+		}
+		return 1<<bits - 1
+	case 2: // the smallest
+		if signed {
+			return 1 << (bits - 1)
+		}
+		return 0
+	case 3:
+		if signed {
+			return -uint64(s.byte())
+		}
+		return uint64(s.byte())
+	case 4:
+		return uint64(s.byte())<<8 | uint64(s.byte())
+	default:
+		return uint64(s.byte() % 32)
+	}
+}
+
+func (s *profileSource) float() float64 {
+	switch s.below(4) {
+	case 0:
+		return float64(int8(s.byte()))
+	case 1:
+		return float64(int64(s.bits())) / (1 << 32)
+	default:
+		return float64(int8(s.byte())) / 4
+	}
+}
+
+func (s *profileSource) text() string {
+	const letters = "abcxyzABC0123456789 .,-_/\"\\\n\u00e9\u4e16"
+	runes := []rune(letters)
+	out := make([]rune, s.below(12))
+	for i := range out {
+		out[i] = runes[s.below(len(runes))]
+	}
+	return string(out)
+}
+
+// length is the length of a slice or map. Deep inside a value it is 0, so that
+// a type that holds itself comes to an end.
+func (s *profileSource) length() int {
+	if s.depth > 4 {
+		return 0
+	}
+	return s.below(5)
+}
+
+// profileRun gives f sources made from numbered seeds until enough of them
+// were valid inputs.
+func profileRun(t *profiletesting.T, f func(s *profileSource) (valid bool)) {
+	t.Helper()
+	valid := 0
+	for seed := uint64(0); seed < 20000 && valid < 500; seed++ {
+		r := profilerand.NewChaCha8([32]byte{byte(seed), byte(seed >> 8), byte(seed >> 16)})
+		data := make([]byte, 512)
+		r.Read(data)
+		if profileTry(t, f, &profileSource{data: data}) {
+			valid++
+		}
+		if t.Failed() {
+			return
+		}
+	}
+	if valid == 0 {
+		t.Error("no input was found that meets the requires, so nothing was tested")
+	}
+}
+
+func profileTry(t *profiletesting.T, f func(s *profileSource) bool, s *profileSource) (valid bool) {
+	t.Helper()
+	defer func() {
+		if e := recover(); e != nil {
+			t.Errorf("%v\n%s", e, profiledebug.Stack())
+		}
+	}()
+	return f(s)
+}

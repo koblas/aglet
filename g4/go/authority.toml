@@ -1,0 +1,21 @@
+# What each package may reach, by itself or through what it calls. goprofile
+# compares this with the code.
+#
+#   fs, net, clock, rand, env, proc (processes and signals), stdio, unsafe
+
+[default]
+allow = []
+
+# main hands the program its folders, arguments and streams.
+[module."cmd/tariff"]
+allow = ["env", "fs", "proc", "stdio"]
+
+[module."internal/world"]
+allow = ["fs"]
+
+# These use the folder that main hands over.
+[module."internal/app"]
+allow = ["fs"]
+
+[module."internal/source"]
+allow = ["fs"]
