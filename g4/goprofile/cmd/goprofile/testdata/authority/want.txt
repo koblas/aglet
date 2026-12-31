@@ -1,0 +1,3 @@
+authority.toml GP102 [module.allowed] allows clock
+authority.toml GP103 [module.gone] is not a package
+authority.toml GP103 [module.pure] allows "files"

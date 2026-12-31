@@ -1,0 +1,4 @@
+# Settings of goprofile.
+world = "tariff/internal/world"
+task = "tariff/internal/task"
+require_errors = true

@@ -1,0 +1,194 @@
+# The strict Go profile, layer 0: the linters that already exist, each set to
+# the strictest form of the rule that the profile takes from it. g4/README.md
+# has the reason for each. The gate also runs goprofile, for the rules that no
+# existing linter has.
+version: "2"
+
+run:
+  go: "1.27"
+  tests: true
+
+issues:
+  # Show everything. The defaults hide the rest of a long list.
+  max-issues-per-linter: 0
+  max-same-issues: 0
+  uniq-by-line: false
+
+linters:
+  default: none
+  enable:
+    # Nil
+    - forcetypeassert
+    - nilerr
+    - nilnesserr
+    - nilnil
+    # Sums and enums
+    - exhaustive
+    - gochecksumtype
+    # Errors
+    - errcheck
+    - errorlint
+    - wrapcheck
+    # No panics, no silent loss of numbers
+    - forbidigo
+    - gosec
+    # Concurrency, resources and cancellation
+    - bodyclose
+    - containedctx
+    - contextcheck
+    - copyloopvar
+    - fatcontext
+    - noctx
+    - rowserrcheck
+    - sqlclosecheck
+    # No hidden state
+    - gochecknoglobals
+    - gochecknoinits
+    - reassign
+    # No way around the type system
+    - depguard
+    # Correctness in general
+    - asasalint
+    - bidichk
+    - durationcheck
+    - gocheckcompilerdirectives
+    - govet
+    - ineffassign
+    - makezero
+    - mirror
+    - musttag
+    - nolintlint
+    - recvcheck
+    - staticcheck
+    - unconvert
+    - unparam
+    - unused
+    - wastedassign
+    # Current idiom
+    - intrange
+    - modernize
+    - usestdlibvars
+    # Tests
+    - testifylint
+    - thelper
+    - tparallel
+    - usetesting
+
+  settings:
+    depguard:
+      rules:
+        # Tests compare values with reflect.DeepEqual.
+        reflection:
+          list-mode: lax
+          files: ["$all", "!$test"]
+          deny:
+            - pkg: reflect
+              desc: "it goes around the type system"
+        everywhere:
+          list-mode: lax
+          files: ["$all"]
+          deny:
+            - pkg: unsafe
+              desc: "it goes around the type system"
+            - pkg: C
+              desc: "no analysis sees what C code does"
+            - pkg: math/rand$
+              desc: "use math/rand/v2, and take a *rand.Rand as a parameter"
+            - pkg: io/ioutil
+              desc: "it is deprecated"
+    errcheck:
+      check-blank: true
+      check-type-assertions: true
+      exclude-functions:
+        # These are documented never to fail.
+        - (*strings.Builder).Write
+        - (*strings.Builder).WriteString
+        - (*strings.Builder).WriteByte
+        - (*strings.Builder).WriteRune
+        - (*bytes.Buffer).Write
+        - (*bytes.Buffer).WriteString
+        - (*bytes.Buffer).WriteByte
+        - (*bytes.Buffer).WriteRune
+        - fmt.Fprint(*strings.Builder)
+        - fmt.Fprintf(*strings.Builder)
+        - fmt.Fprintln(*strings.Builder)
+        - fmt.Fprint(*bytes.Buffer)
+        - fmt.Fprintf(*bytes.Buffer)
+        - fmt.Fprintln(*bytes.Buffer)
+    errorlint:
+      errorf: true
+      errorf-multi: true
+      asserts: true
+      comparison: true
+    exhaustive:
+      # A default does not stand in for a constant that a switch forgets.
+      check: [switch, map]
+      default-signifies-exhaustive: false
+      explicit-exhaustive-switch: false
+      explicit-exhaustive-map: false
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^panic$
+          msg: "return an error; the gate has no place for a panic"
+        - pattern: ^log\.(Fatal|Panic).*$
+          msg: "return an error to main"
+        - pattern: ^(regexp|template)\.Must.*$
+          msg: "it panics; build it where the error can be returned"
+        - pattern: ^context\.(Background|TODO)$
+          msg: "take the context as a parameter"
+    gochecksumtype:
+      # The same for a sum: every variant is named.
+      default-signifies-exhaustive: false
+      include-shared-interfaces: true
+    gosec:
+      severity: low
+      confidence: low
+    govet:
+      enable-all: true
+      disable:
+        # Memory layout is a matter of speed.
+        - fieldalignment
+      settings:
+        shadow:
+          strict: false
+    nilnil:
+      only-two: false
+      detect-opposite: true
+      checked-types: [ptr, func, iface, map, chan, uintptr, unsafeptr]
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+      allow-unused: false
+    reassign:
+      patterns: [".*"]
+    staticcheck:
+      checks: ["all", "-ST1000"]
+    unparam:
+      check-exported: false
+    wrapcheck:
+      # An error that crosses into the module gets the module's own type or
+      # context. Between packages of the module its type is already declared.
+      ignore-package-globs: ["tariff/*"]
+
+  exclusions:
+    generated: disable
+    warn-unused: true
+    rules:
+      # main is where authority and contexts are made.
+      - path: ^cmd/
+        linters: [forbidigo]
+        text: context\.Background
+      # A test panics on purpose or by accident, and is seen either way.
+      - path: _test\.go$
+        linters: [forbidigo, gochecknoglobals, gosec, wrapcheck]
+      # The one package that may panic. The end of a switch over every variant
+      # or constant leads there.
+      - path: ^internal/never/never\.go$
+        linters: [forbidigo]
+        text: use of `panic`
+
+formatters:
+  enable: [gofmt, goimports]
+  exclusions:
+    generated: disable

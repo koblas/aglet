@@ -1,0 +1,2 @@
+lib/lib.go:30 GP001 needs a code
+lib/lib.go:35 GP001 unknown comment

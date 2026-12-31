@@ -1,0 +1,7 @@
+lib/lib.go:31 GP801 undefined: m
+lib/lib.go:32 GP801 not an expression
+lib/lib.go:33 GP801 must be true or false
+lib/lib.go:34 GP801 mentions the result r
+lib/lib.go:35 GP801 calls noisy, which is not pure
+lib/lib.go:74 GP803 never returns
+lib/lib.go:119 GP801 last result is not an error

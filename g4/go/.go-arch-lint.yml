@@ -1,0 +1,83 @@
+# Which package may import which, for go-arch-lint. A new line between two
+# parts of the program is a decision, and shows up here.
+version: 3
+workdir: .
+allow:
+  depOnAnyVendor: false
+  deepScan: false
+exclude: []
+excludeFiles: ["_test\\.go$"]
+
+components:
+  tariff: {in: cmd/tariff}
+  account: {in: internal/account}
+  aging: {in: internal/aging}
+  alert: {in: internal/alert}
+  app: {in: internal/app}
+  calendar: {in: internal/calendar}
+  catalog: {in: internal/catalog}
+  compare: {in: internal/compare}
+  dataset: {in: internal/dataset}
+  datatest: {in: internal/datatest}
+  discount: {in: internal/discount}
+  export: {in: internal/export}
+  fields: {in: internal/fields}
+  filter: {in: internal/filter}
+  find: {in: internal/find}
+  history: {in: internal/history}
+  invoice: {in: internal/invoice}
+  journal: {in: internal/journal}
+  ledger: {in: internal/ledger}
+  load: {in: internal/load}
+  money: {in: internal/money}
+  leaktest: {in: internal/leaktest}
+  never: {in: internal/never}
+  options: {in: internal/options}
+  pricing: {in: internal/pricing}
+  problem: {in: internal/problem}
+  rating: {in: internal/rating}
+  record: {in: internal/record}
+  reminder: {in: internal/reminder}
+  render: {in: internal/render}
+  report: {in: internal/report}
+  source: {in: internal/source}
+  table: {in: internal/table}
+  task: {in: internal/task}
+  tax: {in: internal/tax}
+  timeline: {in: internal/timeline}
+  usage: {in: internal/usage}
+  world: {in: internal/world}
+  wrap: {in: internal/wrap}
+
+deps:
+  tariff: {mayDependOn: [app, world]}
+  account: {mayDependOn: [calendar, catalog, fields, money, problem, record]}
+  aging: {mayDependOn: [account, calendar, invoice, money]}
+  alert: {mayDependOn: [account, calendar, usage]}
+  app: {mayDependOn: [account, aging, calendar, compare, dataset, export, find, history, invoice, journal, ledger, load, options, problem, reminder, render, report, source, table, world]}
+  catalog: {mayDependOn: [fields, money, problem, record]}
+  compare: {mayDependOn: [invoice, money, table]}
+  dataset: {mayDependOn: [account, catalog, usage]}
+  datatest: {mayDependOn: [dataset, load]}
+  discount: {mayDependOn: [account, calendar, catalog, money, never]}
+  export: {mayDependOn: [table]}
+  fields: {mayDependOn: [money, problem, record]}
+  filter: {mayDependOn: [fields, money, never, record]}
+  find: {mayDependOn: [filter, invoice, money, never, table]}
+  history: {mayDependOn: [account, calendar, catalog, invoice, money, table, timeline]}
+  invoice: {mayDependOn: [account, calendar, catalog, discount, money, pricing, rating, tax, timeline, usage]}
+  journal: {mayDependOn: [account, invoice, money]}
+  ledger: {mayDependOn: [account, calendar, dataset, invoice, money, rating, timeline, usage]}
+  load: {mayDependOn: [account, catalog, dataset, problem, record, source, usage]}
+  options: {mayDependOn: [account, calendar, fields, filter, report]}
+  pricing: {mayDependOn: [catalog, fields, money, never]}
+  rating: {mayDependOn: [account, catalog, timeline, usage]}
+  record: {mayDependOn: [problem]}
+  reminder: {mayDependOn: [account, aging, calendar, money, table]}
+  render: {mayDependOn: [account, calendar, invoice, journal, load, money, never, reminder, table, wrap]}
+  report: {mayDependOn: [account, aging, alert, calendar, catalog, dataset, discount, invoice, ledger, money, never, table]}
+  source: {mayDependOn: [calendar, task, world]}
+  table: {mayDependOn: [money]}
+  tax: {mayDependOn: [account, catalog, money]}
+  timeline: {mayDependOn: [account, calendar, catalog]}
+  usage: {mayDependOn: [account, calendar, catalog, fields, problem, record]}
