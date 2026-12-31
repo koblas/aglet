@@ -1,0 +1,13 @@
+# The existing Go linters of the strict profile, for the pilot only. The gate's own config is a separate piece of work.
+version: "2"
+linters:
+  default: none
+  enable: [contextcheck, errcheck, errorlint, exhaustive, forbidigo, forcetypeassert, gochecknoglobals, gochecknoinits,
+    gochecksumtype, gosec, govet, ineffassign, nilerr, nilnil, reassign, staticcheck, unused, wrapcheck]
+  settings:
+    errcheck: {check-type-assertions: true, check-blank: true}
+    exhaustive: {default-signifies-exhaustive: false}
+    gochecksumtype: {default-signifies-exhaustive: false}
+    govet: {enable: [nilness]}
+    reassign: {patterns: [".*"]}
+issues: {max-issues-per-linter: 0, max-same-issues: 0}
