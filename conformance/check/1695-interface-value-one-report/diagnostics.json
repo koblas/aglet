@@ -1,0 +1,363 @@
+[
+  {
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this value beyond `List<_>`, so which `impl Area` it calls is not known: give it a written type, as in an annotated `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this value beyond `List<List<_>>`, so which `impl Area` it calls is not known: give it a written type, as in an annotated `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this value beyond `List<_>`, so which `impl Conv` it calls is not known: give it a written type, as in an annotated `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this value, so which `impl Area` it calls is not known: give it a written type, as in an annotated `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 55
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 55
+      }
+    }
+  },
+  {
+    "code": "call-type-argument-missing",
+    "docs": "agl explain call-type-argument-missing",
+    "fixes": [],
+    "message": "cannot infer type argument `T` of `None`: give the value a written type, as in an annotated `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 60
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 60
+      }
+    }
+  },
+  {
+    "code": "type-annotation-missing",
+    "docs": "agl explain type-annotation-missing",
+    "fixes": [],
+    "message": "cannot infer the type of this binding: `Conv<_>` is not decided by its value; annotate it, as in `let xs: List<Int> = []`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` cannot be a union member, as it is an interface, and here it joins `Cancelled` in one error set: wrap it in a variant of a sum type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` cannot be a union member, as it is an interface, and here it joins `Square` in one error set: wrap it in a variant of a sum type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` cannot be a union member, as it is an interface, and here it joins `Square` in one error set: wrap it in a variant of a sum type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 115
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 115
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` cannot be a union member, as it is an interface, and here it joins `Square` in one error set: wrap it in a variant of a sum type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 125
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 125
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Pen` holds a resource, which has one owner: a value of `Area` is copied freely, so it cannot hold one; pass the resource itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 134
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 134
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Pen` holds a resource, which has one owner: a value of `Area` is copied freely, so it cannot hold one; pass the resource itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 139
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 139
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Seal` holds a resource, which has one owner: a value of `Area` is copied freely, so it cannot hold one; pass the resource itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 144
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 144
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Area`, found `Pen`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 148
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 148
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Area`, found `Io`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 150
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 150
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Area` does not implement `Show`, so `{…}` cannot embed it: an interface value implements no interface; declare `show` in `Area` and call it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 153
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 153
+      }
+    }
+  },
+  {
+    "code": "type-operator-not-defined",
+    "docs": "agl explain type-operator-not-defined",
+    "fixes": [],
+    "message": "`<` is not defined for `Area`: an interface value implements no interface; declare `cmp` in `Area` and call it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 156
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 156
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Named` does not implement `Show`, so `{…}` cannot embed it: an interface value implements no interface; call its `show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 163
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 163
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Fault` does not implement `Show`, and `main`'s error type must: the runtime shows the error it returns; wrap it in a `type` of your own that has `impl Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 60,
+        "line": 169
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 55,
+        "line": 169
+      }
+    }
+  }
+]

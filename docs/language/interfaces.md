@@ -2,8 +2,10 @@
 
 An interface is a named set of method signatures. A type implements one with
 its own methods and an explicit line, `impl Interface for Type`, and a type
-parameter is bounded by one, as in `T: Ord`. An interface is not a type: no
-value has an interface's type, and every call is resolved at compile time.
+parameter is bounded by one, as in `T: Ord`. A call through a bound is resolved
+at compile time. An interface whose methods only read their receiver is also the
+type of a value, written `Named(x)`: a list of them holds values of different
+types.
 
 ## The problem
 
@@ -17,9 +19,9 @@ print the same can compare unequal.
 
 AGL makes each of these explicit. Conformance is declared. A generic function
 is checked once, where it is defined, against its bounds. `==` is structural
-and cannot be overridden. The cost is that there is no value that stands for
-"anything with a `name` method": a list of mixed types is a sum type, written
-out.
+and cannot be overridden. A value that stands for "anything with a `name`
+method" is made in one visible way, `Named(x)`, and is never empty. The cost is
+the wrap at each place one is made.
 
 ## The form
 
@@ -112,7 +114,7 @@ states that they meet the interface, and the compiler checks each one.
 | Where an `impl` lives | In the module that defines the interface or the one that defines the type. Elsewhere is `type-impl-misplaced` |
 | `pub` methods | Where the interface and the type are both `pub`, the methods are `pub` too. A private one is `type-impl-member-private`, and the `safe` fix adds `pub`. Where either is private, a private method is enough |
 | No added contract | A method the `impl` relies on has no `requires` (`contract-impl-requires-forbidden`) and no `@deprecated` (`name-impl-deprecation-forbidden`): a caller through the interface would not see them |
-| Not a type | `List<Named>` and `fn show(item: Named)` are `type-interface-value-forbidden` |
+| Usable as a type | When a package declares it and every method only reads `self`. [Interface values](#interface-values) has the rule. `List<Show>` is `type-interface-value-forbidden` |
 
 A program cannot write `impl Show for Int`: it defines neither `Show` nor
 `Int`. A newtype, `type Celsius = new Int`, is a type the module defines, and
@@ -186,6 +188,93 @@ Name the type, or give the function a type parameter:
 form: a value is built by the type's own name, `Span(…)`, and `Self(…)` is
 `syntax-token-unexpected`. The receiver is the lower-case `self`:
 [Functions](functions.md#methods-and-associated-items) covers it.
+
+## Interface values
+
+`List<T>` with the bound `T: Handler` holds values of one type. `List<Handler>`
+holds values of any types that implement `Handler`, and each is made by naming the
+interface: `Handler(x)`.
+
+```rust title="AGL"
+module app
+
+interface Handler {
+  fn handle(self, path: String) -> Option<String>
+}
+
+type Fixed = { path: String, body: String }
+
+fn Fixed.handle(self, path: String) -> Option<String> {
+  if path == self.path {
+    Some(self.body)
+  } else {
+    None
+  }
+}
+
+impl Handler for Fixed
+
+type Folder = new String
+
+fn Folder.handle(self, path: String) -> Option<String> {
+  if path.starts_with(self.value) {
+    Some(f"a page under {self.value}")
+  } else {
+    None
+  }
+}
+
+impl Handler for Folder
+
+fn answer(handlers: List<Handler>; path: String) -> String {
+  for h in handlers {
+    match h.handle(path) {
+      Some(body) => return body,
+      None => {},
+    }
+  }
+  return "not found"
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let site = [
+    Handler(Fixed(path: "/", body: "home")),
+    Handler(Folder("/docs")),
+  ]
+  for path in ["/", "/docs/a", "/x"] {
+    io.console.print(answer(site, path: path))?
+  }
+  return Ok(())
+}
+```
+
+```text title="agl run"
+home
+a page under /docs
+not found
+```
+
+`Handler(x)` acts as a record with one function for each method, each of which
+holds a copy of `x`. The other rules follow from that.
+
+| Rule | Detail |
+| --- | --- |
+| Which interfaces | One a package declares, with at least one method. Every method takes the receiver `self`, not `mut self` or `take self`, names `Self` nowhere else, and returns no second-class value. Any other is `type-interface-value-forbidden`, and the message names the method |
+| Making one | `Handler(x)`, where the type of `x` implements `Handler`. There is no conversion: a `Fixed` where a `Handler` is expected is `type-value-mismatch`, and the message says what to write |
+| What it holds | What a closure may capture: plain data and handles, such as a `Locked`. A resource is `resource-storage-forbidden`, and a capability is `capability-storage-forbidden` |
+| What it offers | The methods of the interface, and nothing else. No operation gives `x` back |
+| Not plain data | No `==`, no JSON, no `Show`, and not a channel message. A value that holds a function has the same limits |
+| Not an implementation | A `Handler` does not meet the bound `T: Handler`. A function takes one or the other, and its signature says which |
+| Generic interfaces | `Codec<Int>` is a type, and `Codec(x)` takes `Int` from the `impl` line of the type of `x` |
+
+A method that does I/O takes its `Io` as a parameter, as any function does. A test
+double is a type of the test file that implements the interface. It cannot change
+itself, so one that records its calls keeps the record in a `Locked`.
+
+A bound costs nothing at run time, and `Handler(x)` allocates and calls through a
+function value. A bound serves when all values have one type. A sum type serves
+when the set of types is known and a `match` should cover it. An interface value
+serves when other code adds types.
 
 ## Laws
 
@@ -324,13 +413,15 @@ src/main.agl:15:3-15:10: error[type-bound-not-satisfied] `Version` does not impl
 Write `pub fn Version.cmp(self, other: Version) -> Ordering` and the line
 `impl Ord for Version`. The error is at the call, not inside `largest`.
 
-### An interface used as a type
+### An interface whose value could not be called
 
 ```rust title="AGL, rejected"
 module app
 
 pub interface Named {
   fn name(self) -> String
+
+  fn rename(mut self, to: String)
 }
 
 pub fn longest(items: List<Named>) -> Int {
@@ -339,13 +430,14 @@ pub fn longest(items: List<Named>) -> Int {
 ```
 
 ```text title="agl check"
-src/main.agl:7:28-7:33: error[type-interface-value-forbidden] `Named` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Named`
+src/main.agl:9:28-9:33: error[type-interface-value-forbidden] no value can have the type `Named`, an interface, because its `rename` takes `mut self`: take a type parameter bounded by it, as `T: Named`
   docs: agl explain type-interface-value-forbidden
 ```
 
-Write `pub fn longest<T: Named>(items: List<T>) -> Int`. This is the habit of
-a Go interface value, a Rust `dyn Trait` and a Java interface type. A list
-that holds several types is a list of a sum type.
+Move `rename` to an interface of its own, and `Named` is a type. For a list whose
+items all have one type, write `pub fn longest<T: Named>(items: List<T>) -> Int`.
+A Go interface value, a Rust `Box<dyn Trait>` and a Java interface type change the
+value they hold. An AGL one does not.
 
 ### A type that lacks a method of the interface
 
@@ -453,7 +545,7 @@ Write `pub fn Money.add(self, other: Money) -> Money` and the line
 | Method | `fn Version.name(self)` | `func (v Version) Name()` | `fn name(&self)` in an `impl` block | In the class |
 | Conform | The line `impl Named for Version` | Implicit, by method set | `impl Named for Version { … }` | `class Version implements Named` |
 | Bound | `<T: Ord + Show>` | `[T cmp.Ordered]` | `<T: Ord + Display>` | `<T extends Comparable<T>>` |
-| Interface as a value | None | `var n Named` | `Box<dyn Named>` | `Named n` |
+| Interface as a value | `Named(x)`, read-only | `var n Named` | `Box<dyn Named>` | `Named n` |
 | Equality | Structural, fixed | `==` on comparable types | `#[derive(PartialEq)]` or a hand-written `impl` | `equals`, overridable |
 | Operators | `Ord`, `Add`, `Sub`, `Mul` | Built-in only, no overloading | `std::ops` traits | None |
 | Default method bodies | None | None | Yes | Yes |

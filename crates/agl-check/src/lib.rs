@@ -595,6 +595,7 @@ fn names(
         holds_memo: Default::default(),
         refine_memo: Default::default(),
         lacks_memo: Default::default(),
+        value_memo: Default::default(),
         json_home: Default::default(),
         api,
         format: want == Want::Check,

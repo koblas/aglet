@@ -854,13 +854,23 @@ pub(crate) fn check_types(
         let Some(ast) = units.get(unit).and_then(Unit::ast) else {
             continue;
         };
-        if ast.kind(decl) != Some(SyntaxKind::TypeDecl)
-            || ast.node_of(decl, SyntaxKind::TypeParams).is_none()
-        {
+        if ast.node_of(decl, SyntaxKind::TypeParams).is_none() {
             continue;
         }
         let sc = env.decl_scope(unit, decl);
         let mut roots = Vec::new();
+        match ast.kind(decl) {
+            Some(SyntaxKind::TypeDecl) => {}
+            // An interface's type holds each of its functions as a value.
+            Some(SyntaxKind::InterfaceDecl) => {
+                for f in ast.nodes(decl) {
+                    if ast.kind(f) == Some(SyntaxKind::FnSig) {
+                        type_nodes(&ast, f, &mut roots, 0);
+                    }
+                }
+            }
+            _ => continue,
+        }
         for def in [
             SyntaxKind::RecordDef,
             SyntaxKind::SumDef,
@@ -883,7 +893,7 @@ pub(crate) fn check_types(
             let mut uses = Vec::new();
             named_pkg(&t, &mut uses, 0);
             for (module, name, args) in uses {
-                let Some((u2, d2)) = env.type_decl(module, name) else {
+                let Some((u2, d2)) = env.part_decl(module, name) else {
                     continue;
                 };
                 let names = env
@@ -904,9 +914,18 @@ pub(crate) fn check_types(
         }
     }
     let comp = components(&g.shape());
-    for (_, e) in g.cycles(&comp) {
+    for (from, e) in g.cycles(&comp) {
+        let iface = g.keys.get(from).is_some_and(|&(unit, decl, _)| {
+            let ast = units.get(unit).and_then(Unit::ast);
+            ast.is_some_and(|a| a.kind(decl) == Some(SyntaxKind::InterfaceDecl))
+        });
+        let (gives, parts) = if iface {
+            ("function", "functions")
+        } else {
+            ("field", "fields")
+        };
         let message = format!(
-            "instantiation cycle: this field gives `{}` the type `{}`, and the type's fields lead back to it, so each copy of the type needs a copy for a larger type",
+            "instantiation cycle: this {gives} gives `{}` the type `{}`, and the type's {parts} lead back to it, so each copy of the type needs a copy for a larger type",
             e.param, e.given
         );
         if let Some(v) = out.get_mut(e.unit) {
@@ -1068,7 +1087,7 @@ pub(crate) fn check(
         };
         let is_grown = |d: &Def| match d {
             Def::Pkg { module, name } => env
-                .type_decl(*module, name)
+                .part_decl(*module, name)
                 .is_some_and(|d| grown.binary_search(&d).is_ok()),
             _ => false,
         };
@@ -1145,6 +1164,22 @@ pub(crate) fn check(
         calls.sort_by_key(|(n, _)| **n);
         for (n, d) in calls {
             g.through(env, site(n), &d.iface, &d.member, &d.self_ty);
+        }
+        // A value of an interface's type holds a call of each of its
+        // functions at the type inside.
+        let mut makes: Vec<(&u32, &(Ty, Ty))> = f.iface_makes.iter().collect();
+        makes.sort_by_key(|(n, _)| **n);
+        for (n, (made, of)) in makes {
+            let Ty::Named(iface, _) = made else { continue };
+            let ms = match of {
+                Ty::Union(ms) => ms.as_slice(),
+                t => std::slice::from_ref(t),
+            };
+            for m in env.iface_fn_names(iface) {
+                for t in ms {
+                    g.through(env, site(n), iface, &m, t);
+                }
+            }
         }
         let mut shows: Vec<(&u32, &Ty)> = f.show_tys.iter().collect();
         shows.sort_by_key(|(n, _)| **n);

@@ -1,0 +1,139 @@
+module app
+
+// An interface whose functions only read their receiver is a type. A value
+// of it is written `Area(x)` (decisions IF-1, IF-2).
+pub interface Area {
+  fn area(self) -> Int
+}
+
+pub type Square = { side: Int }
+
+pub fn Square.area(self) -> Int {
+  self.side * self.side
+}
+
+impl Area for Square
+
+type Shape =
+  | Dot
+  | Bar(length: Int)
+
+fn Shape.area(self) -> Int {
+  match self {
+    Dot => 0,
+    Bar(length) => length,
+  }
+}
+
+impl Area for Shape
+
+type Meters = new Int
+
+fn Meters.area(self) -> Int {
+  self.value
+}
+
+impl Area for Meters
+
+type Side = Int in 1..=9
+
+fn Side.area(self) -> Int { 1 }
+
+impl Area for Side
+
+// Every place a type may be written.
+pub type Plan = { main: Area, rest: List<Area>, spare: Option<Area> }
+
+fn total(shapes: List<Area>) -> Int {
+  var sum = 0
+  for s in shapes {
+    sum = sum + s.area()
+  }
+  return sum
+}
+
+fn made(side: Side) -> List<Area> {
+  [Area(Square(2)), Area(Dot), Area(Bar(3)), Area(Meters(4)), Area(side)]
+}
+
+fn by_name(shapes: Map<String, Area>; name: String) -> Int {
+  match shapes.get(name) {
+    Some(s) => s.area(),
+    None => 0,
+  }
+}
+
+fn each(shapes: List<Area>; act: fn(Area) -> Int) -> List<Int> {
+  shapes.map(act)
+}
+
+fn swapped(first: Area) -> Int {
+  var held = first
+  held = Area(Meters(7))
+  return held.area()
+}
+
+pub fn planned(plan: Plan) -> Int {
+  plan.main.area() + total(plan.rest)
+}
+
+// A type parameter bounded by the interface (IF-4).
+fn boxed<T: Area>(x: T) -> Area {
+  Area(x)
+}
+
+// A generic interface is a type for each argument list, and its arguments
+// come from the `impl` (IF-8).
+interface Codec<T> {
+  fn read(self, text: String) -> Option<T>
+}
+
+type Digits = { base: Int }
+
+fn Digits.read(self, text: String) -> Option<Int> {
+  Int.parse(text)
+}
+
+impl Codec<Int> for Digits
+
+fn codecs() -> List<Codec<Int>> {
+  [Codec(Digits(10))]
+}
+
+// Of an error union every member of which implements the interface, and an
+// interface alone as the error (IF-10).
+type Low = { by: Int }
+
+fn Low.area(self) -> Int {
+  self.by
+}
+
+impl Area for Low
+
+fn failed(r: Result<Int, Low | Shape>) -> Result<Int, Area> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(e) => Err(Area(e)),
+  }
+}
+
+fn all(side: Side) -> Int {
+  let xs = made(side)
+  let sum = total(xs) + by_name(Map.from([("a", Area(Dot))]), name: "a") + swapped(boxed(side))
+  let more = each(xs, act: fn(s) { s.area() }).len() + codecs().len()
+  return match failed(Ok(1)) {
+    Ok(n) => n + sum + more,
+    Err(e) => e.area(),
+  }
+}
+
+// An interface alone stays the error through `?`, written and inferred.
+fn passed(r: Result<Int, Low | Shape>) -> Result<Int, Area> {
+  let n = failed(r)?
+  let twice = fn(m: Int) {
+    let a = failed(Ok(m))?
+    let b = failed(Ok(a))?
+    return Ok(a + b)
+  }
+  return twice(n)
+}

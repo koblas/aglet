@@ -1,0 +1,46 @@
+module app
+
+pub interface Check {
+  fn check(self, n: Int) -> Bool
+}
+
+pub type Even = { strict: Bool }
+
+pub fn Even.check(self, n: Int) -> Bool {
+  assert self.strict, "not strict"
+  return n % 2 == 0
+}
+
+impl Check for Even
+
+pub type Any = { note: String }
+
+pub fn Any.check(self, n: Int) -> Bool {
+  self.note.len() < n
+}
+
+impl Check for Any
+
+pub type Rules = { all: List<Check>, last: Option<Check> }
+
+// Calling one reaches the method of every `impl` (decision IF-7).
+pub fn passes(rules: List<Check>; n: Int) -> Bool {
+  rules.all(fn(r) { r.check(n) })
+}
+
+// Making one reaches the methods of the type inside, and no others.
+pub fn even() -> Check {
+  Check(Even(true))
+}
+
+pub fn any() -> Check {
+  Check(Any(""))
+}
+
+pub fn wrapped<T: Check>(x: T) -> Check {
+  Check(x)
+}
+
+pub fn count(rules: List<Check>) -> Int {
+  rules.len()
+}

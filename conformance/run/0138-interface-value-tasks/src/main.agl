@@ -1,0 +1,32 @@
+module app
+
+import std.task
+
+// An interface value crosses into tasks as a function value does, and may
+// hold a `Locked` handle (decision IF-4).
+interface Counter {
+  fn add(self, io: Io, n: Int) -> Result<(), Cancelled>
+}
+
+type Shared = { cell: task.Locked<Int>, name: String }
+
+fn Shared.add(self, io: Io, n: Int) -> Result<(), Cancelled> {
+  self.cell.with(io, fn(mut v) { v = v + n + self.name.len() })
+}
+
+impl Counter for Shared
+
+fn many(io: Io, c: Counter) -> Result<(), Cancelled> {
+  for i in 0..<100 {
+    c.add(io, i)?
+  }
+  return Ok(())
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let cell = task.locked<Int>(io, args.len())
+  let counters = [Counter(Shared(cell: cell, name: "ab")), Counter(Shared(cell: cell, name: ""))]
+  let done = task.each(io, counters, fn(t, c) { many(t, c) }, limit: 2)
+  let sum = cell.with(io, fn(mut v) { v })?
+  return io.console.print(f"{done.len()} {sum}")
+}

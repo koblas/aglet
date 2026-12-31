@@ -78,7 +78,7 @@ fn strays(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
                 "type-interface-value-forbidden",
                 span,
                 format!(
-                    "`{shown}` is an interface, not a type, so it has no `{name}` of its own: declare the function in the interface, or on the type that implements it"
+                    "`{shown}` is an interface, so it has no `{name}` of its own: declare the function in the interface, or on each type that implements it"
                 ),
             ));
             continue;

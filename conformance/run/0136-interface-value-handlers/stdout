@@ -1,0 +1,12 @@
+/: fixed / gives home
+  served
+  served
+/docs/a: prefix /docs gives under /docs
+  /docs: served x2
+/x: none
+2 after 0
+1 after 1
+0 after 2
+3 3 b in blue
+got 5
+closed

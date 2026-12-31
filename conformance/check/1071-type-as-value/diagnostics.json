@@ -171,10 +171,10 @@
     }
   },
   {
-    "code": "name-type-value-forbidden",
-    "docs": "agl explain name-type-value-forbidden",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [],
-    "message": "`m.Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
+    "message": "`m.Walk` makes a value only where it is called, as nothing else says which type goes in: write a lambda, such as `fn(x) { m.Walk(x) }`",
     "related": [],
     "severity": "error",
     "span": {
@@ -466,10 +466,10 @@
     }
   },
   {
-    "code": "name-type-value-forbidden",
-    "docs": "agl explain name-type-value-forbidden",
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
     "fixes": [],
-    "message": "`Walk` is an interface, not a value: its methods are called on a value of a type that implements it",
+    "message": "`Walk` makes a value only where it is called, as nothing else says which type goes in: write a lambda, such as `fn(x) { Walk(x) }`",
     "related": [],
     "severity": "error",
     "span": {

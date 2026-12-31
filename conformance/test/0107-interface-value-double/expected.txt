@@ -1,0 +1,5 @@
+ok    app.test_counts_what_was_sent
+ok    app.test_values_of_an_interface_with_a_law
+ok    app.Box.Sized.never_negative.law
+
+3 tests: 3 passed, 0 failed

@@ -79,7 +79,7 @@
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Named` is an interface, not a type, so it has no `shout` of its own: declare the function in the interface, or on the type that implements it",
+    "message": "`Named` is an interface, so it has no `shout` of its own: declare the function in the interface, or on each type that implements it",
     "related": [],
     "severity": "error",
     "span": {

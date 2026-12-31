@@ -668,6 +668,40 @@ impl Walk<'_, '_> {
         );
     }
 
+    /// The report at `span`, the argument of a call that makes a value of
+    /// interface `made` from a value of type `t`, when `t` is what no
+    /// closure may capture (decision IF-4): E0440 for a second-class value,
+    /// E0422 for one that holds a resource, E0421 for one that may.
+    pub(super) fn iface_holds(&self, t: &Ty, made: &str, span: Span) -> Option<Diagnostic> {
+        let tn = self.name_of(t);
+        let (code, message) = if second_class(t) {
+            let kind = what(t);
+            (
+                "capability-storage-forbidden",
+                format!(
+                    "`{tn}` is {kind}, a second-class value: a value of `{made}` cannot hold it; a method that needs it takes it as a parameter"
+                ),
+            )
+        } else if self.resource_value(t) {
+            (
+                "resource-storage-forbidden",
+                format!(
+                    "`{tn}` holds a resource, which has one owner: a value of `{made}` is copied freely, so it cannot hold one; pass the resource itself"
+                ),
+            )
+        } else {
+            let p = self.maybe_resource_value(t)?;
+            let why = self.may_hold(t, &p);
+            (
+                "closure-resource-capture-forbidden",
+                format!(
+                    "{why}; a value of `{made}` is copied freely, so it cannot hold one: pass the value itself"
+                ),
+            )
+        };
+        Some(Diagnostic::error(code, span, message))
+    }
+
     /// Whether `t` stores a second-class type inside it (`Option<Io>`,
     /// `(Io, Int)`): such a type is written somewhere and reported there.
     /// A bare `Io` is not storage and was never reported.

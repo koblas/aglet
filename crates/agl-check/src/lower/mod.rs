@@ -509,6 +509,15 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
         let Some(t) = prog.types.get_mut(*id as usize) else {
             continue;
         };
+        if let Some((unit, decl)) = input.env.part_decl(*module, name)
+            && let (made, tparams) = input.env.decl_type(*module, unit, decl)
+            && input.env.is_iface_type(&made)
+        {
+            let parts = input.env.iface_fields(&made).unwrap_or_default();
+            let one = |(_, ft): &(String, Ty)| valty::val_ty(ids, input.env, ft, &tparams);
+            t.field_tys = vec![parts.iter().map(one).collect()];
+            continue;
+        }
         let ctors: Vec<&str> = match &t.shape {
             Shape::Record(_) | Shape::Newtype => vec![name.as_str()],
             Shape::Sum(vs) => vs.iter().map(|v| v.name.as_str()).collect(),
@@ -600,6 +609,22 @@ fn collect(input: &Input<'_>, prog: &mut Program, ids: &mut Ids) -> Vec<Decl> {
                     let Some(shape) = type_shape(&ast, item) else {
                         continue;
                     };
+                    let id = push_type(prog, name.clone(), shape);
+                    ids.types.insert((module, name), id);
+                }
+                // The record of its functions (decision IF-2).
+                Some(SyntaxKind::InterfaceDecl) => {
+                    let Some(name) = ast.upper(item).map(|t| ast.text(t).to_string()) else {
+                        continue;
+                    };
+                    let iface = Def::Pkg {
+                        module,
+                        name: name.as_str().into(),
+                    };
+                    if input.env.iface_value(&iface).is_err() {
+                        continue;
+                    }
+                    let shape = Shape::Record(input.env.iface_fn_names(&iface));
                     let id = push_type(prog, name.clone(), shape);
                     ids.types.insert((module, name), id);
                 }

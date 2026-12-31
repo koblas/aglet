@@ -7,6 +7,7 @@ use super::{Checks, Ids};
 use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
+use crate::types::Mode as TyMode;
 use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Tri, Ty};
 use agl_ir::walk::{changed, read_place};
 use agl_ir::{
@@ -376,6 +377,12 @@ impl<'c, 'a> Body<'c, 'a> {
         let Some(Ty::Fn(ps, ret)) = self.facts().and_then(|f| f.lambda_tys.get(&n)).cloned() else {
             return;
         };
+        self.lambda_frame(id, open, &ps, &ret);
+    }
+
+    /// Records the types of lambda `id`, whose frame `open` is, of
+    /// parameters `ps` and result `ret`.
+    fn lambda_frame(&mut self, id: usize, open: &Open, ps: &[(TyMode, Ty)], ret: &Ty) {
         let Ok(lambda) = u32::try_from(id) else {
             return;
         };
@@ -387,7 +394,7 @@ impl<'c, 'a> Body<'c, 'a> {
             .iter()
             .map(|(m, t)| (valty::ir_mode(*m), one(t)))
             .collect();
-        let ret = one(&ret);
+        let ret = one(ret);
         self.lambda_tys.push(ir::LambdaTypes {
             lambda,
             params,
@@ -622,9 +629,22 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// A call through an interface (design 034): the implementation for
     /// this instance's `Self`, chosen here.
+    /// Through a value of the interface's type it is a call of the function
+    /// value the value holds.
     fn dispatch_call(&mut self, n: u32, callee: u32, d: &Dispatch, args: &[u32]) -> Expr {
         let loc = self.loc(n);
         let self_ty = self.ty(&d.self_ty);
+        if self.cx.env.is_iface_type(&self_ty) {
+            let Some(recv) = self.exprs(callee).first().copied() else {
+                return self.unsupported(n, "internal error: a method with no receiver".into());
+            };
+            let f = Expr::Field {
+                base: Box::new(self.expr(recv)),
+                name: d.member.clone(),
+                loc,
+            };
+            return self.value_call(f, args, loc);
+        }
         let target = mono::resolve(self.cx, &d.iface, &d.member, &self_ty);
         let mut out = Vec::new();
         if d.receiver {
@@ -641,6 +661,93 @@ impl<'c, 'a> Body<'c, 'a> {
             Err(e) => return e,
         }
         self.run(target, out, loc)
+    }
+
+    /// Call `n`, which makes a value of interface type `made` from one of
+    /// type `of`, both in this instance (decision IF-2): the record of one
+    /// lambda for each function of the interface, each capturing the value.
+    fn iface_make(&mut self, n: u32, made: &Ty, of: &Ty, args: &[u32]) -> Expr {
+        let env = self.cx.env;
+        let (Ty::Named(iface @ Def::Pkg { module, name }, targs), [arg]) = (made, args) else {
+            return self.unsupported(n, "internal error: a value of no interface".into());
+        };
+        let id = self.cx.ids.types.get(&(*module, name.to_string())).copied();
+        let (Some(ty), Some(fields)) = (id, env.iface_fields(made)) else {
+            return self.unsupported(n, "internal error: an interface that is no type".into());
+        };
+        let value = self.arg_value(*arg);
+        let slot = self.typed_slot(of);
+        let mut lambdas = Vec::new();
+        for (member, t) in fields {
+            let Ty::Fn(params, ret) = t else { continue };
+            let target = mono::resolve(self.cx, iface, &member, of);
+            lambdas.push(self.method_lambda(self.loc(n), slot, target, &params, &ret));
+        }
+        Expr::Block {
+            stmts: vec![Stmt::Let(Pat::Bind(slot), value)],
+            tail: Some(Box::new(Expr::Construct {
+                ty,
+                targs: mono::type_args(self.cx, targs),
+                variant: None,
+                args: lambdas,
+            })),
+        }
+    }
+
+    /// `fn(…) { held.method(…) }`, where `held` is slot `held` of the
+    /// frame around it and `target` what the method runs.
+    fn method_lambda(
+        &mut self,
+        loc: Loc,
+        held: u32,
+        target: Target,
+        params: &[(TyMode, Ty)],
+        ret: &Ty,
+    ) -> Expr {
+        let outer = self.open.len();
+        self.open.push(Open::default());
+        let mut args = vec![Arg::Value(Expr::Local(self.carry(outer, held)))];
+        let mut pats = Vec::new();
+        for (mode, t) in params {
+            let root = self.typed_slot(t);
+            pats.push(Pat::Bind(root));
+            let place = Place {
+                root,
+                fields: Vec::new(),
+            };
+            args.push(match mode {
+                TyMode::Mut => Arg::Mut(place),
+                // A resource is moved out of the parameter, as a `take`
+                // argument is.
+                TyMode::Take if self.cx.env.holds_resource(t) != Tri::No => {
+                    Arg::Value(Expr::Move(place))
+                }
+                TyMode::Take | TyMode::Read => Arg::Value(Expr::Local(root)),
+            });
+        }
+        let body = self.run(target, args, loc);
+        let open = self.open.pop().unwrap_or_default();
+        let id = self.cx.lambdas.borrow().len();
+        self.lambda_frame(id, &open, params, ret);
+        self.cx.lambdas.borrow_mut().push(ir::Lambda {
+            loc,
+            params: pats,
+            captures: open.captures,
+            takes: Vec::new(),
+            slots: open.next,
+            body,
+        });
+        Expr::Closure(u32::try_from(id).unwrap_or(u32::MAX))
+    }
+
+    /// A new slot of the innermost frame, for a value of type `t`.
+    fn typed_slot(&mut self, t: &Ty) -> u32 {
+        let s = self.fresh();
+        match self.open.last_mut() {
+            Some(o) => o.slot_tys.insert(s, t.clone()),
+            None => self.slot_tys.insert(s, t.clone()),
+        };
+        s
     }
 
     /// The receiver of method callee `callee`: a place for `mut self`.
@@ -1671,6 +1778,10 @@ impl<'c, 'a> Body<'c, 'a> {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
             let value = self.construct(callee, owner, values);
             return self.err_at(value, loc);
+        }
+        if let Some((made, of)) = facts.and_then(|f| f.iface_makes.get(&callee)) {
+            let (made, of) = (self.ty(made), self.ty(of));
+            return self.iface_make(n, &made, &of, &args);
         }
         if let Some((m, c)) = facts.and_then(|f| f.std_ctors.get(&callee)).cloned() {
             let values = self.std_ctor_args(m, &c, &args);

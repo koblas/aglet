@@ -1,0 +1,39 @@
+module app
+
+interface Area {
+  fn area(self) -> Int
+}
+
+type Square = { side: Int }
+
+fn Square.area(self) -> Int {
+  self.side * self.side
+}
+
+impl Area for Square
+
+// Making a value runs nothing, but hands on methods that may trap, as the
+// lambdas of a record would (decision IF-7).
+@notrap
+fn made() -> Area {
+  Area(Square(1))
+}
+
+// What a value was made from cannot be asked.
+fn asked(x: Area) -> Int {
+  match x {
+    a is Area => a.area(),
+    _ => 0,
+  }
+}
+
+// No list of patterns covers the type without a wildcard.
+fn matched(x: Area) -> Int {
+  match x {}
+}
+
+// An interface of the prelude makes no value either.
+fn shown() -> Int {
+  let _ = Show(1)
+  return 0
+}

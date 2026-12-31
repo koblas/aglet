@@ -1,0 +1,192 @@
+[
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Grows`, an interface, because its `grow` takes `mut self`: take a type parameter bounded by it, as `T: Grows`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Ends`, an interface, because its `end` takes `take self`: take a type parameter bounded by it, as `T: Ends`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Alike`, an interface, because its `alike` takes another `Self`: take a type parameter bounded by it, as `T: Alike`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Copied`, an interface, because its `copied` returns `Self`: take a type parameter bounded by it, as `T: Copied`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Born`, an interface, because its `born` takes no `self`: take a type parameter bounded by it, as `T: Born`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Logs`, an interface, because its `log` returns a second-class value, which no function value may return: take a type parameter bounded by it, as `T: Logs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Empty`, an interface, because it declares no function to call: take a type parameter bounded by it, as `T: Empty`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `stream.Source`, an interface, because it belongs to the standard library: take a type parameter bounded by it, as `T: stream.Source`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Grows`, an interface, because its `grow` takes `mut self`: take a type parameter bounded by it, as `T: Grows`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 70
+      }
+    }
+  }
+]

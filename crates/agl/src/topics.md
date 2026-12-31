@@ -389,8 +389,25 @@ fn Shape.name(self) -> String {
 
 impl Named for Shape
 
+type Planet = new String
+
+fn Planet.name(self) -> String {
+  self.value
+}
+
+impl Named for Planet
+
 fn describe_all<T: Named>(items: List<T>) -> List<String> {
   items.map(fn(item) { item.name() })
+}
+
+// `Named` as a type: the list holds values of different types.
+fn all_names(items: List<Named>) -> List<String> {
+  items.map(fn(item) { item.name() })
+}
+
+fn mixed() -> List<String> {
+  all_names([Named(Dot), Named(Planet("Mars"))])
 }
 
 fn moved(p: Point) -> String {
@@ -403,6 +420,9 @@ fn moved(p: Point) -> String {
 - Interpolation needs `Show`, which your types get only from an `impl`.
 - A type has one method per name: no overloads. One method serves every interface that lists it.
 - When the interface and the type are both `pub`, the method is `pub` too.
+- An interface is a type when a package declares it and each method takes `self` (not `mut` or `take`) and
+  names `Self` nowhere else. `Named(x)` is the only way to make a value. It has the interface's methods
+  only: no `==`, no `Show`, no way back to `x`, and it does not meet the bound `T: Named`.
 - A module cannot add a method to a built-in type or another module's type. Wrap it in a newtype, as
   `Score` does; it starts with no methods of its base, so reach those by `.value`.
 - Prelude names (`Add`, `Sub`, `Equal`, `Less`, `Some`, …) cannot be redefined, as variants either.

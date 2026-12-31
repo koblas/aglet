@@ -1,0 +1,9 @@
+module web.route
+
+pub interface Plugin {
+  fn change(self, n: Int) -> Int
+}
+
+pub fn run(p: Plugin) -> Int {
+  p.change(1)
+}

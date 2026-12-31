@@ -1,0 +1,420 @@
+[
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Line` does not implement `Area`, which `Area(…)` needs: pass a type that implements `Area`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Area`, found `Square`: write `Area(Square(1))`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Area`, found `Square`: write `Area(Square(1))`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Area` does not implement `Area`, which `Area(…)` needs: a value of an interface's type does not implement the interface",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 45
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 45
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Area` does not implement `Area`, which `bounded`'s parameter `T` needs: a value of an interface's type does not implement the interface",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 53
+      }
+    }
+  },
+  {
+    "code": "resource-storage-forbidden",
+    "docs": "agl explain resource-storage-forbidden",
+    "fixes": [],
+    "message": "`Lease` holds a resource, which has one owner: a value of `Area` is copied freely, so it cannot hold one; pass the resource itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "closure-resource-capture-forbidden",
+    "docs": "agl explain closure-resource-capture-forbidden",
+    "fixes": [],
+    "message": "`S` may be a resource, since every use of it in `g`'s signature sits inside a resource type's arguments; a value of `Area` is copied freely, so it cannot hold one: pass the value itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `Area(_)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 70
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `Area(_)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 74
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 74
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `Area(_)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "name-constructor-value-forbidden",
+    "docs": "agl explain name-constructor-value-forbidden",
+    "fixes": [],
+    "message": "`Area` makes a value only where it is called, as nothing else says which type goes in: write a lambda, such as `fn(x) { Area(x) }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 83
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 83
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "`Area` is an interface, and a value of it has no pattern: what it was made from is not known, so call its methods, or bind it to a name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 89
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 89
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` cannot be a union member, as it is an interface: each member is a type declared with `type`; wrap it in a variant of a sum type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Square` implements `Conv<Int>` and `Line` implements `Conv<String>`, so no one type `Conv<…>` fits a value of `Line | Square`: `match` on it, and make a value of each member",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 116
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 116
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Square` does not implement `Conv<String>`, which `Conv(…)` needs: it implements `Conv<Int>`, and a type implements an interface once",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 124
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 124
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Area` has no field or method `side`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 129
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 129
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Area` has no field or method `volume`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 133
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 133
+      }
+    }
+  },
+  {
+    "code": "name-method-value-forbidden",
+    "docs": "agl explain name-method-value-forbidden",
+    "fixes": [],
+    "message": "`area` is a method of `Area`, and a method is not a value: call it, `….area(…)`, or wrap the call in `fn(…) { … }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 137
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 137
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "`Area` is an interface, so it has no `twice` of its own: declare the function in the interface, or on each type that implements it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 141
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 4,
+        "line": 141
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "`Area` is an interface, and an interface implements none: write an `impl` for each type that implements it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 143
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 143
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class value: a value of `Area` cannot hold it; a method that needs it takes it as a parameter",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 147
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 147
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Area`, found `Square`: write `Area(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 57,
+        "line": 152
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 152
+      }
+    }
+  }
+]

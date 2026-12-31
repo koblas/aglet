@@ -1,0 +1,229 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this calls `Area.area`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`a` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 16
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 16
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this calls `Area.area`, which is not marked `@noalloc`",
+    "related": [
+      {
+        "message": "`b` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 21
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 21
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "contract-allocation-forbidden",
+    "docs": "agl explain contract-allocation-forbidden",
+    "fixes": [],
+    "message": "this makes a value of the interface `Area`, which allocates, and `c` is marked `@noalloc`",
+    "related": [
+      {
+        "message": "`c` is marked `@noalloc` here",
+        "span": {
+          "end": {
+            "col": 9,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this call gives `T` the type `Box<T>`, and the generic calls lead back to it, so each round needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this function gives `T` of `Grow` the type `List<T>`, and the type's functions lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "type-instantiation-unbounded",
+    "docs": "agl explain type-instantiation-unbounded",
+    "fixes": [],
+    "message": "instantiation cycle: this function gives `T` of `Held` the type `List<T>`, and the type's functions lead back to it, so each copy of the type needs a copy for a larger type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `size` needs its own value: its initializer calls `Reads.area`, which reads `size`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 36,
+            "line": 59
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 59
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 59
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 59
+      }
+    }
+  },
+  {
+    "code": "type-constant-cycle-forbidden",
+    "docs": "agl explain type-constant-cycle-forbidden",
+    "fixes": [],
+    "message": "the constant `voice` needs its own value: its initializer calls `Echo.said`, which reads `voice`",
+    "related": [
+      {
+        "message": "the reference that closes the cycle",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 73
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 73
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 73
+      }
+    }
+  }
+]

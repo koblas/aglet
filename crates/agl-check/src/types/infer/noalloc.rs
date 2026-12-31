@@ -630,6 +630,13 @@ impl Walk<'_, '_> {
         if f.ctors.contains_key(&callee) || f.std_ctors.contains_key(&callee) {
             return self.ctor_site(callee, call, sum);
         }
+        if let Some((made, _)) = f.iface_makes.get(&callee) {
+            let tn = self.name_of(made);
+            return Site::allocates(
+                self.callee_span(callee),
+                format!("this makes a value of the interface `{tn}`, which allocates"),
+            );
+        }
         if f.conversions.contains_key(&callee) || f.refine_of.contains_key(&callee) {
             return None;
         }
@@ -705,7 +712,7 @@ impl Walk<'_, '_> {
         else {
             return None;
         };
-        let Runs::Unmarked(by) = self.runs(args.first()?, "Ord", "cmp", ATTR) else {
+        let Runs::Unmarked(by) = self.runs(args.first()?, &Def::Prelude("Ord"), "cmp", ATTR) else {
             return None;
         };
         Site::calls(
@@ -746,7 +753,7 @@ impl Walk<'_, '_> {
         let (iface, member) = operator_method(op)?;
         let at = self.operator_span(n);
         let sym = self.ast.one_line(at);
-        let Runs::Unmarked(name) = self.runs(t, iface, member, ATTR) else {
+        let Runs::Unmarked(name) = self.runs(t, &Def::Prelude(iface), member, ATTR) else {
             return None;
         };
         Site::calls(

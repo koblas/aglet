@@ -1,11 +1,11 @@
-//! Written types (spec section 6). An interface is not a type: an
-//! interface named where a type is written, a type named where an `impl`
-//! header names its interface, and a type named as a bound are E0199
-//! (decision IM-8). A written type gives as many type arguments as its
+//! Written types (spec section 6). An interface of the prelude or std, or
+//! one a value could not call, named where a type is written (decision
+//! IF-1), a type named where an `impl` header names its interface, and a
+//! type named as a bound are E0199. A written type gives as many type arguments as its
 //! type takes, E0200 otherwise (GN-7), and each meets its parameter's
 //! bounds, E0240 otherwise (E0250 for `Data`, GN-3).
 
-use super::env::{Env, Scope};
+use super::env::{Env, Scope, Unusable};
 use super::ty::{Bound, Def, ParamId, Prim, Tri, Ty, has_unknown};
 use crate::std_lib;
 use crate::syntax::Ast;
@@ -29,6 +29,8 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let mut stack: Vec<(u32, bool)> = vec![(root, false)];
     // Union nodes in `Result`'s error slot, where a union is a type.
     let mut error_slots: HashSet<u32> = HashSet::new();
+    // The types `impl` headers give an interface to.
+    let mut targets: HashSet<u32> = HashSet::new();
     while let Some((n, left)) = stack.pop() {
         let Some(kind) = ast.kind(n) else { continue };
         let owns = matches!(
@@ -62,10 +64,13 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
             not_an_interface(env, &sc, s, out);
             written(env, &sc, s, out);
         }
-        // An interface named as a type has its E0199 alone.
+        // An interface that is no type here has its E0199 alone.
         let iface_here = kind == SyntaxKind::PathType
             && Some(n) != slot
-            && matches!(env.path_head(&sc, n), Ty::Named(d, _) if env.is_iface(&d));
+            && an_interface(env, &sc, n, targets.contains(&n), out);
+        if let Some(s) = slot {
+            targets.extend(ast.nodes(n).filter(|&c| c != s));
+        }
         if kind == SyntaxKind::PathType && !iface_here {
             written(env, &sc, n, out);
             if let Ty::Named(Def::Prelude("Result"), _) = env.lower(&sc, n)
@@ -83,9 +88,6 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         }
         if kind == SyntaxKind::TypeParam {
             type_bounds(env, &sc, n, out);
-        }
-        if kind == SyntaxKind::PathType && Some(n) != slot {
-            an_interface(env, &sc, n, out);
         }
         // The slot's own arguments are types, checked like any other.
         let args = slot.and_then(|s| ast.node_of(s, SyntaxKind::TypeArgs));
@@ -356,11 +358,13 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
             continue;
         };
         let bn = env.show_ty(unit, &bad);
-        // A prelude or std type's impls are its listing's: a package cannot
-        // add `Show` to one (E0231), so it wraps it.
+        // A prelude or std type's impls are its listing's, and an interface
+        // implements none: a package cannot add `Show` to one (E0231), so
+        // it wraps it.
         let root = env.root(&bad);
         let fix = if super::bounds::debug_only(&root)
             || matches!(root, Ty::Named(Def::Std(..) | Def::Prelude(_), _))
+            || env.is_iface_type(&root)
         {
             "wrap it in a `type` of your own that has `impl Show`".to_string()
         } else {
@@ -429,7 +433,15 @@ fn union_type(env: &Env<'_>, sc: &Scope, n: u32, allowed: bool, out: &mut Vec<Di
         // A refinement counts as its base type (DOC-SPEC 4, decision UN-10).
         let key = env.root(&t);
         let tn = env.show_ty(sc.unit, &t);
-        if allowed && !super::env::nominal(&key) {
+        if allowed && env.is_iface_type(&t) {
+            out.push(Diagnostic::error(
+                "type-union-member-invalid",
+                ast.span(m),
+                format!("`{tn}` cannot be a union member, as it is an interface: each member is a type declared with `type`; wrap it in a variant of a sum type"),
+            ));
+            continue;
+        }
+        if allowed && !env.nominal(&key) {
             let what = if key == t {
                 format!("`{tn}`")
             } else {
@@ -708,6 +720,9 @@ pub(crate) fn unmet(
                 env.show_ty(unit, &have.as_ty())
             ),
             (Ty::Param(_), None) => format!("add the bound `{tn}: {bn}`"),
+            (Ty::Named(d, _), None) if *d == b.iface => {
+                "a value of an interface's type does not implement the interface".to_string()
+            }
             _ => format!("pass a type that implements `{bn}`"),
         },
     };
@@ -723,23 +738,48 @@ pub(crate) fn unmet(
     )
 }
 
-/// E0199 when `PathType` `n` names an interface.
-fn an_interface(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
+/// E0199 when `PathType` `n` names an interface that is not the type of a
+/// value (decision IF-1), or any interface where `target` says `n` is the
+/// type an `impl` header gives an interface to. Whether it was reported.
+fn an_interface(
+    env: &Env<'_>,
+    sc: &Scope,
+    n: u32,
+    target: bool,
+    out: &mut Vec<Diagnostic>,
+) -> bool {
     let Ty::Named(d, _) = env.path_head(sc, n) else {
-        return;
+        return false;
     };
-    if !env.is_iface(&d) {
-        return;
-    }
-    let Some(ast) = env.ast(sc.unit) else { return };
-    let name = env.def_name(sc.unit, &d);
+    let Some(ast) = env.ast(sc.unit).filter(|_| env.is_iface(&d)) else {
+        return false;
+    };
+    let message = match env.iface_value(&d) {
+        Err(why) => unusable(&env.def_name(sc.unit, &d), &why),
+        Ok(()) if target => format!(
+            "`{}` is an interface, and an interface implements none: write an `impl` for each type that implements it",
+            env.def_name(sc.unit, &d)
+        ),
+        Ok(()) => return false,
+    };
     out.push(Diagnostic::error(
         "type-interface-value-forbidden",
         ast.span(n),
-        format!(
-            "`{name}` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: {name}`"
-        ),
+        message,
     ));
+    true
+}
+
+/// Why the interface written `name` is not the type of a value.
+pub(crate) fn unusable(name: &str, why: &Unusable) -> String {
+    let why = match why {
+        Unusable::Library(whose) => format!("it belongs to {whose}"),
+        Unusable::Empty => "it declares no function to call".to_string(),
+        Unusable::Function(f, how) => format!("its `{f}` {how}"),
+    };
+    format!(
+        "no value can have the type `{name}`, an interface, because {why}: take a type parameter bounded by it, as `T: {name}`"
+    )
 }
 
 /// E0199 when the interface slot `s` of an `impl` header names a type.

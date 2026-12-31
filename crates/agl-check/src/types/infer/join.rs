@@ -734,7 +734,8 @@ impl Walk<'_, '_> {
             if filled.is_empty() {
                 open.push(err);
             }
-            members.extend(filled);
+            let span = self.ast.span(self.tail_value(*n));
+            members.extend(filled.into_iter().map(|m| (span, m)));
         }
         let ok = self.join_slot(vals, 0, depth)?;
         if matches!(ok, Ty::Unknown) {
@@ -743,7 +744,7 @@ impl Walk<'_, '_> {
         let err = if members.is_empty() {
             open.first().cloned().unwrap_or(Ty::Unknown)
         } else {
-            Ty::union(members)
+            self.joined_errors(&members)
         };
         for e in &open {
             if matches!(self.tab.shallow(e), Ty::Var(_)) {

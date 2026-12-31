@@ -1,0 +1,173 @@
+module app
+
+interface Area {
+  fn area(self) -> Int
+}
+
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+type Square = { side: Int }
+
+fn Square.area(self) -> Int {
+  self.side
+}
+
+impl Area for Square
+
+resource type Pen = { n: Int }
+
+fn Pen.area(self) -> Int {
+  self.n
+}
+
+impl Area for Pen
+
+resource type Seal requires close = { n: Int }
+
+fn Seal.area(self) -> Int {
+  self.n
+}
+
+fn Seal.close(take self) {
+  let Seal(_) = self
+}
+
+impl Area for Seal
+
+// Nothing decides the type of what goes in, so which `impl` it is.
+fn a() -> Int {
+  let x = Area([])
+  return x.area()
+}
+
+fn b() -> Area {
+  Area([[]])
+}
+
+fn c() -> Int {
+  let x: Conv<Int> = Conv([])
+  return x.conv()
+}
+
+fn d() -> Area {
+  Area(todo)
+}
+
+// The generic call, or the binding, that left it open has the one report.
+fn e() -> Area {
+  Area(None)
+}
+
+fn f() {
+  let _ = Conv([])
+}
+
+fn stated(n: Int) -> Result<Int, Area> {
+  if n == 0 {
+    Err(Area(Square(1)))
+  } else {
+    Ok(n)
+  }
+}
+
+fn squared(n: Int) -> Result<Int, Square> {
+  if n == 0 {
+    Err(Square(1))
+  } else {
+    Ok(n)
+  }
+}
+
+// An error set that is inferred takes no interface beside another member
+// (IF-10), and nothing follows from the set.
+fn g(io: Io) -> Int {
+  let r = io.group(fn(g) {
+    let t = g.spawn(fn(q) { q.checkpoint() })
+    t.join()?
+    let y = stated(1)?
+    return Ok(y)
+  })
+  return match r {
+    Ok(n) => n,
+    Err(e) => match e {
+      c is Cancelled => f"{c}".len(),
+      x is Area => x.area(),
+    },
+  }
+}
+
+fn h() -> Int {
+  let both = fn(n: Int) {
+    let x = stated(n)?
+    let y = squared(x)?
+    return Ok(y)
+  }
+  return match both(1) {
+    Ok(n) => n,
+    Err(e) => e.area(),
+  }
+}
+
+fn i() -> Int {
+  let both = fn(n: Int) {
+    let x = squared(n)?
+    return stated(x)
+  }
+  return match both(1) {
+    Ok(n) => n,
+    Err(e) => e.area(),
+  }
+}
+
+fn j(n: Int) -> Int {
+  let r = if n == 0 { squared(n) } else { stated(n) }
+  return match r {
+    Ok(m) => m,
+    Err(e) => e.area(),
+  }
+}
+
+// A resource that is refused is neither given away nor left to finish.
+fn k(x: Pen) -> Area {
+  Area(x)
+}
+
+fn l() -> Int {
+  let p = Pen(1)
+  let x = Area(p)
+  return x.area() + p.n
+}
+
+fn m(x: take Seal) -> Area {
+  Area(x)
+}
+
+// What `Area(…)` would reject is not advised.
+fn n(x: take Pen) -> Area { x }
+
+fn o(io: Io) -> Area { io }
+
+// An interface value implements nothing, so no `impl` is advised.
+fn p(x: Area) -> String { f"{x}" }
+
+fn q(x: Area; other: Area) -> Bool {
+  x < other
+}
+
+interface Named {
+  fn show(self) -> String
+}
+
+fn r(x: Named) -> String { f"{x}" }
+
+pub interface Fault {
+  fn code(self) -> Int
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Fault> {
+  let _ = io
+  let _ = args
+  return Ok(())
+}
