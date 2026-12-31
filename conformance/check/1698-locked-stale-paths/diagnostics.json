@@ -1,0 +1,750 @@
+[
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `self.cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 27,
+            "line": 12
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 23,
+            "line": 12
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 18
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 18
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `state` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 26
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 26
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 35
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 35
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 44
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 44
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `hits` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 32,
+            "line": 54
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 28,
+            "line": 54
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `hits` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `hits` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 18,
+            "line": 63
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 14,
+            "line": 63
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `queue` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 19,
+            "line": 70
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 15,
+            "line": 70
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 71
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 71
+      }
+    }
+  },
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `c` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 11,
+            "line": 80
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 7,
+            "line": 80
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 26,
+            "line": 94
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 22,
+            "line": 94
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 95
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 95
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 88
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 19,
+            "line": 88
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 98
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 98
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `rows` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 102
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 102
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `hits` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 109
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 109
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 110
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 110
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 17,
+            "line": 115
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 13,
+            "line": 115
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 118
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 118
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 126
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 126
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 130
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 130
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `ids` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 135
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 135
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 145
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 145
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `hits` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 152
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 152
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 158
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 158
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `m` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 163
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 163
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 166
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 166
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `st` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 181
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 181
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 188
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 188
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `st` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 193
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 193
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 201
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 201
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `ids` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 206
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 206
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 216
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 216
+      }
+    }
+  }
+]

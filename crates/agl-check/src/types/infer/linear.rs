@@ -1757,7 +1757,7 @@ impl Flow<'_, '_, '_> {
         let mut out = self.slots.get(*first)?.whole.clone();
         for n in names {
             out.push('.');
-            out.push_str(&n);
+            out.push_str(n);
         }
         Some(out)
     }
@@ -1979,7 +1979,7 @@ impl Flow<'_, '_, '_> {
     }
 
     /// [`Self::place`] for the field path `names` from binding `key`.
-    fn slots_at(&self, key: usize, names: &[String]) -> Option<Vec<usize>> {
+    fn slots_at(&self, key: usize, names: &[&str]) -> Option<Vec<usize>> {
         if names.is_empty() {
             return self.by_bind.get(&key).cloned();
         }
@@ -1998,7 +1998,7 @@ impl Flow<'_, '_, '_> {
     /// The binding a place expression `e` is rooted at, and its field path
     /// from there (`self.inner.a` is `self` and `[inner, a]`), through
     /// parentheses.
-    fn path_of(&self, e: u32) -> Option<(usize, Vec<String>)> {
+    fn path_of(&self, e: u32) -> Option<(usize, Vec<&str>)> {
         let (root, names) = path_names(self.w.ast, e)?;
         Some((self.key(root)?, names))
     }
@@ -2772,14 +2772,14 @@ impl Flow<'_, '_, '_> {
 
 /// The name a place expression `e` is rooted at, and its field path from
 /// there, through parentheses. `None` when `e` is no place.
-pub(super) fn path_names(ast: Ast<'_>, e: u32) -> Option<(u32, Vec<String>)> {
+pub(super) fn path_names<'a>(ast: Ast<'a>, e: u32) -> Option<(u32, Vec<&'a str>)> {
     let mut names = Vec::new();
     let mut e = e;
     loop {
         match ast.kind(e)? {
             SyntaxKind::ParenExpr => e = ast.nodes(e).next()?,
             SyntaxKind::FieldExpr => {
-                names.push(ast.text(ast.lower(e)?).to_string());
+                names.push(ast.text(ast.lower(e)?));
                 e = ast.nodes(e).next()?;
             }
             SyntaxKind::NameExpr => break,

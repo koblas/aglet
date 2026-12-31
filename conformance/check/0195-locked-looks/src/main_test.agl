@@ -1,0 +1,18 @@
+module app
+
+import std.task
+
+type Counter = { hits: task.Locked<Int> }
+
+fn Counter.fresh(io: Io) -> Counter {
+  Counter(task.locked(io, 0))
+}
+
+// Who else has the cell that a call gives is not known.
+fn test_given(t: Test) -> Result<(), Cancelled> {
+  let c = Counter.fresh(t.io)
+  c.hits.with(t.io, fn(mut n) { n = n + 1 })?
+  let hits = c.hits.read(t.io)?
+  t.equal(hits, want: 1)
+  return Ok(())
+}

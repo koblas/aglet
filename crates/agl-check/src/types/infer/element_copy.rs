@@ -11,6 +11,7 @@
 use super::Walk;
 use super::capture::{holds_second_class, root_node, second_class};
 use super::linear::path_names;
+use super::place::{Place, Root};
 use super::unread::{bare, discarded, is_type};
 use crate::syntax::Ast;
 use crate::types::ty::{Def, Tri, Ty, has_unknown};
@@ -25,40 +26,13 @@ const COPIED: [&str; 6] = ["List", "Map", "Set", "Deque", "Slots", "Lru"];
 /// The types whose operations compare items with `cmp`.
 const ORDERED: [&str; 3] = ["SortedMap", "SortedSet", "Heap"];
 
-/// What a place starts from.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Root {
-    SelfValue,
-    /// The local with this binding id.
-    Local(usize),
-}
-
-/// A name or a field path that starts at a variable.
-#[derive(PartialEq)]
-struct Place {
-    root: Root,
-    fields: Vec<String>,
-}
-
-impl Place {
-    /// Whether one of the two holds the other.
-    fn meets(&self, other: &Place) -> bool {
-        self.root == other.root && self.fields.iter().zip(&other.fields).all(|(a, b)| a == b)
-    }
-
-    /// Whether `self` is `other` or holds it.
-    fn holds(&self, other: &Place) -> bool {
-        self.fields.len() <= other.fields.len() && self.meets(other)
-    }
-}
-
 /// `C.get(k)`.
-struct Get {
+struct Get<'a> {
     call: u32,
     owner: &'static str,
     /// The node of `C`.
     from: u32,
-    place: Place,
+    place: Place<'a>,
     key: u32,
 }
 
@@ -76,8 +50,8 @@ enum Miss {
 }
 
 /// One get, change, put back.
-struct Shape {
-    get: Get,
+struct Shape<'a> {
+    get: Get<'a>,
     miss: Miss,
     /// The `VarStmt` of the copy.
     var: u32,
@@ -96,8 +70,8 @@ struct Changes {
 }
 
 /// A shape that is reported.
-struct Found<'w> {
-    shape: Shape,
+struct Found<'w, 'a> {
+    shape: Shape<'a>,
     changes: Changes,
     /// The method that puts the item back.
     put: &'w str,
@@ -114,7 +88,7 @@ struct Uses {
     errors: Vec<Span>,
 }
 
-impl Walk<'_, '_> {
+impl<'a> Walk<'_, 'a> {
     /// Reports each get, change, put back of the file, or for `agl query
     /// copies` notes the changes in each that would be reported.
     pub(super) fn element_copies(&mut self) {
@@ -124,7 +98,7 @@ impl Walk<'_, '_> {
         let ast = self.ast;
         let len = u32::try_from(ast.tree().len()).unwrap_or(u32::MAX);
         let mut uses: Option<Uses> = None;
-        let mut found: Vec<Found<'_>> = Vec::new();
+        let mut found: Vec<Found<'_, 'a>> = Vec::new();
         for block in (0..len).filter(|&n| ast.kind(n) == Some(SyntaxKind::Block)) {
             let stmts: Vec<u32> = ast.nodes(block).collect();
             for at in 0..stmts.len() {
@@ -156,7 +130,7 @@ impl Walk<'_, '_> {
     /// Makes a fix a review fix when the safe fixes of the file, together,
     /// take away the last read of a local or of a change to it, which is an
     /// error then.
-    fn keep_readers(&self, found: &mut [Found<'_>], uses: &Uses) {
+    fn keep_readers(&self, found: &mut [Found<'_, 'a>], uses: &Uses) {
         let gone: HashMap<u32, usize> = (found.iter())
             .filter(|f| f.safe)
             .flat_map(|f| self.dropped_reads(f))
@@ -183,7 +157,7 @@ impl Walk<'_, '_> {
     /// The changes may read another field of the collection's variable. Those
     /// names go into the operands of the one call that is left, and what a
     /// change reads of its own variable is no read of it.
-    fn dropped_reads(&self, f: &Found<'_>) -> Vec<(u32, usize)> {
+    fn dropped_reads(&self, f: &Found<'_, 'a>) -> Vec<(u32, usize)> {
         let ast = self.ast;
         let local = |n: u32| Some((n, *self.res.locals.get(&n)?));
         let dropped = match f.shape.miss {
@@ -224,7 +198,7 @@ impl Walk<'_, '_> {
 
     /// The shape that starts at the first of `stmts`: its statements in
     /// their order, with what is read and changed still to judge.
-    fn shape(&self, stmts: &[u32]) -> Option<Shape> {
+    fn shape(&self, stmts: &[u32]) -> Option<Shape<'a>> {
         let ast = self.ast;
         let (&first, rest) = stmts.split_first()?;
         let start = ast.span(first).start;
@@ -361,7 +335,7 @@ impl Walk<'_, '_> {
     }
 
     /// `C.get(k)` with `.or(D)`, `?` or `.ok_or(e)?` after it.
-    fn get_or(&self, v: u32) -> Option<(Get, Miss)> {
+    fn get_or(&self, v: u32) -> Option<(Get<'a>, Miss)> {
         let ast = self.ast;
         let v = bare(ast, v);
         let on_option = |call: u32, name: &str| {
@@ -389,7 +363,7 @@ impl Walk<'_, '_> {
 
     /// `C.get(k)`, where `C` is a place of a type with `update` and `k` is
     /// one name, literal or field path.
-    fn get_call(&self, call: u32) -> Option<Get> {
+    fn get_call(&self, call: u32) -> Option<Get<'a>> {
         let ast = self.ast;
         let call = bare(ast, call);
         let (owner, name) = self.std_method(call)?;
@@ -442,17 +416,6 @@ impl Walk<'_, '_> {
             .collect()
     }
 
-    /// The place expression `e` names, when it starts at a variable.
-    fn place(&self, e: u32) -> Option<Place> {
-        let (root, fields) = path_names(self.ast, e)?;
-        let root = if self.ast.has_keyword(root, Keyword::SelfValue) {
-            Root::SelfValue
-        } else {
-            Root::Local(*self.res.locals.get(&root)?)
-        };
-        Some(Place { root, fields })
-    }
-
     /// Whether `e` is one name, literal or field path, or an empty list: it
     /// runs nothing. A negative number is one literal.
     fn is_simple(&self, e: u32) -> bool {
@@ -496,7 +459,7 @@ impl Walk<'_, '_> {
     }
 
     /// `shape`, when all of it fits.
-    fn judge_shape(&self, shape: Shape, uses: &Uses) -> Option<Found<'_>> {
+    fn judge_shape(&self, shape: Shape<'a>, uses: &Uses) -> Option<Found<'_, 'a>> {
         let ast = self.ast;
         let get = &shape.get;
         let copy = *self.res.binds.get(&shape.var)?;
@@ -551,7 +514,7 @@ impl Walk<'_, '_> {
 
     /// The name of the method that puts `copy` back where the get took it
     /// from, called as the statement that drops its result.
-    fn puts_back(&self, shape: &Shape, copy: usize) -> Option<&str> {
+    fn puts_back(&self, shape: &Shape<'_>, copy: usize) -> Option<&str> {
         let ast = self.ast;
         let get = &shape.get;
         let (owner, name) = self.std_method(shape.put)?;
@@ -575,9 +538,9 @@ impl Walk<'_, '_> {
 
     /// What the changes of `shape` do; `None` when one of them is no change
     /// to local `copy` alone, or none writes a collection the copy shares.
-    fn judge_changes(&self, shape: &Shape, copy: usize) -> Option<Changes> {
+    fn judge_changes(&self, shape: &Shape<'_>, copy: usize) -> Option<Changes> {
         let ast = self.ast;
-        let mut assigned: Vec<Place> = Vec::new();
+        let mut assigned: Vec<Place<'a>> = Vec::new();
         let mut copied: Option<&'static str> = None;
         let mut trap = false;
         for &s in &shape.changes {
@@ -666,7 +629,7 @@ impl Walk<'_, '_> {
     /// nothing that may trap. `None` when it may not move: it does more than
     /// read, reads `from`, or, in the changes to local `copy`, reads what a
     /// function literal may not capture.
-    fn moved(&self, e: u32, from: &Place, copy: Option<usize>) -> Option<bool> {
+    fn moved(&self, e: u32, from: &Place<'_>, copy: Option<usize>) -> Option<bool> {
         let ast = self.ast;
         let mut work = vec![e];
         while let Some(n) = work.pop() {
@@ -733,7 +696,7 @@ impl Walk<'_, '_> {
     /// path has an invariant. [`Self::keep_readers`] judges the locals.
     fn keeps_meaning(
         &self,
-        shape: &Shape,
+        shape: &Shape<'_>,
         changes: &Changes,
         judged: bool,
         put: &str,
@@ -775,7 +738,7 @@ impl Walk<'_, '_> {
 
     /// The report on `f`. `starts` holds where each reported shape of the
     /// file starts, sorted.
-    fn report_copy(&self, f: &Found<'_>, starts: &[u32]) -> Diagnostic {
+    fn report_copy(&self, f: &Found<'_, 'a>, starts: &[u32]) -> Diagnostic {
         let ast = self.ast;
         let shape = &f.shape;
         let get = &shape.get;
@@ -824,7 +787,7 @@ impl Walk<'_, '_> {
     /// The statements that take the place of `shape`, laid out as the
     /// formatter does. `None` when that would delete a comment, or when a
     /// doc example would get a line without its `///`.
-    fn in_place(&self, shape: &Shape, put: &str) -> Option<String> {
+    fn in_place(&self, shape: &Shape<'_>, put: &str) -> Option<String> {
         let ast = self.ast;
         let get = &shape.get;
         let text = |n: u32| {

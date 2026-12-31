@@ -1,0 +1,208 @@
+module app
+
+import std.task
+
+pub type State = { on: Bool, runs: Int }
+
+// The literal names what it finds before it tests it.
+pub fn let_first(io: Io, seen: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  if seen.read(io)?.has(k) {
+    return Ok(())
+  }
+  return seen.with(io, fn(mut all) {
+    let there = all.has(k)
+    if !there {
+      all.insert(k, 1)
+    }
+  })
+}
+
+// The condition that looks again is in the one branch that changes.
+pub fn else_if(io: Io, seen: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  if seen.read(io)?.has(k) {
+    return Ok(())
+  }
+  return seen.with(io, fn(mut all) {
+    if k < 0 {
+      return
+    } else if !all.has(k) {
+      all.insert(k, 1)
+    }
+  })
+}
+
+// Neither branch leaves the old look in `next`.
+pub fn both_clear(io: Io, cell: task.Locked<Int>, k: Int) -> Result<(), Cancelled> {
+  var next = cell.read(io)?
+  io.log.info(f"{next}")
+  if k > 1 {
+    next = 1
+  } else {
+    next = 2
+  }
+  return cell.with(io, fn(mut n) { n = next })
+}
+
+// The look is used only on the path that returns.
+pub fn left(io: Io, cell: task.Locked<Int>, k: Int) -> Result<Int, Cancelled> {
+  var next = 0
+  if k > 1 {
+    next = cell.read(io)?
+    return Ok(next)
+  }
+  cell.with(io, fn(mut n) { n = next })?
+  return Ok(next)
+}
+
+// A `with` that changes nothing looks only at what it returns.
+pub fn part(io: Io, state: task.Locked<State>) -> Result<(), Cancelled> {
+  let on = state.with(io, fn(mut s) { s.on })?
+  if on {
+    state.with(io, fn(mut s) { s.runs = s.runs + 1 })?
+  }
+  return Ok(())
+}
+
+// The `break` ends the inner loop, not the way to the change.
+pub fn inner_break(io: Io, cell: task.Locked<Int>, xs: List<Int>) -> Result<(), Cancelled> {
+  let now = cell.read(io)?
+  if now > 3 {
+    for x in xs {
+      if x > 1 {
+        break
+      }
+      io.log.info(f"{x}")
+    }
+  }
+  return cell.with(io, fn(mut n) { n = n + 1 })
+}
+
+// `cell` names another cell on each pass.
+pub fn renamed(io: Io, first: task.Locked<Int>; more: List<task.Locked<Int>>)
+  -> Result<(), Cancelled>
+{
+  var cell = first
+  for next in more {
+    let now = cell.read(io)?
+    cell = next
+    cell.with(io, fn(mut n) { n = now })?
+  }
+  return Ok(())
+}
+
+// A deferred change runs after the read.
+pub fn deferred(io: Io, cell: task.Locked<Int>) -> Result<Int, Cancelled> {
+  defer cell.with(io, fn(mut n) { n = n + 1 })?
+  return cell.read(io)
+}
+
+// The `with` is in an arm, and may not have run.
+pub fn in_arm(io: Io, cell: task.Locked<Int>, k: Int) -> Result<Int, Cancelled> {
+  match k {
+    1 => cell.with(io, fn(mut n) { n = n + 1 })?,
+    _ => {},
+  }
+  return cell.read(io)
+}
+
+pub fn trim(io: Io, queue: task.Locked<List<Int>>) -> Result<(), Cancelled> {
+  if queue.read(io)?.len() > 3 {
+    queue.with(io, fn(mut q) {
+      while q.len() > 3 {
+        let _ = q.pop()
+      }
+    })?
+  }
+  return Ok(())
+}
+
+pub fn guarded(io: Io, seen: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  if seen.read(io)?.has(k) {
+    seen.with(io, fn(mut all) {
+      guard let Some(v) = all.get(k) else {
+        return
+      }
+      all.insert(k, v * 2)
+    })?
+  }
+  return Ok(())
+}
+
+// Each pass of a loop in the literal looks again.
+pub fn each_key(io: Io, m: task.Locked<Map<Int, Int>>, ks: List<Int>) -> Result<(), Cancelled> {
+  if m.read(io)?.len() > 9 {
+    return Ok(())
+  }
+  return m.with(io, fn(mut all) {
+    for k in ks {
+      if !all.has(k) {
+        all.insert(k, 1)
+      }
+    }
+  })
+}
+
+pub fn skipping(io: Io, m: task.Locked<Map<Int, Int>>, ks: List<Int>) -> Result<(), Cancelled> {
+  if m.read(io)?.len() > 9 {
+    return Ok(())
+  }
+  return m.with(io, fn(mut all) {
+    for k in ks {
+      if all.has(k) {
+        continue
+      }
+      all.insert(k, 1)
+    }
+  })
+}
+
+// All the seats are free, or none is taken.
+pub fn seats(io: Io, taken: task.Locked<Set<Int>>, seats: List<Int>) -> Result<Bool, Cancelled> {
+  if taken.read(io)?.len() > 9 {
+    return Ok(false)
+  }
+  return taken.with(io, fn(mut all) {
+    for s in seats {
+      if all.has(s) {
+        return false
+      }
+    }
+    for s in seats {
+      all.insert(s)
+    }
+    return true
+  })
+}
+
+// The literal's condition looks again in a literal of its own.
+pub fn any_seat(io: Io, taken: task.Locked<Set<Int>>, seats: List<Int>) -> Result<Bool, Cancelled> {
+  let now = taken.read(io)?
+  if seats.any(fn(s) { now.has(s) }) || now.len() > 9 {
+    return Ok(false)
+  }
+  return taken.with(io, fn(mut all) {
+    if seats.any(fn(s) { all.has(s) }) {
+      return false
+    }
+    for s in seats {
+      all.insert(s)
+    }
+    return true
+  })
+}
+
+pub fn named(io: Io, taken: task.Locked<Set<Int>>, seats: List<Int>) -> Result<Bool, Cancelled> {
+  if taken.read(io)?.len() > 9 {
+    return Ok(false)
+  }
+  return taken.with(io, fn(mut all) {
+    let full = seats.any(fn(s) { all.has(s) })
+    if full {
+      return false
+    }
+    for s in seats {
+      all.insert(s)
+    }
+    return true
+  })
+}

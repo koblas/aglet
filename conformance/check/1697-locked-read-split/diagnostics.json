@@ -1,0 +1,206 @@
+[
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `cell` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 7
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 7
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `current` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 13
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 11,
+            "line": 13
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `left` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 22
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 8,
+            "line": 22
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "task-locked-value-stale",
+    "docs": "agl explain task-locked-value-stale",
+    "fixes": [],
+    "message": "this change to `cell` rests on an earlier look at it, and another task may change it in between: look and change in one `with`",
+    "related": [
+      {
+        "message": "looked at here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 32
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 32
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `state` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 40
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 40
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "task-locked-read-split",
+    "docs": "agl explain task-locked-read-split",
+    "fixes": [],
+    "message": "another task may change `state` between the `with` before this `read` and the `read`: return the value from the `with`",
+    "related": [
+      {
+        "message": "changed here",
+        "span": {
+          "end": {
+            "col": 13,
+            "line": 46
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 9,
+            "line": 46
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 47
+      }
+    }
+  }
+]

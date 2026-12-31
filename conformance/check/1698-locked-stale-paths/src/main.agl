@@ -1,0 +1,217 @@
+module app
+
+import std.collections
+import std.task
+import std.time
+
+pub type State = { on: Bool, runs: Int }
+
+pub type Hub = { cell: task.Locked<Int>, name: String }
+
+pub fn Hub.bump(self, io: Io) -> Result<(), Cancelled> {
+  let now = self.cell.read(io)?
+  return self.cell.with(io, fn(mut n) { n = now + 1 })
+}
+
+// One path keeps the old look.
+pub fn one_clears(io: Io, cell: task.Locked<Int>, k: Int) -> Result<(), Cancelled> {
+  var next = cell.read(io)?
+  if k > 1 {
+    next = 1
+  }
+  return cell.with(io, fn(mut n) { n = next })
+}
+
+pub fn part(io: Io, state: task.Locked<State>) -> Result<(), Cancelled> {
+  let now = state.with(io, fn(mut s) { s })?
+  if now.runs < 3 {
+    state.with(io, fn(mut s) { s.runs = s.runs + 1 })?
+  }
+  return Ok(())
+}
+
+pub fn next_pass(io: Io, cell: task.Locked<Int>, xs: List<Int>) -> Result<(), Cancelled> {
+  for x in xs {
+    if cell.read(io)? > x {
+      continue
+    }
+    cell.with(io, fn(mut n) { n = n + 1 })?
+  }
+  return Ok(())
+}
+
+pub fn else_if(io: Io, cell: task.Locked<Int>, k: Int) -> Result<(), Cancelled> {
+  let now = cell.read(io)?
+  if k > 3 {
+    io.log.info("big")
+  } else if now > 3 {
+    return Ok(())
+  }
+  return cell.with(io, fn(mut n) { n = n + 1 })
+}
+
+pub fn guarded(io: Io, hits: task.Locked<Map<Int, Int>>, k: Int) -> Result<Int, Cancelled> {
+  guard let Some(v) = hits.read(io)?.get(k) else {
+    return Ok(0)
+  }
+  hits.with(io, fn(mut all) { all.insert(k, v + 1) })?
+  return Ok(v)
+}
+
+// One report for each arm that changes.
+pub fn arms(io: Io, hits: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  match hits.read(io)?.get(k) {
+    Some(v) => hits.with(io, fn(mut all) { all.insert(k, v + 1) }),
+    None => hits.with(io, fn(mut all) { all.insert(k, 1) }),
+  }
+}
+
+pub fn drain(io: Io, queue: task.Locked<List<Int>>) -> Result<(), Cancelled> {
+  while queue.read(io)?.len() > 0 {
+    queue.with(io, fn(mut q) { let _ = q.pop() })?
+  }
+  return Ok(())
+}
+
+// The loop is around both.
+pub fn split_in_loop(io: Io, cells: List<task.Locked<Int>>) -> Result<Int, Cancelled> {
+  var sum = 0
+  for c in cells {
+    c.with(io, fn(mut n) { n = n + 1 })?
+    sum = sum + c.read(io)?
+  }
+  return Ok(sum)
+}
+
+// The second arm keeps the old look in `next`.
+pub fn selected(io: Io, cell: task.Locked<Int>; a: Receiver<Int>) -> Result<(), Cancelled> {
+  var next = cell.read(io)?
+  select {
+    x = a.recv(io) => {
+      next = x.or(0)
+    },
+    _ = io.clock.after(time.ms(5)).recv(io) => {
+      let now = cell.read(io)?
+      cell.with(io, fn(mut n) { n = now + 1 })?
+    },
+  }?
+  return cell.with(io, fn(mut n) { n = next })
+}
+
+pub fn replaced(io: Io, rows: task.Locked<List<Int>>, i: Int) -> Result<(), Cancelled> {
+  let old = rows.read(io)?.get(i).or(0)
+  return rows.with(io, fn(mut xs) { let _ = xs.replace(i, old + 1) })
+}
+
+pub fn sorted(io: Io, hits: task.Locked<collections.SortedMap<Int, Int>>, k: Int)
+  -> Result<(), Cancelled>
+{
+  let old = hits.read(io)?.get(k).or(0)
+  return hits.with(io, fn(mut all) { all.insert(k, old + 1) })
+}
+
+pub fn until_full(io: Io, cell: task.Locked<Int>, xs: List<Int>) -> Result<(), Cancelled> {
+  for x in xs {
+    if cell.read(io)? > x {
+      break
+    }
+    cell.with(io, fn(mut n) { n = n + 1 })?
+  }
+  return Ok(())
+}
+
+fn give_up() -> Never { todo }
+
+pub fn never(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
+  let now = cell.read(io)?
+  if now > 3 {
+    give_up()
+  }
+  return cell.with(io, fn(mut n) { n = n + 1 })
+}
+
+// The claim is in the other branch, so it ends no look of this one.
+pub fn other_branch(io: Io, ids: task.Locked<Set<Int>>, id: Int) -> Result<(), Cancelled> {
+  if ids.read(io)?.has(id) {
+    return Ok(())
+  }
+  if id > 1 {
+    ids.with(io, fn(mut all) {
+      if !all.has(id) {
+        all.insert(id)
+      }
+    })?
+  } else {
+    ids.with(io, fn(mut all) { all.insert(id) })?
+  }
+  return Ok(())
+}
+
+// The change after the claim still writes the old value.
+pub fn old_value(io: Io, hits: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  let now = hits.read(io)?.get(k).or(0)
+  hits.with(io, fn(mut all) {
+    if !all.has(k) {
+      all.insert(k, 0)
+    }
+  })?
+  return hits.with(io, fn(mut all) { all.insert(k, now + 1) })
+}
+
+// The loop looks again, but not before the change after it.
+pub fn after_loop(io: Io, m: task.Locked<Map<Int, Int>>, ks: List<Int>) -> Result<(), Cancelled> {
+  if m.read(io)?.has(0) {
+    return Ok(())
+  }
+  return m.with(io, fn(mut all) {
+    for k in ks {
+      if all.has(k) {
+        continue
+      }
+      all.insert(k, 1)
+    }
+    all.insert(0, 1)
+  })
+}
+
+pub type Election = { leader: Bool, tickets: Int, noted: Bool }
+
+// The ticket decides nothing about the leader.
+pub fn elect(io: Io, st: task.Locked<Election>) -> Result<Int, Cancelled> {
+  if st.read(io)?.leader {
+    return Ok(0)
+  }
+  let ticket = st.with(io, fn(mut s) {
+    s.tickets = s.tickets + 1
+    return s.tickets
+  })?
+  st.with(io, fn(mut s) { s.leader = true })?
+  return Ok(ticket)
+}
+
+pub fn elect_noted(io: Io, st: task.Locked<Election>) -> Result<(), Cancelled> {
+  if st.read(io)?.leader {
+    return Ok(())
+  }
+  st.with(io, fn(mut s) {
+    if !s.noted {
+      s.noted = true
+    }
+  })?
+  return st.with(io, fn(mut s) { s.leader = true })
+}
+
+// Only one path decides again.
+pub fn one_path(io: Io, ids: task.Locked<Set<Int>>, id: Int) -> Result<(), Cancelled> {
+  if ids.read(io)?.has(id) {
+    return Ok(())
+  }
+  if id > 1 {
+    ids.with(io, fn(mut all) {
+      if !all.has(id) {
+        all.insert(id)
+      }
+    })?
+  }
+  return ids.with(io, fn(mut all) { all.insert(id) })
+}

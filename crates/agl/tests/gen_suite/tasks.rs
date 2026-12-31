@@ -412,18 +412,22 @@ pub fn locked<'p>(r: &mut Render<'p>, op: &'p Op) {
         ));
         let ret = r.any_type();
         let task = spawn(r, &ret, true, |r| {
-            under_lock(r, &cell, &ty, &op.body);
-            under_lock(r, &cell, &ty, &[]);
+            under_lock(r, &cell, &ty, &op.body, true);
+            under_lock(r, &cell, &ty, &[], true);
         });
-        under_lock(r, &cell, &ty, &[]);
+        under_lock(r, &cell, &ty, &[], false);
         work(r, &value, &ty);
         join(r, &task, &ret);
-        under_lock(r, &cell, &ty, &[]);
+        under_lock(r, &cell, &ty, &[], false);
     });
 }
 
-fn under_lock<'p>(r: &mut Render<'p>, cell: &str, ty: &Ty, ops: &'p [Op]) {
-    let (io, state, ret) = (r.my_io(), r.fresh("state"), r.any_type());
+/// Changes what `cell` holds and works on it. The body that made the cell
+/// reads it after the change; one that `shares` it, where such a `read` is an
+/// error (`task-locked-read-split`), returns it from the `with`.
+fn under_lock<'p>(r: &mut Render<'p>, cell: &str, ty: &Ty, ops: &'p [Op], shares: bool) {
+    let (io, state) = (r.my_io(), r.fresh("state"));
+    let ret = if shares { ty.clone() } else { r.any_type() };
     let mut frame = Frame::new(None, ret.clone());
     frame.traps = r.frame().traps;
     let text = r.framed(frame, |r| {
@@ -431,9 +435,14 @@ fn under_lock<'p>(r: &mut Render<'p>, cell: &str, ty: &Ty, ops: &'p [Op]) {
         r.declare(&state, ty, true);
         change(r, &state, ty);
         r.ops(ops);
-        r.returns(at);
+        if shares {
+            r.settle(at);
+            r.line(&format!("return {state}"));
+        } else {
+            r.returns(at);
+        }
     });
-    r.bind(
+    let given = r.bind(
         &ret,
         &format!(
             "{cell}.with({io}, fn(mut {state}) -> {} {{\n{text}}})?",
@@ -441,8 +450,12 @@ fn under_lock<'p>(r: &mut Render<'p>, cell: &str, ty: &Ty, ops: &'p [Op]) {
         ),
         false,
     );
-    let seen = r.bind(ty, &format!("{cell}.read({io})?"), false);
-    work(r, &seen, ty);
+    let now = if shares {
+        given
+    } else {
+        r.bind(ty, &format!("{cell}.read({io})?"), false)
+    };
+    work(r, &now, ty);
 }
 
 /// One body for each item of a list, some at once, with storage they share.

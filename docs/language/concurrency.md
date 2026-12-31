@@ -601,6 +601,15 @@ A change that rests on what was read belongs inside one `with`. After
 tasks that each did this 20,000 times counted to 40,000 on one thread and to
 about 25,000 on four. `cell.with(io, fn(mut v) { v = v + 1 })?` loses none.
 
+`agl check` reports the first form as `task-locked-value-stale` when both calls
+are in one function body. It also reports a `with` in a branch that the value
+read chose, or after an early exit on it, such as
+`if ids.read(io)?.has(id) { return Ok(false) }`. A `cell.read(io)?` right after
+a `with` that changed the cell is `task-locked-read-split`: it may give another
+task's value, so the `with` returns the value instead. A cell made in the same
+body is not reported. A look in one function and a change in another is not
+found.
+
 `xs.par_map(f)` returns the list that `xs.map(f)` returns, in the same order,
 and shares the items out over the cores. `f` is pure, so no program can tell
 which item ran first. When items trap, the trap is that of the first of them in
@@ -830,8 +839,9 @@ is no `async` and no `await`.
 - `agl explain select-arm-invalid`, `select-else-missing`,
   `task-message-type-invalid` and `capability-storage-forbidden` print each
   rule shown above. The rest: `select-else-unreachable`,
-  `select-channel-arm-missing`, `select-guard-not-pure` and
-  `task-locked-contents-invalid`.
+  `select-channel-arm-missing`, `select-guard-not-pure`,
+  `task-locked-contents-invalid`, `task-locked-value-stale` and
+  `task-locked-read-split`.
   [`select` diagnostics](../toolchain/diagnostics/select.md) and
   [`task` diagnostics](../toolchain/diagnostics/task.md) list each area.
 - The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),

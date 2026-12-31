@@ -45,9 +45,9 @@ Applying the mapping and reviewing it showed some rows of phase 1 to be wrong or
 | Codes in the registry (`crates/agl-syntax/src/codes.rs`) | 149 (E0923 and E0924 are not in the spec yet, ruling #554) |
 | Codes in the spec but not implemented | 2 (E0920, E0922) |
 | Codes mapped | 150 (E0232 is gone with its one name, #967) |
-| Rows (causes) | 267 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code; four added and five retired by #967, below) |
-| Distinct names | 266 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
-| Names in the registry | 263 (the 3 for the two unimplemented codes are not registered) |
+| Rows (causes) | 272 (two added by #601, filed under E0050 and E0200; three by #635, under E0010; four attribute names added and two retired by #634, below; `name-type-deprecated` split from E0170 by #643, with no old code; `type-operator-not-pure` added by #837 and `contract-trap-forbidden` by #938, with no old code; four added and five retired by #967, below; the two of a stale look at a `Locked` added by #1089) |
+| Distinct names | 271 (`test-call-forbidden` covers a cause that E0197 and E0802 both report) |
+| Names in the registry | 268 (the 3 for the two unimplemented codes are not registered) |
 | Codes split | 42, into 149 names |
 | Codes kept whole | 107 |
 
@@ -421,6 +421,8 @@ matches the `format-` prefix.
 | E0505 | `defer` of something that is not a call | `resource-defer-target-invalid` | `agl-syntax/src/parser/stmts.rs:defer_not_call` | yes |
 | E0506 | resource type holds a value that must be finished but declares no `requires` | `resource-requires-missing` | `agl-check/src/types/env.rs:head_arg_code`, `agl-check/src/types/requires.rs:missing` | yes |
 | E0610 | `Locked` contents hold a handle or a function | `task-locked-contents-invalid` | `agl-check/src/types/infer.rs:report_cell_or_message` | yes |
+| — | change to a `Locked` that rests on an earlier look at it | `task-locked-value-stale` | `agl-check/src/types/infer/locked.rs:judge` | yes |
+| — | `read` of a `Locked` right after a `with` that changed it | `task-locked-read-split` | `agl-check/src/types/infer/locked.rs:judge` | yes |
 | E0611 | channel message type holds a `Receiver` or a function | `task-message-type-invalid` | `agl-check/src/types/infer.rs:report_cell_or_message` | yes |
 | E0620 | `select` arm is not a direct `recv` or `send` | `select-arm-invalid` | `agl-check/src/types/infer/select.rs:select_arm_body` | yes |
 | E0622 | every `select` arm guarded and no `else` arm | `select-else-missing` | `agl-check/src/types/infer/select.rs:select_type` | yes |

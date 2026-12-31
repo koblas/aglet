@@ -1,0 +1,48 @@
+module app
+
+import std.string
+import std.task
+
+pub fn bump(io: Io, cell: task.Locked<Int>) -> Result<Int, Cancelled> {
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  return cell.read(io)
+}
+
+// Neither a log line nor the time can wait, so this is no new look.
+pub fn name(io: Io, current: task.Locked<String>, file: String) -> Result<(), Cancelled> {
+  current.with(io, fn(mut name) { name = file })?
+  let at = io.clock.now()
+  io.log.info(f"named {string.debug(at)}")
+  let name = current.read(io)?
+  io.log.info(name)
+  return Ok(())
+}
+
+pub fn last(io: Io, left: task.Locked<Int>; loud: Bool) -> Result<Int, Cancelled> {
+  left.with(io, fn(mut n) { n = n - 1 })?
+  if loud {
+    return left.read(io)
+  }
+  return Ok(0)
+}
+
+// One report on the last call: it rests on the stale read.
+pub fn both(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  let now = cell.read(io)?
+  return cell.with(io, fn(mut n) { n = now })
+}
+
+pub type State = { url: String, runs: Int }
+
+// The change to `url` is between, and the read is of `runs`.
+pub fn field(io: Io, state: task.Locked<State>, url: String) -> Result<Int, Cancelled> {
+  state.with(io, fn(mut s) { s.runs = s.runs + 1 })?
+  state.with(io, fn(mut s) { s.url = url })?
+  return Ok(state.read(io)?.runs)
+}
+
+pub fn all_of_it(io: Io, state: task.Locked<State>) -> Result<State, Cancelled> {
+  state.with(io, fn(mut s) { s.runs = s.runs + 1 })?
+  return state.read(io)
+}
