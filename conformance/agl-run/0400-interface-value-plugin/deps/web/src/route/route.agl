@@ -1,0 +1,29 @@
+module web.route
+
+// What a plugin of another package implements.
+pub interface Plugin {
+  fn name(self) -> String
+
+  fn change(self, text: String) -> String
+}
+
+pub type Quiet = { mark: String }
+
+pub fn Quiet.name(self) -> String { "quiet" }
+
+pub fn Quiet.change(self, text: String) -> String { f"{text}{self.mark}" }
+
+impl Plugin for Quiet
+
+// The package runs plugins it has never seen.
+pub fn run(plugins: List<Plugin>; text: String) -> String {
+  var out = text
+  for p in plugins {
+    out = p.change(out)
+  }
+  return out
+}
+
+pub fn standard() -> List<Plugin> {
+  [Plugin(Quiet("."))]
+}

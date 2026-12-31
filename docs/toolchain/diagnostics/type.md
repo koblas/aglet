@@ -78,13 +78,13 @@ A bound after a type parameter, and the first name of an `impl I for T` header, 
 
 ## `type-interface-value-forbidden` { #type-interface-value-forbidden }
 
-interface used as the type of a value
+interface that cannot be the type of a value
 
-An interface is not a type: no value has an interface's type. A parameter, a field or a result cannot be declared with one.
+An interface of a package is the type of a value, made by `Handler(x)`, when it declares at least one function and each one takes the receiver `self`, names `Self` nowhere else, and returns no value that must stay in its scope. Any other interface only bounds a type parameter, and so does every interface of the prelude and the std. No `impl` is for an interface, and no method belongs to one from outside its declaration.
 
-**Example.** `fn show_it(x: Show) -> String`.
+**Example.** `fn show_it(x: Show) -> String`, or `fn area_of(s: Shape) -> Int` where `Shape` declares `fn scale(mut self; by: Int)`.
 
-**Fix.** take a type parameter bounded by the interface, `fn show_it<T: Show>(x: T) -> String`.
+**Fix.** take a type parameter bounded by the interface, `fn show_it<T: Show>(x: T) -> String`. If the interface is yours, move the function that stops it to an interface of its own.
 
 **Look it up.** `agl explain type-interface-value-forbidden`
 
@@ -140,7 +140,7 @@ A union `A | B` is a type only as the error argument of `Result`, where it is th
 
 union member is not a declared type
 
-Each member of a union is a type declared with `type`. A built-in or structural type, such as `Int`, a tuple or a `List`, cannot be a member, because a value would not say which member it belongs to.
+Each member of a union is a type declared with `type`. A built-in or structural type, such as `Int`, a tuple or a `List`, cannot be a member, because a value would not say which member it belongs to. Neither can an interface, also where `?` or a branch adds one to an error set that is inferred.
 
 **Example.** `Result<Int, Int | NotFound>`.
 

@@ -901,6 +901,7 @@ facts!(
     noalloc,
     notrap,
     dispatch,
+    iface_makes,
     ops,
     arith,
     fits,

@@ -35,7 +35,7 @@ use super::{Facts, Walk, is_expr};
 use crate::Unit;
 use crate::items::ItemKind;
 use crate::types::invariant::{Proof, site_span};
-use crate::types::ty::Ty;
+use crate::types::ty::{Def, Ty};
 use agl_ir::Overflow;
 use agl_syntax::diag::Severity;
 use agl_syntax::{Diagnostic, Keyword, Punct, Span, SyntaxKind, WalkEvent};
@@ -327,7 +327,7 @@ impl Walk<'_, '_> {
             });
         }
         let (iface, member) = method?;
-        match self.runs(t, iface, member, ATTR) {
+        match self.runs(t, &Def::Prelude(iface), member, ATTR) {
             Runs::Clean => None,
             Runs::Unmarked(name) => Site::unmarked(at, &format!("this `{sym}`"), &name),
             Runs::Unknown => unknown(),
@@ -341,7 +341,7 @@ impl Walk<'_, '_> {
         let e = ast.nodes(n).find(|&c| ast.kind(c).is_some_and(is_expr))?;
         let at = ast.span(e);
         let runs = match self.facts.show_tys.get(&e) {
-            Some(t) => self.runs(t, "Show", "show", ATTR),
+            Some(t) => self.runs(t, &Def::Prelude("Show"), "show", ATTR),
             // A literal that is no text shows nothing.
             None if self.resolved_ty_of(e).is_some() && !self.unknown_at(e) => Runs::Clean,
             None => Runs::Unknown,
@@ -414,6 +414,16 @@ impl Walk<'_, '_> {
             || f.refine_of.contains_key(&callee)
         {
             return None;
+        }
+        // A value of an interface's type holds a call of each method.
+        if let Some((Ty::Named(iface, _), of)) = f.iface_makes.get(&callee) {
+            let methods = self.env.iface_fn_names(iface);
+            return methods
+                .iter()
+                .find_map(|m| match self.runs(of, iface, m, ATTR) {
+                    Runs::Unmarked(by) => Site::unmarked(at, "the value this makes", &by),
+                    Runs::Clean | Runs::Unknown => None,
+                });
         }
         if let Some(m) = f.test_methods.get(&callee) {
             return unmarked(&format!("`Test.{m}`"));

@@ -140,6 +140,9 @@ pub(crate) struct Env<'a> {
     /// [`Env::refinement_lacks`]'s answers.
     pub(crate) lacks_memo:
         std::cell::RefCell<std::collections::HashMap<Def, Option<(String, &'static str)>>>,
+    /// [`Env::iface_value`]'s answers; `None` while one is being found.
+    pub(crate) value_memo:
+        std::cell::RefCell<std::collections::HashMap<Def, Option<Result<(), Unusable>>>>,
     /// [`crate::lower::refinement`]'s answers by unit and `TypeDecl`, so
     /// a `matching` pattern is parsed and compiled once per package.
     pub(crate) refine_memo:
@@ -173,6 +176,18 @@ pub(crate) struct Env<'a> {
     pub(crate) interval_at: Option<(usize, u32)>,
     /// Whether `agl query copies` asks for [`super::Facts::item_changes`].
     pub(crate) copies: bool,
+}
+
+/// Why an interface is not the type of a value (decision IF-1).
+#[derive(Clone, Debug)]
+pub(crate) enum Unusable {
+    /// It belongs to the library named, not to a package.
+    Library(&'static str),
+    /// It declares no function.
+    Empty,
+    /// The first of its functions that a value of it could not call, and
+    /// why, worded to follow "its `f`".
+    Function(String, &'static str),
 }
 
 /// Member diagnostics already reported in one file: (type, member,
@@ -838,6 +853,118 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// Whether interface `d` is the type of a value (decision IF-1): a
+    /// package's own, with at least one function, each of which takes
+    /// `self`, names `Self` nowhere else, and gives back no second-class
+    /// value, which no function value may return.
+    pub(crate) fn iface_value(&self, d: &Def) -> Result<(), Unusable> {
+        let known = self.value_memo.borrow().get(d).cloned();
+        match known {
+            Some(Some(r)) => return r,
+            // Asked for by its own signatures, whose use of `Self` does not
+            // rest on the answer.
+            Some(None) => return Ok(()),
+            None => {}
+        }
+        self.value_memo.borrow_mut().insert(d.clone(), None);
+        let r = self.judge_iface_value(d);
+        let kept = Some(r.clone());
+        self.value_memo.borrow_mut().insert(d.clone(), kept);
+        r
+    }
+
+    fn judge_iface_value(&self, d: &Def) -> Result<(), Unusable> {
+        let (module, name) = match d {
+            Def::Pkg { module, name } => (module, name),
+            Def::Prelude(_) => return Err(Unusable::Library("the prelude")),
+            Def::Std(..) => return Err(Unusable::Library("the standard library")),
+        };
+        let names = self.iface_methods(*module, name).unwrap_or_default();
+        if names.is_empty() {
+            return Err(Unusable::Empty);
+        }
+        for m in names {
+            let IfaceMember::Fn(sig) = self.iface_member(d, &m) else {
+                continue;
+            };
+            let me = sig.tparams.last();
+            let holds = |t: &Ty| super::ty::find_param(t, 0, &|p| Some(p) == me).is_some();
+            let why = match sig.receiver {
+                None => "takes no `self`",
+                Some((Mode::Mut, _)) => "takes `mut self`",
+                Some((Mode::Take, _)) => "takes `take self`",
+                Some(_) if holds(&sig.result) => "returns `Self`",
+                Some(_) if sig.params.iter().any(|p| holds(&p.ty)) => "takes another `Self`",
+                Some(_) if super::infer::second_class(&sig.result) => {
+                    "returns a second-class value, which no function value may return"
+                }
+                Some(_) => continue,
+            };
+            return Err(Unusable::Function(m, why));
+        }
+        Ok(())
+    }
+
+    /// Whether `t` is the type of an interface's values. Only a usable
+    /// interface is lowered to a type ([`Env::iface_value`]).
+    pub(crate) fn is_iface_type(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Named(d @ Def::Pkg { .. }, _) if self.is_iface(d))
+    }
+
+    /// What to do where a value of `t`, when that is an interface's type,
+    /// needs prelude interface `needed`, which it cannot implement (decision
+    /// IF-3).
+    pub(crate) fn iface_lacks(&self, unit: usize, t: &Ty, needed: &'static str) -> Option<String> {
+        let Ty::Named(d, _) = t else { return None };
+        if !self.is_iface_type(t) {
+            return None;
+        }
+        let why = "an interface value implements no interface";
+        let methods = self.iface_fn_names(&Def::Prelude(needed));
+        Some(match methods.first() {
+            None => why.to_string(),
+            Some(m) if self.iface_fn_names(d).contains(m) => format!("{why}; call its `{m}`"),
+            Some(m) => {
+                let name = self.def_name(unit, d);
+                format!("{why}; declare `{m}` in `{name}` and call it")
+            }
+        })
+    }
+
+    /// Whether `t` is a type declared with `type`, so it may be a union
+    /// member (DOC-SPEC 4, decisions UN-10, IF-10): a package or std type,
+    /// or a prelude sum. Refinements are judged by their base.
+    pub(crate) fn nominal(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Named(Def::Pkg { .. }, _) => !self.is_iface_type(t),
+            Ty::Named(Def::Std(..), _) => true,
+            Ty::Named(Def::Prelude(n), _) => {
+                ["Cancelled", "Trap", "Ordering", "TrapKind"].contains(n)
+            }
+            _ => false,
+        }
+    }
+
+    /// The functions of interface type `t` in declaration order, each as
+    /// the function value `t` holds: `t`'s arguments put in, the receiver
+    /// left out.
+    pub(crate) fn iface_fields(&self, t: &Ty) -> Option<Vec<(String, Ty)>> {
+        let Ty::Named(iface @ Def::Pkg { module, name }, args) = t else {
+            return None;
+        };
+        let b = Bound {
+            iface: iface.clone(),
+            args: args.clone(),
+        };
+        let one = |m: String| {
+            let sig = self.bound_member(&b, &m, t)?;
+            let params = sig.params.into_iter().map(|p| (p.mode, p.ty)).collect();
+            Some((m, Ty::Fn(params, Box::new(sig.result))))
+        };
+        let names = self.iface_methods(*module, name)?;
+        Some(names.into_iter().filter_map(one).collect())
+    }
+
     /// Whether a refinement does not implement `iface`, though its base
     /// may: `iface` has a member that returns `Self` (in its result, as in
     /// `-> Option<Self>` too) or takes `mut self`, a `mut` parameter
@@ -1141,7 +1268,7 @@ impl<'a> Env<'a> {
                 // A member not declared with `type` is reported where it is
                 // written; the union is `Unknown` so nothing cascades.
                 let ms = kids(n);
-                let bad = |m: &Ty| !matches!(m, Ty::Unknown) && !nominal(&self.root(m));
+                let bad = |m: &Ty| !matches!(m, Ty::Unknown) && !self.nominal(&self.root(m));
                 if ms.iter().any(bad) {
                     Ty::Unknown
                 } else {
@@ -1169,7 +1296,9 @@ impl<'a> Env<'a> {
                     .map(&kids)
                     .unwrap_or_default();
                 match self.path_type(sc, &ast, n, args) {
-                    Ty::Named(d, _) if self.is_iface(&d) => Ty::Unknown,
+                    Ty::Named(d, _) if self.is_iface(&d) && self.iface_value(&d).is_err() => {
+                        Ty::Unknown
+                    }
                     t => t,
                 }
             }
@@ -1278,7 +1407,11 @@ impl<'a> Env<'a> {
             .nodes(imp)
             .filter(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
             .last();
-        sc.self_ty = target.map(|t| self.lower(&sc, t));
+        // An interface implements none: it has its own report.
+        sc.self_ty = target.map(|t| match self.lower(&sc, t) {
+            t if self.is_iface_type(&t) => Ty::Unknown,
+            t => t,
+        });
         sc
     }
 
@@ -1456,6 +1589,12 @@ impl<'a> Env<'a> {
         let it = self.table(module)?.types.get(name)?;
         let ast = self.ast(it.unit)?;
         (ast.kind(it.node) == Some(SyntaxKind::TypeDecl)).then_some((it.unit, it.node))
+    }
+
+    /// The declaration of a package type or interface: its unit and node.
+    pub(crate) fn part_decl(&self, module: usize, name: &str) -> Option<(usize, u32)> {
+        let it = self.table(module)?.types.get(name)?;
+        matches!(it.kind, ItemKind::Type | ItemKind::Interface).then_some((it.unit, it.node))
     }
 
     /// The member mistakes `unit`'s refinement bounds reported, handed
@@ -1969,7 +2108,7 @@ impl<'a> Env<'a> {
                     *opened += 1;
                 }
                 w.path.push(t.clone());
-                let out = match self.fields(t) {
+                let out = match self.fields(t).or_else(|| self.iface_fields(t)) {
                     Some(fs) => {
                         let tys: Vec<Ty> = fs.into_iter().map(|(_, x)| x).collect();
                         any(&tys, w)
@@ -2527,12 +2666,24 @@ impl<'a> Env<'a> {
     }
 
     /// What `x.name` reaches for `x` of type `t`: a type parameter's bounds
-    /// alone, else the method of [`Env::own_method`]. A function or a
+    /// alone, an interface type's interface alone, else the method of
+    /// [`Env::own_method`]. A function or a
     /// constant with no receiver counts only when no level has a method, as
     /// what the caller reports. A built-in method is left to the caller.
     fn method_of(&self, t: &Ty, name: &str) -> Found {
         if let Ty::Param(p) = t {
             return self.param_method(p, t, name);
+        }
+        if let Ty::Named(iface, args) = t
+            && self.is_iface_type(t)
+        {
+            return match self.iface_member(iface, name) {
+                IfaceMember::Fn(_) => Found::Bound(Bound {
+                    iface: iface.clone(),
+                    args: args.clone(),
+                }),
+                _ => Found::Nothing,
+            };
         }
         match self.own_method(t, name) {
             Some(Served::Own(it, _)) => return Found::Own(it),
@@ -2605,6 +2756,13 @@ impl<'a> Env<'a> {
                             .filter(|n| wanted.fits(iface_kind(&b.iface, n))),
                     );
                 }
+                continue;
+            }
+            if let Ty::Named(d, _) = l
+                && self.is_iface_type(l)
+            {
+                let names = self.iface_fn_names(d);
+                out.extend(names.into_iter().filter(|n| wanted.fits(iface_kind(d, n))));
                 continue;
             }
             if let Ty::Named(Def::Pkg { module, name }, _) = l
@@ -2886,8 +3044,8 @@ impl<'a> Env<'a> {
             .map(|(_, ft)| ft)
     }
 
-    /// Whether every member of `t` is known: a package record, sum or
-    /// newtype, a tuple or `()` (decision MB-2), a primitive, a listed
+    /// Whether every member of `t` is known: a package record, sum,
+    /// newtype or interface, a tuple or `()` (decision MB-2), a primitive, a listed
     /// prelude type or prelude sum, or a std type with no fields.
     pub(crate) fn closed(&self, t: &Ty) -> bool {
         if matches!(
@@ -2911,6 +3069,7 @@ impl<'a> Env<'a> {
                     || matches!(*n, "Trap" | "Timed" | "TrapKind");
             }
             Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
+            _ if self.is_iface_type(t) => return true,
             _ => {}
         }
         let Ty::Named(Def::Pkg { module, name }, _) = t else {
@@ -3417,17 +3576,6 @@ pub(crate) fn result_type(ast: &Ast<'_>, f: u32) -> Option<u32> {
         }
     }
     None
-}
-
-/// Whether `t` is a type declared with `type`, so it may be a union
-/// member (DOC-SPEC 4, decision UN-10): a package or std type, or a
-/// prelude sum. Refinements are judged by their base.
-pub(crate) fn nominal(t: &Ty) -> bool {
-    match t {
-        Ty::Named(Def::Pkg { .. } | Def::Std(..), _) => true,
-        Ty::Named(Def::Prelude(n), _) => ["Cancelled", "Trap", "Ordering", "TrapKind"].contains(n),
-        _ => false,
-    }
 }
 
 /// Whether `t` holds a function type that mentions `me`: a callback that

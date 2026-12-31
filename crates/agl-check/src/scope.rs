@@ -246,7 +246,10 @@ enum AsValue {
         fields: bool,
         hidden: Option<String>,
     },
-    Interface,
+    /// An interface of the prelude or std, or with `package` a package's.
+    Interface {
+        package: bool,
+    },
     /// A numeric prelude type, as in `Int(x)`.
     Numeric,
     Char,
@@ -271,7 +274,7 @@ fn prelude_kind(name: &str) -> AsValue {
         };
     }
     if std_lib::PRELUDE_INTERFACES.contains(&name) {
-        return AsValue::Interface;
+        return AsValue::Interface { package: false };
     }
     if crate::types::Prim::from_name(name).is_some_and(|p| p.is_int() || p.is_float()) {
         return AsValue::Numeric;
@@ -1785,6 +1788,9 @@ impl Walk<'_, '_> {
                 Some(self.table_kind(m, it, name, Some(m)))
             }
             Target::Std(sm) => {
+                if std_lib::STD_INTERFACES.contains(&(sm.name, name)) {
+                    return Some(AsValue::Interface { package: false });
+                }
                 let opaque = sm.types.iter().find(|(n, _)| *n == name)?.1;
                 let ctor = sm.ctors.iter().any(|(n, _)| *n == name);
                 (!opaque && !ctor).then_some(AsValue::Other)
@@ -1808,7 +1814,7 @@ impl Walk<'_, '_> {
             return AsValue::Other;
         };
         match it.kind {
-            ItemKind::Interface => AsValue::Interface,
+            ItemKind::Interface => AsValue::Interface { package: true },
             _ => match table.shapes.get(name) {
                 Some(Shape::Refinement {
                     opaque,
@@ -1836,10 +1842,28 @@ impl Walk<'_, '_> {
     /// E0199: type `shown` used as a value at `node`, a `NameExpr` or the
     /// `FieldExpr` `m.T` (decision VA-1).
     fn type_as_value(&mut self, node: u32, shown: String, what: AsValue) {
+        // Whether a package's interface makes a value depends on its
+        // signatures, so the type pass judges it (decision IF-2).
+        if matches!(what, AsValue::Interface { package: true }) {
+            return;
+        }
         if !self.unknown_reported.insert(format!("value:{shown}")) {
             return;
         }
         let span = self.ast.span(node);
+        if matches!(what, AsValue::Interface { .. }) && self.is_callee(node) {
+            let whose = if shown.contains('.') {
+                "the standard library"
+            } else {
+                "the prelude"
+            };
+            self.out.push(Diagnostic::error(
+                "type-interface-value-forbidden",
+                span,
+                crate::types::unusable(&shown, &crate::types::Unusable::Library(whose)),
+            ));
+            return;
+        }
         let message = match &what {
             AsValue::Refinement {
                 hidden: Some(path), ..
@@ -1879,7 +1903,7 @@ impl Walk<'_, '_> {
                      `{prefix}{dot}{first}{args}`"
                 )
             }
-            AsValue::Interface => format!(
+            AsValue::Interface { .. } => format!(
                 "`{shown}` is an interface, not a value: its methods are called on a value of a \
                  type that implements it"
             ),
@@ -2190,6 +2214,16 @@ impl Walk<'_, '_> {
             let Some(&(first, _)) = uses.first() else {
                 continue;
             };
+            // Only a pattern cannot name an interface of this file.
+            if let AsValue::Interface { .. } = self.local_kind(&name) {
+                let message = format!(
+                    "`{name}` is an interface, and a value of it has no pattern: what it was made \
+                     from is not known, so call its methods, or bind it to a name"
+                );
+                self.out
+                    .push(Diagnostic::error("name-type-unknown", first, message));
+                continue;
+            }
             let mut via: Vec<&str> = Vec::new();
             for (seg, &i) in &self.imports.by_name {
                 let Some(imp) = self.imports.list.get(i) else {

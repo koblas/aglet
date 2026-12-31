@@ -63,8 +63,8 @@ impl Module<'_> {
         let rl = self.lty(&ty)?;
         let mut me = Fn::new(self, self.anchor, f)?;
         me.konst = Some(id);
-        // Its lambdas are not looked up under any function's.
-        me.owner = u32::MAX;
+        // Its lambdas are its own, not any function's.
+        me.owner = super::closure::const_owner(id);
         let init = me.emit().map_err(|e| super::located(e, f.loc))?;
         let mark = if self.counted(&ty) {
             let rel = self.helper(Helper::Release, &ty);

@@ -1,0 +1,77 @@
+module app
+
+// A generic interface is a type for each argument list (decision IF-8).
+interface Source<T> {
+  fn at(self, i: Int) -> Option<T>
+}
+
+type Listed<T> = { items: List<T> }
+
+fn Listed<T>.at(self, i: Int) -> Option<T> {
+  self.items.get(i)
+}
+
+impl<T> Source<T> for Listed<T>
+
+type Squares = { upto: Int }
+
+fn Squares.at(self, i: Int) -> Option<Int> {
+  if i < self.upto {
+    Some(i * i)
+  } else {
+    None
+  }
+}
+
+impl Source<Int> for Squares
+
+fn taken<T>(s: Source<T>; n: Int) -> List<T> {
+  var out: List<T> = []
+  for i in 0..<n {
+    match s.at(i) {
+      Some(x) => out.push(x),
+      None => {},
+    }
+  }
+  return out
+}
+
+// A conditional `impl`, and a value made from a type parameter.
+interface Label {
+  fn label(self) -> String
+}
+
+type Pair<T> = { left: T, right: T }
+
+fn Pair<T: Show>.label(self) -> String { f"<{self.left} {self.right}>" }
+
+impl<T: Show> Label for Pair<T>
+
+type Wrapped<T> = { inner: T, mark: String }
+
+fn Wrapped<T: Label>.label(self) -> String { f"{self.mark}{self.inner.label()}" }
+
+impl<T: Label> Label for Wrapped<T>
+
+fn marked<T: Label>(x: T; mark: String) -> List<Label> {
+  [Label(x), Label(Wrapped(inner: x, mark: mark))]
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let sources = [Source(Listed([7, 8])), Source(Squares(args.len() + 3))]
+  for s in sources {
+    let shown = taken(s, n: 5).map(fn(n) { f"{n}" })
+    let last = shown.last().or("none")
+    io.console.print(f"{shown.len()} {last}")?
+  }
+  let words = taken(Source(Listed(["a", "b"])), n: 9)
+  let first = words.first().or("none")
+  io.console.print(f"{words.len()} {first}")?
+  for l in marked(Pair(left: 1, right: 2), mark: "*") {
+    io.console.print(l.label())?
+  }
+  for l in marked(Pair(left: "x", right: "y"), mark: "+") {
+    io.console.print(l.label())?
+  }
+  return Ok(())
+}

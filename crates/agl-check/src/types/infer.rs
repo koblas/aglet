@@ -41,6 +41,7 @@ mod diag_index;
 mod element_copy;
 mod evidence;
 mod exhaust;
+mod iface_value;
 mod interval;
 mod invariant;
 mod join;
@@ -292,6 +293,8 @@ pub(crate) struct Walk<'e, 'a> {
     /// Type arguments inferred at a call or constructor, judged against
     /// their parameter's bounds once the file is typed (design 018).
     bound_uses: Vec<BoundUse>,
+    /// The calls that make a value of an interface's type.
+    iface_calls: Vec<iface_value::Make>,
     /// See [`Typed::laws`]; each with its `LawDecl`.
     laws: Vec<(Def, u32, super::LawInfo)>,
     /// Callees of calls whose explicit type argument got E0440: they get
@@ -844,6 +847,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             forall_sites: Vec::new(),
             targ_sites: HashMap::new(),
             bound_uses: Vec::new(),
+            iface_calls: Vec::new(),
             laws: Vec::new(),
             sc_written: Vec::new(),
             capture_seen: HashSet::new(),
@@ -944,6 +948,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.default_never_results(None);
         self.undecided_foralls();
         self.check_bound_uses();
+        self.check_iface_makes();
         self.check_wrapped_calls();
         self.report_take_sites();
         self.report_lending_ctor_values();
@@ -951,6 +956,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.closure_results();
         self.late_conversions();
         self.undecided_calls();
+        self.undecided_makes();
         self.judge_captured_paths();
         self.linearity();
         self.escapes();
@@ -1115,7 +1121,12 @@ pub(crate) struct Facts {
     /// Each callee the checker resolved through an interface rather than
     /// to one function: a bound, a union, an interface path, `T.f()`, or
     /// a built-in implementation (design 034).
+    /// One whose `self_ty` is an interface's type is called through the
+    /// value (decision IF-1).
     pub(crate) dispatch: HashMap<u32, Dispatch>,
+    /// Each callee of a call that makes a value of an interface's type:
+    /// that type, and the type of what it is made from (decision IF-2).
+    pub(crate) iface_makes: HashMap<u32, (Ty, Ty)>,
     /// Each `+ - * < <= > >=` expression: its operands' type, a
     /// refinement as its base.
     pub(crate) ops: HashMap<u32, Ty>,
@@ -1375,6 +1386,7 @@ impl Walk<'_, '_> {
         self.tab.free_vars(found, &mut self.quiet_vars);
         let (e, f) = (self.name_of(expected), self.name_of(found));
         let fix = self.char_fix(span, expected, found);
+        let hint = self.iface_hint(span, expected, found);
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
                 "an integer literal".to_string()
@@ -1387,7 +1399,7 @@ impl Walk<'_, '_> {
         let mut d = Diagnostic::error(
             "type-value-mismatch",
             span,
-            format!("expected `{e}`, found {found}"),
+            format!("expected `{e}`, found {found}{hint}"),
         );
         d.fixes.extend(fix);
         self.out.push(d);
@@ -2634,6 +2646,9 @@ impl Walk<'_, '_> {
                     self.expected_second_class(&expect, &params, &c.result);
                     self.lin.known_calls.insert(n);
                 }
+                if let Some((callee, _)) = f.kids.first() {
+                    self.iface_args(*callee);
+                }
                 let t = match self.old_form(n, f.errs_at) {
                     Some(t) => t,
                     None => self.call_type(&f),
@@ -3436,6 +3451,9 @@ impl Walk<'_, '_> {
             if let Some(c) = ctor {
                 return self.ctor_value(n, &name, c, want);
             }
+            if let Some(d) = self.iface_named(self.module, &name) {
+                return self.iface_ctor(n, d);
+            }
         }
         Ty::Unknown
     }
@@ -3460,6 +3478,7 @@ impl Walk<'_, '_> {
     /// A function named other than as a callee is taken as a value, so a
     /// call through any function value may run it; so is an `R.of`.
     fn taken_functions(&mut self) {
+        self.iface_make_reach();
         for (n, it) in std::mem::take(&mut self.fn_sites) {
             if !self.called.contains(&n) {
                 let span = self.ast.span(n);
@@ -3903,7 +3922,7 @@ impl Walk<'_, '_> {
                     if !seen.insert(head) {
                         continue;
                     }
-                    match self.env.fields(&t) {
+                    match self.env.fields(&t).or_else(|| self.env.iface_fields(&t)) {
                         Some(fs) => work.extend(fs.into_iter().map(|(_, x)| x)),
                         None => work.extend(self.env.payloads(&t).unwrap_or_default()),
                     }
@@ -3969,7 +3988,10 @@ impl Walk<'_, '_> {
         {
             *t = tab.settle(t);
         }
-        for (e, want) in f.causes.values_mut().chain(f.ctor_pats.values_mut()) {
+        for (e, want) in (f.causes.values_mut())
+            .chain(f.ctor_pats.values_mut())
+            .chain(f.iface_makes.values_mut())
+        {
             *e = tab.settle(e);
             *want = tab.settle(want);
         }
@@ -4463,7 +4485,10 @@ impl Walk<'_, '_> {
                     .is_some_and(|c| here || c.public);
                 return match self.env.pkg_ctor(m, &member).filter(|_| has) {
                     Some(c) => self.ctor_value(n, &member, c, want),
-                    None => Ty::Unknown,
+                    None => match self.iface_named(m, &member) {
+                        Some(d) => self.iface_ctor(n, d),
+                        None => Ty::Unknown,
+                    },
                 };
             }
             let it = self
@@ -5672,6 +5697,7 @@ impl Walk<'_, '_> {
                     format!("its `impl {iface}` holds only where `{an}: {bn}`")
                 }
             }
+            _ if let Some(why) = self.env.iface_lacks(self.unit, t, iface) => why,
             _ => format!("it needs `impl {iface} for {tn}`"),
         };
         self.error(
@@ -6436,6 +6462,7 @@ impl Walk<'_, '_> {
                 let bn = self.env.show_ty(self.unit, &b.as_ty());
                 format!("its `impl Show` holds only where `{an}: {bn}`")
             }
+            _ if let Some(why) = self.env.iface_lacks(self.unit, &t, "Show") => why,
             Ty::Named(Def::Pkg { .. }, _) => {
                 format!("write `impl Show for {tn}`, or embed a field that has it")
             }
@@ -6846,18 +6873,17 @@ impl Walk<'_, '_> {
             }
             return Some(self.tab.resolve(&result));
         }
-        let mut errs: Vec<Ty> = Vec::new();
-        for (_, t) in &sites {
+        let mut errs: Vec<(Span, Ty)> = Vec::new();
+        for (span, t) in &sites {
             if let Ty::Named(_, a) = self.tab.walk(t) {
-                errs.push(self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown)));
+                let e = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
+                errs.push((*span, e));
             }
         }
         match self.tab.shallow(&r) {
             Ty::Var(_) => {
-                let target = Ty::prelude(
-                    "Result",
-                    vec![self.tab.fresh(Origin::Param), Ty::union(errs)],
-                );
+                let set = self.joined_errors(&errs);
+                let target = Ty::prelude("Result", vec![self.tab.fresh(Origin::Param), set]);
                 self.try_unify(&r, &target);
                 Some(self.tab.resolve(&result))
             }
@@ -6865,11 +6891,12 @@ impl Walk<'_, '_> {
                 let ok = a.first().cloned().unwrap_or(Ty::Unknown);
                 let body = self.tab.resolve(&a.get(1).cloned().unwrap_or(Ty::Unknown));
                 if let Ty::Var(v) = self.tab.walk(&body).clone() {
-                    self.tab.bind(v, Ty::union(errs));
+                    let set = self.joined_errors(&errs);
+                    self.tab.bind(v, set);
                     return Some(self.tab.resolve(&result));
                 }
-                errs.push(body);
-                Some(Ty::prelude("Result", vec![ok, Ty::union(errs)]))
+                errs.push((first_span, body));
+                Some(Ty::prelude("Result", vec![ok, self.joined_errors(&errs)]))
             }
             _ => {
                 self.closure_not_either(first_span, &r);
@@ -6914,13 +6941,14 @@ impl Walk<'_, '_> {
         let mut errs = Vec::new();
         for (span, t) in sites {
             match self.site_kind(t) {
-                ("Result", Some(e)) => errs.push(self.tab.resolve(&e)),
+                ("Result", Some(e)) => errs.push((*span, self.tab.resolve(&e))),
                 _ => {
                     self.check_site(*span, t, &r);
                 }
             }
         }
-        self.tab.bind(v, Ty::union(errs));
+        let set = self.joined_errors(&errs);
+        self.tab.bind(v, set);
     }
 
     /// Reports the members of a `?` site's error `e` that the error set
@@ -7358,7 +7386,7 @@ impl Walk<'_, '_> {
                         .ast
                         .nodes(p)
                         .find(|&c| self.ast.kind(c).is_some_and(SyntaxKind::is_type))
-                        .map(|c| self.env.lower(&self.scope, c))
+                        .map(|c| self.is_type(c, &ty))
                         .unwrap_or(Ty::Unknown);
                     self.facts.is_pats.insert(p, t.clone());
                     if let Some(&id) = self.res.binds.get(&p) {
@@ -7394,6 +7422,26 @@ impl Walk<'_, '_> {
                 _ => {}
             }
         }
+    }
+
+    /// The type written at `c` in an `e is T` pattern on a value of type
+    /// `of`. An interface is no member of a union, so it is reported, unless
+    /// what left `of` unknown was, and `Unknown` (decision IF-10).
+    fn is_type(&mut self, c: u32, of: &Ty) -> Ty {
+        let t = self.env.lower(&self.scope, c);
+        if !self.env.is_iface_type(&t) {
+            return t;
+        }
+        if matches!(of, Ty::Unknown) {
+            return Ty::Unknown;
+        }
+        let tn = self.name_of(&t);
+        self.error(
+            "type-union-member-invalid",
+            self.ast.span(c),
+            format!("`{tn}` is an interface, so it is no member of a union, and what a value of it was made from cannot be asked"),
+        );
+        Ty::Unknown
     }
 
     fn pattern_mismatch(&mut self, p: u32, ty: &Ty, what: &str) {

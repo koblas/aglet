@@ -1,0 +1,72 @@
+module app
+
+import std.stream
+
+// Each interface here has a function that a value of it could not call
+// (decision IF-1), reported once where the interface is written as a type.
+interface Grows {
+  fn grow(mut self) -> Int
+}
+
+interface Ends {
+  fn size(self) -> Int
+
+  fn end(take self) -> Int
+}
+
+interface Alike {
+  fn alike(self, other: Self) -> Bool
+}
+
+interface Copied {
+  fn copied(self) -> List<Self>
+}
+
+interface Born {
+  fn born(size: Int) -> Int
+}
+
+interface Logs {
+  fn log(self, io: Io) -> Log
+}
+
+interface Empty {
+  law nothing(a: Self) { true }
+}
+
+fn a(x: Grows) -> Int { 0 }
+
+fn b(x: List<Ends>) -> Int {
+  x.len()
+}
+
+fn c(x: Alike) -> Int { 0 }
+
+fn d(x: Option<Copied>) -> Int { 0 }
+
+fn e(x: Born) -> Int { 0 }
+
+fn f(x: Logs) -> Int { 0 }
+
+fn g(x: Empty) -> Int { 0 }
+
+// Those of the prelude and of std are not types either.
+fn h(x: List<Show>) -> Int {
+  x.len()
+}
+
+fn i(x: stream.Source) -> Int { 0 }
+
+// Called as a constructor, with no type written.
+type Coin = { size: Int }
+
+fn Coin.grow(mut self) -> Int {
+  self.size
+}
+
+impl Grows for Coin
+
+fn j() -> Int {
+  let _ = Grows(Coin(1))
+  return 0
+}

@@ -1,0 +1,31 @@
+module app
+
+import web.route
+
+// Two implementations here of an interface of a dependency, beside one of
+// its own, and the dependency calls all of them.
+type Twice = { between: String }
+
+pub fn Twice.name(self) -> String { "twice" }
+
+pub fn Twice.change(self, text: String) -> String { f"{text}{self.between}{text}" }
+
+impl route.Plugin for Twice
+
+type Framed = new String
+
+pub fn Framed.name(self) -> String { "framed" }
+
+pub fn Framed.change(self, text: String) -> String { f"{self.value}{text}{self.value}" }
+
+impl route.Plugin for Framed
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  var plugins = route.standard()
+  plugins.push(route.Plugin(Twice("-")))
+  plugins.push(route.Plugin(Framed("|")))
+  for p in plugins {
+    io.console.print(p.name())?
+  }
+  return io.console.print(route.run(plugins, text: f"a{args.len()}"))
+}

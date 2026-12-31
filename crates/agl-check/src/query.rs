@@ -21,7 +21,7 @@ use crate::modules::Package;
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::std_sigs::{Owner, StdDeclKind};
-use crate::types::{Bound, Def, Env, Facts, Prim, Tri, Ty, subst};
+use crate::types::{Bound, Def, Env, Facts, Prim, Served, Tri, Ty, subst};
 use crate::types::{IfaceMember, Param, Sig};
 use crate::{Ask, Report, Want, std_lib};
 use agl_syntax::{Child, Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
@@ -898,6 +898,26 @@ impl Builder<'_, '_> {
         out
     }
 
+    /// The entries making a value of interface type `made` from a value of
+    /// type `of` names: each function of the interface, and the type's own
+    /// that serves it, as a call on it would (decisions IF-7, QD-6).
+    fn made_targets(&self, made: &Ty, of: &Ty) -> Vec<EntryId> {
+        let Ty::Named(def, _) = made else {
+            return Vec::new();
+        };
+        let Some(&iface) = self.types.get(&def_key(def)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for name in self.cx.env.iface_fn_names(def) {
+            out.extend(self.member(iface, &name));
+            if let Some(Served::Own(it, _)) = self.cx.env.served(of, def, &name) {
+                out.extend(self.nodes.get(&(it.unit, it.node)));
+            }
+        }
+        out
+    }
+
     /// Each use in the package's own files.
     fn uses(&mut self) {
         let env = self.cx.env;
@@ -930,6 +950,12 @@ impl Builder<'_, '_> {
                         (self.std.get(&(s.owner, s.name.clone())), name_at(ast, n))
                     {
                         found.push((id, at));
+                    }
+                }
+                for (&n, (made, of)) in &facts.iface_makes {
+                    if let Some(at) = name_at(ast, n) {
+                        let ids = self.made_targets(made, of);
+                        found.extend(ids.into_iter().map(|id| (id, at)));
                     }
                 }
                 for (&n, d) in &facts.dispatch {

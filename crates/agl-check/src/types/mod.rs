@@ -29,8 +29,8 @@ mod ty;
 pub(crate) use bounds::std_method_level;
 pub(crate) use env::is_io_member;
 pub(crate) use env::{
-    Env, IfaceMember, ImplEntry, PRELUDE_IFACE_METHODS, Param, STD_RESOURCES, Sig, TEST, fit,
-    prelude_ctor, result_type, trap_fields,
+    Env, IfaceMember, ImplEntry, PRELUDE_IFACE_METHODS, Param, STD_RESOURCES, Sig, TEST, Unusable,
+    fit, prelude_ctor, result_type, trap_fields,
 };
 #[cfg(test)]
 pub(crate) use env::{HOPS_CAPPED, LOOKUP_WORK};
@@ -39,7 +39,7 @@ pub(crate) use infer::{
     Dispatch, Facts, How, Reach, RefineOf, StdFact, noalloc_instances, notrap_unknowns,
     std_contract, std_may_overflow,
 };
-pub(crate) use kinds::main_entry;
+pub(crate) use kinds::{main_entry, unusable};
 pub(crate) use serve::Served;
 pub(crate) use std_sigs::{StdShape, StdSigs};
 pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, plain, subst};

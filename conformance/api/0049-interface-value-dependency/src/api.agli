@@ -1,0 +1,17 @@
+module app
+
+pub type Half = { by: Int }
+
+fn change(self, n: Int) -> Int
+  traps Assertion
+
+impl route.Plugin for Half
+
+pub fn called(p: route.Plugin) -> Int
+  traps Assertion, Contract, Todo
+
+pub fn handed() -> Int
+  traps Assertion, Contract, Todo
+
+pub fn made() -> route.Plugin
+  traps Assertion, Contract, Todo

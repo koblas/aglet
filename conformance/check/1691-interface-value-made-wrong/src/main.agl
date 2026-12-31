@@ -1,0 +1,153 @@
+module app
+
+interface Area {
+  fn area(self) -> Int
+}
+
+type Square = { side: Int }
+
+fn Square.area(self) -> Int {
+  self.side
+}
+
+impl Area for Square
+
+type Line = { length: Int }
+
+resource type Lease = { side: Int }
+
+fn Lease.area(self) -> Int {
+  self.side
+}
+
+impl Area for Lease
+
+fn wants(x: Area) -> Int {
+  x.area()
+}
+
+// No `impl` (IF-2).
+fn a() -> Int {
+  Area(Line(1)).area()
+}
+
+// No conversion: the value is written `Area(…)`.
+fn b() -> Int {
+  wants(Square(1))
+}
+
+fn c() -> List<Area> {
+  [Square(1)]
+}
+
+// An interface value does not implement its interface (IF-3).
+fn d(x: Area) -> Area {
+  Area(x)
+}
+
+fn bounded<T: Area>(x: T) -> Int {
+  x.area()
+}
+
+fn e(x: Area) -> Int {
+  bounded(x)
+}
+
+// A resource, and a parameter that may be one (IF-4).
+fn f(x: take Lease) -> Area {
+  Area(x)
+}
+
+resource type Hold<S> = { inner: S }
+
+fn g<S: Area>(b: take Hold<S>) -> Area {
+  let s = b.inner
+  return Area(s)
+}
+
+// One positional argument.
+fn h() -> Area {
+  Area()
+}
+
+fn i() -> Area {
+  Area(Square(1), Square(2))
+}
+
+fn j() -> Area {
+  Area(x: Square(1))
+}
+
+// It is no function value (IF-9).
+fn k(xs: List<Square>) -> List<Area> {
+  xs.map(Area)
+}
+
+// It has no pattern: what is inside stays inside.
+fn l(x: Area) -> Int {
+  match x {
+    Area(_) => 1,
+    _ => 0,
+  }
+}
+
+// It is no member of an error union (IF-10).
+fn m() -> Result<Int, Area | Cancelled> {
+  Ok(1)
+}
+
+// The members of the union give the interface different arguments (IF-8).
+interface Conv<T> {
+  fn conv(self) -> T
+}
+
+fn Square.conv(self) -> Int { 1 }
+
+impl Conv<Int> for Square
+
+fn Line.conv(self) -> String { "a" }
+
+impl Conv<String> for Line
+
+fn n(r: Result<Int, Square | Line>) -> Int {
+  match r {
+    Ok(x) => x,
+    Err(e) => {
+      let _ = Conv(e)
+      return 0
+    },
+  }
+}
+
+// One argument list is not another.
+fn o() -> Conv<String> {
+  Conv(Square(1))
+}
+
+// Only what the interface declares can be called, and only called.
+fn p(x: Area) -> Int {
+  x.side
+}
+
+fn q(x: Area) -> Int {
+  x.volume()
+}
+
+fn r(x: Area) -> fn() -> Int {
+  x.area
+}
+
+// An interface has no methods of its own and implements none.
+fn Area.twice(self) -> Int { 2 }
+
+impl Show for Area
+
+// A capability is held by nothing (IF-4).
+fn s(io: Io) -> Area {
+  Area(io)
+}
+
+// A long value is not repeated in the advice.
+fn t(side: Int) -> Area {
+  Square(side + side + side + side + side + side + side)
+}

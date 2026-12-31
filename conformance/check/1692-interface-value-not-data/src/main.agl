@@ -1,0 +1,44 @@
+module app
+
+import std.json
+import std.string
+import std.task
+
+// An interface value is not plain data, as a record that holds a function
+// is not (decision IF-5).
+interface Area {
+  fn area(self) -> Int
+}
+
+type Plan = { main: Area }
+
+fn a(x: Area, plan: Plan) -> Bool {
+  x == plan.main
+}
+
+fn b(x: Plan) -> String {
+  string.debug(x)
+}
+
+fn c(x: Area) -> String {
+  json.encode(x)
+}
+
+fn d(io: Io) -> Int {
+  let (_, _) = task.channel<Area>(io, capacity: 1)
+  return 0
+}
+
+fn e(io: Io, x: Area) -> Int {
+  let _ = task.locked(io, x)
+  return 0
+}
+
+fn f(x: Area) -> Option<Int> {
+  x.find_cause<Int>()
+}
+
+// A `pub` signature names it.
+pub fn shown(x: Area) -> Int {
+  x.area()
+}

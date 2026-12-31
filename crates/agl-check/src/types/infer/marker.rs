@@ -5,7 +5,7 @@
 use super::Walk;
 use crate::items::Item;
 use crate::types::Served;
-use crate::types::ty::{Bound, Def, Tri, Ty};
+use crate::types::ty::{Def, Tri, Ty};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Punct, Span, SyntaxKind, TokenKind, WalkEvent};
 
@@ -74,14 +74,14 @@ impl Walk<'_, '_> {
 
     /// What `iface.member` runs for a value of type `t`, as lowering finds
     /// it.
-    pub(super) fn runs(&self, t: &Ty, iface: &'static str, member: &str, attr: &str) -> Runs {
+    pub(super) fn runs(&self, t: &Ty, def: &Def, member: &str, attr: &str) -> Runs {
         let t = self.tab.settle(t);
+        let iface = self.env.def_name(self.unit, def);
         if let Ty::Union(_) = &t {
             let tn = self.name_of(&t);
             return Runs::Unmarked(format!("`{iface}.{member}` through the union `{tn}`"));
         }
-        let def = Def::Prelude(iface);
-        match self.env.served(&t, &def, member) {
+        match self.env.served(&t, def, member) {
             Some(Served::Own(it, _)) if self.marked(&it, attr) => return Runs::Clean,
             Some(Served::Own(..)) => {
                 return Runs::Unmarked(format!("`{}.{member}`", self.name_of(&t)));
@@ -89,7 +89,7 @@ impl Walk<'_, '_> {
             Some(Served::Stray) => return Runs::Unknown,
             _ => {}
         }
-        if self.env.implements(&t, &Bound::bare(def)) == Tri::No {
+        if self.env.implements(&t, &self.env.any_args(def)) == Tri::No {
             return Runs::Unknown;
         }
         match self.env.root(&t) {

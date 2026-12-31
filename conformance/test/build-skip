@@ -6,7 +6,6 @@
 0005-std-text #896 an empty list whose type is not known here
 0008-std-option-result #896 a `Result` whose type arguments are not known here
 0009-std-math #896 `math.gcd`
-0010-closures #896 a lambda lowering does not type
 0011-seq #896 `Seq.empty`
 0012-seq-laziness #896 `todo()`
 0013-dispatch #896 `find_cause<StockError> in Wrapped`, which lowering does not type

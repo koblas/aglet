@@ -29,7 +29,7 @@ pub(super) const FN_LTY: &str = "{ ptr, ptr }";
 /// call counts no frame (BK-54).
 pub(super) const STD_ENV: &str = "@agl_std_env";
 
-/// One lambda of one function instance, as a function of its own.
+/// One lambda of one function instance or constant, as a function of its own.
 pub(super) struct Lam {
     pub(super) owner: FuncId,
     pub(super) lambda: LambdaId,
@@ -58,15 +58,23 @@ fn env_first(takes: bool) -> usize {
     if takes { 3 } else { 2 }
 }
 
+/// What owns the lambdas of constant `id`: counted down from the largest
+/// [`FuncId`], where no function's own id reaches.
+pub(super) fn const_owner(id: u32) -> FuncId {
+    FuncId::MAX - id
+}
+
 /// Every typed lambda of `prog`, each a [`Func`] with no parameters of
 /// its own: [`Fn::emit`] binds its environment and parameter patterns.
 pub(super) fn lams(prog: &Program) -> Vec<Lam> {
     let mut out = Vec::new();
-    for (owner, f) in prog.funcs.iter().enumerate() {
-        let Some(types) = &f.types else { continue };
-        let Ok(owner) = FuncId::try_from(owner) else {
-            continue;
-        };
+    let funcs = (prog.funcs.iter().enumerate())
+        .filter_map(|(i, f)| Some((FuncId::try_from(i).ok()?, &f.name, f.types.as_deref()?)));
+    let consts = (prog.consts.iter().enumerate()).filter_map(|(i, c)| {
+        let id = u32::try_from(i).ok()?;
+        Some((const_owner(id), &c.name, c.types.as_deref()?))
+    });
+    for (owner, name, types) in funcs.chain(consts) {
         for lt in &types.lambdas {
             let Some(l) = prog.lambdas.get(lt.lambda as usize) else {
                 continue;
@@ -76,7 +84,7 @@ pub(super) fn lams(prog: &Program) -> Vec<Lam> {
                 lambda: lt.lambda,
                 params: lt.params.clone(),
                 func: Func {
-                    name: format!("{}.<lambda {}>", f.name, lt.lambda),
+                    name: format!("{name}.<lambda {}>", lt.lambda),
                     loc: l.loc,
                     params: Vec::new(),
                     slots: l.slots,

@@ -296,13 +296,13 @@ A type name is not a value. It can be written where a type is expected, and its 
 
 ## `name-constructor-value-forbidden` { #name-constructor-value-forbidden }
 
-constructor with several fields used as a value
+constructor with several fields, or an interface, used as a value
 
-A constructor with two or more fields is not a value, since its fields are labeled and a function value's arguments are not.
+A constructor with two or more fields is not a value, since its fields are labeled and a function value's arguments are not. An interface's name is not a value either: nothing would say which type goes in.
 
-**Example.** `let make = Size`, where `Size` has the fields `width` and `height`.
+**Example.** `let make = Size`, where `Size` has the fields `width` and `height`, or `pages.map(Handler)`, where `Handler` is an interface.
 
-**Fix.** write a lambda in its place, `fn(w, h) { Size(width: w, height: h) }`.
+**Fix.** write a lambda in its place, `fn(w, h) { Size(width: w, height: h) }` or `fn(p: Page) { Handler(p) }`.
 
 **Look it up.** `agl explain name-constructor-value-forbidden`
 

@@ -1,0 +1,33 @@
+module app
+
+pub type Any = { note: String }
+
+fn check(self, n: Int) -> Bool
+
+impl Check for Any
+
+pub interface Check {
+  fn check(self, n: Int) -> Bool
+}
+
+pub type Even = { strict: Bool }
+
+fn check(self, n: Int) -> Bool
+  traps Assertion
+
+impl Check for Even
+
+pub type Rules = { all: List<Check>, last: Option<Check> }
+
+pub fn any() -> Check
+
+pub fn count(rules: List<Check>) -> Int
+
+pub fn even() -> Check
+  traps Assertion
+
+pub fn passes(rules: List<Check>; n: Int) -> Bool
+  traps Assertion
+
+pub fn wrapped<T: Check>(x: T) -> Check
+  traps Assertion

@@ -1,0 +1,154 @@
+module app
+
+import std.task
+
+// A list of handlers of different types, called through their interface.
+interface Handler {
+  fn name(self) -> String
+
+  fn handle(self, path: String) -> Option<String>
+
+  fn log(self, io: Io; line: String, times: Int) -> Result<(), Cancelled>
+}
+
+type Fixed = { path: String, body: String }
+
+fn Fixed.name(self) -> String { f"fixed {self.path}" }
+
+fn Fixed.handle(self, path: String) -> Option<String> {
+  if path == self.path {
+    Some(self.body)
+  } else {
+    None
+  }
+}
+
+fn Fixed.log(self, io: Io; line: String, times: Int) -> Result<(), Cancelled> {
+  for _ in 0..<times {
+    io.console.print(f"  {line}")?
+  }
+  return Ok(())
+}
+
+impl Handler for Fixed
+
+type Prefix = new String
+
+fn Prefix.name(self) -> String { f"prefix {self.value}" }
+
+fn Prefix.handle(self, path: String) -> Option<String> {
+  if path.starts_with(self.value) {
+    Some(f"under {self.value}")
+  } else {
+    None
+  }
+}
+
+fn Prefix.log(self, io: Io; line: String, times: Int) -> Result<(), Cancelled> {
+  io.console.print(f"  {self.value}: {line} x{times}")
+}
+
+impl Handler for Prefix
+
+// A method may return its own interface, and a value may hold others.
+interface Step {
+  fn next(self) -> Option<Step>
+
+  fn label(self) -> String
+}
+
+type Down = { left: Int, seen: List<Step> }
+
+fn Down.next(self) -> Option<Step> {
+  if self.left == 0 {
+    None
+  } else {
+    var seen = self.seen
+    seen.push(Step(self))
+    Some(Step(Down(left: self.left - 1, seen: seen)))
+  }
+}
+
+fn Down.label(self) -> String { f"{self.left} after {self.seen.len()}" }
+
+impl Step for Down
+
+// A `mut` and a `take` parameter keep their modes.
+resource type Pen = { ink: String }
+
+interface Writer {
+  fn add(self, out: mut List<String>) -> Int
+
+  fn spend(self, pen: take Pen) -> String
+}
+
+type Twice = { word: String }
+
+fn Twice.add(self, out: mut List<String>) -> Int {
+  out.push(self.word)
+  out.push(self.word)
+  return out.len()
+}
+
+fn Twice.spend(self, pen: take Pen) -> String { f"{self.word} in {pen.ink}" }
+
+impl Writer for Twice
+
+// A module constant.
+let home: Handler = Handler(Fixed(path: "/", body: "home"))
+
+// A handle inside a value: the channel closes when the value has gone.
+interface Sink {
+  fn put(self, io: Io, n: Int) -> Result<(), task.Closed | Cancelled>
+}
+
+type Pipe = { tx: Sender<Int> }
+
+fn Pipe.put(self, io: Io, n: Int) -> Result<(), task.Closed | Cancelled> {
+  self.tx.send(io, n)
+}
+
+impl Sink for Pipe
+
+fn piped(io: Io) -> Result<Receiver<Int>, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 2)
+  let sink = Sink(Pipe(tx))
+  sink.put(io, 5)?
+  return Ok(rx)
+}
+
+fn serve(io: Io, handlers: List<Handler>; path: String) -> Result<(), Cancelled> {
+  for h in handlers {
+    match h.handle(path) {
+      Some(body) => {
+        io.console.print(f"{path}: {h.name()} gives {body}")?
+        return h.log(io, line: "served", times: 2)
+      },
+      None => {},
+    }
+  }
+  return io.console.print(f"{path}: none")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
+  let site = [home, Handler(Prefix("/docs"))]
+  for path in ["/", "/docs/a", "/x"] {
+    serve(io, site, path: path)?
+  }
+  var at: Option<Step> = Some(Step(Down(left: args.len() + 2, seen: [])))
+  while let Some(s) = at {
+    io.console.print(s.label())?
+    at = s.next()
+  }
+  var lines = ["a"]
+  let w = Writer(Twice("b"))
+  let n = w.add(mut lines)
+  let pen = Pen("blue")
+  io.console.print(f"{n} {lines.len()} {w.spend(take pen)}")?
+  let rx = piped(io)?
+  while let Some(got) = rx.recv(io)? {
+    io.console.print(f"got {got}")?
+  }
+  io.console.print("closed")?
+  return Ok(())
+}

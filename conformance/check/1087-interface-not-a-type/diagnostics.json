@@ -41,26 +41,7 @@
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Named` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Named`",
-    "related": [],
-    "severity": "error",
-    "span": {
-      "end": {
-        "col": 18,
-        "line": 19
-      },
-      "file": "src/main.agl",
-      "start": {
-        "col": 13,
-        "line": 19
-      }
-    }
-  },
-  {
-    "code": "type-interface-value-forbidden",
-    "docs": "agl explain type-interface-value-forbidden",
-    "fixes": [],
-    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
     "related": [],
     "severity": "error",
     "span": {
@@ -79,7 +60,7 @@
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Ord` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Ord`",
+    "message": "no value can have the type `Ord`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Ord`",
     "related": [],
     "severity": "error",
     "span": {
@@ -95,10 +76,29 @@
     }
   },
   {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Named`, found `Coin`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 28
+      }
+    }
+  },
+  {
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
     "related": [],
     "severity": "error",
     "span": {
@@ -117,7 +117,7 @@
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
     "related": [],
     "severity": "error",
     "span": {

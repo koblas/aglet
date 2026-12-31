@@ -79,7 +79,7 @@
     "code": "type-interface-value-forbidden",
     "docs": "agl explain type-interface-value-forbidden",
     "fixes": [],
-    "message": "`Show` is an interface, not a type: no value has an interface's type; take a type parameter bounded by it, as `T: Show`",
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
     "related": [],
     "severity": "error",
     "span": {

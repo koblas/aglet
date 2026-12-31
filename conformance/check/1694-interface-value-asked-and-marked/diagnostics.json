@@ -1,0 +1,93 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "the value this makes calls `Square.area`, which is not marked `@notrap`",
+    "related": [
+      {
+        "message": "`made` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 17
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 17
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 7,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-union-member-invalid",
+    "docs": "agl explain type-union-member-invalid",
+    "fixes": [],
+    "message": "`Area` is an interface, so it is no member of a union, and what a value of it was made from cannot be asked",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "match-arms-not-exhaustive",
+    "docs": "agl explain match-arms-not-exhaustive",
+    "fixes": [],
+    "message": "match does not cover `_`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "type-interface-value-forbidden",
+    "docs": "agl explain type-interface-value-forbidden",
+    "fixes": [],
+    "message": "no value can have the type `Show`, an interface, because it belongs to the prelude: take a type parameter bounded by it, as `T: Show`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 37
+      }
+    }
+  }
+]

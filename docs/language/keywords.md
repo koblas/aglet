@@ -303,9 +303,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 hello, planet 3
 ```
 
-An interface is a bound on a type parameter, not a type. Go's
-`func greet(item Named)` and Rust's `dyn Named` have no AGL form: a parameter
-or a field of interface type is [`type-interface-value-forbidden`](../toolchain/diagnostics/type.md#type-interface-value-forbidden).
+An interface bounds a type parameter. One whose methods only read `self` is also
+a type, and `Named(Planet(3))` makes a value of it, as `Box<dyn Named>` does in
+Rust. Any other in the place of a type is [`type-interface-value-forbidden`](../toolchain/diagnostics/type.md#type-interface-value-forbidden).
 Conformance is never inferred from method names, as it is in Go.
 
 In full: [Interfaces and generics](interfaces.md).

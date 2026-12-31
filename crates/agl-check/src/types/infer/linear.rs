@@ -38,6 +38,10 @@ pub(super) struct Facts {
     pub(super) never_calls: HashSet<u32>,
     /// Callee nodes that are constructors: their arguments are stored.
     pub(super) ctor_callees: HashSet<u32>,
+    /// Calls that make a value of an interface's type from what one cannot
+    /// hold: the argument has its report, so its place is not given away
+    /// and need not be finished.
+    pub(super) refused_makes: HashSet<u32>,
     /// Wildcard patterns with the type they match.
     pub(super) wilds: HashMap<u32, Ty>,
     /// `select`s that are the operand of `?`: their no-arm path leaves.
@@ -2480,6 +2484,10 @@ impl Flow<'_, '_, '_> {
                         }
                         work.push(Item::Expr(v, Use::Read));
                     }
+                }
+                Item::Give(v, call) if self.w.lin.refused_makes.contains(&call) => {
+                    let ids = self.place(v);
+                    self.quiet_slots(ids);
                 }
                 Item::Give(v, call) => {
                     // A call with E0410 has its report.

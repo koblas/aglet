@@ -1,0 +1,73 @@
+module app
+
+// A call through an interface value may trap and may allocate, and making
+// one allocates (decision IF-7).
+interface Area {
+  fn area(self) -> Int
+}
+
+type Square = { side: Int }
+
+@notrap
+fn Square.area(self) -> Int { 1 }
+
+impl Area for Square
+
+@notrap
+fn a(x: Area) -> Int {
+  x.area()
+}
+
+@noalloc
+fn b(x: Area) -> Int {
+  x.area()
+}
+
+@noalloc
+fn c() -> Area {
+  Area(Square(1))
+}
+
+// Making a value needs its methods at that type: a type that wraps itself
+// each time needs copies without end.
+type Box<T> = { inner: T }
+
+fn Box<T: Area>.area(self) -> Int {
+  Area(Box(self)).area()
+}
+
+impl<T: Area> Area for Box<T>
+
+// An interface whose own type grows.
+interface Grow<T> {
+  fn next(self) -> Option<Grow<List<T>>>
+}
+
+type Held<T> = { h: Hands<T> }
+
+interface Hands<T> {
+  fn held(self) -> Held<List<T>>
+}
+
+// A constant that a method run through its own value reads.
+type Reads = { n: Int }
+
+fn Reads.area(self) -> Int { size }
+
+impl Area for Reads
+
+let size: Int = Area(Reads(1)).area()
+
+type Echo = { n: Int }
+
+interface Said {
+  fn said(self) -> Int
+}
+
+fn Echo.said(self) -> Int {
+  self.n + voice.said()
+}
+
+impl Said for Echo
+
+let voice: Said = Said(Echo(1))

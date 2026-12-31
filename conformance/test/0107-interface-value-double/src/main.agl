@@ -1,0 +1,36 @@
+module app
+
+// What a program needs from the outside, as an interface.
+pub interface Mailer {
+  fn send(self, io: Io; to: String, body: String) -> Result<Bool, Cancelled>
+}
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self) {
+    a.size() >= 0
+  }
+}
+
+pub type Box = { side: Natural }
+
+pub fn Box.size(self) -> Int {
+  self.side
+}
+
+impl Sized for Box
+
+pub fn sizes(all: List<Sized>) -> List<Int> {
+  all.map(fn(s) { s.size() })
+}
+
+pub fn welcome(io: Io, mailer: Mailer, names: List<String>) -> Result<Int, Cancelled> {
+  var sent = 0
+  for name in names {
+    if mailer.send(io, to: name, body: f"Hello, {name}")? {
+      sent = sent + 1
+    }
+  }
+  return Ok(sent)
+}

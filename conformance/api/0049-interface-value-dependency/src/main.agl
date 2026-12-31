@@ -1,0 +1,25 @@
+module app
+
+import web.route
+
+pub type Half = { by: Int }
+
+pub fn Half.change(self, n: Int) -> Int {
+  assert self.by > n, "too few"
+  return n
+}
+
+impl route.Plugin for Half
+
+// The value goes to a dependency, which may call it.
+pub fn handed() -> Int {
+  route.run(route.Plugin(Half(2)))
+}
+
+pub fn made() -> route.Plugin {
+  route.Plugin(Half(2))
+}
+
+pub fn called(p: route.Plugin) -> Int {
+  p.change(3)
+}

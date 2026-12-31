@@ -1,0 +1,26 @@
+module app
+
+import std.task
+
+// A test double: it answers from a list and records each call.
+type Fake = { refuses: List<String>, seen: task.Locked<List<String>> }
+
+fn Fake.send(self, io: Io; to: String, body: String) -> Result<Bool, Cancelled> {
+  self.seen.with(io, fn(mut seen) { seen.push(f"{to}: {body}") })?
+  return Ok(!self.refuses.contains(to))
+}
+
+impl Mailer for Fake
+
+fn test_counts_what_was_sent(t: Test) -> Result<(), Cancelled> {
+  let seen = task.locked(t.io, [""])
+  let fake = Mailer(Fake(refuses: ["bo"], seen: seen))
+  t.equal(welcome(t.io, fake, ["al", "bo", "cy"])?, want: 2)
+  let lines = seen.with(t.io, fn(mut v) { v })?
+  t.equal(lines, want: ["", "al: Hello, al", "bo: Hello, bo", "cy: Hello, cy"])
+  return Ok(())
+}
+
+fn test_values_of_an_interface_with_a_law(t: Test) {
+  t.equal(sizes([Sized(Box(2)), Sized(Box(3))]), want: [2, 3])
+}
