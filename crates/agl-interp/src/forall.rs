@@ -1,36 +1,60 @@
 //! `t.forall<T>(body)` (DOC-SPEC 12, "Tests"; DOC-SPEC 4 for the numeric
-//! edges; design `037-doc-examples-and-forall.md`): the body runs over 100
+//! edges; design `037-doc-examples-and-forall.md`): the body runs over
 //! values generated from `T`'s codec, each run with its own `Test` and a
 //! fresh simulated world; the first failing value is shrunk greedily and
 //! reported with the run's seed.
 //!
-//! Generation draws from the test's own SplitMix64 stream
-//! ([`World::forall`]), separate from the scheduler's and `Rand`'s. Runs 0
-//! and 1 (and 2 when `T` holds an unrefined `Float`) take the edges of
-//! every numeric leaf; run `k` has size `k`.
+//! A type with at most [`FEW`] values has every one tried, in order
+//! ([`Few`]). Of any other, [`RUNS`] values are drawn from the test's own
+//! SplitMix64 stream ([`World::forall`]), separate from the scheduler's and
+//! `Rand`'s. Runs 0 and 1 (and 2 when `T` holds an unrefined `Float`) take
+//! the edges of every numeric leaf; run `k` has size `k`, which bounds
+//! lengths, and the integers and floats drawn near zero. The other integers
+//! come from the constants of the code under test ([`constants::of`]) and
+//! from the whole range ([`Gen::int_in`]; DOC-SPEC 12, "Generated
+//! integers"; design `1091-generated-integers.md`). A set that takes only
+//! integers near zero is a near one; one that may take any is a far one.
 //!
-//! Contract tests (DOC-SPEC 12, "Contracts"; design 427) draw argument
-//! sets from the same generators: a set `requires` refuses is discarded,
-//! an accepted one is called, and a trap fails the test and is shrunk as
-//! a `t.forall` value is. Over 90% discarded is E0830.
+//! Contract and law tests (DOC-SPEC 12, "Contracts"; design 427) take
+//! argument sets from the same generators: a set `requires` refuses is
+//! discarded, an accepted one is called, and a trap fails the test and is
+//! shrunk as a `t.forall` value is. A first round of [`DRAWS`] sets that
+//! accepts fewer than [`RUNS`] is followed by one of near sets alone, which
+//! counts from 0. E0830 is over 90% of that second round discarded, or
+//! every set of the few there are.
+//!
+//! Each outermost run of a `t.forall` body, and each call of a contract
+//! test, has the whole step budget ([`Interp::metered`]). The far ones of a
+//! test share a [`FAR_SHARE`]th of it: the one that runs out is given up,
+//! and every later set is near.
 
+use crate::constants;
 use crate::counted::Counted;
 use crate::eval::{self, Eval, Flow, Interp, Report, Stop, fail, internal, refine_holds};
+use crate::limits::Meter;
 use crate::ordered::Ordered;
 use crate::table::{HashTable, Keys};
 use crate::value::{self, Text, Value, equal};
 use crate::world::{Draw as _, SplitMix64, World, WorldRef};
 use agl_ir::pattern::{Draws, Pattern};
 use agl_ir::{
-    Codec, CodecId, ContractTest, FloatTy, Holds, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy,
-    Program, Refine, TestKind, TypeId,
+    Codec, CodecId, ContractTest, FloatTy, FuncId, Holds, IntTy, Loc, MAX_REFINEMENT_LEVELS, OrdBy,
+    Program, Refine, TestKind, TypeArgs, TypeId,
 };
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-/// How many runs a `t.forall` makes before it passes.
+/// How many runs a `t.forall` makes before it passes, unless its type has
+/// few values.
 const RUNS: u64 = 100;
+/// The most values a type, or argument sets a function, may have for every
+/// one to be tried.
+const FEW: u64 = 1_000;
+/// The far runs of one test have this share of its step budget together: a
+/// correct function may be slow for a large integer it accepts (design 1091,
+/// GI-8).
+const FAR_SHARE: u64 = 10;
 /// How many body runs, and values a false invariant refuses, shrinking may
 /// spend.
 const SHRINK_RUNS: u32 = 1_000;
@@ -40,12 +64,16 @@ const DEEP: u32 = 8;
 /// Past this many nodes in one value, the generator takes the shortest way
 /// out too, so a sum with many recursive fields stays small.
 const MAX_NODES: u32 = 2_000;
-/// How many times a record's fields are drawn for its invariant to hold.
+/// How many times the fields of a record are drawn again as the first ones
+/// were, when its invariant is false, before they are drawn near zero.
+const FAR_DRAWS: u64 = 10;
+/// How many draws of a record's fields follow the [`FAR_DRAWS`], with the
+/// first draw of all counted here.
 const RECORD_DRAWS: u64 = 100;
 /// Past this many nodes thrown away by false invariants in one value, the
 /// generator takes the shortest way out as well: a recursive record whose
 /// clause names the records inside would else draw them again at every
-/// level, 100 times each.
+/// level, 109 times each.
 const MAX_WASTED: u32 = 20_000;
 /// Past this many, no value is found. A record whose clause names the
 /// record inside it draws that one again with it, at every level.
@@ -62,12 +90,16 @@ const SMALL_SEQ: usize = 32;
 const SHOWN: usize = 200;
 /// The non-ASCII scalars a generated `String` draws one in ten from.
 const NON_ASCII: [char; 8] = ['é', 'ß', 'ñ', 'Ω', 'ж', '中', 'あ', '😀'];
-/// How many argument sets a contract test draws at most (decision TG-2).
+/// How many argument sets a contract test draws at most in each of its two
+/// rounds (decision TG-2; design 1091, GI-3).
 const DRAWS: u64 = 1_000;
 /// How many walks a `matching` refinement takes before no value is found.
 const WALKS: u32 = 100;
 /// The most instructions one pattern walk runs.
 const WALK_STEPS: usize = 4_096;
+
+/// What a `t.forall` is called in the text of a type with no value.
+const FORALL: &str = "t.forall";
 
 /// Which fixed edge a run takes, for runs 0 to 2.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -216,6 +248,18 @@ fn nonempty(r: (i128, i128)) -> Result<(i128, i128), GenError> {
     }
 }
 
+/// How one value, or argument set, is drawn.
+#[derive(Clone, Copy)]
+struct Pick<'a> {
+    size: u64,
+    edge: Option<Edge>,
+    /// The integers the code under test names: sorted, each once.
+    consts: &'a [i128],
+    /// Integers come only from the ends of their range and, nearest zero,
+    /// the window of their size.
+    near: bool,
+}
+
 /// The generator of one `t.forall` run: the program's codecs, the stream,
 /// how many nodes the value has so far, how many a false invariant threw
 /// away, and what runs the package code it needs.
@@ -224,6 +268,11 @@ struct Gen<'a, 'o> {
     /// How the `Map`s and `Set`s it makes place their keys.
     keys: Keys,
     rng: SplitMix64,
+    /// See [`Pick::consts`].
+    consts: &'a [i128],
+    /// See [`Pick::near`]. Redraws set it, so a clause or a distinct item
+    /// that only small integers satisfy is still found.
+    near: bool,
     nodes: u32,
     wasted: u32,
     asks: &'o mut (dyn Asks + 'o),
@@ -483,12 +532,13 @@ impl Gen<'_, '_> {
 
     /// The fields of a record that hold its invariant `h`: all drawn once,
     /// then those the clause names drawn again until it holds,
-    /// [`RECORD_DRAWS`] draws at most (design 937). The other fields are
-    /// kept, so that records inside records add their draws up rather than
-    /// multiply them. Only the first draw takes `edge` and `s`. The sizes of
-    /// the rest fall to 0 from the largest a run has, faster at first: a
-    /// clause may need a value larger than an early run's size gives, and
-    /// many hold only for small ones.
+    /// [`FAR_DRAWS`] and [`RECORD_DRAWS`] draws at most (designs 937,
+    /// 1091). The other fields are kept, so that records inside records add
+    /// their draws up rather than multiply them. Only the first draw takes
+    /// `edge`, and only it and the [`FAR_DRAWS`] after it take `s` and any
+    /// integer. The rest are near zero, and their sizes fall to 0 from the
+    /// largest a run has, faster at first: a clause may need a value larger
+    /// than an early run's size gives, and many hold only for small ones.
     fn holding(
         &mut self,
         h: &Holds,
@@ -497,6 +547,8 @@ impl Gen<'_, '_> {
         edge: Option<Edge>,
         depth: u32,
     ) -> Result<Vec<Value>, GenError> {
+        // An error ends the whole draw, so it may leave `near` set.
+        let near = self.near;
         let mut xs = Vec::with_capacity(fields.len());
         // The nodes of each field the clause names.
         let mut sizes = Vec::with_capacity(h.reads.len());
@@ -507,8 +559,9 @@ impl Gen<'_, '_> {
                 sizes.push(n);
             }
         }
-        for left in (0..RECORD_DRAWS).rev() {
+        for left in (0..FAR_DRAWS + RECORD_DRAWS).rev() {
             if self.asks.holds(h, &xs)? {
+                self.near = near;
                 return Ok(xs);
             }
             let thrown = sizes.drain(..).fold(0u32, u32::saturating_add);
@@ -518,8 +571,13 @@ impl Gen<'_, '_> {
             if left == 0 || h.reads.is_empty() || self.wasted > MAX_THROWN {
                 break;
             }
-            let whole = (RECORD_DRAWS - 1).pow(2).max(1);
-            let s = (RUNS - 1) * (left - 1).pow(2) / whole;
+            let s = if left >= RECORD_DRAWS {
+                s
+            } else {
+                self.near = true;
+                let whole = (RECORD_DRAWS - 1).pow(2).max(1);
+                (RUNS - 1) * (left - 1).pow(2) / whole
+            };
             for &i in &h.reads {
                 if let (Some(slot), Some(&c)) = (xs.get_mut(i), fields.get(i)) {
                     let (x, n) = self.field(h, c, s, None, depth)?;
@@ -532,8 +590,13 @@ impl Gen<'_, '_> {
     }
 
     /// An integer in `lo..=hi`: an edge on the edge runs; else one in ten
-    /// an edge (low, high, or 0 when in range), the rest uniform within
-    /// `±(s² + s)`, or above `lo` when that window misses the range.
+    /// an edge (low, high, or 0 when in range). Of the rest, half are one of
+    /// [`Self::consts`], when the range has any; half of what is left is
+    /// [`Self::wide`]; the others are uniform within `s² + s` of the range's
+    /// integer nearest zero. When [`Self::near`] they are all uniform within
+    /// `s² + s` of zero, or of `lo` when the range has none of those: the
+    /// rule from before constants and [`Self::wide`], so what it could
+    /// satisfy still is.
     fn int_in(&mut self, (lo, hi): (i128, i128), s: u64, edge: Option<Edge>) -> i128 {
         match edge {
             Some(Edge::Low) => return lo,
@@ -550,12 +613,46 @@ impl Gen<'_, '_> {
         }
         let s = i128::from(s);
         let w = s.saturating_mul(s).saturating_add(s);
-        let (a, z) = (lo.max(-w), hi.min(w));
-        if a <= z {
-            self.int(a, z)
-        } else {
-            self.int(lo, hi.min(lo.saturating_add(w)))
+        if self.near {
+            let (a, z) = (lo.max(-w), hi.min(w));
+            return if a <= z {
+                self.int(a, z)
+            } else {
+                self.int(lo, hi.min(lo.saturating_add(w)))
+            };
         }
+        // The integer of the range nearest zero.
+        let o = 0.max(lo).min(hi);
+        let all = self.consts;
+        let from = all.partition_point(|&c| c < lo);
+        let to = all.partition_point(|&c| c <= hi);
+        let inside = all.get(from..to).unwrap_or_default();
+        if !inside.is_empty() && self.int(0, 1) == 0 {
+            let k = Draws::below(self, inside.len() as u64);
+            return usize::try_from(k)
+                .ok()
+                .and_then(|k| inside.get(k))
+                .map_or(o, |&c| c);
+        }
+        if self.int(0, 1) == 0 {
+            return self.wide((lo, hi), o);
+        }
+        self.int(lo.max(o.saturating_sub(w)), hi.min(o.saturating_add(w)))
+    }
+
+    /// An integer in `lo..=hi` at a distance from `o`, which is in it, that
+    /// is as likely to have one number of bits as another: so each order of
+    /// magnitude is met, and no size bounds it.
+    fn wide(&mut self, (lo, hi): (i128, i128), o: i128) -> i128 {
+        // No integer type has over 64 bits, so none of this overflows.
+        let (down, up) = (o - lo, hi - o);
+        let above = down == 0 || (up > 0 && self.int(0, 1) == 1);
+        let room = if above { up } else { down };
+        let bits = self.int(0, i128::from(i128::BITS - room.leading_zeros()));
+        // The distances of `bits` bits end below `top`: 0 alone for none.
+        let top = 1i128 << bits;
+        let d = self.int(top / 2, room.min(top - 1));
+        if above { o + d } else { o - d }
     }
 
     /// A float within the bounds: the edges of the edge runs, else finite
@@ -687,9 +784,9 @@ impl Gen<'_, '_> {
     /// Up to `n` distinct items in the order of `ord`
     /// ([`Self::insert_unique`]), each drawn by `item`
     /// with an edge and a size added to the item's: `edge` and 0 until the
-    /// first repeat; after it no edge, and one more for each repeat, so
-    /// items drawn at size 0 can still differ. At most `4n + 16` draws, so
-    /// a type with fewer values ends short.
+    /// first repeat; after it no edge, integers near zero, and one more for
+    /// each repeat, so items drawn at size 0 can still differ. At most
+    /// `4n + 16` draws, so a type with fewer values ends short.
     fn distinct(
         &mut self,
         n: usize,
@@ -700,16 +797,20 @@ impl Gen<'_, '_> {
         let mut xs = Vec::with_capacity(n);
         let mut seen = self.keys.table([]);
         let mut more = 0u64;
+        let near = self.near;
         for _ in 0..n.saturating_mul(4).saturating_add(16) {
             if xs.len() >= n {
                 break;
             }
+            // An error ends the whole draw, so it may leave `near` set.
             let x = item(self, edge, more)?;
             if !self.insert_unique(ord, &mut xs, &mut seen, x)? {
                 edge = None;
                 more += 1;
+                self.near = true;
             }
         }
+        self.near = near;
         Ok(xs)
     }
 
@@ -945,6 +1046,228 @@ fn refine_chain(
         }
     }
     None
+}
+
+/// A type with at least one and at most [`FEW`] values, those a record
+/// invariant refuses among them (GI-5), and every one in order: the last
+/// field of a value changes fastest, a sum's variants go in declaration
+/// order, integers up.
+struct Few<'p> {
+    count: u64,
+    values: Values<'p>,
+}
+
+/// What the values of a [`Few`] are.
+enum Values<'p> {
+    Unit,
+    Bool,
+    /// The integers from `low` up, of the integer codec `codec`.
+    Ints {
+        codec: &'p Codec,
+        low: i128,
+    },
+    Tuple(Vec<Few<'p>>),
+    /// A record, a newtype or one variant.
+    Built {
+        ty: TypeId,
+        targs: TypeArgs,
+        variant: Option<u32>,
+        fields: Vec<Few<'p>>,
+        holds: Option<&'p Holds>,
+    },
+    /// Those of each in turn.
+    OneOf(Vec<Few<'p>>),
+}
+
+impl<'p> Few<'p> {
+    fn new(prog: &'p Program, codec: CodecId) -> Option<Few<'p>> {
+        Few::within(prog, codec, Bounds::default(), 0)
+    }
+
+    /// Those of codec `c` within `b`. `None` as soon as one part has too
+    /// many, none, or a type the generators do not count, so neither a wide
+    /// type nor a recursive one costs more than the way down to that part.
+    fn within(prog: &'p Program, c: CodecId, b: Bounds, depth: u32) -> Option<Few<'p>> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let codec = prog.codecs.get(c as usize)?;
+        let all = |cs: &[CodecId]| {
+            let mut count = 1;
+            let mut parts = Vec::new();
+            for &c in cs {
+                let few = Few::within(prog, c, Bounds::default(), depth + 1)?;
+                count = at_most_few(few.count * count)?;
+                parts.push(few);
+            }
+            Some((count, parts))
+        };
+        let built = |ty, targs, variant, cs: &[CodecId], holds| {
+            let (count, fields) = all(cs)?;
+            Some(Few {
+                count,
+                values: Values::Built {
+                    ty,
+                    targs,
+                    variant,
+                    fields,
+                    holds,
+                },
+            })
+        };
+        let ints = |ty: IntTy| {
+            let (lo, hi) = b.ints(ty.range());
+            let count = u64::try_from(hi - lo + 1).ok().and_then(at_most_few)?;
+            Some(Few {
+                count,
+                values: Values::Ints { codec, low: lo },
+            })
+        };
+        match codec {
+            Codec::Unit => Some(Few {
+                count: 1,
+                values: Values::Unit,
+            }),
+            Codec::Bool => Some(Few {
+                count: 2,
+                values: Values::Bool,
+            }),
+            Codec::Int(ty) => ints(*ty),
+            Codec::Instant | Codec::Duration => ints(IntTy::Int),
+            Codec::Tuple(cs) => {
+                let (count, parts) = all(cs)?;
+                Some(Few {
+                    count,
+                    values: Values::Tuple(parts),
+                })
+            }
+            Codec::Record {
+                ty,
+                targs,
+                fields,
+                holds,
+            } => built(*ty, *targs, None, fields, holds.as_ref()),
+            Codec::Newtype { ty, targs, inner } => built(*ty, *targs, None, &[*inner], None),
+            Codec::Option { some, .. } => {
+                let option = |k, cs: &[CodecId]| built(prog.prelude.option, 0, Some(k), cs, None);
+                one_of([option(0, &[*some]), option(1, &[])])
+            }
+            Codec::Sum {
+                ty,
+                targs,
+                variants,
+            } => one_of(
+                (0..)
+                    .zip(variants)
+                    .map(|(k, cs)| built(*ty, *targs, Some(k), cs, None)),
+            ),
+            Codec::Union(cs) => one_of(
+                cs.iter()
+                    .map(|&c| Few::within(prog, c, Bounds::default(), depth + 1)),
+            ),
+            Codec::Refine { .. } => {
+                let (root, within, _) = refine_chain(prog, c, b)?;
+                match prog.codecs.get(root as usize)? {
+                    Codec::Int(_) | Codec::Instant | Codec::Duration => {
+                        Few::within(prog, root, within, depth + 1)
+                    }
+                    _ => None,
+                }
+            }
+            Codec::Char
+            | Codec::Float(_)
+            | Codec::Str
+            | Codec::Bytes
+            | Codec::Value
+            | Codec::List(_)
+            | Codec::Set(_)
+            | Codec::Map { .. }
+            | Codec::TreeSet { .. }
+            | Codec::TreeMap { .. }
+            | Codec::Unsupported(_) => None,
+        }
+    }
+
+    /// Value `i`, from 0 and below [`Few::count`]; [`GenError::Unmet`] when
+    /// it holds a record whose invariant is false.
+    fn nth(&self, mut i: u64, asks: &mut dyn Asks) -> Result<Value, GenError> {
+        Ok(match &self.values {
+            Values::Unit => Value::Unit,
+            Values::Bool => Value::Bool(i == 1),
+            Values::Ints { codec, low } => {
+                let n = low + i128::from(i);
+                match codec {
+                    Codec::Instant => Value::Instant(n),
+                    Codec::Duration => Value::Duration(n),
+                    Codec::Int(ty) => Value::Int(n, *ty),
+                    _ => return Err(no_such_value()),
+                }
+            }
+            Values::Tuple(parts) => Value::Tuple(Arc::new(each_nth(parts, i, asks)?)),
+            Values::Built {
+                ty,
+                targs,
+                variant,
+                fields,
+                holds,
+            } => {
+                let xs = each_nth(fields, i, asks)?;
+                if let Some(h) = holds
+                    && !asks.holds(h, &xs)?
+                {
+                    return Err(GenError::Unmet(h.name.clone()));
+                }
+                Value::built(*ty, *targs, *variant, xs)
+            }
+            Values::OneOf(parts) => {
+                for p in parts {
+                    match i.checked_sub(p.count) {
+                        None => return p.nth(i, asks),
+                        Some(rest) => i = rest,
+                    }
+                }
+                return Err(no_such_value());
+            }
+        })
+    }
+}
+
+/// `n`, unless it is 0 or over [`FEW`].
+fn at_most_few(n: u64) -> Option<u64> {
+    (1..=FEW).contains(&n).then_some(n)
+}
+
+/// The values of each of `parts` in turn, when every part has few and so do
+/// they together.
+fn one_of<'p>(parts: impl IntoIterator<Item = Option<Few<'p>>>) -> Option<Few<'p>> {
+    let mut count = 0;
+    let mut out = Vec::new();
+    for few in parts {
+        let few = few?;
+        count = at_most_few(few.count + count)?;
+        out.push(few);
+    }
+    Some(Few {
+        count: at_most_few(count)?,
+        values: Values::OneOf(out),
+    })
+}
+
+/// A value of each of `parts`, which together are number `i` of them, the
+/// last changing fastest.
+fn each_nth(parts: &[Few<'_>], mut i: u64, asks: &mut dyn Asks) -> Result<Vec<Value>, GenError> {
+    let mut xs = Vec::with_capacity(parts.len());
+    for p in parts.iter().rev() {
+        let count = p.count.max(1);
+        xs.push(p.nth(i % count, asks)?);
+        i /= count;
+    }
+    xs.reverse();
+    Ok(xs)
+}
+
+fn no_such_value() -> GenError {
+    GenError::Internal("internal error: a value past the last of its type".into())
 }
 
 /// The nominal type of codec `c`'s values, through refinements.
@@ -1387,6 +1710,8 @@ enum Run {
     Passed,
     /// It added a report, or stopped with `t.fail` or a trap (the stop).
     Failed(Option<Flow>),
+    /// It was far and ran out of steps ([`Interp::metered`]).
+    GivenUp,
 }
 
 /// The debug text of `v`, cut at [`SHOWN`] bytes.
@@ -1411,25 +1736,25 @@ impl Interp<'_> {
             return internal("`t.forall` with no body");
         };
         let prog = self.program();
-        let edges = edges_of(prog, codec);
-        let mut found = None;
-        for k in 0..RUNS {
-            let edge = usize::try_from(k).ok().and_then(|k| edges.get(k)).copied();
-            let (seed, v) = self.draw(codec, k, edge, loc, "t.forall")?;
-            if let Run::Failed(_) = self.forall_run(&body, v.clone(), seed, loc, false)? {
-                found = Some((v, seed));
-                break;
-            }
-        }
+        let few = Few::new(prog, codec);
+        let found = match &few {
+            Some(few) => self.forall_few((codec, few), &body, loc)?,
+            None => self.forall_drawn(codec, &body, loc)?,
+        };
         let Some((mut v, seed)) = found else {
             return Ok(Value::Unit);
         };
         let mut budget = SHRINK_RUNS;
+        // Candidates are far runs with a share of their own: one too slow is
+        // passed over, and does not hide the failure found (GI-8).
+        let far_steps = std::mem::take(&mut self.world.sched.far_steps);
         let mut shrinks = 0u32;
         while budget > 0 {
             let mut moved = None;
             self.shrink((codec, &v), &mut budget, loc, |me, cand| {
-                if let Run::Failed(_) = me.forall_run(&body, cand.clone(), seed, loc, false)? {
+                if let Run::Failed(_) =
+                    me.forall_run(&body, cand.clone(), seed, loc, (false, true))?
+                {
                     moved = Some(cand);
                     return Ok(true);
                 }
@@ -1443,9 +1768,10 @@ impl Interp<'_> {
                 None => break,
             }
         }
+        self.world.sched.far_steps = far_steps;
         // The minimal run once more, its reports kept, then the line that
         // names the value.
-        let Run::Failed(stop) = self.forall_run(&body, v.clone(), seed, loc, true)? else {
+        let Run::Failed(stop) = self.forall_run(&body, v.clone(), seed, loc, (true, false))? else {
             return Ok(Value::Unit);
         };
         let noun = if shrinks == 1 { "shrink" } else { "shrinks" };
@@ -1466,15 +1792,92 @@ impl Interp<'_> {
         }
     }
 
-    /// Whether a generated record made of `fields` holds its invariant `h`:
-    /// not when the clause traps (TI-7). The call spends none of the test's
-    /// steps, and leaves no report.
-    fn keeps(&mut self, h: &Holds, fields: &[Value], loc: Loc) -> Eval<bool> {
-        let (steps, before) = (self.world.sched.steps, self.reports.len());
-        let r = self.holds(h, fields, loc);
-        self.world.sched.steps = steps;
+    /// The first value of `few`, those of codec `codec`, that `body` fails
+    /// for, and the seed of its run's world.
+    fn forall_few(
+        &mut self,
+        (codec, few): (CodecId, &Few<'_>),
+        body: &Value,
+        loc: Loc,
+    ) -> Eval<Option<(Value, u64)>> {
+        let mut tried = false;
+        for i in 0..few.count {
+            let Some(v) = self.nth(few, i, loc, FORALL)? else {
+                continue;
+            };
+            tried = true;
+            let seed = self.world.forall.next();
+            if let Run::Failed(_) = self.forall_run(body, v.clone(), seed, loc, (false, false))? {
+                return Ok(Some((v, seed)));
+            }
+        }
+        if !tried {
+            return self.no_value(codec, loc, FORALL);
+        }
+        Ok(None)
+    }
+
+    /// The first of [`RUNS`] drawn values of codec `codec` that `body`
+    /// fails for, and the seed of its run's world.
+    fn forall_drawn(
+        &mut self,
+        codec: CodecId,
+        body: &Value,
+        loc: Loc,
+    ) -> Eval<Option<(Value, u64)>> {
+        let edges = edges_of(self.program(), codec);
+        let consts = match self.world.test {
+            Some(func) => self.constants_of(func),
+            None => Vec::new(),
+        };
+        let mut k = 0;
+        while k < RUNS {
+            let pick = Pick {
+                size: k,
+                edge: usize::try_from(k).ok().and_then(|k| edges.get(k)).copied(),
+                consts: &consts,
+                near: self.far_left() == 0,
+            };
+            let (seed, v, far) = self.draw(codec, pick, loc, FORALL)?;
+            match self.forall_run(body, v.clone(), seed, loc, (false, far))? {
+                Run::Failed(_) => return Ok(Some((v, seed))),
+                Run::Passed => k += 1,
+                // Nothing is left for a far run, so the one in its place is
+                // near.
+                Run::GivenUp => {}
+            }
+        }
+        Ok(None)
+    }
+
+    /// The constants generated integers of a test of `func` meet.
+    fn constants_of(&mut self, func: FuncId) -> Vec<i128> {
+        constants::of(
+            self.program(),
+            func,
+            &mut |id| match self.aside(|me| me.constant(id)) {
+                Ok(Value::Int(n, _)) => Some(n),
+                _ => None,
+            },
+        )
+    }
+
+    /// What `f` gives; the steps it spends and the reports it makes are not
+    /// the test's. In a far run its steps count, as they may be many.
+    fn aside<T>(&mut self, f: impl FnOnce(&mut Self) -> T) -> T {
+        let (steps, before) = (self.meter.steps(), self.reports.len());
+        let r = f(self);
+        if !self.meter.far {
+            self.meter.set(steps);
+        }
         self.reports.truncate(before);
-        match r {
+        r
+    }
+
+    /// Whether a generated record made of `fields` holds its invariant `h`:
+    /// not when the clause traps (TI-7), and run [`Self::aside`].
+    fn keeps(&mut self, h: &Holds, fields: &[Value], loc: Loc) -> Eval<bool> {
+        match self.aside(|me| me.holds(h, fields, loc)) {
             Err(Flow::Fail(f)) if matches!(f.stop, Stop::Trap(..)) => Ok(false),
             r => r,
         }
@@ -1519,15 +1922,77 @@ impl Interp<'_> {
         r.map(|_| ())
     }
 
+    /// How many steps the test's far runs may still take.
+    fn far_left(&self) -> u64 {
+        let all = self.budget.limits.test_steps / FAR_SHARE;
+        all.saturating_sub(self.world.sched.far_steps)
+    }
+
+    /// What `f` gives, which is one run of a `t.forall` body or one call of
+    /// a contract test. An outermost run has the whole step budget, and the
+    /// test is charged a [`FEW`]th of what it took, so a test still ends;
+    /// one inside another shares that one's (GI-7). A `far` run, unless it
+    /// is inside one, has no more than [`Self::far_left`]: `None` when that
+    /// was too little (GI-8).
+    fn metered<T>(&mut self, far: bool, f: impl FnOnce(&mut Self) -> Eval<T>) -> Eval<Option<T>> {
+        let outer = Arc::clone(&self.meter);
+        let far = far && !outer.far;
+        if outer.run && !far {
+            return f(self).map(Some);
+        }
+        let limit = self.budget.limits.test_steps;
+        let from = if outer.run { outer.steps() } else { 0 };
+        // A far run begins with what it may not take counted already.
+        let start = if far {
+            from.max(limit.saturating_sub(self.far_left()))
+        } else {
+            from
+        };
+        let meter = Arc::new(Meter::of_run(start, far));
+        self.meter = Arc::clone(&meter);
+        let r = f(self);
+        self.meter = outer;
+        let took = meter.steps().saturating_sub(start);
+        let charge = if self.meter.run {
+            took
+        } else {
+            took.div_ceil(FEW)
+        };
+        self.meter.add(charge);
+        if far {
+            let all = &mut self.world.sched.far_steps;
+            *all = all.saturating_add(took);
+        }
+        match r {
+            // Its own steps ran out, not those of the run around it.
+            Err(Flow::Fail(f))
+                if matches!(f.stop, Stop::Steps { .. })
+                    && start > from
+                    && meter.steps() > limit =>
+            {
+                Ok(None)
+            }
+            r => r.map(Some),
+        }
+    }
+
     /// One run of `body` over `v`, with its own `Test` and a fresh world
-    /// seeded with `seed`. A stop other than `t.fail` or a trap ends the
-    /// test. Its reports are dropped unless `keep`.
-    fn forall_run(&mut self, body: &Value, v: Value, seed: u64, loc: Loc, keep: bool) -> Eval<Run> {
+    /// seeded with `seed`, its steps counted by [`Self::metered`]. A stop
+    /// other than `t.fail` or a trap ends the test. Its reports are dropped
+    /// unless `keep`.
+    fn forall_run(
+        &mut self,
+        body: &Value,
+        v: Value,
+        seed: u64,
+        loc: Loc,
+        (keep, far): (bool, bool),
+    ) -> Eval<Run> {
         let before = self.reports.len();
         let was = self.world.switch(WorldRef::default());
         let mut fresh = World::new(seed);
         self.world.trade_observed(&mut fresh);
-        let r = self.call_value(body, vec![Value::Test, v], loc);
+        let r = self.metered(far, |me| me.call_value(body, vec![Value::Test, v], loc));
         self.world.trade_observed(&mut fresh);
         self.world.switch(was);
         let reported = self.reports.len() > before;
@@ -1535,8 +2000,9 @@ impl Interp<'_> {
             self.reports.truncate(before);
         }
         match r {
-            Ok(_) if reported => Ok(Run::Failed(None)),
-            Ok(_) => Ok(Run::Passed),
+            Ok(None) => Ok(Run::GivenUp),
+            Ok(Some(_)) if reported => Ok(Run::Failed(None)),
+            Ok(Some(_)) => Ok(Run::Passed),
             Err(Flow::Fail(f)) if matches!(f.stop, Stop::Fail(_) | Stop::Trap(..)) => {
                 Ok(Run::Failed(Some(Flow::Fail(f))))
             }
@@ -1544,37 +2010,84 @@ impl Interp<'_> {
         }
     }
 
-    /// A seed for a run's world, then a value of codec `codec` at size
-    /// `s`, both from the test's generator stream. A value no generator
-    /// can make stops the test at `loc`; `what` names the caller in the
-    /// text of an unmet refinement.
+    /// A seed for a run's world, then a value of codec `codec` as `pick`
+    /// says, both from the test's generator stream, and whether a run over
+    /// it is a far one. A far value takes the steps of its invariants and
+    /// orderings from what far runs have: one that runs out of them is drawn
+    /// again as a near one. A value no generator can make stops the test
+    /// ([`Self::drawn`]).
     fn draw(
         &mut self,
         codec: CodecId,
-        s: u64,
-        edge: Option<Edge>,
+        pick: Pick<'_>,
         loc: Loc,
         what: &str,
-    ) -> Eval<(u64, Value)> {
+    ) -> Eval<(u64, Value, bool)> {
         let prog = self.program();
         let mut rng = self.world.forall.clone();
         let seed = rng.next();
-        let made = {
+        let make = |me: &mut Self| {
             let mut generator = Gen {
                 prog,
-                keys: self.keys(),
+                keys: me.keys(),
                 rng,
+                consts: pick.consts,
+                near: pick.near,
                 nodes: 0,
                 wasted: 0,
-                asks: &mut Runner { interp: self, loc },
+                asks: &mut Runner { interp: me, loc },
             };
-            let made = generator.value(codec, s, edge, Bounds::default(), 0);
-            rng = generator.rng;
-            made
+            let made = generator.value(codec, pick.size, pick.edge, Bounds::default(), 0);
+            let rng = generator.rng;
+            me.world.forall = rng;
+            match made {
+                Err(GenError::Stopped(f)) => Err(Flow::Fail(f)),
+                made => Ok(made),
+            }
         };
-        self.world.forall = rng;
+        let far = pick.edge.is_none() && !pick.near;
+        let made = if far {
+            self.metered(true, make)
+        } else {
+            make(self).map(Some)
+        };
+        let made = match made {
+            Ok(Some(made)) => made,
+            Ok(None) => return self.draw(codec, Pick { near: true, ..pick }, loc, what),
+            Err(Flow::Fail(f)) => Err(GenError::Stopped(f)),
+            Err(e) => return Err(e),
+        };
+        Ok((seed, self.drawn(made, loc, what)?, far))
+    }
+
+    /// Value `i` of `few`; `None` when it breaks a record's invariant.
+    fn nth(&mut self, few: &Few<'_>, i: u64, loc: Loc, what: &str) -> Eval<Option<Value>> {
+        match few.nth(i, &mut Runner { interp: self, loc }) {
+            Err(GenError::Unmet(_)) => Ok(None),
+            made => self.drawn(made, loc, what).map(Some),
+        }
+    }
+
+    /// The stop of a test whose type, of codec `codec`, has few values and
+    /// none that holds its invariants: that of a draw, which names the
+    /// record none was found of.
+    fn no_value<T>(&mut self, codec: CodecId, loc: Loc, what: &str) -> Eval<T> {
+        let pick = Pick {
+            size: 0,
+            edge: None,
+            consts: &[],
+            near: true,
+        };
+        self.draw(codec, pick, loc, what)?;
+        internal("a value drawn of a type with none")
+    }
+
+    /// The value the generators made. When they made none, the stop of the
+    /// test, at `loc`; `what` names the caller in the text of an unmet
+    /// refinement.
+    fn drawn(&mut self, made: Result<Value, GenError>, loc: Loc, what: &str) -> Eval<Value> {
         match made {
-            Ok(v) => Ok((seed, v)),
+            Ok(v) => Ok(v),
             Err(GenError::Internal(why)) => internal(&why),
             Err(GenError::NotBuilt(why)) => fail(Stop::Unsupported(why), loc),
             Err(GenError::Unmet(name)) => {
@@ -1597,14 +2110,14 @@ impl Interp<'_> {
         }
     }
 
-    /// Contract or law test `ct` (designs 427, 438): up to [`DRAWS`]
-    /// argument sets, the first ones the edges and draw `d` at size
-    /// `min(d, 99)`, until [`RUNS`] satisfy `requires`; a function with no
-    /// parameters is called once, and a false `requires` there is E0830
-    /// too. A law has no `requires`, and fails when it yields `false` as
-    /// well as when it traps, except that a prose law discards a set that
-    /// traps `Overflow` as `requires` would. The first set that fails is
-    /// shrunk.
+    /// Contract or law test `ct` (designs 427, 438, 1091): every argument
+    /// set when there are few ([`Self::every_set`]; with no parameters,
+    /// one), else drawn ones ([`Self::drawn_sets`]). It passes when one set
+    /// of the few, or [`RUNS`] of one round of drawn ones, satisfy `requires`
+    /// and none fails; with fewer it is E0830. A law has no `requires`, and fails
+    /// when it yields `false` as well as when it traps, except that a prose
+    /// law discards a set that traps `Overflow` as `requires` would. The
+    /// first set that fails is shrunk.
     pub(crate) fn contract(&mut self, ct: &ContractTest) -> Eval<Contracted> {
         let prog = self.program();
         let Some(f) = prog.funcs.get(ct.func as usize) else {
@@ -1614,48 +2127,27 @@ impl Interp<'_> {
             .contract
             .as_ref()
             .map_or(&[][..], |c| c.requires.as_slice());
-        let draws = if f.params.is_empty() { 1 } else { DRAWS };
-        let what = match ct.kind {
-            TestKind::Contract => "contract test",
-            TestKind::Law => "law test",
+        let what = what(ct);
+        let mut tally = Tally::new(clauses.len());
+        let few = Few::new(prog, ct.args);
+        // Trying every set hides nothing, however many are refused (GI-4).
+        let (found, enough) = match &few {
+            Some(few) => (self.every_set(ct, few, &mut tally)?, 1),
+            None => (self.drawn_sets(ct, &mut tally)?, RUNS),
         };
-        let edges = edges_of(prog, ct.args);
-        let mut discards = vec![0u64; clauses.len()];
-        let mut overflowed = 0u64;
-        let mut accepted = 0u64;
-        let mut found = None;
-        for d in 0..draws {
-            if accepted >= RUNS {
-                break;
-            }
-            let edge = usize::try_from(d).ok().and_then(|d| edges.get(d)).copied();
-            let (_, args) = self.draw(ct.args, d.min(RUNS - 1), edge, ct.loc, what)?;
-            match self.contract_run(ct, &args)? {
-                Call::Passed => accepted += 1,
-                Call::Discarded(k) => {
-                    if let Some(n) = discards.get_mut(k) {
-                        *n += 1;
-                    }
-                }
-                Call::Overflowed => overflowed += 1,
-                Call::Failed(stop) => {
-                    found = Some((args, Some(stop)));
-                    break;
-                }
-                Call::False => {
-                    found = Some((args, None));
-                    break;
-                }
-            }
-        }
         let Some((mut args, mut stop)) = found else {
-            // No parameters: the one call is the whole test (TG-1).
-            if accepted >= RUNS || (f.params.is_empty() && accepted == draws) {
+            let Tally {
+                tried,
+                accepted,
+                overflowed,
+                discards,
+            } = tally;
+            if accepted >= enough {
                 return Ok(Contracted::Passed);
             }
             if overflowed > 0 {
                 return Ok(Contracted::Overflowed(format!(
-                    "{what}: {overflowed} of {draws} generated draws overflowed"
+                    "{what}: {overflowed} of {tried} generated draws overflowed"
                 )));
             }
             // The first of the clauses most often false.
@@ -1667,22 +2159,27 @@ impl Interp<'_> {
                 .map_or_else(String::new, |c| c.text.clone());
             return Ok(Contracted::Discarded(
                 format!(
-                    "test-inputs-unsatisfiable: {} of {draws} generated argument sets failed `requires`: use a \
+                    "test-inputs-unsatisfiable: {} of {tried} generated argument sets failed `requires`: use a \
                      refinement type that holds what `requires` checks",
-                    draws - accepted
+                    tried - accepted
                 ),
                 format!("most often false: {clause}"),
             ));
         };
         let mut budget = SHRINK_RUNS;
+        // Candidates are far runs with a share of their own: one too slow is
+        // passed over, and does not hide the failure found (GI-8).
+        self.world.sched.far_steps = 0;
         let mut shrinks = 0u32;
         while budget > 0 {
             let mut moved = None;
             self.shrink((ct.args, &args), &mut budget, ct.loc, |me, cand| {
-                match me.contract_run(ct, &cand)? {
+                match me.contract_run(ct, &cand, true)? {
                     Call::Failed(s) => moved = Some((cand, Some(s))),
                     Call::False => moved = Some((cand, None)),
-                    Call::Passed | Call::Discarded(_) | Call::Overflowed => return Ok(false),
+                    Call::Passed | Call::Discarded(_) | Call::Overflowed | Call::GivenUp => {
+                        return Ok(false);
+                    }
                 }
                 Ok(true)
             })?;
@@ -1707,13 +2204,101 @@ impl Interp<'_> {
         ))
     }
 
-    /// One call of `ct`'s function with the argument tuple `args`, with a
-    /// step budget of its own: the budget bounds one call, not a thousand.
-    fn contract_run(&mut self, ct: &ContractTest, args: &Value) -> Eval<Call> {
+    /// Calls `ct`'s function with each argument set of `few`, but those
+    /// with a record that breaks its invariant, until one fails.
+    fn every_set(
+        &mut self,
+        ct: &ContractTest,
+        few: &Few<'_>,
+        tally: &mut Tally,
+    ) -> Eval<Option<Failing>> {
+        for i in 0..few.count {
+            if let Some(args) = self.nth(few, i, ct.loc, what(ct))?
+                && let Some(found) = self.try_set(ct, args, false, tally)?
+            {
+                return Ok(Some(found));
+            }
+        }
+        if tally.tried == 0 {
+            return self.no_value(ct.args, ct.loc, what(ct));
+        }
+        Ok(None)
+    }
+
+    /// Calls `ct`'s function with argument sets drawn in a round of
+    /// [`DRAWS`], until [`RUNS`] are accepted or one fails. The first sets
+    /// are the edges; set `d` has size `min(d, 99)`. A round that accepts
+    /// fewer is followed by one of near sets, for a clause or a law that few
+    /// others satisfy (GI-3). `tally` is the last round's.
+    fn drawn_sets(&mut self, ct: &ContractTest, tally: &mut Tally) -> Eval<Option<Failing>> {
+        let edges = edges_of(self.program(), ct.args);
+        let consts = self.constants_of(ct.func);
+        for near in [false, true] {
+            *tally = Tally::new(tally.discards.len());
+            for d in 0..DRAWS {
+                if tally.accepted >= RUNS {
+                    break;
+                }
+                let edge = usize::try_from(d).ok().and_then(|d| edges.get(d)).copied();
+                let pick = Pick {
+                    size: d.min(RUNS - 1),
+                    edge: edge.filter(|_| !near),
+                    consts: &consts,
+                    near: near || self.far_left() == 0,
+                };
+                let (_, args, far) = self.draw(ct.args, pick, ct.loc, what(ct))?;
+                if let Some(found) = self.try_set(ct, args, far, tally)? {
+                    return Ok(Some(found));
+                }
+            }
+            if tally.accepted >= RUNS {
+                break;
+            }
+        }
+        Ok(None)
+    }
+
+    /// Calls `ct`'s function with argument set `args`, drawn `far` or not,
+    /// and counts how it went, or gives the set back when it failed.
+    fn try_set(
+        &mut self,
+        ct: &ContractTest,
+        args: Value,
+        far: bool,
+        tally: &mut Tally,
+    ) -> Eval<Option<Failing>> {
+        let call = self.contract_run(ct, &args, far)?;
+        tally.tried += 1;
+        match call {
+            // As if it had not been drawn.
+            Call::GivenUp => tally.tried -= 1,
+            Call::Passed => tally.accepted += 1,
+            Call::Discarded(k) => {
+                if let Some(n) = tally.discards.get_mut(k) {
+                    *n += 1;
+                }
+            }
+            Call::Overflowed => tally.overflowed += 1,
+            Call::Failed(stop) => return Ok(Some((args, Some(stop)))),
+            Call::False => return Ok(Some((args, None))),
+        }
+        Ok(None)
+    }
+
+    /// One call of `ct`'s function with the argument tuple `args`, its steps
+    /// counted by [`Self::metered`].
+    fn contract_run(&mut self, ct: &ContractTest, args: &Value, far: bool) -> Eval<Call> {
         let Value::Tuple(xs) = args else {
             return internal("contract test arguments that are no tuple");
         };
-        self.world.sched.steps = 0;
+        // The number of calls is bounded, so the test is charged for none.
+        self.meter.set(0);
+        let call = self.metered(far, |me| me.contract_call(ct, xs))?;
+        Ok(call.unwrap_or(Call::GivenUp))
+    }
+
+    /// Whether arguments `xs` satisfy `requires`, then the call.
+    fn contract_call(&mut self, ct: &ContractTest, xs: &[Value]) -> Eval<Call> {
         let trapped = |r: Flow| match r {
             Flow::Fail(f) if ct.discard_overflow && matches!(f.stop, Stop::Trap("Overflow", _)) => {
                 Ok(Call::Overflowed)
@@ -1738,6 +2323,39 @@ impl Interp<'_> {
     }
 }
 
+/// What a contract or law test is called in its failure lines.
+fn what(ct: &ContractTest) -> &'static str {
+    match ct.kind {
+        TestKind::Contract => "contract test",
+        TestKind::Law => "law test",
+    }
+}
+
+/// An argument set that failed, and the trap, unless a law yielded `false`.
+type Failing = (Value, Option<eval::Failure>);
+
+/// How the argument sets of a contract or law test went, or those of its
+/// last round, until one failed.
+struct Tally {
+    tried: u64,
+    accepted: u64,
+    overflowed: u64,
+    /// How many sets each `requires` clause was the first to refuse.
+    discards: Vec<u64>,
+}
+
+impl Tally {
+    /// Nothing counted yet, of a function with `clauses` `requires` clauses.
+    fn new(clauses: usize) -> Tally {
+        Tally {
+            tried: 0,
+            accepted: 0,
+            overflowed: 0,
+            discards: vec![0; clauses],
+        }
+    }
+}
+
 /// How one call of a contract or law test went.
 enum Call {
     Passed,
@@ -1749,6 +2367,8 @@ enum Call {
     Overflowed,
     /// A law yielded `false`.
     False,
+    /// It was far and ran out of steps ([`Interp::metered`]).
+    GivenUp,
 }
 
 /// How a contract or law test ended.
@@ -1757,11 +2377,10 @@ pub(crate) enum Contracted {
     /// A set failed: the minimal set's trap, if it trapped (a law may
     /// yield `false` instead), and the line naming it.
     Failed(Option<eval::Failure>, String),
-    /// Over 90% discarded (E0830): the message and the clause most often
+    /// Too few accepted (E0830): the message and the clause most often
     /// false.
     Discarded(String, String),
-    /// A prose law's draws overflowed until under [`RUNS`] were left: the
-    /// message.
+    /// Too few accepted, as a prose law's calls overflowed: the message.
     Overflowed(String),
 }
 
@@ -1832,6 +2451,8 @@ mod tests {
             prog,
             keys: keys(1),
             rng: SplitMix64::new(seed),
+            consts: &[],
+            near: false,
             nodes: 0,
             wasted: 0,
             asks: Box::leak(Box::new(Stub)),
@@ -2049,18 +2670,310 @@ mod tests {
     }
 
     #[test]
-    fn generated_ints_stay_in_the_window_of_their_size() {
+    fn generated_ints_near_zero_stay_in_the_window_of_their_size() {
         let prog = Program::default();
         let mut g = gen_of(&prog);
-        for s in 2..100u64 {
+        g.near = true;
+        g.consts = &[400_000];
+        let ends = |n, (lo, hi)| n == lo || n == hi || n == 0;
+        for s in 0..100u64 {
             let w = i128::from(s * s + s);
-            let n = g.int_in((-1000, 1000), s, None);
-            assert!(n.abs() <= w.max(1000), "{n} at size {s}");
-            let m = g.int_in((50, 60), s, None);
-            assert!((50..=60).contains(&m));
+            // Around zero, or above the low end when that misses the range.
+            for (range, window) in [
+                ((-1_000_000, 1_000_000), (-w, w)),
+                ((50, 1_000_000), (50, if w < 50 { 50 + w } else { w })),
+                (
+                    (-1_000_000, -50),
+                    if w < 50 {
+                        (-1_000_000, -1_000_000 + w)
+                    } else {
+                        (-w, -50)
+                    },
+                ),
+            ] {
+                let n = g.int_in(range, s, None);
+                assert!((range.0..=range.1).contains(&n), "{n} in {range:?}");
+                assert!(
+                    (window.0..=window.1).contains(&n) || ends(n, range),
+                    "{n} at size {s} of {range:?}"
+                );
+            }
         }
         assert_eq!(g.int_in((3, 9), 5, Some(Edge::Low)), 3);
         assert_eq!(g.int_in((3, 9), 5, Some(Edge::Top)), 9);
+    }
+
+    /// One in ten is an end, half the rest a constant, half of what is left
+    /// from the whole range. At size 0 the window is 0 alone.
+    #[test]
+    fn generated_ints_come_from_the_constants_and_the_whole_range() {
+        let prog = Program::default();
+        let mut g = gen_of(&prog);
+        g.consts = &[-5_000, 7_000, 7_001, 2_000_000];
+        let range = (-1_000, 1_000_000);
+        let (mut consts, mut ends, mut zeros, mut wide) = (0, 0, 0, 0);
+        for _ in 0..10_000 {
+            match g.int_in(range, 0, None) {
+                7_000 | 7_001 => consts += 1,
+                -1_000 | 1_000_000 => ends += 1,
+                0 => zeros += 1,
+                n => {
+                    assert!((range.0..=range.1).contains(&n), "{n}");
+                    wide += 1;
+                }
+            }
+        }
+        // 0 is one of the three ends, and now and then a wide draw.
+        assert!((4_300..4_700).contains(&consts), "{consts}");
+        assert!((550..800).contains(&ends), "{ends}");
+        assert!((2_450..2_950).contains(&zeros), "{zeros}");
+        assert!((1_850..2_250).contains(&wide), "{wide}");
+    }
+
+    #[test]
+    fn a_wide_draw_reaches_every_magnitude_of_every_integer_type() {
+        let prog = Program::default();
+        let mut g = gen_of(&prog);
+        for ty in [
+            IntTy::Int8,
+            IntTy::Int16,
+            IntTy::Int32,
+            IntTy::Int,
+            IntTy::UInt8,
+            IntTy::UInt16,
+            IntTy::UInt32,
+            IntTy::UInt64,
+        ] {
+            let (lo, hi) = ty.range();
+            let mut seen = std::collections::BTreeSet::new();
+            for _ in 0..4_000 {
+                let n = g.wide((lo, hi), 0);
+                assert!((lo..=hi).contains(&n), "{n} of {ty:?}");
+                seen.insert((n < 0, u128::BITS - n.unsigned_abs().leading_zeros()));
+            }
+            let bits = i128::BITS - hi.leading_zeros();
+            for b in 1..=bits {
+                assert!(seen.contains(&(false, b)), "{b} bits of {ty:?}");
+                assert!(lo == 0 || seen.contains(&(true, b)), "-{b} bits of {ty:?}");
+            }
+        }
+        // A range on one side of zero, and one of a single integer.
+        for _ in 0..100 {
+            assert!((-900..=-50).contains(&g.wide((-900, -50), -50)));
+            assert!((50..=900).contains(&g.wide((50, 900), 50)));
+            assert_eq!(g.wide((7, 7), 7), 7);
+        }
+    }
+
+    /// A program whose codec 0 is `codecs[0]`.
+    fn program(codecs: Vec<Codec>) -> Program {
+        Program {
+            codecs,
+            ..Program::default()
+        }
+    }
+
+    fn int_within(base: CodecId, low: i128, high: i128) -> Codec {
+        Codec::Refine {
+            name: "Within".into(),
+            base,
+            check: Refine::Int {
+                low: Some(low),
+                high: Some(high),
+            },
+        }
+    }
+
+    fn every(prog: &Program) -> Option<Vec<String>> {
+        let few = Few::new(prog, 0)?;
+        let text = |v| value::debug(prog, &v);
+        Some(
+            (0..few.count)
+                .map(|i| few.nth(i, &mut Stub).map_or("-".into(), text))
+                .collect(),
+        )
+    }
+
+    #[test]
+    fn a_thousand_values_are_few_and_one_more_is_not() {
+        let ints = |high| program(vec![int_within(1, 0, high), Codec::Int(IntTy::Int)]);
+        let all = every(&ints(999)).unwrap();
+        assert_eq!(all.len(), 1_000);
+        assert_eq!((all[0].as_str(), all[999].as_str()), ("0", "999"));
+        assert!(Few::new(&ints(1_000), 0).is_none());
+        // No value at all.
+        assert!(Few::new(&ints(-1), 0).is_none());
+        // 256 × 4 pairs, and 1_001 variants.
+        let pairs = |n| {
+            program(vec![
+                Codec::Tuple(vec![1, 2]),
+                Codec::Int(IntTy::UInt8),
+                int_within(1, 0, n),
+            ])
+        };
+        assert!(Few::new(&pairs(2), 0).is_some());
+        assert!(Few::new(&pairs(3), 0).is_none());
+        let sum = |n| {
+            program(vec![Codec::Sum {
+                ty: 0,
+                targs: 0,
+                variants: vec![Vec::new(); n],
+            }])
+        };
+        assert!(Few::new(&sum(1_000), 0).is_some());
+        assert!(Few::new(&sum(1_001), 0).is_none());
+        assert!(Few::new(&sum(0), 0).is_none());
+    }
+
+    #[test]
+    fn few_values_come_in_order() {
+        let prog = program(vec![
+            Codec::Tuple(vec![1, 2]),
+            Codec::Bool,
+            Codec::Union(vec![4, 3]),
+            Codec::Int(IntTy::Int),
+            Codec::Unit,
+        ]);
+        assert!(Few::new(&prog, 0).is_none(), "an `Int` has too many");
+        let prog = program(vec![
+            Codec::Tuple(vec![1, 2]),
+            Codec::Bool,
+            Codec::Union(vec![4, 3]),
+            int_within(5, -1, 0),
+            Codec::Unit,
+            int_within(6, -9, 9),
+            Codec::Duration,
+        ]);
+        let pair = |b, v| Value::Tuple(Arc::new(vec![Value::Bool(b), v]));
+        let want: Vec<String> = [false, true]
+            .iter()
+            .flat_map(|&b| {
+                [Value::Unit, Value::Duration(-1), Value::Duration(0)].map(|v| pair(b, v))
+            })
+            .map(|v| value::debug(&prog, &v))
+            .collect();
+        assert_eq!(every(&prog).unwrap(), want);
+    }
+
+    /// A record whose invariant is false counts, but is no value (GI-5).
+    #[test]
+    fn a_record_that_breaks_its_invariant_is_counted_and_unmet() {
+        let prog = program(vec![
+            Codec::Record {
+                ty: 0,
+                targs: 0,
+                fields: vec![1],
+                holds: some_holds(),
+            },
+            int_within(2, 18, 21),
+            Codec::Int(IntTy::Int),
+        ]);
+        let few = Few::new(&prog, 0).unwrap();
+        let held: Vec<bool> = (0..few.count)
+            .map(|i| match few.nth(i, &mut Stub) {
+                Ok(_) => true,
+                Err(GenError::Unmet(name)) if name == "Big" => false,
+                Err(e) => panic!("{e:?}"),
+            })
+            .collect();
+        assert_eq!(held, [false, false, true, true]);
+    }
+
+    /// A recursive type is not few, and finding that out is quick though
+    /// each level has two of the next.
+    #[test]
+    fn a_recursive_type_is_not_few() {
+        let prog = program(vec![Codec::Sum {
+            ty: 0,
+            targs: 0,
+            variants: vec![Vec::new(), vec![0, 0]],
+        }]);
+        assert!(Few::new(&prog, 0).is_none());
+    }
+
+    /// Refuses every record, and keeps the integer in the newtype that is
+    /// its first field.
+    struct Refuse {
+        asked: u32,
+        fields: Vec<i128>,
+    }
+
+    impl Asks for Refuse {
+        fn order(&mut self, _: OrdBy, _: &Value, _: &Value) -> Result<Ordering, GenError> {
+            Ok(Ordering::Equal)
+        }
+
+        fn holds(&mut self, _: &Holds, fields: &[Value]) -> Result<bool, GenError> {
+            self.asked += 1;
+            if let Some(Value::Data(d)) = fields.first()
+                && let Some(Value::Int(n, _)) = d.fields.first()
+            {
+                self.fields.push(*n);
+            }
+            Ok(false)
+        }
+    }
+
+    #[test]
+    fn redraws_of_a_record_turn_near_zero_after_ten_inside_it_too() {
+        // A record with an invariant, of a newtype of an `Int`.
+        let prog = program(vec![
+            Codec::Record {
+                ty: 0,
+                targs: 0,
+                fields: vec![1],
+                holds: some_holds(),
+            },
+            Codec::Newtype {
+                ty: 1,
+                targs: 0,
+                inner: 2,
+            },
+            int_within(3, -1, 1_000_000_000),
+            Codec::Int(IntTy::Int),
+        ]);
+        let mut far = 0;
+        for seed in 0..50 {
+            let mut asks = Refuse {
+                asked: 0,
+                fields: Vec::new(),
+            };
+            let mut g = Gen {
+                prog: &prog,
+                keys: keys(1),
+                rng: SplitMix64::new(seed),
+                consts: &[500_000_000],
+                near: false,
+                nodes: 0,
+                wasted: 0,
+                asks: &mut asks,
+            };
+            let r = g.value(0, 5, None, Bounds::default(), 0);
+            assert!(matches!(r, Err(GenError::Unmet(_))));
+            assert_eq!(asks.asked, 110);
+            let (first, rest) = asks.fields.split_at(11);
+            far += first.iter().filter(|n| **n == 500_000_000).count();
+            let w = 99 * 99 + 99;
+            assert!(rest.iter().all(|n| *n <= w || *n == 1_000_000_000));
+        }
+        assert!((200..300).contains(&far), "{far}");
+    }
+
+    /// The first repeat turns the draws near zero, and they turn back after.
+    #[test]
+    fn distinct_items_turn_near_zero_at_the_first_repeat() {
+        let prog = Program::default();
+        let mut g = gen_of(&prog);
+        let mut nears = Vec::new();
+        let mut n = 0;
+        let xs = g.distinct(3, None, None, |g, _, more| {
+            nears.push((g.near, more));
+            n += 1;
+            Ok(int([1, 1, 2, 3][n - 1]))
+        });
+        assert_eq!(xs.unwrap().len(), 3);
+        assert_eq!(nears, [(false, 0), (false, 0), (true, 1), (true, 1)]);
+        assert!(!g.near);
     }
 
     #[test]

@@ -1,0 +1,5 @@
+FAIL  app.test_a_forall_that_calls_itself_stops
+      src/main_test.agl:7:31: did not finish within 16000 evaluation steps
+        the test was running
+
+1 test: 0 passed, 1 failed

@@ -78,7 +78,7 @@ item it declares.
 | `t.not_equal(got, unwanted: u)` | Reports when the two are equal |
 | `t.check(that: cond, reason: "…")` | For what `equal` cannot say |
 | `t.fail("reason")` | Stops this test |
-| `t.forall<T>(fn(each, value) { … })` | Runs the body with 100 generated values of `T`, each with its own `Test` |
+| `t.forall<T>(fn(each, value) { … })` | Runs the body with 100 generated values of `T`, or with every value when there are at most 1,000, each with its own `Test` |
 | `t.io` | The simulated `Io` for this test |
 | `t.simulated(seed: n)` | A second simulated `Io` with a fixed seed, which shares the test's clock |
 | `t.system()` | The real `Io`, in integration test files only |
@@ -156,6 +156,25 @@ test failed.
 implements `Data`, and the generator respects refinements: a `Percent` is
 always from 0 to 100. A tuple type gives several values at once, as in
 `t.forall<(Int, Int)>(fn(each, (a, b)) { … })`.
+
+A type with at most 1,000 values has each of them tried once. `Bool`, sums,
+integer ranges, and tuples, records and options of these can be that small; a
+type that holds a string, a `Char`, a float or a collection never is. Of any
+other type, 100 values are drawn, and [contract tests](contracts.md#what-is-proved-and-what-is-checked-at-run-time) draw
+their arguments by the same rules:
+
+| An integer is | Share |
+| --- | --- |
+| The smallest of its range in the first run and the largest in the second | Two runs |
+| The smallest or the largest of its range, or zero | 1 in 10 |
+| An integer constant of the code under test, or the value one below or above it | Half of the rest |
+| Anywhere in its range, small and large values alike | Half of what is left |
+| Near zero, in a window that grows with each run | The others |
+
+The code under test is the test function, or the function whose contract is
+tested, with the functions it calls by name. A mistake at a threshold, `>` for
+`>=` in `n >= 250_000`, is so found in nearly every run. A change to that code can
+change the values a seed gives.
 
 A failing value is shrunk before it is reported. In the output above the
 runner found a failing `Int` and reduced it in 61 steps to 11, the smallest

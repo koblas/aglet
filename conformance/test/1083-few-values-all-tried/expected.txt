@@ -1,0 +1,26 @@
+FAIL  app.test_every_hour
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:4:33: t.equal: the values differ
+          got:  true
+          want: false
+      src/main_test.agl:4:3: t.forall: failed for 312 after 0 shrinks
+FAIL  app.same.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:9:3: trap Contract: `ensures result == n` is false; n = 617, result = 0
+      src/main.agl:8:8: contract test: failed for 617 after 0 shrinks
+FAIL  app.price.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:22:3: trap Contract: `ensures result > 0` is false; size = Large, gift = true, result = 0
+      src/main.agl:21:8: contract test: failed for (Large, true) after 0 shrinks
+FAIL  app.Span.width.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:38:3: trap Contract: `ensures result == self.to - self.from` is false; self = Span(from: 4, to: 8), result = 0
+      src/main.agl:37:13: contract test: failed for Span(from: 4, to: 8) after 0 shrinks
+FAIL  app.Hour.Add.associative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:58:6: law test: false for (Hour(3), Hour(4), Hour(7)) after 0 shrinks
+FAIL  app.Hour.Add.commutative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:58:6: law test: false for (Hour(3), Hour(7)) after 0 shrinks
+
+6 tests: 0 passed, 6 failed

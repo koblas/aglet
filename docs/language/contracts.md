@@ -342,8 +342,10 @@ clauses of functions out ([What a release leaves
 out](../toolchain/build.md#what-a-release-leaves-out)).
 
 An `ensures` clause of a function is never proved. `agl test` checks it: for each pure
-function that has one, the test runner generates 100 argument sets that
-satisfy `requires`, calls the function and checks the clause. The test is
+function that has one, the test runner generates argument sets that satisfy
+`requires`, calls the function and checks the clause. It tries every argument
+set when the parameter types hold at most 1,000 between them, and 100 otherwise
+([Generated values](tests.md#generated-values) says how they are chosen). The test is
 named after the function, and needs no source. For `withdraw` above:
 
 ```text title="agl test"
@@ -378,9 +380,49 @@ FAIL  app.discounted.contract
 
 A price of 0 with no discount is not less than 0: the clause wants `<=`.
 
-When over 90% of the generated argument sets fail `requires`, the test fails
-with `test-inputs-unsatisfiable` and names the clause most often false. The
-parameter types then let in far more values than the function accepts, and
+### A clause that rejects a wrong body
+
+A contract test finds only what the clause rules out. `ensures result >= 0` holds
+for most wrong results. An exact clause leaves one result possible. `pages` counts
+the pages that hold `items` items, and its two clauses say that every item has a
+page and that no page is empty:
+
+```rust title="AGL"
+module app
+
+pub type Items = Int in 0..=1_000_000
+
+pub type PageSize = Int in 1..=1000
+
+pub fn pages(items: Items, size: PageSize) -> Int
+  ensures result * size >= items
+  ensures (result - 1) * size < items
+{
+  items / size + 1
+}
+```
+
+```text title="agl test"
+FAIL  app.pages.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:9:3: trap Contract: `ensures (result - 1) * size < items` is false; items = 0, size = 1, result = 1
+      src/main.agl:7:8: contract test: failed for (0, 1) after 0 shrinks
+
+1 test: 0 passed, 1 failed
+```
+
+The body adds a page when the last one is already full. With `ensures result >= 0`
+alone, the same body passes. Where no short rule fixes the result, the clause
+compares it with a plain version of the function, slow but easy to trust:
+`ensures result == plain_total(xs)`.
+
+### A `requires` that refuses most sets
+
+When `requires` refuses over 90% of 1,000 generated argument sets, 1,000 more
+are drawn nearer zero. When it refuses over 90% of those too, the test fails
+with `test-inputs-unsatisfiable` and names the clause most often false. When
+every argument set is tried, the test fails only if `requires` refuses all of
+them. The parameter types then let in far more values than the function accepts, and
 the fix is a refinement type that holds what `requires` checks.
 
 ## A record's `ensures`

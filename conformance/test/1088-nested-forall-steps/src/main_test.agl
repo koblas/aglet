@@ -1,0 +1,13 @@
+module app
+
+// A run inside a run shares its budget: 2 runs at each of 40 levels would
+// else be 2^40, each well within a budget of its own.
+fn go(t: Test, n: Int) {
+  if n > 0 {
+    t.forall<Bool>(fn(t, b) { go(t, n - 1) })
+  }
+}
+
+fn test_a_forall_that_calls_itself_stops(t: Test) {
+  go(t, 40)
+}

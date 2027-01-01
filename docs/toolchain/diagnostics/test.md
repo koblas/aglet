@@ -152,9 +152,9 @@ Only integration tests, in `spec/*.integration.agl` files, may use the real `Io`
 
 inputs cannot be generated
 
-`agl test` checks the `ensures` of every pure function whose parameters are `Data`: it generates argument sets from the parameter types, keeps those that satisfy `requires`, and calls the function with 100 of them. When over 90% of the sets it generates fail `requires`, the test fails with this code, at run time, naming the clause most often false: the types let in far more values than the function accepts.
+`agl test` checks the `ensures` of every pure function whose parameters are `Data`: it generates argument sets from the parameter types, keeps those that satisfy `requires`, and calls the function with 100 of them. When over 90% of the sets it generates fail `requires`, and over 90% of a second round nearer zero, the test fails with this code, at run time, naming the clause most often false: the types let in far more values than the function accepts. When the types hold at most 1,000 argument sets every one is tried, and the test fails only if `requires` refuses them all.
 
-**Example.** `fn only_seven(n: Int) -> Int requires n == 7 ensures result == 7`.
+**Example.** `fn hundreds(n: Int) -> Int requires n % 100 * 2 == 86 ensures result == n`.
 
 **Fix.** give the parameter a refinement type that holds what `requires` checks: for `requires n >= 0 && n <= 100`, declare `type Pct = Int in 0..=100` and take `n: Pct`, so every generated value is one the function accepts.
 

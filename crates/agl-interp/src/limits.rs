@@ -5,6 +5,8 @@
 //! stack, and a heap budget. Each is checked before the host could fail, so
 //! a program that passes one traps instead of ending the process.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 /// The stack the caller must run the interpreter on: the evaluator
 /// recurses over the program's tree, and [`Limits::stack`] is a share of
 /// this.
@@ -90,6 +92,46 @@ pub fn heap_now() -> usize {
 pub(crate) fn stack_mark() -> usize {
     let here = 0u8;
     std::hint::black_box(std::ptr::addr_of!(here)) as usize
+}
+
+/// Counts evaluation steps against [`Limits::test_steps`]: those of one test
+/// across its tasks (decision TL-13), or those of one run of a `t.forall`
+/// body, a contract or a law (design 1091, GI-7). Each task of the test
+/// holds the meter of what it runs for; only the one with the baton counts.
+#[derive(Debug, Default)]
+pub(crate) struct Meter {
+    steps: AtomicU64,
+    /// Whether it counts one run, not the whole test.
+    pub(crate) run: bool,
+    /// Whether that run is a far one (GI-8).
+    pub(crate) far: bool,
+}
+
+impl Meter {
+    /// The meter of a run that has taken `steps` already.
+    pub(crate) fn of_run(steps: u64, far: bool) -> Meter {
+        Meter {
+            steps: AtomicU64::new(steps),
+            run: true,
+            far,
+        }
+    }
+
+    pub(crate) fn steps(&self) -> u64 {
+        self.steps.load(Ordering::Relaxed)
+    }
+
+    pub(crate) fn set(&self, steps: u64) {
+        self.steps.store(steps, Ordering::Relaxed);
+    }
+
+    /// Counts `n` more steps: how many there are now.
+    pub(crate) fn add(&self, n: u64) -> u64 {
+        // No other task runs, so nothing comes between the two.
+        let steps = self.steps().saturating_add(n);
+        self.set(steps);
+        steps
+    }
 }
 
 /// One of the resource traps, before it is placed.

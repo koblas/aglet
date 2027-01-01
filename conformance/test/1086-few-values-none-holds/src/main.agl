@@ -1,0 +1,18 @@
+module app
+
+pub type Digit = Int in 0..=9
+
+// 55 of the 100 hold this clause.
+pub type Span = { from: Digit, to: Digit }
+  ensures from <= to
+
+// None of the 1,000 holds this one, so it is the one named.
+pub type Gap = { span: Span, size: Digit }
+  ensures size > 9
+
+// Its test has no argument set to try.
+pub fn Gap.width(self) -> Int
+  ensures result > 0
+{
+  self.span.to - self.span.from
+}

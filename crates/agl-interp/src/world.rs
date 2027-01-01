@@ -290,6 +290,9 @@ pub(crate) struct World {
     /// Whether the running test is an integration test, whose foreign
     /// calls run compiled and so are not built here (decision SI-5).
     pub(crate) integration: bool,
+    /// The running test function, whose constants a `t.forall` draws;
+    /// `None` in a contract or law test.
+    pub(crate) test: Option<agl_ir::FuncId>,
     pub(crate) rand: Rand,
     /// The seed of the `Map`s and `Set`s made now (design 962): one for the
     /// whole test or program, whichever of its worlds is current.
@@ -373,6 +376,7 @@ impl World {
             others: Slots::new(),
             current: WorldRef::default(),
             integration: false,
+            test: None,
             rand: Rand::Sim(SplitMix64::new(seed)),
             table_seed: crate::hash::sim_seed(seed),
             res: Slots::new(),
@@ -535,6 +539,7 @@ impl World {
             others: Slots::new(),
             current: WorldRef::default(),
             integration: false,
+            test: None,
             rand: Rand::Sim(SplitMix64::new(0)),
             table_seed: 0,
             res: Slots::new(),

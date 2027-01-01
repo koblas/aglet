@@ -1,5 +1,5 @@
 module app
 
-fn test_seven(t: Test) {
-  t.equal(only_seven(7), want: 7)
+fn test_the_one_value(t: Test) {
+  t.equal(one_in_a_million(362_731), want: 362_731)
 }

@@ -50,6 +50,12 @@
 1078-sorted-shrunk #895 `t.forall`
 0106-char-forall #895 `t.forall`
 1081-char-forall-fails #895 `t.forall`
+0108-generated-integers #895 `t.forall`
+0110-forall-step-budget #895 `t.forall`
+1083-few-values-all-tried #895 `t.forall`
+1084-constants-and-range #895 `t.forall`
+1086-few-values-none-holds #895 `t.forall`
+1088-nested-forall-steps #895 `t.forall`
 1065-dependency-private-foreign-no-stand-in #435 foreign code
 1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
 
@@ -70,3 +76,5 @@
 
 # #901: limits the compiled build does not enforce (BK-107).
 1035-step-budget #901 limit the step budget (TL-13): a `for {}` the interpreter stops as `Steps`
+1089-endless-for-every-value #901 limit the step budget (TL-13): a `for {}` the interpreter stops as `Steps`
+1090-slow-shrink #895 `t.forall`

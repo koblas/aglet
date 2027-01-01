@@ -1,0 +1,10 @@
+ok    app.test_each_run_has_the_budget
+ok    app.test_a_slow_function_is_tried_near_zero
+ok    app.test_each_run_has_the_budget_for_its_tasks
+ok    app.test_a_slow_task_is_given_up_with_its_run
+ok    app.hundreds.contract
+ok    app.Load.half.contract
+ok    app.Mark.Add.associative.law
+ok    app.Mark.Add.commutative.law
+
+8 tests: 8 passed, 0 failed

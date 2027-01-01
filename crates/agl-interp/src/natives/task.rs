@@ -311,6 +311,7 @@ impl Interp<'_> {
             tasks: Vec::new(),
             failure: None,
             opened: loc,
+            meter: Arc::clone(&self.meter),
         });
         Ok(id)
     }

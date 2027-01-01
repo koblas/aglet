@@ -1,0 +1,8 @@
+module app
+
+pub type Percent = Int in 0..=99
+
+pub fn never(n: Percent) -> Int
+  requires n * n == 50
+  ensures result == n
+{ n }

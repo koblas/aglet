@@ -14,7 +14,7 @@
 //! [`Woke::Killed`], and its stack unwinds through ordinary code.
 
 use crate::eval::{ConstState, Eval, Failure, Flow, Interp, Report, Stop, fail, internal, quiet};
-use crate::limits::Budget;
+use crate::limits::{Budget, Meter};
 use crate::natives::Native;
 use crate::slots::Slots;
 use crate::value::{Cap, CapKind, Value};
@@ -180,6 +180,9 @@ pub(crate) struct GroupRec {
     /// The first failure of a task (DOC-SPEC 9; decision TK-7).
     pub(crate) failure: Option<Failure>,
     pub(crate) opened: Loc,
+    /// What counts its tasks' steps: the meter it was opened under, which
+    /// it does not outlive.
+    pub(crate) meter: Arc<Meter>,
 }
 
 #[derive(Debug)]
@@ -273,9 +276,9 @@ pub(crate) struct Sched {
     /// The host stack each live spawned task has touched past the floor,
     /// summed (TK-13, TK-13a).
     pub(crate) stacks: usize,
-    /// Evaluation steps the test has taken, across its tasks (decision
-    /// TL-13).
-    pub(crate) steps: u64,
+    /// Evaluation steps the test's far runs have taken, out of the share of
+    /// its budget they have together (design 1091, GI-8).
+    pub(crate) far_steps: u64,
     /// Seeded like `Rand`, a stream of its own (decision TK-2).
     rng: SplitMix64,
     /// One JSON record per draw of `rng` under a simulated `main`, in
@@ -296,7 +299,7 @@ impl Sched {
             timers: Vec::new(),
             ready: Vec::new(),
             stacks: 0,
-            steps: 0,
+            far_steps: 0,
             rng: SplitMix64::new(seed),
             trace: Vec::new(),
         }
@@ -595,6 +598,7 @@ pub(crate) struct TaskStart<'s> {
     pub(crate) args: Vec<Value>,
     pub(crate) loc: Loc,
     pub(crate) budget: Budget,
+    pub(crate) meter: Arc<Meter>,
     pub(crate) natives: Arc<[Option<Native>]>,
 }
 
@@ -1134,7 +1138,8 @@ impl<'p> Interp<'p> {
             })
         }));
         let ctx = task.clone();
-        let group_scope = self.world.sched.group(g)?.scope;
+        let group = self.world.sched.group(g)?;
+        let (group_scope, meter) = (group.scope, Arc::clone(&group.meter));
         let Some(id) = self.world.sched.tasks.next_id() else {
             return internal("too many tasks");
         };
@@ -1161,6 +1166,7 @@ impl<'p> Interp<'p> {
             args,
             loc,
             budget: self.budget,
+            meter,
             natives: Arc::clone(&self.natives),
         };
         turns.enrol(id)?;
@@ -1360,6 +1366,7 @@ pub(crate) fn run_as_test<'p, R>(
             select: Vec::new(),
         });
         t.world.sched.live.push(0);
+        t.meter = Arc::default();
         t.task = Some(TaskCtx {
             id: 0,
             baton: Arc::new(Baton::new()),
@@ -1729,6 +1736,7 @@ mod tests {
             tasks: Vec::new(),
             failure: None,
             opened: Loc::default(),
+            meter: Arc::default(),
         });
         i.world = w;
         i.task = Some(TaskCtx {
@@ -1788,6 +1796,7 @@ mod tests {
             tasks: w.sched.tasks.iter().map(|(id, _)| id).collect(),
             failure: None,
             opened: Loc::default(),
+            meter: Arc::default(),
         });
         w
     }
@@ -1838,6 +1847,7 @@ mod tests {
             tasks: vec![ended, running],
             failure: None,
             opened: Loc::default(),
+            meter: Arc::default(),
         });
         let mut handles = Vec::new();
         for id in [ended, running] {

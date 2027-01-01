@@ -61,7 +61,7 @@ gets the list of topics:
 <!-- agl: exit 2 -->
 ```text title="agl explain match-arm-missing"
 agl: no diagnostic match-arm-missing is defined yet
-agl: topics: strings, lists, maps, options, sequences, methods, refinements, files, time, tasks, channels, testing, habits, commands
+agl: topics: strings, lists, maps, options, sequences, methods, refinements, files, time, tasks, channels, contracts, testing, habits, commands
 ```
 
 Diagnostics had numeric codes before they had names. A code of that form gets

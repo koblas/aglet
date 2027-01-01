@@ -1,9 +1,10 @@
 module app
 
 // Almost every generated Int is discarded: E0830, suggesting a refinement.
-pub fn only_seven(n: Int) -> Int
-  requires n == 7
-  ensures result == 7
+// No constant here meets the clause.
+pub fn one_in_a_million(n: Int) -> Int
+  requires n % 1_009 == 500 && n % 1_013 == 77
+  ensures result == n
 { n }
 
 // Its neighbour still runs and passes.
@@ -14,18 +15,15 @@ pub fn identity(n: Int) -> Int
 // Two clauses: the second is false far more often, and is named.
 pub fn not_three_but_big(n: Int) -> Int
   requires n != 3
-  requires n > 100_000
+  requires n % 1_009 == 500 && n % 1_013 == 77
   ensures result == n
 { n }
 
-// Measured at seed 0: 947 of 1000 sets are discarded (94.7%), just over
-// the 90% of E0830.
+// About 1 set in 50 is accepted: over the 90% of E0830, in both rounds.
 pub fn fiftieth(n: Int) -> Int
-  requires n % 50 == 0
-  ensures result * 50 == n
-{
-  n / 50
-}
+  requires n % 50 * 3 == 60
+  ensures result == n
+{ n }
 
 // No parameters and a false `requires`: its one set is discarded, 1 of 1.
 pub fn never() -> Int

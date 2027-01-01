@@ -9,7 +9,7 @@ FAIL  app.Wide.Sized.never_negative.law
       src/main.agl:44:6: law test: failed for Wide(9223372036854775807) after 0 shrinks
 FAIL  app.Count.Scale.idempotent.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:59:6: law test: false for (Count(0), -1) after 4 shrinks
+      src/main.agl:59:6: law test: false for (Count(0), 1) after 2 shrinks
 FAIL  app.Count.Named.labelled.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:76:6: law test: no value of `Unmet` found

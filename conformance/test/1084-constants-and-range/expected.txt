@@ -1,0 +1,58 @@
+FAIL  app.test_the_test_function_gives_constants
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:4:31: t.equal: the values differ
+          got:  false
+          want: true
+      src/main_test.agl:4:3: t.forall: failed for 600000 after 0 shrinks
+FAIL  app.at_literal.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:9:3: trap Contract: `ensures result == (n >= 250_000)` is false; n = 250000, result = false
+      src/main.agl:8:8: contract test: failed for 250000 after 0 shrinks
+FAIL  app.at_named.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:17:3: trap Contract: `ensures result == (n >= limit)` is false; n = 7500000, result = false
+      src/main.agl:16:8: contract test: failed for 7500000 after 0 shrinks
+FAIL  app.at_product.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:23:3: trap Contract: `ensures result == (n >= 24 * 60 * 60)` is false; n = 86400, result = false
+      src/main.agl:22:8: contract test: failed for 86400 after 0 shrinks
+FAIL  app.at_pattern.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:29:3: trap Contract: `ensures result == !(n < 40_000 || n > 50_000)` is false; n = 50000, result = false
+      src/main.agl:28:8: contract test: failed for 50000 after 0 shrinks
+FAIL  app.at_callee.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:43:3: trap Contract: `ensures result == (n / 1_000_000 >= 3)` is false; n = 3000000, result = false
+      src/main.agl:42:8: contract test: failed for 3000000 after 0 shrinks
+FAIL  app.at_value.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:50:3: trap Contract: `ensures result == (n / 1_000_000 >= 3)` is false; n = 3000000, result = false
+      src/main.agl:49:8: contract test: failed for 3000000 after 0 shrinks
+FAIL  app.at_sum.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:56:3: trap Contract: `ensures result == (n >= 600_000 + 7_000)` is false; n = 607000, result = false
+      src/main.agl:55:8: contract test: failed for 607000 after 0 shrinks
+FAIL  app.at_difference.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:62:3: trap Contract: `ensures result == (n >= 600_000 - 7_000)` is false; n = 593000, result = false
+      src/main.agl:61:8: contract test: failed for 593000 after 0 shrinks
+FAIL  app.at_negative.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:68:3: trap Contract: `ensures result == (n >= -80_000)` is false; n = -80000, result = false
+      src/main.agl:67:8: contract test: failed for -80000 after 0 shrinks
+FAIL  app.in_the_middle.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:86:3: trap Contract: `ensures result == n` is false; n = 4321000, result = 0
+      src/main.agl:85:8: contract test: failed for 4321000 after 10 shrinks
+FAIL  app.in_the_middle_below.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:93:3: trap Contract: `ensures result == n` is false; n = -4321000, result = 0
+      src/main.agl:92:8: contract test: failed for -4321000 after 9 shrinks
+FAIL  app.Price.Add.associative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:81:6: law test: false for (Price(4000001), Price(4000000), Price(4000003)) after 26 shrinks
+FAIL  app.Price.Add.commutative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:81:6: law test: false for (Price(4000000), Price(4000001)) after 0 shrinks
+
+14 tests: 0 passed, 14 failed

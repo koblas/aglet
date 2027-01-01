@@ -7,7 +7,7 @@
 
 use crate::counted::{Counted, Stored};
 use crate::hash::CONST_SEED;
-use crate::limits::{Budget, Exceeded, Limits, show_bytes};
+use crate::limits::{Budget, Exceeded, Limits, Meter, show_bytes};
 use crate::natives::{self, Native};
 use crate::table::{HashTable, Keys};
 use crate::trace::{self, Site, SiteKind};
@@ -188,6 +188,8 @@ pub(crate) struct Interp<'p> {
     /// The running task and its scheduler, while a test runs (design
     /// 045).
     pub(crate) task: Option<crate::sched::TaskCtx<'p>>,
+    /// What counts the steps this task takes now.
+    pub(crate) meter: Arc<Meter>,
     /// The deepest host stack this spawned task has touched, at least the
     /// floor its fixed charge covers (TK-13, TK-13a).
     pub(crate) stack_peak: usize,
@@ -270,6 +272,7 @@ impl<'p> Interp<'p> {
             stream: None,
             scope: 0,
             task: None,
+            meter: Arc::default(),
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
@@ -301,6 +304,7 @@ impl<'p> Interp<'p> {
             stream: None,
             scope: start.scope,
             task: Some(start.ctx.clone()),
+            meter: Arc::clone(&start.meter),
             // The floor is in the task's fixed charge (TK-13a).
             stack_peak: crate::sched::STACK_FLOOR,
             in_const: 0,
@@ -333,6 +337,7 @@ impl<'p> Interp<'p> {
             stream: None,
             scope: 0,
             task: None,
+            meter: Arc::default(),
             stack_peak: 0,
             in_const: 0,
             std_ref: None,
@@ -363,6 +368,7 @@ impl<'p> Interp<'p> {
             stream: self.stream,
             scope: self.scope,
             task: None,
+            meter: self.meter,
             stack_peak: self.stack_peak,
             in_const: self.in_const,
             std_ref: None,
@@ -381,11 +387,9 @@ impl<'p> Interp<'p> {
     /// it (a sequence's cursor).
     pub(crate) fn enter(&mut self, loc: Loc) -> Eval<()> {
         if self.task.is_some() {
-            // A test's steps are counted in the world the baton carries,
-            // so every task draws on one budget (decision TL-13).
-            let steps = &mut self.world.sched.steps;
-            *steps = steps.saturating_add(1);
-            if *steps > self.budget.limits.test_steps {
+            // Every task of a test, or of one run in it, draws on one
+            // budget (decision TL-13).
+            if self.meter.add(1) > self.budget.limits.test_steps {
                 return self.out_of_steps(loc);
             }
         }
@@ -521,6 +525,7 @@ impl<'p> Interp<'p> {
         self.calls.clear();
         self.world = World::new(seed);
         self.world.integration = integration;
+        self.world.test = Some(func);
         self.scope = 0;
         self.budget = Budget::start(self.budget.limits);
         self.reports.clear();
