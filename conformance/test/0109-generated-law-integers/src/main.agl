@@ -1,0 +1,34 @@
+module app
+
+// Nine integers to a side: most sets of 27 drawn from the whole range
+// overflow, and a prose law discards those.
+pub type Mat3 = { a: Int, b: Int, c: Int, d: Int, e: Int, f: Int, g: Int, h: Int, i: Int }
+
+pub fn Mat3.mul(self, m: Mat3) -> Mat3 {
+  Mat3(
+    a: self.a * m.a + self.b * m.d + self.c * m.g,
+    b: self.a * m.b + self.b * m.e + self.c * m.h,
+    c: self.a * m.c + self.b * m.f + self.c * m.i,
+    d: self.d * m.a + self.e * m.d + self.f * m.g,
+    e: self.d * m.b + self.e * m.e + self.f * m.h,
+    f: self.d * m.c + self.e * m.f + self.f * m.i,
+    g: self.g * m.a + self.h * m.d + self.i * m.g,
+    h: self.g * m.b + self.h * m.e + self.i * m.h,
+    i: self.g * m.c + self.h * m.f + self.i * m.i,
+  )
+}
+
+impl Mul for Mat3
+
+// Two values to a side: every set is tried. Those with two switches on
+// overflow, and the rest hold both laws.
+pub type Level = Int in 0..=1
+
+pub type Switch = { level: Level }
+
+pub fn Switch.add(self, other: Switch) -> Switch {
+  let heat = (self.level + other.level) * 5_000_000_000_000_000_000
+  return if heat > 0 && self.level == 1 { self } else { other }
+}
+
+impl Add for Switch

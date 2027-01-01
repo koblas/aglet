@@ -1,0 +1,8 @@
+FAIL  app.test_every_gap
+      seed 0: replay with `agl test --seed 0`
+      src/main_test.agl:4:3: t.forall: no value of `Gap` found
+FAIL  app.Gap.width.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:14:12: contract test: no value of `Gap` found
+
+2 tests: 0 passed, 2 failed

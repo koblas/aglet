@@ -1,0 +1,58 @@
+module app
+
+pub type Kilo = Int in 0..=999
+
+pub type HalfKilo = Int in 0..=499
+
+// Wrong for 617 alone, and no constant here is 617.
+pub fn same(n: Kilo) -> Int
+  ensures result == n
+{
+  if n * n == 380_689 {
+    0
+  } else {
+    n
+  }
+}
+
+pub type Size = | Small | Medium | Large
+
+// Wrong for one of the six pairs.
+pub fn price(size: Size; gift: Bool) -> Int
+  ensures result > 0
+{
+  match size {
+    Small => 3,
+    Medium => 5,
+    Large => if gift { 0 } else { 8 },
+  }
+}
+
+// 55 of the 100 records hold the invariant; one of them is wrong.
+pub type Digit = Int in 0..=9
+
+pub type Span = { from: Digit, to: Digit }
+  ensures from <= to
+
+pub fn Span.width(self) -> Int
+  ensures result == self.to - self.from
+{
+  if self.from * 10 + self.to == 48 {
+    0
+  } else {
+    self.to - self.from
+  }
+}
+
+// Not commutative for one pair of the 100.
+pub type Hour = { at: Digit }
+
+pub fn Hour.add(self, other: Hour) -> Hour {
+  if self.at * 10 + other.at == 37 || self.at > other.at {
+    self
+  } else {
+    other
+  }
+}
+
+impl Add for Hour

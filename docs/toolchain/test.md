@@ -77,7 +77,7 @@ ok    app.test_clamp_keeps_values_in_range
 FAIL  app.test_clamp_never_passes_the_top
       seed 0: replay with `agl test --seed 0`
       src/main_test.agl:11:5: t.check: above the top
-      src/main_test.agl:9:3: t.forall: failed for 11 after 2 shrinks
+      src/main_test.agl:9:3: t.forall: failed for 11 after 0 shrinks
 
 2 tests: 1 passed, 1 failed
 ```
@@ -134,14 +134,14 @@ tests of the `spec/` files alone.
 ### `--seed`
 
 A seed replays a run. The failing value and the number of shrinks depend on
-the seed, and the same seed gives the same report every time:
+the seed, and the same seed of the same program gives the same report every time:
 
 <!-- agl: exit 1 -->
 ```text title="agl test --seed 7 top"
 FAIL  app.test_clamp_never_passes_the_top
       seed 7: replay with `agl test --seed 7`
       src/main_test.agl:11:5: t.check: above the top
-      src/main_test.agl:9:3: t.forall: failed for 11 after 1 shrink
+      src/main_test.agl:9:3: t.forall: failed for 11 after 0 shrinks
 
 1 test: 0 passed, 1 failed
 ```
@@ -206,7 +206,7 @@ failing package, with the filter `top`:
 <!-- agl: restore failing -->
 <!-- agl: exit 1 -->
 ```text title="agl --json test top"
-{"failures":[{"kind":"check","lines":[],"message":"t.check: above the top","return_trace":[],"return_trace_dropped":0,"span":{"file":"src/main_test.agl","start":{"col":5,"line":11}},"trap":null},{"kind":"check","lines":[],"message":"t.forall: failed for 11 after 2 shrinks","return_trace":[],"return_trace_dropped":0,"span":{"file":"src/main_test.agl","start":{"col":3,"line":9}},"trap":null}],"passed":false,"seed":0,"test":"app.test_clamp_never_passes_the_top"}
+{"failures":[{"kind":"check","lines":[],"message":"t.check: above the top","return_trace":[],"return_trace_dropped":0,"span":{"file":"src/main_test.agl","start":{"col":5,"line":11}},"trap":null},{"kind":"check","lines":[],"message":"t.forall: failed for 11 after 0 shrinks","return_trace":[],"return_trace_dropped":0,"span":{"file":"src/main_test.agl","start":{"col":3,"line":9}},"trap":null}],"passed":false,"seed":0,"test":"app.test_clamp_never_passes_the_top"}
 {"summary":{"failed":1,"passed":0,"tests":1}}
 ```
 

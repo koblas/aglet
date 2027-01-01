@@ -1,0 +1,5 @@
+module app
+
+fn test_the_test_function_gives_constants(t: Test) {
+  t.forall<Amount>(fn(t, n) { t.equal(n > 600_000, want: n >= 600_000) })
+}

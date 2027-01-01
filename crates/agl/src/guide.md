@@ -90,6 +90,16 @@ type OrderId = new Int
 // a single field takes none.
 let unit_square: Shape = Rect(width: 1, height: 1)
 
+type Cents = Int in 0..=1_000_000
+
+// `ensures` says what every result satisfies. `agl test` generates arguments
+// and checks it, with no test to write.
+fn half_up(amount: Cents) -> Int
+  ensures result * 2 == amount || result * 2 == amount + 1
+{
+  (amount + 1) / 2
+}
+
 fn next_id(id: OrderId) -> OrderId {
   OrderId(id.value + 1)
 }
@@ -634,6 +644,7 @@ with its signature. The other kinds are `find`, by signature shape (`"String, St
 | `time` | Durations, the clock, deadlines |
 | `tasks` | Running tasks at once, in groups |
 | `channels` | Channels and `select` |
+| `contracts` | `requires` and `ensures`: what a function promises, checked with no test to write |
 | `testing` | Generated values, simulated input and files, reading a failure |
 | `habits` | Forms from other languages, with the AGL form of each |
 | `commands` | The usual commands, exit status, `--json`, reading a diagnostic |

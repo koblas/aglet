@@ -2,7 +2,7 @@
 //! one, the slots it can change, and the place an expression reads. Walks
 //! with an explicit stack, as every consumer of the IR does.
 
-use crate::{Arg, Expr, Place, Slot, Stmt};
+use crate::{Arg, Expr, Pat, Place, Slot, Stmt};
 use std::collections::HashSet;
 
 /// Pushes the expressions directly inside `e`, those of its statements
@@ -140,6 +140,32 @@ pub fn stmt_children<'a>(s: &'a Stmt, out: &mut Vec<&'a Expr>) {
             out.push(cond);
             out.push(message);
         }
+    }
+}
+
+/// Pushes the patterns directly inside `e`, those of its statements
+/// included, onto `out`; not those nested in another pattern.
+pub fn patterns<'a>(e: &'a Expr, out: &mut Vec<&'a Pat>) {
+    match e {
+        Expr::Match { arms, .. } => out.extend(arms.iter().map(|(p, _)| p)),
+        Expr::Select { arms, .. } => out.extend(arms.iter().map(|a| &a.pat)),
+        Expr::Block { stmts, .. } => {
+            for s in stmts {
+                match s {
+                    Stmt::Let(pat, _)
+                    | Stmt::WhileSome { pat, .. }
+                    | Stmt::ForRange { pat, .. }
+                    | Stmt::ForEach { pat, .. }
+                    | Stmt::Guard { pat, .. } => out.push(pat),
+                    Stmt::Assign(..)
+                    | Stmt::While { .. }
+                    | Stmt::Assert { .. }
+                    | Stmt::Defer(_)
+                    | Stmt::Expr(_) => {}
+                }
+            }
+        }
+        _ => {}
     }
 }
 

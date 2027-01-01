@@ -1,0 +1,5 @@
+module app
+
+fn test_every_hour(t: Test) {
+  t.forall<HalfKilo>(fn(t, n) { t.equal(n * n == 97_344, want: false) })
+}

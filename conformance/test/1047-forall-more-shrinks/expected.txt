@@ -21,15 +21,15 @@ FAIL  app.test_union_member_fails
 FAIL  app.test_set_items_shrink
       seed 0: replay with `agl test --seed 0`
       src/main_test.agl:36:5: t.check: an item of 3 or more
-      src/main_test.agl:35:3: t.forall: failed for Set.from([Rev(3)]) after 2 shrinks
+      src/main_test.agl:35:3: t.forall: failed for Set.from([Rev(3)]) after 3 shrinks
 FAIL  app.test_set_by_package_order_drops_only
       seed 0: replay with `agl test --seed 0`
       src/main_test.agl:48:5: t.check: an item of 3 or more
-      src/main_test.agl:47:3: t.forall: failed for SortedSet.from([Rev(5)]) after 2 shrinks
+      src/main_test.agl:47:3: t.forall: failed for SortedSet.from([Rev(5)]) after 1 shrink
 FAIL  app.test_map_by_package_order_drops_only
       seed 0: replay with `agl test --seed 0`
       src/main_test.agl:59:5: t.check: a key of 3 or more
-      src/main_test.agl:58:3: t.forall: failed for SortedMap.from([(Rev(5), 0)]) after 3 shrinks
+      src/main_test.agl:58:3: t.forall: failed for SortedMap.from([(Rev(3), 0)]) after 2 shrinks
 FAIL  app.test_a_trapping_order_while_generating
       seed 0: replay with `agl test --seed 0`
       src/main.agl:22:3: trap Assertion: no order

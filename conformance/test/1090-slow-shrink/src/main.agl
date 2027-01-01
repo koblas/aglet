@@ -1,0 +1,17 @@
+module app
+
+// Wrong from 9_000 up, and slow below: the values shrinking would try next
+// use up the steps, and the failure already found is still reported.
+pub fn spin(n: Int) -> Int
+  requires n >= 0 && n <= 1_000_000_000
+  ensures result == n
+{
+  if n >= 9_000 {
+    return 0
+  }
+  var c = 0
+  while c < n {
+    c = c + 1
+  }
+  return c
+}

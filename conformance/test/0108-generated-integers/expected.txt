@@ -1,0 +1,11 @@
+ok    app.test_every_value
+ok    app.same.contract
+ok    app.half.contract
+ok    app.price.contract
+ok    app.answer.contract
+ok    app.at_named.contract
+ok    app.Pair.sum.contract
+ok    app.Span.width.contract
+ok    app.Band.width.contract
+
+9 tests: 9 passed, 0 failed

@@ -1,0 +1,10 @@
+module app
+
+// The edge sets are refused. The large ones take their tenth of the budget
+// and are given up, and the first accepted one near zero stops the test.
+pub fn endless(n: Int) -> Int
+  requires n >= 0 && n <= 1_000_000_000
+  ensures result == n
+{
+  for {}
+}

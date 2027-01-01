@@ -16,10 +16,11 @@ pub interface Sized {
   }
 }
 
-// False only for an `n` 13 past a multiple of 97: seed 0 draws none, so
+// False only for an `n` 13 past a multiple of 97, which no constant here
+// is: seed 0 draws none, so
 // only `--explore` finds the failure, at seed 1.
 pub fn Count.size(self) -> Int {
-  if self.n % 97 == 13 {
+  if self.n % 97 * 2 == 26 {
     -1
   } else {
     self.n.abs()

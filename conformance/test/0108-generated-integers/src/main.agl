@@ -1,0 +1,81 @@
+module app
+
+pub type Kilo = Int in 0..=999
+
+pub type Percent = Int in 0..=99
+
+pub type Million = Int in 0..=1_000_000
+
+pub type HalfKilo = Int in 0..=499
+
+pub fn same(n: Kilo) -> Int
+  ensures result == n
+{ n }
+
+// Refuses 99 of 100 values: every one is tried, so nothing is hidden.
+pub fn half(n: Percent) -> Int
+  requires n == 50
+  ensures result == 25
+{
+  n / 2
+}
+
+pub type Size = | Small | Medium | Large
+
+pub fn price(size: Size; gift: Bool) -> Int
+  ensures result > 0
+{
+  match size {
+    Small => 3,
+    Medium => 5,
+    Large => if gift { 1 } else { 8 },
+  }
+}
+
+pub fn answer() -> Int
+  ensures result == 42
+{ 42 }
+
+pub type Amount = Int in 0..=999_999_999
+
+let limit: Int = 7_500_000
+
+pub fn at_named(n: Amount) -> Bool
+  ensures result == !(n < limit)
+{
+  n >= limit
+}
+
+// True only of small pairs: half the draws after a refused one are small.
+pub type Pair = { low: Million, high: Million }
+  ensures low + high <= 200
+
+pub fn Pair.sum(self) -> Int
+  ensures result <= 200
+{
+  self.low + self.high
+}
+
+// 55 of the 100 records hold the invariant; the others are skipped.
+pub type Digit = Int in 0..=9
+
+pub type Span = { from: Digit, to: Digit }
+  ensures from <= to
+
+pub fn Span.width(self) -> Int
+  ensures result >= 0
+{
+  self.to - self.from
+}
+
+// True only near the low end, which is far from zero.
+pub type Temp = Int in -10_000..=-1
+
+pub type Band = { low: Temp, high: Temp }
+  ensures low <= high && high <= -9_000
+
+pub fn Band.width(self) -> Int
+  ensures result >= 0
+{
+  self.high - self.low
+}

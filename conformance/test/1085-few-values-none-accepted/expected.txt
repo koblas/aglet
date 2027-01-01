@@ -1,0 +1,6 @@
+FAIL  app.never.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:5:8: test-inputs-unsatisfiable: 100 of 100 generated argument sets failed `requires`: use a refinement type that holds what `requires` checks
+        most often false: requires n * n == 50
+
+1 test: 0 passed, 1 failed

@@ -931,6 +931,89 @@ fn test_drain(t: Test) -> Result<(), task.Closed | Cancelled> {
   `None`: guard its arm off with `if`. If all arms are guarded, add `else =>`. `io.clock.after(span)`
   is a channel, so it makes a timeout arm.
 
+## contracts
+
+`requires` states what a caller must ensure, `ensures` what the function then promises. Write the
+`ensures` before the body: `agl test` generates arguments and checks it, with no test to write.
+
+```agl
+module app
+
+type Items = Int in 0..=1_000_000
+
+type PageSize = Int in 1..=1000
+
+// Exact: every item has a page, and no page is empty.
+fn pages(items: Items, size: PageSize) -> Int
+  ensures result * size >= items
+  ensures (result - 1) * size < items
+{
+  (items + size - 1) / size
+}
+
+type Amount = Int in 0..=10_000
+
+// Exact: the same as a plain version, slow but easy to trust.
+fn best_pair(xs: List<Amount>) -> Int
+  ensures result == plain_best_pair(xs)
+{
+  var first = 0
+  var second = 0
+  for x in xs {
+    if x > first {
+      second = first
+      first = x
+    } else if x > second {
+      second = x
+    }
+  }
+  return first + second
+}
+
+fn plain_best_pair(xs: List<Amount>) -> Int {
+  let down = xs.sort_by(fn(x) { -x })
+  return down.slice(from: 0, to: xs.len().min(2))
+    .fold(0, fn(sum, x) { sum + x })
+}
+
+fn take_out(balance: Natural; amount: Natural) -> Int
+  requires amount <= balance
+  ensures result + amount == balance
+{
+  balance - amount
+}
+```
+
+- Ask of each `ensures`: would a wrong body still pass? `ensures result >= 0` on `pages` passes for
+  most wrong ones. Give what fixes the result: a bound on each side, the input recovered from
+  the output, the total kept, or a plain version of the function.
+- In an `ensures`, `result` is the result and `old(x)` the value a `mut` parameter had on entry. A
+  clause calls only pure functions.
+- `agl test` runs `app.pages.contract` for each function with an `ensures`, no capability, and
+  parameters of data types. It tries every argument set when there are at most 1,000. Otherwise it
+  tries 100, with the values beside the constants in your code. That is a test, not a proof.
+- Put a limit on one value in its type, `Int in 1..=1000`, and use `requires` for a relation between
+  two. The contract test fails when `requires` refuses nearly every set it generates.
+- When a contract test fails, the body or the clause is wrong: work out which from the values it
+  prints. Do not drop or loosen a clause to make a test pass. If the promise itself has to change,
+  say so to the person you work for.
+
+<!--
+```agl
+module app
+
+type Jar = { coins: Natural }
+
+fn Jar.put(mut self, n: Natural)
+  requires n < 1_000
+  requires self.coins < 1_000
+  ensures self.coins == old(self.coins) + n
+{
+  self.coins = self.coins + n
+}
+```
+-->
+
 ## testing
 
 Tests live in `src/…/<name>_test.agl` files of the module they test and run against a simulated world,
@@ -977,8 +1060,8 @@ fn test_printing(t: Test) -> Result<(), Cancelled> {
 
 - `t.equal(got, want: w)` compares any two values of a data type and prints both on failure.
   `t.check(that: cond, reason: "…")` is for what `equal` cannot say.
-- `t.forall<T>(fn(each, value) { … })` runs the body with 100 generated values of `T`; use a tuple type
-  for several. A failure is shrunk and prints its seed; `agl test --seed n` replays it and
+- `t.forall<T>(fn(each, value) { … })` runs the body with 100 generated values of `T`, or with every
+  value when there are at most 1,000; use a tuple type for several. A failure is shrunk and prints its seed; `agl test --seed n` replays it and
   `agl test --explore n` tries `n` more seeds.
 - `std.testing` (test files only) sets up and reads the simulated world: `testing.stdin(t.io, lines)`,
   `testing.stdin_failure(t.io, reason)` (the `read_line` after the lines queued so far is

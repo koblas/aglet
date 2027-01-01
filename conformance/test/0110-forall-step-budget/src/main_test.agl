@@ -1,0 +1,43 @@
+module app
+
+// One run fits the 16,000 steps; the 1,000 runs together do not.
+fn test_each_run_has_the_budget(t: Test) {
+  t.forall<Count>(fn(t, n) { t.equal(work(n), want: 4_950 + n) })
+}
+
+fn test_a_slow_function_is_tried_near_zero(t: Test) {
+  t.forall<Int>(fn(t, n) {
+    if is_slow(n) {
+      t.equal(hundreds(n) * 100 >= n, want: true)
+    }
+  })
+}
+
+// The tasks a run starts take their steps from the run's budget.
+fn test_each_run_has_the_budget_for_its_tasks(t: Test) {
+  t.forall<Count>(fn(t, n) {
+    let sum = t.io
+      .group(fn(g) {
+        let one = g.spawn(fn(io) { work(n) })
+        return one.join()
+      })
+    t.equal(sum, want: 4_950 + n)
+  })
+}
+
+fn test_a_slow_task_is_given_up_with_its_run(t: Test) {
+  t.forall<Int>(fn(t, n) {
+    let count = t.io
+      .group(fn(g) {
+        let one = g.spawn(fn(io) {
+          if is_slow(n) {
+            hundreds(n)
+          } else {
+            0
+          }
+        })
+        return one.join()
+      })
+    t.equal(count >= 0, want: true)
+  })
+}

@@ -1,12 +1,12 @@
 ok    app.test_drop
 FAIL  app.Avg.Add.associative.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:14:6: law test: false for (Avg(0), Avg(0), Avg(2)) after 2 shrinks
+      src/main.agl:14:6: law test: false for (Avg(0), Avg(2), Avg(1)) after 1 shrink
 ok    app.Avg.Add.commutative.law
 ok    app.Left.Add.associative.law
 FAIL  app.Left.Add.commutative.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:21:6: law test: false for (Left(0), Left(-1)) after 4 shrinks
+      src/main.agl:21:6: law test: false for (Left(-1), Left(0)) after 3 shrinks
 FAIL  app.Diff.Mul.associative.law
       seed 0: replay with `agl test --seed 0`
       src/main.agl:30:6: law test: false for (Diff(0), Diff(0), Diff(-1)) after 12 shrinks
@@ -17,7 +17,7 @@ ok    app.Liar.Ord.transitive.law
 ok    app.Rps.Ord.antisymmetric.law
 FAIL  app.Rps.Ord.transitive.law
       seed 0: replay with `agl test --seed 0`
-      src/main.agl:47:6: law test: false for (Rps(-166), Rps(0), Rps(4)) after 12 shrinks
+      src/main.agl:47:6: law test: false for (Rps(0), Rps(-35), Rps(-4)) after 12 shrinks
 ok    app.Mask.Add.associative.law
 ok    app.Mask.Add.commutative.law
 FAIL  app.Mask.Sub.inverse.law

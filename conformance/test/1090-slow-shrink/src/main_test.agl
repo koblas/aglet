@@ -1,0 +1,7 @@
+module app
+
+pub type Large = Int in 0..=1_000_000_000
+
+fn test_spin(t: Test) {
+  t.forall<Large>(fn(t, n) { t.equal(spin(n), want: n) })
+}

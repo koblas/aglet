@@ -67,6 +67,7 @@ const TOPIC_IDS: &[&str] = &[
     "time",
     "tasks",
     "channels",
+    "contracts",
     "testing",
     "habits",
     "commands",

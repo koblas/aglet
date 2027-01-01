@@ -1,0 +1,5 @@
+ok    app.Mat3.Mul.associative.law
+ok    app.Switch.Add.associative.law
+ok    app.Switch.Add.commutative.law
+
+3 tests: 3 passed, 0 failed

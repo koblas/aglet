@@ -1,0 +1,48 @@
+module app
+
+pub type Count = Int in 0..=999
+
+pub fn work(n: Count) -> Int {
+  var sum = 0
+  for i in 0..<100 {
+    sum = sum + i
+  }
+  return sum + n
+}
+
+// Right, and too slow for the 16,000 steps when `n` is large. Large ones
+// are drawn until they have taken a tenth of the budget, then none is.
+pub fn hundreds(n: Int) -> Int
+  requires n >= 0 && n <= 1_000_000_000
+  ensures result * 100 >= n
+{
+  var count = 0
+  while count * 100 < n {
+    count = count + 1
+  }
+  return count
+}
+
+fn is_slow(n: Int) -> Bool {
+  n >= 0 && n <= 1_000_000_000
+}
+
+// The invariant is as slow.
+pub type Load = { weight: Int }
+  ensures !is_slow(weight) || hundreds(weight) >= 0
+
+pub fn Load.half(self) -> Int
+  ensures result <= self.weight || self.weight < 0
+{
+  self.weight / 2
+}
+
+// So is the method of a law.
+pub type Mark = { at: Int }
+
+pub fn Mark.add(self, other: Mark) -> Mark {
+  let top = if self.at > other.at { self } else { other }
+  return if is_slow(top.at) && hundreds(top.at) < 0 { self } else { top }
+}
+
+impl Add for Mark

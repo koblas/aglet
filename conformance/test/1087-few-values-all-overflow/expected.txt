@@ -1,0 +1,8 @@
+FAIL  app.Load.Add.associative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:14:6: law test: 27 of 27 generated draws overflowed
+FAIL  app.Load.Add.commutative.law
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:14:6: law test: 9 of 9 generated draws overflowed
+
+2 tests: 0 passed, 2 failed

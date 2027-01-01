@@ -1,0 +1,6 @@
+FAIL  app.endless.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:5:8: did not finish within 16000 evaluation steps
+        the test was running
+
+1 test: 0 passed, 1 failed

@@ -1,0 +1,97 @@
+module app
+
+pub type Amount = Int in 0..=999_999_999
+
+pub type Debt = Int in -999_999_999..=-1_000
+
+// Wrong at 250_000 alone.
+pub fn at_literal(n: Amount) -> Bool
+  ensures result == (n >= 250_000)
+{
+  n > 250_000
+}
+
+let limit: Int = 30_000_000 / 4
+
+pub fn at_named(n: Amount) -> Bool
+  ensures result == (n >= limit)
+{
+  n > limit
+}
+
+pub fn at_product(n: Amount) -> Bool
+  ensures result == (n >= 24 * 60 * 60)
+{
+  n > 24 * 60 * 60
+}
+
+pub fn at_pattern(n: Amount) -> Bool
+  ensures result == !(n < 40_000 || n > 50_000)
+{
+  match n {
+    40_000..<50_000 => true,
+    _ => false,
+  }
+}
+
+fn is_large(n: Amount) -> Bool {
+  n > 3_000_000
+}
+
+// The constant is the callee's; the clause names it only as a power.
+pub fn at_callee(n: Amount) -> Bool
+  ensures result == (n / 1_000_000 >= 3)
+{
+  is_large(n)
+}
+
+// The same function passed as a value.
+pub fn at_value(n: Amount) -> Bool
+  ensures result == (n / 1_000_000 >= 3)
+{
+  [n].all(is_large)
+}
+
+pub fn at_sum(n: Amount) -> Bool
+  ensures result == (n >= 600_000 + 7_000)
+{
+  n > 600_000 + 7_000
+}
+
+pub fn at_difference(n: Amount) -> Bool
+  ensures result == (n >= 600_000 - 7_000)
+{
+  n > 600_000 - 7_000
+}
+
+pub fn at_negative(n: Debt) -> Bool
+  ensures result == (n >= -80_000)
+{
+  n > -80_000
+}
+
+pub type Price = { amount: Amount }
+
+// The larger of two, but when the first is 4_000_000: the laws call this
+// method, which names the one amount that breaks them.
+pub fn Price.add(self, other: Price) -> Price {
+  return if self.amount == 4_000_000 || self.amount > other.amount { self } else { other }
+}
+
+impl Add for Price
+
+// Wrong from 4_321_000 to 899_999_999, far from both ends and from every
+// constant.
+pub fn in_the_middle(n: Amount) -> Int
+  ensures result == n
+{
+  let k = n / 1_000
+  return if k > 4_320 && k < 900_000 { 0 } else { n }
+}
+
+pub fn in_the_middle_below(n: Debt) -> Int
+  ensures result == n
+{
+  let k = -n / 1_000
+  return if k > 4_320 && k < 900_000 { 0 } else { n }
+}

@@ -1,0 +1,5 @@
+module app
+
+fn test_every_gap(t: Test) {
+  t.forall<Gap>(fn(each, gap) { each.check(that: true, reason: "never runs") })
+}

@@ -1,0 +1,14 @@
+module app
+
+pub type Level = Int in 1..=3
+
+pub type Load = { level: Level }
+
+// Every set is tried and every call overflows, so nothing is tested: 9 of
+// the 9 pairs, and 27 of the 27 triples.
+pub fn Load.add(self, other: Load) -> Load {
+  let heat = (self.level + other.level) * 5_000_000_000_000_000_000
+  return if heat > 0 { self } else { other }
+}
+
+impl Add for Load

@@ -1,0 +1,5 @@
+module app
+
+fn test_every_value(t: Test) {
+  t.forall<HalfKilo>(fn(t, n) { t.equal(same(n), want: n) })
+}

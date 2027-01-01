@@ -8,6 +8,7 @@
 //! evaluates every constant for `agl check`. Every fault a program can hit
 //! ends its own test or constant; nothing here panics on a program.
 
+mod constants;
 mod consts;
 mod counted;
 mod eval;
@@ -73,8 +74,9 @@ pub enum FailureKind {
     /// A test API used against its rule (decisions SI-2, TS-R1).
     Misuse,
     /// No generated value met a refinement, or a contract test's
-    /// `requires` discarded over 90% of its argument sets (E0830; design
-    /// 427), or a prose law's draws overflowed until under 100 were left.
+    /// `requires` left under 100 of the argument sets drawn, or none when
+    /// every one was tried (E0830; designs 427, 1091), or a prose law's
+    /// overflows did.
     Generation,
 }
 
