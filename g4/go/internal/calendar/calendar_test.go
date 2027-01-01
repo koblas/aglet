@@ -12,7 +12,7 @@ func date(t *testing.T, s string) Date {
 }
 
 func TestParseDate(t *testing.T) {
-	for _, text := range []string{"2000-01-01", "2028-02-29", "2099-12-31"} {
+	for _, text := range []string{"2000-01-01", "2000-02-29", "2028-02-29", "2099-12-31"} {
 		if got := date(t, text).String(); got != text {
 			t.Errorf("%q prints as %q", text, got)
 		}
@@ -20,6 +20,7 @@ func TestParseDate(t *testing.T) {
 	for _, text := range []string{
 		"", "2026-02-29", "2026-13-01", "2026-00-10", "2026-01-00", "1999-12-31", "2100-01-01",
 		"2026-1-01", "2026-01-1", "2026/01/01", "2026-01-01 ", "02026-01-01",
+		"2026-00-01", "2026-04-31", "28-02-2026", "2026-01-011",
 	} {
 		if d, ok := ParseDate(text); ok {
 			t.Errorf("ParseDate(%q) = %s, want it refused", text, d)
@@ -33,7 +34,7 @@ func TestParsePeriod(t *testing.T) {
 			t.Errorf("ParsePeriod(%q) = %s, %t", text, got, ok)
 		}
 	}
-	for _, text := range []string{"", "2026", "2026-13", "2026-1", "1999-12", "2100-01", "2026-01-01"} {
+	for _, text := range []string{"", "2026", "2026-00", "2026-13", "2026-1", "1999-12", "2100-01", "2026-01-01"} {
 		if _, ok := ParsePeriod(text); ok {
 			t.Errorf("ParsePeriod(%q) is accepted", text)
 		}
@@ -68,5 +69,27 @@ func TestDateArithmetic(t *testing.T) {
 	}
 	if got := date(t, "2026-05-01") - date(t, "2026-03-16"); got != 46 {
 		t.Errorf("got %d days, want 46", got)
+	}
+}
+
+func TestTheYearEndsWithDecember(t *testing.T) {
+	if got := (date(t, "2026-12-31").Period() + 1).First(); got != date(t, "2027-01-01") {
+		t.Errorf("got %s", got)
+	}
+	if got := date(t, "2026-02-10").Period().Last(); got != date(t, "2026-02-28") {
+		t.Errorf("got %s", got)
+	}
+}
+
+func TestEveryDayReadsBack(t *testing.T) {
+	days := 0
+	for d := date(t, "2000-01-01"); d <= date(t, "2099-12-31"); d++ {
+		if got, ok := ParseDate(d.String()); !ok || got != d {
+			t.Fatalf("%s reads back as %s, %t", d, got, ok)
+		}
+		days++
+	}
+	if days != 36_525 {
+		t.Errorf("a century of %d days", days)
 	}
 }

@@ -129,3 +129,31 @@ func TestAt(t *testing.T) {
 		}
 	}
 }
+
+func TestATrialGoesOnIntoTheNextPlan(t *testing.T) {
+	segments := Segments([]account.Event{
+		on("2026-01-25", account.Subscribe{Plan: "trial", Seats: 1}),
+		on("2026-01-30", account.Change{Plan: "basic"}),
+		on("2026-02-10", account.Payment{Amount: 1}),
+	}, plans)
+	parts := Parts(segments, day("2026-02-01").Period())
+	if len(parts) != 1 || parts[0].Days != 28 || parts[0].ChargedFrom != day("2026-02-04") || parts[0].Plan.ID != "basic" {
+		t.Errorf("got %+v", parts)
+	}
+	if _, ok := At(segments, day("2030-01-01")); !ok {
+		t.Error("a subscription without a cancel has an end")
+	}
+	if _, ok := At(segments, day("2026-01-24")); ok {
+		t.Error("a subscription has a day before it starts")
+	}
+}
+
+func TestASubscriptionOfNoDays(t *testing.T) {
+	got := Segments([]account.Event{
+		on("2026-01-10", account.Subscribe{Plan: "basic", Seats: 1}),
+		on("2026-01-10", account.Cancel{}),
+	}, plans)
+	if len(got) != 0 {
+		t.Errorf("got %q", describe(got))
+	}
+}

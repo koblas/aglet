@@ -1,0 +1,109 @@
+module tariff.aging
+
+import tariff.account
+import tariff.calendar
+import tariff.invoice
+import tariff.money
+
+/// How long an open amount has been late.
+pub type Bucket = | NotLate | To30 | To60 | To90 | Over90
+
+/// What an account's most late invoice leads to.
+pub type Stage = | Clear | Reminder | Warning | Suspend
+
+/// What is left to pay of an invoice. `late` is 0 or less when it is not late.
+pub type Open = { invoice: invoice.Invoice, amount: money.Money, late: Int }
+
+/// What an account owes on `day`, oldest invoice first, or has paid ahead.
+pub type Standing = { day: calendar.Date, open: List<Open>, prepaid: money.Money }
+
+/// The standing on the day the invoices of `month` are issued. `invoices` are
+/// the account's up to that month, oldest first.
+pub fn standing(
+  invoices: List<invoice.Invoice>,
+  events: List<account.Event>,
+  month: calendar.Period,
+)
+  -> Standing
+{
+  let day = invoice.issue_day(month)
+  var left = paid(events, day)
+  var open: List<Open> = []
+  for each in invoices {
+    let covered = left.min(each.due())
+    left = left - covered
+    let rest = each.due() - covered
+    if !rest.is_zero() {
+      open.push(Open(invoice: each, amount: rest, late: day.since(each.payable())))
+    }
+  }
+  return Standing(day: day, open: open, prepaid: left)
+}
+
+// All payments up to `day`.
+fn paid(events: List<account.Event>, day: calendar.Date) -> money.Money {
+  var sum = money.Money.zero
+  for event in events {
+    match event.action {
+      account.Payment(amount) => if event.on <= day { sum = sum + amount },
+      _ => {},
+    }
+  }
+  return sum
+}
+
+/// The invoices that are late, oldest first.
+pub fn Standing.overdue(self) -> List<Open> {
+  self.open.filter(fn(each) { each.late > 0 })
+}
+
+/// The days the most late invoice is late, or 0.
+pub fn Standing.most_late(self) -> Int {
+  self.open.fold(0, fn(most, each) { most.max(each.late) })
+}
+
+pub fn Standing.stage(self) -> Stage {
+  let late = self.most_late()
+  return if late > 45 {
+    Suspend
+  } else if late > 14 {
+    Warning
+  } else if late > 0 {
+    Reminder
+  } else {
+    Clear
+  }
+}
+
+/// The open amount in a bucket.
+pub fn Standing.within(self, bucket: Bucket) -> money.Money {
+  money.total(
+    self.open.filter(fn(each) { each.bucket() == bucket })
+      .map(fn(each) { each.amount }),
+  )
+}
+
+fn Open.bucket(self) -> Bucket {
+  if self.late > 90 {
+    Over90
+  } else if self.late > 60 {
+    To90
+  } else if self.late > 30 {
+    To60
+  } else if self.late > 0 {
+    To30
+  } else {
+    NotLate
+  }
+}
+
+pub fn Stage.show(self) -> String {
+  match self {
+    Clear => "ok",
+    Reminder => "reminder",
+    Warning => "warning",
+    Suspend => "suspend",
+  }
+}
+
+impl Show for Stage

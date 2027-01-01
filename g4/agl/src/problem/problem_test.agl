@@ -1,0 +1,54 @@
+module tariff.problem
+
+fn at(file: File; line: Int) -> Problem {
+  Problem(place: Place(file: file, line: line), flaw: NoKind)
+}
+
+fn test_problems_go_by_file_then_line(t: Test) {
+  let mixed = [
+    at(UsageFile("b.txt"), line: 1),
+    at(UsageFile("a.txt"), line: 10),
+    at(UsageFile("a.txt"), line: 9),
+    at(AccountsFile, line: 3),
+    at(CatalogFile, line: 7),
+  ]
+  t.equal(mixed.sort(), want: mixed.reverse())
+}
+
+fn test_text(t: Test) {
+  let flaw = BadValue(name: "fee", value: "4\"9")
+  let place = Place(file: UsageFile("03.txt"), line: 12)
+  t.equal(Problem(place: place, flaw: flaw).show(), want: "usage/03.txt:12: bad fee: \"4\"9\"")
+  t.equal(NoSuch(Key(subject: Plan, id: "pro")).show(), want: "no such plan: pro")
+  t.equal(
+    DuplicateKey(Key(subject: Charge, id: "pro/api")).show(),
+    want: "duplicate charge: pro/api",
+  )
+}
+
+fn test_every_flaw_has_its_text(t: Test) {
+  for (flaw, want) in [
+    (NoKind, "expected a record kind"),
+    (MalformedField(16), "malformed field at column 16"),
+    (RepeatedField("id"), "field id given twice"),
+    (UnknownKind("metre"), "unknown record kind: metre"),
+    (UnknownField("colour"), "unknown field: colour"),
+    (MissingField("id"), "missing field: id"),
+    (BadValue(name: "name", value: "a \"b\" \\"), "bad name: \"a \"b\" \\\""),
+    (ReusedUsage("u-1"), "usage u-1 reused with other values"),
+    (AlreadySubscribed, "already subscribed"),
+    (NotSubscribed, "not subscribed"),
+    (CouponRedeemed("half"), "coupon already redeemed: half"),
+  ] {
+    t.equal(flaw.show(), want: want)
+  }
+  t.equal(at(CatalogFile, line: 10).show(), want: "catalog.txt:10: expected a record kind")
+  t.equal(at(AccountsFile, line: 1).show(), want: "accounts.txt:1: expected a record kind")
+}
+
+fn test_every_subject_has_its_name(t: Test) {
+  t.equal(
+    [Meter, Plan, Charge, Coupon, Tax, Account, Alert].map(fn(subject) { subject.show() }),
+    want: ["meter", "plan", "charge", "coupon", "tax", "account", "alert"],
+  )
+}

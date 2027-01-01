@@ -1,0 +1,140 @@
+module tariff.record
+
+import std.string
+import tariff.problem
+
+/// One line of input: `kind name=value name="quoted value"`.
+pub type Record = { kind: String, fields: List<Field> }
+
+/// `value` is without its quotes and escapes.
+pub type Field = { name: String, value: String }
+
+/// A quoted text and the position after its closing quote.
+pub type Quoted = { text: String, next: Int }
+
+/// Reads a line, or `None` for one that is blank or a comment.
+pub fn parse(line: String) -> Result<Option<Record>, problem.Flaw> {
+  let chars = line.chars()
+  let start = past(chars, is_space, from: 0)
+  match chars.get(start) {
+    None => return Ok(None),
+    Some('#') => return Ok(None),
+    Some(_) => {},
+  }
+  let kind_end = past(chars, is_lower, from: start)
+  if kind_end == start || !ends_word(chars, at: kind_end) {
+    return Err(problem.NoKind)
+  }
+  var fields: List<Field> = []
+  var at = past(chars, is_space, from: kind_end)
+  while at < chars.len() {
+    let (field, next) = read_field(chars, from: at).ok_or(problem.MalformedField(at + 1))?
+    fields.push(field)
+    at = past(chars, is_space, from: next)
+  }
+  match repeated(fields) {
+    Some(name) => return Err(problem.RepeatedField(name)),
+    None => {},
+  }
+  return Ok(Some(Record(kind: line.slice(from: start, to: kind_end), fields: fields)))
+}
+
+/// The value of the field `name`.
+pub fn Record.get(self, name: String) -> Option<String> {
+  self.fields.find(fn(field) { field.name == name })
+    .map(fn(field) { field.value })
+}
+
+/// Reads the quoted text whose opening quote is at `from`, or gives `None` when
+/// it has no end or an escape other than `\"` and `\\`.
+pub fn quoted(chars: List<Char>; from: Int) -> Option<Quoted> {
+  var text: List<Char> = []
+  var at = from + 1
+  while let Some(c) = chars.get(at) {
+    match c {
+      '"' => return Some(Quoted(text: string.from_chars(text), next: at + 1)),
+      '\\' => {
+        let escaped = chars.get(at + 1)?
+        if escaped != '"' && escaped != '\\' {
+          return None
+        }
+        text.push(escaped)
+        at = at + 2
+      },
+      _ => {
+        text.push(c)
+        at = at + 1
+      },
+    }
+  }
+  return None
+}
+
+// The field that starts at `from`, and the position after it.
+fn read_field(chars: List<Char>; from: Int) -> Option<(Field, Int)> {
+  let name_end = past(chars, is_name_char, from: from)
+  if name_end == from || chars.get(name_end) != Some('=') {
+    return None
+  }
+  let start = name_end + 1
+  let value = if chars.get(start) == Some('"') {
+    quoted(chars, from: start)?
+  } else {
+    bare(chars, from: start)?
+  }
+  if !ends_word(chars, at: value.next) {
+    return None
+  }
+  let name = string.from_chars(chars.slice(from: from, to: name_end))
+  return Some((Field(name: name, value: value.text), value.next))
+}
+
+fn bare(chars: List<Char>; from: Int) -> Option<Quoted> {
+  let end = past(chars, fn(c) { c != ' ' && c != '"' }, from: from)
+  if end == from {
+    return None
+  }
+  return Some(Quoted(text: string.from_chars(chars.slice(from: from, to: end)), next: end))
+}
+
+fn repeated(fields: List<Field>) -> Option<String> {
+  var seen: Set<String> = Set.from([])
+  for field in fields {
+    if seen.has(field.name) {
+      return Some(field.name)
+    }
+    seen.insert(field.name)
+  }
+  return None
+}
+
+// The first position at or after `from` whose character is not `wanted`.
+fn past(chars: List<Char>, wanted: fn(Char) -> Bool; from: Int) -> Int {
+  var at = from
+  while let Some(c) = chars.get(at) {
+    if !wanted(c) {
+      break
+    }
+    at = at + 1
+  }
+  return at
+}
+
+fn ends_word(chars: List<Char>; at: Int) -> Bool {
+  match chars.get(at) {
+    None => true,
+    Some(c) => is_space(c),
+  }
+}
+
+fn is_space(c: Char) -> Bool {
+  c == ' '
+}
+
+fn is_lower(c: Char) -> Bool {
+  c >= 'a' && c <= 'z'
+}
+
+fn is_name_char(c: Char) -> Bool {
+  is_lower(c) || c == '_'
+}

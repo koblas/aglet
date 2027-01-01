@@ -1,6 +1,7 @@
 package problem
 
 import (
+	"math/rand/v2"
 	"slices"
 	"testing"
 )
@@ -51,5 +52,30 @@ func TestListErrorCounts(t *testing.T) {
 		if got := (&ListError{Problems: make([]Located, n)}).Error(); got != want {
 			t.Errorf("got %q, want %q", got, want)
 		}
+	}
+}
+
+// Whatever order the problems come in, they go by file, then by line as a
+// number.
+func TestSortHasOneOrder(t *testing.T) {
+	at := func(file int, name string, line int) Located {
+		return Located{File: file, Name: name, Line: line, Problem: NoKind{}}
+	}
+	want := []Located{
+		at(0, "catalog.txt", 7), at(1, "accounts.txt", 3),
+		at(2, "usage/a.txt", 9), at(2, "usage/a.txt", 10), at(3, "usage/b.txt", 1),
+	}
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 100 {
+		got := slices.Clone(want)
+		random.Shuffle(len(got), func(i, j int) { got[i], got[j] = got[j], got[i] })
+		mixed := slices.Clone(got)
+		Sort(got)
+		if !slices.Equal(got, want) {
+			t.Fatalf("%v sorts to %v", mixed, got)
+		}
+	}
+	if got := (Located{Position: want[2].Position, Problem: BadValue{Name: "fee", Value: `4"9`}}).String(); got != `usage/a.txt:9: bad fee: "4"9"` {
+		t.Errorf("got %s", got)
 	}
 }

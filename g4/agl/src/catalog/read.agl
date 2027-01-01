@@ -1,0 +1,223 @@
+module tariff.catalog
+
+import tariff.fields
+import tariff.money
+import tariff.problem
+import tariff.record
+
+// The models by name: which one a charge has decides the fields it has.
+type ModelName = | FlatModel | GraduatedModel | VolumeModel | PackageModel
+
+type ReductionName = | ByPercent | ByAmount
+
+let meter_shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("name"),
+  fields.required("unit"),
+  fields.optional("agg"),
+]
+
+let plan_shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("name"),
+  fields.required("fee"),
+  fields.optional("trial"),
+  fields.optional("minimum"),
+]
+
+let coupon_shape: List<fields.Spec> = [
+  fields.required("id"),
+  fields.required("kind"),
+  fields.required("value"),
+  fields.optional("scope"),
+  fields.optional("months"),
+]
+
+let tax_shape: List<fields.Spec> = [
+  fields.required("region"),
+  fields.required("name"),
+  fields.required("rate"),
+]
+
+/// Reads one record of `catalog.txt`.
+pub fn read(line: record.Record) -> Result<Entry, problem.Flaw> {
+  match line.kind {
+    "meter" => read_meter(line).map(fn(meter) { MeterEntry(meter) }),
+    "plan" => read_plan(line).map(fn(plan) { PlanEntry(plan) }),
+    "charge" => read_charge(line).map(fn(charge) { ChargeEntry(charge) }),
+    "coupon" => read_coupon(line).map(fn(coupon) { CouponEntry(coupon) }),
+    "tax" => read_tax(line).map(fn(tax) { TaxEntry(tax) }),
+    _ => Err(problem.UnknownKind(line.kind)),
+  }
+}
+
+fn read_meter(line: record.Record) -> Result<Meter, problem.Flaw> {
+  fields.check(line, meter_shape)?
+  return Ok(
+    Meter(
+      id: fields.read(line, "id", fields.id)?,
+      name: fields.read(line, "name", fields.text)?,
+      unit: fields.read(line, "unit", fields.id)?,
+      aggregate: fields.read_optional(line, "agg", aggregate)?.or(Sum),
+    ),
+  )
+}
+
+fn read_plan(line: record.Record) -> Result<Plan, problem.Flaw> {
+  fields.check(line, plan_shape)?
+  return Ok(
+    Plan(
+      id: fields.read(line, "id", fields.id)?,
+      name: fields.read(line, "name", fields.text)?,
+      fee: fields.read(line, "fee", money.amount)?,
+      trial: fields.read_optional(line, "trial", trial)?.or(0),
+      minimum: fields.read_optional(line, "minimum", money.amount)?.or(money.Money.zero),
+    ),
+  )
+}
+
+fn read_charge(line: record.Record) -> Result<Charge, problem.Flaw> {
+  let name = fields.read(line, "model", model_name)?
+  fields.check(line, charge_shape(name))?
+  return Ok(
+    Charge(
+      plan: fields.read(line, "plan", fields.id)?,
+      meter: fields.read(line, "meter", fields.id)?,
+      model: read_model(line, name)?,
+      included: fields.read_optional(line, "included", fields.count)?.or(0),
+    ),
+  )
+}
+
+fn charge_shape(name: ModelName) -> List<fields.Spec> {
+  var shape = [fields.required("plan"), fields.required("meter"), fields.required("model")]
+  shape.append(
+    match name {
+      FlatModel => [fields.required("rate")],
+      GraduatedModel => [fields.required("tiers")],
+      VolumeModel => [fields.required("tiers")],
+      PackageModel => [fields.required("size"), fields.required("price")],
+    },
+  )
+  shape.push(fields.optional("included"))
+  return shape
+}
+
+fn read_model(line: record.Record, name: ModelName) -> Result<Model, problem.Flaw> {
+  match name {
+    FlatModel => Ok(Flat(fields.read(line, "rate", money.rate)?)),
+    GraduatedModel => Ok(Graduated(fields.read(line, "tiers", tiers)?)),
+    VolumeModel => Ok(Volume(fields.read(line, "tiers", tiers)?)),
+    PackageModel => Ok(
+      Package(
+        size: fields.read(line, "size", package_size)?,
+        price: fields.read(line, "price", money.amount)?,
+      ),
+    ),
+  }
+}
+
+fn read_coupon(line: record.Record) -> Result<Coupon, problem.Flaw> {
+  fields.check(line, coupon_shape)?
+  return Ok(
+    Coupon(
+      id: fields.read(line, "id", fields.id)?,
+      reduction: read_reduction(line)?,
+      scope: fields.read_optional(line, "scope", scope)?.or(AllLines),
+      months: fields.read_optional(line, "months", months)?,
+    ),
+  )
+}
+
+fn read_reduction(line: record.Record) -> Result<Reduction, problem.Flaw> {
+  match fields.read(line, "kind", reduction_name)? {
+    ByPercent => Ok(PercentOff(fields.read(line, "value", money.percent)?)),
+    ByAmount => Ok(AmountOff(fields.read(line, "value", money.amount)?)),
+  }
+}
+
+fn read_tax(line: record.Record) -> Result<Tax, problem.Flaw> {
+  fields.check(line, tax_shape)?
+  return Ok(
+    Tax(
+      region: fields.read(line, "region", fields.region)?,
+      name: fields.read(line, "name", fields.text)?,
+      rate: fields.read(line, "rate", money.percent)?,
+    ),
+  )
+}
+
+fn aggregate(text: String) -> Option<Aggregate> {
+  match text {
+    "sum" => Some(Sum),
+    "max" => Some(Max),
+    "last" => Some(Last),
+    _ => None,
+  }
+}
+
+fn model_name(text: String) -> Option<ModelName> {
+  match text {
+    "flat" => Some(FlatModel),
+    "graduated" => Some(GraduatedModel),
+    "volume" => Some(VolumeModel),
+    "package" => Some(PackageModel),
+    _ => None,
+  }
+}
+
+fn reduction_name(text: String) -> Option<ReductionName> {
+  match text {
+    "percent" => Some(ByPercent),
+    "amount" => Some(ByAmount),
+    _ => None,
+  }
+}
+
+fn scope(text: String) -> Option<Scope> {
+  match text {
+    "all" => Some(AllLines),
+    "fees" => Some(FeeLines),
+    "usage" => Some(UsageLines),
+    _ => None,
+  }
+}
+
+fn trial(text: String) -> Option<fields.Count> {
+  fields.count_within(text, low: 0, high: 365)
+}
+
+fn months(text: String) -> Option<fields.Count> {
+  fields.count_within(text, low: 1, high: 120)
+}
+
+fn package_size(text: String) -> Option<PackageSize> {
+  fields.count(text)
+    .and_then(fn(n) { PackageSize.of(n) })
+}
+
+// Reads `100:0.05,1000:0.04,*:0.03`: rising bounds, and `*` for the last only.
+fn tiers(text: String) -> Option<List<Tier>> {
+  let parts = text.split(",")
+  var found: List<Tier> = []
+  var below = 0
+  for (i, part) in parts.enumerate() {
+    let colon = part.find(":")?
+    let rate = money.rate(part.slice(from: colon + 1, to: part.len()))?
+    let bound = part.slice(from: 0, to: colon)
+    if i == parts.len() - 1 {
+      if bound != "*" {
+        return None
+      }
+      found.push(Tier(bound: None, rate: rate))
+    } else {
+      let units = fields.count(bound)?
+      if units <= below {
+        return None
+      }
+      below = units
+      found.push(Tier(bound: Some(units), rate: rate))
+    }
+  }
+  return Some(found)
+}

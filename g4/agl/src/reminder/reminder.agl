@@ -1,0 +1,80 @@
+module tariff.reminder
+
+import tariff.account
+import tariff.aging
+import tariff.ledger
+import tariff.money
+import tariff.table
+import tariff.wrap
+
+let line_width: Positive = 60
+
+/// The letters to the late accounts, by account id, as lines of text.
+pub fn letters(book: ledger.Ledger) -> List<List<String>> {
+  var found: List<List<String>> = []
+  for client in book.clients {
+    let invoices = book.invoices_of(client.account.id)
+    let standing = aging.standing(invoices, client.events, book.until)
+    match paragraph(client.account, standing) {
+      Some(text) => found.push(letter(client.account, standing, text)),
+      None => {},
+    }
+  }
+  return found
+}
+
+fn letter(to: account.Account, standing: aging.Standing, text: String) -> List<String> {
+  var lines = [f"To: {to.id} ({to.name})", f"Date: {standing.day}", ""]
+  lines.append(wrap.wrap(text, width: line_width))
+  lines.push("")
+  lines.append(overdue_table(standing).lines())
+  return lines
+}
+
+// What the letter says, or `None` when nothing is late.
+fn paragraph(to: account.Account, standing: aging.Standing) -> Option<String> {
+  let late = f"Dear {to.name}, {total_late(standing)} of your account is"
+  let days = standing.most_late()
+  return match standing.stage() {
+    aging.Clear => None,
+    aging.Reminder => Some(
+      f"{late} past the day it was payable. If you have paid in the last few days, please ignore this letter.",
+    ),
+    aging.Warning => Some(
+      f"{late} up to {days} days late. Please pay it by {standing.day.plus(14)} to keep your plan running.",
+    ),
+    aging.Suspend => Some(
+      f"{late} up to {days} days late. Your plan will be suspended on {standing.day.plus(7)} unless the full amount reaches us before that day.",
+    ),
+  }
+}
+
+fn total_late(standing: aging.Standing) -> money.Money {
+  money.total(
+    standing.overdue()
+      .map(fn(open) { open.amount }),
+  )
+}
+
+fn overdue_table(standing: aging.Standing) -> table.Table {
+  table.Table(
+    columns: [
+      table.left("invoice"),
+      table.left("payable"),
+      table.right("days late"),
+      table.right("open"),
+    ],
+    rows: standing.overdue()
+      .map(fn(open) {
+        [
+          table.Text(open.invoice.number()),
+          table.Text(open.invoice.payable().show()),
+          table.Count(open.late),
+          table.Amount(open.amount),
+        ]
+      }),
+    total: Some(
+      [table.Text("total"), table.Empty, table.Empty, table.Amount(total_late(standing))],
+    ),
+  )
+}

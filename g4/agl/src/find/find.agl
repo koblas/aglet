@@ -1,0 +1,100 @@
+module tariff.find
+
+import tariff.filter
+import tariff.invoice
+import tariff.money
+import tariff.table
+
+/// Whether the filter picks the invoice.
+pub fn picks(wanted: filter.Filter, from: invoice.Invoice) -> Bool {
+  match wanted {
+    filter.Either(left, right) => picks(left, from) || picks(right, from),
+    filter.Both(left, right) => picks(left, from) && picks(right, from),
+    filter.Not(inner) => !picks(inner, from),
+    filter.TextTest(field, operator, value) => text_holds(texts(field, from), operator, value),
+    filter.ExemptTest(flag) => from.account.exempt == flag,
+    filter.LinesTest(operator, value) => holds(from.lines.len(), operator, than: value),
+    filter.AmountTest(field, operator, value) => holds(amount(field, from), operator, than: value),
+  }
+}
+
+/// The invoices that the filter picks. `invoices` are those of one month.
+pub fn table_of(wanted: filter.Filter, invoices: List<invoice.Invoice>) -> table.Table {
+  let found = invoices.filter(fn(each) { picks(wanted, each) })
+  return table.Table(
+    columns: [
+      table.left("number"),
+      table.left("account"),
+      table.left("region"),
+      table.right("lines"),
+      table.right("subtotal"),
+      table.right("total"),
+      table.right("due"),
+    ],
+    rows: found.map(fn(each) {
+      [
+        table.Text(each.number()),
+        table.Text(each.account.id.value),
+        table.Text(each.account.region),
+        table.Count(each.lines.len()),
+        table.Amount(each.subtotal()),
+        table.Amount(each.total()),
+        table.Amount(each.due()),
+      ]
+    }),
+    total: Some(
+      [
+        table.Text("total"),
+        table.Empty,
+        table.Empty,
+        table.Count(found.fold(0, fn(sum, each) { sum + each.lines.len() })),
+        table.Amount(money.total(found.map(fn(each) { each.subtotal() }))),
+        table.Amount(money.total(found.map(fn(each) { each.total() }))),
+        table.Amount(money.total(found.map(fn(each) { each.due() }))),
+      ],
+    ),
+  )
+}
+
+// The values of a field: one, but for the plans of the lines.
+fn texts(field: filter.TextField, from: invoice.Invoice) -> List<String> {
+  match field {
+    filter.AccountId => [from.account.id.value],
+    filter.AccountName => [from.account.name],
+    filter.Region => [from.account.region],
+    filter.PlanId => from.lines.seq()
+      .filter_map(fn(line) { line.plan() })
+      .map(fn(plan) { plan.id.value })
+      .to_list(),
+  }
+}
+
+fn text_holds(texts: List<String>, operator: filter.TextOperator, value: String) -> Bool {
+  match operator {
+    filter.Is => texts.contains(value),
+    filter.IsNot => !texts.contains(value),
+    filter.Contains => texts.any(fn(text) { text.contains(value) }),
+  }
+}
+
+fn amount(field: filter.AmountField, from: invoice.Invoice) -> money.Money {
+  match field {
+    filter.Subtotal => from.subtotal(),
+    filter.Discount => from.discounted(),
+    filter.Tax => from.tax(),
+    filter.Total => from.total(),
+    filter.Credit => from.credit,
+    filter.Due => from.due(),
+  }
+}
+
+fn holds<T: Ord>(value: T, operator: filter.Comparison; than: T) -> Bool {
+  match operator {
+    filter.EqualTo => value.cmp(than) == Equal,
+    filter.NotEqualTo => value.cmp(than) != Equal,
+    filter.Below => value < than,
+    filter.AtMost => value <= than,
+    filter.Above => value > than,
+    filter.AtLeast => value >= than,
+  }
+}

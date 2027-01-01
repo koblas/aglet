@@ -1,10 +1,13 @@
 package money
 
-import "testing"
+import (
+	"math/rand/v2"
+	"testing"
+)
 
 func TestDivRoundTakesHalvesUp(t *testing.T) {
 	tests := []struct{ n, d, want int64 }{
-		{0, 7, 0}, {1, 2, 1}, {1, 3, 0}, {2, 3, 1}, {5, 10, 1}, {4, 10, 0}, {3, 2, 2},
+		{0, 7, 0}, {1, 2, 1}, {1, 3, 0}, {2, 3, 1}, {5, 10, 1}, {4, 10, 0}, {3, 2, 2}, {15, 10, 2},
 	}
 	for _, tt := range tests {
 		if got := DivRound(tt.n, tt.d); got != tt.want {
@@ -20,7 +23,7 @@ func TestParseCents(t *testing.T) {
 			t.Errorf("ParseCents(%q) = %d, %t, want %d", text, got, ok, want)
 		}
 	}
-	for _, text := range []string{"", "49", "49.", "49.0", "49.000", ".50", "-1.00", "+1.00", "00000001.05", "1.0.0", "1.0a"} {
+	for _, text := range []string{"", "49", "49.", "4 9.00", "1.2.3", "49.0", "49.000", ".50", "-1.00", "+1.00", "00000001.05", "1.0.0", "1.0a"} {
 		if _, ok := ParseCents(text); ok {
 			t.Errorf("ParseCents(%q) is accepted", text)
 		}
@@ -34,7 +37,7 @@ func TestParseRate(t *testing.T) {
 			t.Errorf("ParseRate(%q) = %d, %t, want %d", text, got, ok, want)
 		}
 	}
-	for _, text := range []string{"", "1000", "1.", ".5", "0.0000001", "1e3"} {
+	for _, text := range []string{"", "1000", "1.", ".5", "0.0000001", "1e3", "x"} {
 		if _, ok := ParseRate(text); ok {
 			t.Errorf("ParseRate(%q) is accepted", text)
 		}
@@ -61,9 +64,13 @@ func TestText(t *testing.T) {
 	}{
 		{Cents(120450).String(), "1204.50"},
 		{Cents(-5).String(), "-0.05"},
+		{Cents(5).String(), "0.05"},
+		{Cents(-4477).String(), "-44.77"},
 		{Cents(0).String(), "0.00"},
 		{Percent(1300).String(), "13.00%"},
 		{Percent(5).String(), "0.05%"},
+		{Percent(1498).String(), "14.98%"},
+		{Rate(999).String(), "0.000999"},
 		{Rate(50_000).String(), "0.05"},
 		{Rate(2_000_000).String(), "2"},
 		{Rate(10_000_000).String(), "10"},
@@ -89,5 +96,24 @@ func TestProrateAndPercentRoundOnce(t *testing.T) {
 	}
 	if got := Percent(1250).Of(4); got != 1 { // 0.5 cents
 		t.Errorf("Of = %d, want 1", got)
+	}
+}
+
+func TestCostAndPercentageAmounts(t *testing.T) {
+	if got := Rate(1500).Times(3494).Round(); got != 524 { // 5.241
+		t.Errorf("3494 x 0.0015 = %s, want 5.24", got)
+	}
+	if got := Percent(1250).Of(1000); got != 125 {
+		t.Errorf("12.5%% of 10.00 = %s, want 1.25", got)
+	}
+}
+
+func TestEveryAmountReadsBack(t *testing.T) {
+	random := rand.New(rand.NewPCG(1, 2))
+	for range 1000 {
+		want := Cents(random.Int64N(1_000_000_000))
+		if got, ok := ParseCents(want.String()); !ok || got != want {
+			t.Errorf("%s reads back as %s, %t", want, got, ok)
+		}
 	}
 }

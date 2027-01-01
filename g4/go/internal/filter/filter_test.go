@@ -26,6 +26,12 @@ func TestParse(t *testing.T) {
 		{"exempt!=no", FlagTest{Operator: NotEqual, Value: false}},
 		{`plan="and"`, PlanTest{Operator: Equal, Value: "and"}},
 		{"region=Not", TextTest{Field: Region, Operator: Equal, Value: "Not"}},
+		{`tax<"0.50"`, AmountTest{Field: Tax, Operator: Less, Value: 50}},
+		{"due>5", AmountTest{Field: Due, Operator: Greater, Value: 500}},
+		{"due >= 100", AmountTest{Field: Due, Operator: GreaterOrEqual, Value: 10000}},
+		{"lines != 3", CountTest{Operator: NotEqual, Value: 3}},
+		{"exempt != yes", FlagTest{Operator: NotEqual, Value: true}},
+		{"account=a or not account=a and lines>=3", Or{a, And{Not{a}, c}}},
 	}
 	for _, tt := range tests {
 		got, err := Parse(tt.text)
@@ -43,6 +49,8 @@ func TestParseMistakes(t *testing.T) {
 		{`"due"=1`, "1: expected a field"},
 		{"due=1 and", "10: expected a field"},
 		{"()", "2: expected a field"},
+		{"not", "4: expected a field"},
+		{"= 1", "1: expected a field"},
 		{"Due=1", "1: unknown field Due"},
 		{"due", "4: expected an operator"},
 		{"due 5", "5: expected an operator"},
@@ -56,6 +64,8 @@ func TestParseMistakes(t *testing.T) {
 		{"due=5.0", `5: bad value "5.0"`},
 		{"due=-5", `5: bad value "-5"`},
 		{"lines=5.00", `7: bad value "5.00"`},
+		{"exempt=maybe", `8: bad value "maybe"`},
+		{"region=and", "8: expected a value"},
 		{`exempt = "y\"n"`, `10: bad value "y"n"`},
 		{"(due=1", "7: expected )"},
 		{"(due=1 due=2)", "8: expected )"},
@@ -63,6 +73,9 @@ func TestParseMistakes(t *testing.T) {
 		{"due=1 not due=1", "7: expected and, or or the end"},
 		// Mistakes in the tokens come first, wherever they are.
 		{"colour = !", "10: unexpected character"},
+		{"colour = red &", "14: unexpected character"},
+		{"due ! 5", "5: unexpected character"},
+		{`name = "a\n"`, "8: malformed quote"},
 		{"colour = \t", "10: unexpected character"},
 		{`colour = "x`, "10: malformed quote"},
 		{`colour = "\x" !`, "10: malformed quote"},

@@ -1,0 +1,231 @@
+module tariff.filter
+
+import tariff.fields
+import tariff.money
+
+/// What a filter asks of an invoice.
+pub type Filter =
+  | Either(left: Filter, right: Filter)
+  | Both(left: Filter, right: Filter)
+  | Not(inner: Filter)
+  | TextTest(field: TextField, operator: TextOperator, value: String)
+  | ExemptTest(wanted: Bool)
+  | LinesTest(operator: Comparison, value: Int)
+  | AmountTest(field: AmountField, operator: Comparison, value: money.Money)
+
+pub type TextField = | AccountId | AccountName | Region | PlanId
+
+pub type AmountField = | Subtotal | Discount | Tax | Total | Credit | Due
+
+pub type TextOperator = | Is | IsNot | Contains
+
+pub type Comparison = | EqualTo | NotEqualTo | Below | AtMost | Above | AtLeast
+
+/// What is wrong with a filter, and the character it is wrong at, from 1.
+pub type Mistake = { at: Int, what: What }
+
+pub type What =
+  | UnexpectedCharacter
+  | MalformedQuote
+  | ExpectedField
+  | UnknownField(word: String)
+  | ExpectedOperator
+  | OperatorMismatch(operator: String, field: String)
+  | ExpectedValue
+  | BadValue(value: String)
+  | ExpectedClose
+  | ExpectedEnd
+
+type Field =
+  | OfText(field: TextField)
+  | OfAmount(field: AmountField)
+  | Exempt
+  | Lines
+
+type Parser = { tokens: List<Token>, next: Int, end: Int }
+
+pub fn What.show(self) -> String {
+  match self {
+    UnexpectedCharacter => "unexpected character",
+    MalformedQuote => "malformed quote",
+    ExpectedField => "expected a field",
+    UnknownField(word) => f"unknown field {word}",
+    ExpectedOperator => "expected an operator",
+    OperatorMismatch(operator, field) => f"{operator} does not go with {field}",
+    ExpectedValue => "expected a value",
+    BadValue(value) => f"bad value \"{value}\"",
+    ExpectedClose => "expected )",
+    ExpectedEnd => "expected and, or or the end",
+  }
+}
+
+impl Show for What
+
+pub fn Mistake.show(self) -> String { f"{self.at}: {self.what}" }
+
+impl Show for Mistake
+
+/// Reads the text of a filter.
+pub fn parse(text: String) -> Result<Filter, Mistake> {
+  let tokens = tokenize(text)?
+  var parser = Parser(tokens: tokens, next: 0, end: text.len() + 1)
+  let found = parser.either()?
+  if parser.lexeme() != End {
+    return Err(parser.mistake(ExpectedEnd))
+  }
+  return Ok(found)
+}
+
+// The token to read next. After the last one comes `End`, without end.
+fn Parser.lexeme(self) -> Lexeme {
+  self.tokens.get(self.next)
+    .map(fn(token) { token.lexeme })
+    .or(End)
+}
+
+fn Parser.mistake(self, what: What) -> Mistake {
+  let at = self.tokens.get(self.next)
+    .map(fn(token) { token.at })
+    .or(self.end)
+  return Mistake(at: at, what: what)
+}
+
+fn Parser.skip(mut self) {
+  self.next = self.next + 1
+}
+
+fn Parser.either(mut self) -> Result<Filter, Mistake> {
+  var left = self.both()?
+  while self.lexeme() == OrWord {
+    self.skip()
+    left = Either(left: left, right: self.both()?)
+  }
+  return Ok(left)
+}
+
+fn Parser.both(mut self) -> Result<Filter, Mistake> {
+  var left = self.single()?
+  while self.lexeme() == AndWord {
+    self.skip()
+    left = Both(left: left, right: self.single()?)
+  }
+  return Ok(left)
+}
+
+fn Parser.single(mut self) -> Result<Filter, Mistake> {
+  match self.lexeme() {
+    NotWord => {
+      self.skip()
+      return Ok(Not(self.single()?))
+    },
+    Open => {
+      self.skip()
+      let inner = self.either()?
+      if self.lexeme() != Close {
+        return Err(self.mistake(ExpectedClose))
+      }
+      self.skip()
+      return Ok(inner)
+    },
+    Word(word) => return self.test(word),
+    _ => return Err(self.mistake(ExpectedField)),
+  }
+}
+
+// `field operator value`, with the parser at the field.
+fn Parser.test(mut self, word: String) -> Result<Filter, Mistake> {
+  let field = field_named(word).ok_or(self.mistake(UnknownField(word)))?
+  self.skip()
+  let symbol = match self.lexeme() {
+    Operator(symbol) => symbol,
+    _ => return Err(self.mistake(ExpectedOperator)),
+  }
+  let mismatch = self.mistake(OperatorMismatch(operator: symbol.show(), field: word))
+  match field {
+    OfText(text_field) => {
+      let operator = text_operator(symbol).ok_or(mismatch)?
+      self.skip()
+      let value = self.value(fn(text) { Some(text) })?
+      return Ok(TextTest(field: text_field, operator: operator, value: value))
+    },
+    Exempt => {
+      let same = is_equality(symbol).ok_or(mismatch)?
+      self.skip()
+      return Ok(ExemptTest(self.value(fields.flag)? == same))
+    },
+    Lines => {
+      let operator = comparison(symbol).ok_or(mismatch)?
+      self.skip()
+      return Ok(LinesTest(operator: operator, value: self.value(fields.count)?))
+    },
+    OfAmount(amount_field) => {
+      let operator = comparison(symbol).ok_or(mismatch)?
+      self.skip()
+      let value = self.value(amount)?
+      return Ok(AmountTest(field: amount_field, operator: operator, value: value))
+    },
+  }
+}
+
+fn Parser.value<T>(mut self, read: fn(String) -> Option<T>) -> Result<T, Mistake> {
+  let text = match self.lexeme() {
+    Word(word) => word,
+    Quoted(quoted) => quoted,
+    _ => return Err(self.mistake(ExpectedValue)),
+  }
+  let value = read(text).ok_or(self.mistake(BadValue(text)))?
+  self.skip()
+  return Ok(value)
+}
+
+fn field_named(word: String) -> Option<Field> {
+  match word {
+    "account" => Some(OfText(AccountId)),
+    "name" => Some(OfText(AccountName)),
+    "region" => Some(OfText(Region)),
+    "plan" => Some(OfText(PlanId)),
+    "exempt" => Some(Exempt),
+    "lines" => Some(Lines),
+    "subtotal" => Some(OfAmount(Subtotal)),
+    "discount" => Some(OfAmount(Discount)),
+    "tax" => Some(OfAmount(Tax)),
+    "total" => Some(OfAmount(Total)),
+    "credit" => Some(OfAmount(Credit)),
+    "due" => Some(OfAmount(Due)),
+    _ => None,
+  }
+}
+
+fn text_operator(symbol: Symbol) -> Option<TextOperator> {
+  match symbol {
+    Tilde => Some(Contains),
+    Compare(EqualTo) => Some(Is),
+    Compare(NotEqualTo) => Some(IsNot),
+    Compare(_) => None,
+  }
+}
+
+// `true` for `=` and `false` for `!=`.
+fn is_equality(symbol: Symbol) -> Option<Bool> {
+  match symbol {
+    Compare(EqualTo) => Some(true),
+    Compare(NotEqualTo) => Some(false),
+    _ => None,
+  }
+}
+
+fn comparison(symbol: Symbol) -> Option<Comparison> {
+  match symbol {
+    Compare(operator) => Some(operator),
+    Tilde => None,
+  }
+}
+
+// An amount, or a count of whole units: `100` is `100.00`.
+fn amount(text: String) -> Option<money.Money> {
+  match money.amount(text) {
+    Some(found) => Some(found),
+    None => fields.count(text)
+      .map(fn(units) { money.Money(units * 100) }),
+  }
+}

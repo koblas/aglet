@@ -1,0 +1,168 @@
+module tariff.app
+
+import std.string
+import tariff.account
+import tariff.calendar
+import tariff.compare
+import tariff.export
+import tariff.fields
+import tariff.find
+import tariff.history
+import tariff.invoice
+import tariff.ledger
+import tariff.load
+import tariff.options
+import tariff.reminder
+import tariff.render
+import tariff.report
+import tariff.source
+import tariff.table
+
+/// Why the program fails.
+pub type Failure =
+  | BadArguments(cause: options.Mistake)
+  | CannotRead(file: String)
+  | BadInput(problems: Int)
+  | NoAccount(id: fields.Id)
+  | NoInvoice(id: fields.Id, period: calendar.Period)
+  | CannotWrite(file: String)
+
+pub fn Failure.show(self) -> String {
+  match self {
+    BadArguments(cause) => cause.show(),
+    CannotRead(file) => f"cannot read {file}",
+    BadInput(problems) => if problems == 1 {
+      "1 problem in the input"
+    } else {
+      f"{problems} problems in the input"
+    },
+    NoAccount(id) => f"no such account: {id}",
+    NoInvoice(id, period) => f"no invoice for {id} in {period}",
+    CannotWrite(file) => f"cannot write {file}",
+  }
+}
+
+impl Show for Failure
+
+/// Runs the command that the arguments ask for.
+pub fn run(io: Io, args: List<String>) -> Result<(), Failure | Cancelled> {
+  let asked = options.parse(args)
+    .map_err(fn(cause) { BadArguments(cause) })?
+  let input = read_input(io, asked)?
+  let lines = match asked.command {
+    options.Check => render.counts(input.counts),
+    options.Bill(period) => bill(io.fs, asked.dir, input, period)?,
+    options.Invoice(period, account: id) => render.invoice_text(invoice_of(input, id, period)?),
+    options.Explain(period, account: id) => render.explanation(invoice_of(input, id, period)?),
+    options.Compare(period, account: id) => formatted(comparison(input, id, period)?, asked.format),
+    options.Find(period, filter) => formatted(
+      find.table_of(filter, ledger_of(input, period).latest),
+      asked.format,
+    ),
+    options.Report(period, kind) => formatted(
+      report.table_of(kind, ledger_of(input, period), input.book, input.readings, input.catalog),
+      asked.format,
+    ),
+    options.History(period, account: id) => history_of(input, id, period, asked.format)?,
+    options.Remind(period) => reminders(ledger_of(input, period)),
+  }
+  print(io.console, lines)?
+  return Ok(())
+}
+
+// Loads the input. Its problems are printed before the failure.
+fn read_input(io: Io, asked: options.Options) -> Result<load.Input, Failure | Cancelled> {
+  match load.load(io, asked.dir, jobs: asked.jobs, verbose: asked.verbose) {
+    Ok(input) => Ok(input),
+    Err(e is source.Unreadable) => Err(CannotRead(e.file)),
+    Err(e is load.Invalid) => {
+      print(io.console, e.problems.map(fn(problem) { problem.show() }))?
+      return Err(BadInput(e.problems.len()))
+    },
+    Err(e is Cancelled) => Err(e),
+  }
+}
+
+fn print(console: Console, lines: List<String>) -> Result<(), Cancelled> {
+  console.print(string.join(lines, separator: "\n"))
+}
+
+fn ledger_of(input: load.Input, until: calendar.Period) -> ledger.Ledger {
+  ledger.replay(input.catalog, input.book, input.readings, until)
+}
+
+fn formatted(of: table.Table, format: options.Format) -> List<String> {
+  match format {
+    options.AsText => of.lines(),
+    options.AsCsv => export.csv(of),
+    options.AsJson => export.json(of),
+  }
+}
+
+// Writes the files of a month, and gives the summary to print.
+fn bill(files: Fs, dir: String, input: load.Input, month: calendar.Period)
+  -> Result<List<String>, Failure | Cancelled>
+{
+  let book = ledger_of(input, month)
+  let invoices = render.separated(book.latest.map(render.invoice_text))
+  let journal = render.journal_text(book.latest)
+  write(files, dir, invoices, path: f"out/{month}/invoices.txt")?
+  write(files, dir, journal, path: f"out/{month}/journal.txt")?
+  return Ok(render.summary(book, unrated: book.unrated(input.readings, input.catalog).len()))
+}
+
+fn write(files: Fs, dir: String, lines: List<String>; path: String)
+  -> Result<(), Failure | Cancelled>
+{
+  match source.write(files, dir, lines, path: path) {
+    Ok(_) => Ok(()),
+    Err(e is source.Unwritable) => Err(CannotWrite(e.file)),
+    Err(e is Cancelled) => Err(e),
+  }
+}
+
+fn account_of(input: load.Input, id: fields.Id) -> Result<account.Account, Failure> {
+  input.book.account(id).ok_or(NoAccount(id))
+}
+
+fn invoice_of(input: load.Input, id: fields.Id, month: calendar.Period)
+  -> Result<invoice.Invoice, Failure>
+{
+  let _ = account_of(input, id)?
+  return ledger_of(input, month).invoice(id, month).ok_or(NoInvoice(id: id, period: month))
+}
+
+fn comparison(input: load.Input, id: fields.Id, month: calendar.Period)
+  -> Result<table.Table, Failure>
+{
+  let _ = account_of(input, id)?
+  let book = ledger_of(input, month)
+  let before = book.invoice(id, month.plus(-1))
+  let after = book.invoice(id, month)
+  if before.is_none() && after.is_none() {
+    return Err(NoInvoice(id: id, period: month))
+  }
+  return Ok(compare.table_of(before: before, after: after))
+}
+
+// Only the text has a line above the table that names the account.
+fn history_of(input: load.Input, id: fields.Id, month: calendar.Period, format: options.Format)
+  -> Result<List<String>, Failure>
+{
+  let owner = account_of(input, id)?
+  let book = ledger_of(input, month)
+  let client = book.client(id).ok_or(NoAccount(id))?
+  let rows = history.table_of(book.invoices_of(id), client.steps, month)
+  var lines = if format == options.AsText {
+    [f"account  {owner.id} ({owner.name})", ""]
+  } else {
+    []
+  }
+  lines.append(formatted(rows, format))
+  return Ok(lines)
+}
+
+fn reminders(book: ledger.Ledger) -> List<String> {
+  let letters = reminder.letters(book)
+  return if letters.is_empty() { ["no reminders"] } else { render.separated(letters) }
+}

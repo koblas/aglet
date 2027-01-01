@@ -68,15 +68,15 @@ func check[T any](t *testing.T, parse Parser[T], accepted, refused []string) {
 }
 
 func TestTypes(t *testing.T) {
-	check(t, ID[string], []string{"a", "0-", "a-b", strings.Repeat("a", 24)}, []string{"", "-a", "A", "a_b", strings.Repeat("a", 25)})
+	check(t, ID[string], []string{"a", "7", "0-", "a-b", "a-1", strings.Repeat("a", 24)}, []string{"", "-a", "A", "a_b", strings.Repeat("a", 25)})
 	check(t, Text, []string{" ", strings.Repeat("x", 60)}, []string{"", strings.Repeat("x", 61)})
-	check(t, Count, []string{"0", "007", "999999999"}, []string{"", "-1", "+1", "1.0", "0000000001"})
+	check(t, Count, []string{"0", "007", "999999999"}, []string{"", "-1", "+1", "1.0", "0000000001", "1 ", "1_0", "0x1"})
 	check(t, CountIn(1, 64), []string{"1", "64", "000000064"}, []string{"0", "65"})
 	check(t, PositiveCount, []string{"1"}, []string{"0", ""})
 	check(t, Flag, []string{"yes", "no"}, []string{"", "Yes", "true"})
 	check(t, Tiers,
 		[]string{"*:1", "1:0,*:1", "10:1,11:2,*:0.5"},
-		[]string{"", "*", "10:1", "0:1,*:1", "10:1,10:1,*:1", "*:1,10:1", "*:1,*:1", "10:1,*:1,", "10:x,*:1", "10,*:1", "10:1:2,*:1"})
+		[]string{"", "*", "10:1", "0:1,*:1", "10:1,10:1,*:1", "*:1,10:1", "*:1,*:1", "10:1,*:1,", "10:1,,*:1", "10:1,10:2,*:3", "10:x,*:1", "10,*:1", "10:1:2,*:1"})
 }
 
 func TestTiersValue(t *testing.T) {
@@ -84,5 +84,22 @@ func TestTiersValue(t *testing.T) {
 	want := []Tier{{Bound: 100, Rate: 50_000}, {Bound: Unbounded, Rate: 2_000_000}}
 	if !slices.Equal(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+func TestValues(t *testing.T) {
+	for text, want := range map[string]int64{"007": 7, "000000012": 12} {
+		if got, ok := Count(text); !ok || got != want {
+			t.Errorf("Count(%q) = %d, %t, want %d", text, got, ok, want)
+		}
+	}
+	for text, want := range map[string]bool{"yes": true, "no": false} {
+		if got, ok := Flag(text); !ok || got != want {
+			t.Errorf("Flag(%q) = %t, %t, want %t", text, got, ok, want)
+		}
+	}
+	r := reader(t, "x trial=14")
+	if got := Optional(r, "trial", Count, 0); got != 14 || r.Err() != nil {
+		t.Errorf("got %d, %v", got, r.Err())
 	}
 }

@@ -1,0 +1,124 @@
+module tariff.load
+
+import std.task
+import tariff.account
+import tariff.catalog
+import tariff.problem
+import tariff.source
+import tariff.usage
+
+/// What the input directory holds, once nothing is wrong with it.
+pub type Input = {
+  catalog: catalog.Catalog,
+  book: account.Book,
+  readings: usage.Readings,
+  counts: Counts,
+}
+
+/// The records of each kind. `records` counts usage records, repeats included.
+pub type Counts = {
+  meters: Int,
+  plans: Int,
+  charges: Int,
+  coupons: Int,
+  taxes: Int,
+  accounts: Int,
+  alerts: Int,
+  events: Int,
+  files: Int,
+  records: Int,
+  repeats: Int,
+}
+
+/// The input has these problems, in the order to print them.
+pub type Invalid = { problems: List<problem.Problem> }
+
+// What the workers count together while they read usage files.
+type Tally = { files: Int, records: Int, flawed: Int }
+
+/// Reads and checks the input below `dir`, `jobs` usage files at a time. With
+/// `verbose` it logs each usage file.
+pub fn load(io: Io, dir: String; jobs: Positive, verbose: Bool)
+  -> Result<Input, source.Unreadable | Invalid | Cancelled>
+{
+  let catalog_text = source.read(io.fs, dir, problem.CatalogFile)?
+  let accounts_text = source.read(io.fs, dir, problem.AccountsFile)?
+  let files = source.usage_files(io.fs, dir)?
+  let tally = task.locked(io, Tally(files: 0, records: 0, flawed: 0))
+  let results = source.read_each<Page<usage.Reading>>(
+    io,
+    dir,
+    files,
+    fn(inner, file, text) {
+      let page = read_page(file, text, usage.read)
+      add_to(tally, inner, page)?
+      if verbose {
+        inner.log.info(f"read {file}: {page.rows.len()} records")
+      }
+      return Ok(page)
+    },
+    limit: jobs,
+  )
+  var pages: List<Page<usage.Reading>> = []
+  for result in results {
+    pages.push(result?)
+  }
+  let sheet = Sheet(
+    catalog: read_page(problem.CatalogFile, catalog_text, catalog.read),
+    accounts: read_page(problem.AccountsFile, accounts_text, account.read),
+    usage: joined(pages),
+  )
+  let counted = tally.read(io)?
+  assert counted.flawed == sheet.usage.problems.len(), "the workers count every problem"
+  return check(sheet, counted)
+}
+
+fn add_to(tally: task.Locked<Tally>, io: Io, page: Page<usage.Reading>) -> Result<(), Cancelled> {
+  tally.with(io, fn(mut sum) {
+    sum.files = sum.files + 1
+    sum.records = sum.records + page.rows.len()
+    sum.flawed = sum.flawed + page.problems.len()
+  })
+}
+
+fn check(sheet: Sheet, tally: Tally) -> Result<Input, Invalid> {
+  let (readings, repeats) = checked(sheet)?
+  let entries = sheet.catalog.items()
+  let records = sheet.accounts.items()
+  let known = catalog.Catalog.from(entries)
+  let book = account.Book.from(records)
+  let counts = Counts(
+    meters: known.meters.len(),
+    plans: known.plans.len(),
+    charges: known.charges.values()
+      .fold(0, fn(sum, all) { sum + all.len() }),
+    coupons: known.coupons.len(),
+    taxes: known.taxes.len(),
+    accounts: book.accounts.len(),
+    alerts: book.alerts.len(),
+    events: records.len() - book.accounts.len() - book.alerts.len(),
+    files: tally.files,
+    records: tally.records,
+    repeats: repeats,
+  )
+  return Ok(
+    Input(catalog: known, book: book, readings: usage.Readings.from(readings), counts: counts),
+  )
+}
+
+// The readings without repeats, and the number of repeats.
+fn checked(sheet: Sheet) -> Result<(List<usage.Reading>, Int), Invalid> {
+  let malformed = sheet.problems()
+  if !malformed.is_empty() {
+    return Err(Invalid(malformed))
+  }
+  let references = check_references(sheet)
+  if !references.problems.is_empty() {
+    return Err(Invalid(references.problems))
+  }
+  let misplaced = check_events(sheet)
+  if !misplaced.is_empty() {
+    return Err(Invalid(misplaced))
+  }
+  return Ok((references.readings, references.repeats))
+}

@@ -48,3 +48,55 @@ due           16.00   4.50  -11.50
 		t.Errorf("of nothing: %v", rows)
 	}
 }
+
+func TestATaxAndAMonthWithoutAnInvoice(t *testing.T) {
+	const prices = `meter id=api name=API unit=call
+plan id=pro name=Pro fee=31.00
+plan id=team name=Team fee=62.00 minimum=10.00
+charge plan=pro meter=api model=flat rate=0.01 included=100
+coupon id=half kind=percent value=50 months=1
+tax region=ON name=HST rate=10
+`
+	tests := []struct {
+		name, accounts, want string
+	}{
+		{
+			"rows go by kind and plan",
+			`account id=acme name=Acme region=ON
+subscribe account=acme on=2026-01-01 plan=pro
+redeem account=acme on=2026-01-01 coupon=half
+change account=acme on=2026-02-01 plan=team
+extra account=acme on=2026-02-01 amount=1.00 text=Setup
+credit account=acme on=2026-02-01 amount=2.00
+`,
+			`line           before  after  change
+fee pro         31.00   0.00  -31.00
+fee team         0.00  62.00  +62.00
+usage pro/api    6.00   0.00   -6.00
+minimum team     0.00  10.00  +10.00
+extra            0.00   1.00   +1.00
+discounts      -18.50   0.00  +18.50
+tax              1.85   7.30   +5.45
+credit           0.00  -2.00   -2.00
+due             20.35  78.30  +57.95
+`,
+		},
+		{
+			"no invoice before",
+			"account id=acme name=Acme region=ZZ\nextra account=acme on=2026-02-01 amount=0.00 text=Setup\n",
+			"line  before  after  change\ndue     0.00   0.00    0.00\n",
+		},
+	}
+	february, _ := calendar.ParsePeriod("2026-02")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := datatest.Load(t, prices, tt.accounts, "use id=1 account=acme meter=api on=2026-01-20 qty=300\nuse id=2 account=acme meter=api on=2026-01-05 qty=400\n")
+			books := ledger.Replay(data, february)
+			before, _ := books.Invoice("acme", february-1)
+			after, _ := books.Invoice("acme", february)
+			if got := compare.Rows(before, after).String(); got != tt.want {
+				t.Errorf("got\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}

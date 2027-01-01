@@ -1,0 +1,42 @@
+module tariff.tax
+
+import tariff.account
+import tariff.catalog
+import tariff.fields
+import tariff.money
+
+let hst: catalog.Tax = catalog.Tax(region: "ON", name: "HST", rate: money.Percent(1300))
+
+fn amount(region: String; exempt: Bool, taxable: Int) -> Option<Int> {
+  let payer = account.Account(
+    id: fields.Id("a"),
+    name: "A",
+    region: region,
+    exempt: exempt,
+    terms: 30,
+  )
+  let taxes = catalog.Catalog.from([catalog.TaxEntry(hst)])
+  return levy(payer, money.Money(taxable), taxes).map(fn(found) { found.amount.value })
+}
+
+fn test_the_region_decides_the_tax(t: Test) {
+  t.equal(amount("ON", exempt: false, taxable: 13600), want: Some(1768))
+  t.equal(amount("ON", exempt: false, taxable: 0), want: Some(0))
+  t.equal(amount("ZZ", exempt: false, taxable: 13600), want: None)
+}
+
+fn test_an_exempt_account_pays_none(t: Test) {
+  t.equal(amount("ON", exempt: true, taxable: 13600), want: None)
+}
+
+fn test_half_a_cent_of_tax_is_a_cent(t: Test) {
+  // 13% of 13.50 is 1.755.
+  t.equal(amount("ON", exempt: false, taxable: 1350), want: Some(176))
+}
+
+fn test_a_tax_of_0_is_there(t: Test) {
+  let zero = catalog.Tax(region: "ZR", name: "Zero", rate: money.Percent(0))
+  let payer = account.Account(id: fields.Id("a"), name: "A", region: "ZR", exempt: false, terms: 30)
+  let got = levy(payer, money.Money(1000), catalog.Catalog.from([catalog.TaxEntry(zero)]))
+  t.equal(got.map(fn(found) { found.amount }), want: Some(money.Money.zero))
+}

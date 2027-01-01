@@ -1,0 +1,64 @@
+module tariff.table
+
+import tariff.money
+
+let columns: List<Column> = [left("name"), right("amount"), left("note")]
+
+fn test_columns_are_as_wide_as_their_widest_cell(t: Test) {
+  let some = Table(
+    columns: columns,
+    rows: [
+      [Text("a longer name"), Amount(money.Money(5)), Text("x")],
+      [Text("b"), Change(money.Money(120_000)), Empty],
+      [Text("c"), TakenOff(money.Money.zero), Text("")],
+    ],
+    total: Some([Text("total"), Count(7), Empty]),
+  )
+  t.equal(
+    some.lines(),
+    want: [
+      "name             amount  note",
+      "a longer name      0.05  x",
+      "b              +1200.00  -",
+      "c                 -0.00",
+      "total                 7  -",
+    ],
+  )
+}
+
+fn test_a_table_without_rows_is_its_header(t: Test) {
+  t.equal(Table(columns: columns, rows: [], total: None).lines(), want: ["name  amount  note"])
+}
+
+fn test_only_a_rise_has_a_plus(t: Test) {
+  let changes = [1, 0, -1].map(fn(cents) { printed(Change(money.Money(cents))) })
+  t.equal(changes, want: ["+0.01", "0.00", "-0.01"])
+  t.equal(Change(money.Money(1)).plain(), want: "0.01")
+}
+
+fn test_the_end_of_a_line_has_no_spaces(t: Test) {
+  let some = Table(
+    columns: [left("name"), right("n"), left("note")],
+    rows: [[Text("a"), Count(100), Text("x ")], [Text("longer"), Empty, Empty]],
+    total: Some([Text("total"), Count(5), Empty]),
+  )
+  t.equal(
+    some.lines(),
+    want: ["name      n  note", "a       100  x", "longer    -  -", "total     5  -"],
+  )
+  t.equal(some.rows.len(), want: 2)
+}
+
+fn test_rows_alone_are_as_wide_as_their_cells(t: Test) {
+  t.equal(
+    aligned([["a", "1.00"], ["bc", "-0.05"]], [Left, Right]),
+    want: ["a    1.00", "bc  -0.05"],
+  )
+}
+
+fn test_the_text_of_each_cell(t: Test) {
+  t.equal(
+    [TakenOff(money.Money.zero), Amount(money.Money(-100)), Count(7), Empty].map(printed),
+    want: ["-0.00", "-1.00", "7", "-"],
+  )
+}

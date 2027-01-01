@@ -1,0 +1,25 @@
+module tariff.alert
+
+import tariff.account
+import tariff.calendar
+import tariff.usage
+
+/// An alert that a month's usage took past its limit on the day `on`.
+/// `quantity` is the sum at the end of the month.
+pub type Reached = { alert: account.Alert, on: calendar.Date, quantity: Int }
+
+/// Adds up a month's readings of the alert's account, which go by date.
+pub fn reached(alert: account.Alert, readings: List<usage.Reading>) -> Option<Reached> {
+  var sum = 0
+  var day: Option<calendar.Date> = None
+  for reading in readings {
+    if reading.meter != alert.meter {
+      continue
+    }
+    sum = sum + reading.qty
+    if day.is_none() && sum > alert.above {
+      day = Some(reading.on)
+    }
+  }
+  return day.map(fn(on) { Reached(alert: alert, on: on, quantity: sum) })
+}

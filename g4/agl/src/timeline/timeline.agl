@@ -1,0 +1,150 @@
+module tariff.timeline
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.problem
+
+/// A subscription as it stands after an event. The trial is that of its first
+/// plan, and `trial_until` is the first day after it.
+pub type Subscription = { plan: catalog.Plan, seats: account.Seats, trial_until: calendar.Date }
+
+/// What an account's events have led to so far.
+pub type State = { running: Option<Subscription>, redeemed: Set<fields.Id> }
+
+/// An event with the subscription before and after it.
+pub type Step = { event: account.Event, before: Option<Subscription>, after: Option<Subscription> }
+
+/// Days with one plan and one number of seats. Without `until` it has no end.
+pub type Segment = { subscription: Subscription, from: calendar.Date, until: Option<calendar.Date> }
+
+/// The days of a segment in one month. `charged` are those after the trial.
+pub type Part = {
+  subscription: Subscription,
+  month: calendar.Period,
+  days: calendar.Span,
+  charged: calendar.Span,
+}
+
+pub fn State.start() -> State {
+  State(running: None, redeemed: Set.from([]))
+}
+
+/// Takes the next event, or leaves the state as it is and says what is wrong.
+pub fn State.apply(mut self, event: account.Event, plans: catalog.Catalog)
+  -> Result<(), problem.Flaw>
+{
+  match event.action {
+    account.Subscribe(plan: id, seats) => {
+      if self.running.is_some() {
+        return Err(problem.AlreadySubscribed)
+      }
+      let plan = plans.plan(id)
+      let trial_until = event.on.plus(plan.trial)
+      self.running = Some(Subscription(plan: plan, seats: seats, trial_until: trial_until))
+    },
+    account.Change(plan, seats) => {
+      let current = self.running.ok_or(problem.NotSubscribed)?
+      self.running = Some(
+        Subscription(
+          plan: plan.map(fn(id) { plans.plan(id) })
+            .or(current.plan),
+          seats: seats.or(current.seats),
+          ..current,
+        ),
+      )
+    },
+    account.Cancel => {
+      if self.running.is_none() {
+        return Err(problem.NotSubscribed)
+      }
+      self.running = None
+    },
+    account.Redeem(coupon) => {
+      if self.redeemed.has(coupon) {
+        return Err(problem.CouponRedeemed(coupon.value))
+      }
+      self.redeemed.insert(coupon)
+    },
+    account.Credit(amount: _, ..) => {},
+    account.Extra(amount: _, ..) => {},
+    account.Payment(_) => {},
+  }
+  return Ok(())
+}
+
+/// Follows an account's events, which have been checked and are in order.
+pub fn steps(events: List<account.Event>, plans: catalog.Catalog) -> List<Step> {
+  var state = State.start()
+  var found: List<Step> = []
+  for event in events {
+    let before = state.running
+    let taken = state.apply(event, plans)
+    assert taken.is_ok(), "loading checked the events"
+    found.push(Step(event: event, before: before, after: state.running))
+  }
+  return found
+}
+
+/// The segments of an account, by date. Those of no days are left out.
+pub fn segments(steps: List<Step>) -> List<Segment> {
+  var found: List<Segment> = []
+  var open: Option<Segment> = None
+  for step in steps {
+    if !is_cut(step.event.action) {
+      continue
+    }
+    let day = step.event.on
+    match open {
+      Some(segment) => if day > segment.from { found.push(Segment(until: Some(day), ..segment)) },
+      None => {},
+    }
+    open = step.after
+      .map(fn(subscription) { Segment(subscription: subscription, from: day, until: None) })
+  }
+  match open {
+    Some(segment) => found.push(segment),
+    None => {},
+  }
+  return found
+}
+
+fn is_cut(action: account.Action) -> Bool {
+  match action {
+    account.Subscribe(plan: _, ..) => true,
+    account.Change(plan: _, ..) => true,
+    account.Cancel => true,
+    account.Redeem(_) => false,
+    account.Credit(amount: _, ..) => false,
+    account.Extra(amount: _, ..) => false,
+    account.Payment(_) => false,
+  }
+}
+
+pub fn Segment.has(self, day: calendar.Date) -> Bool {
+  match self.until {
+    Some(until) => day >= self.from && day < until,
+    None => day >= self.from,
+  }
+}
+
+/// The segment's days in a month, or `None` when it has none.
+pub fn Segment.part(self, month: calendar.Period) -> Option<Part> {
+  let whole = month.span()
+  // An open segment reaches at least to the end of the month asked for.
+  let until = self.until.or(whole.until)
+  let days = whole.meet(calendar.Span(from: self.from, until: until))
+  if days.days() == 0 {
+    return None
+  }
+  let after_trial = calendar.Span(from: self.subscription.trial_until, until: whole.until)
+  return Some(
+    Part(
+      subscription: self.subscription,
+      month: month,
+      days: days,
+      charged: days.meet(after_trial),
+    ),
+  )
+}

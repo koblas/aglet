@@ -36,3 +36,20 @@ use id=5 account=a meter=m on=2026-02-01 qty=0
 		}
 	}
 }
+
+func TestOtherMetersDoNotCount(t *testing.T) {
+	data := datatest.Load(t, "meter id=api name=API unit=call\nmeter id=disk name=D unit=gb\n", "account id=acme name=A region=ON\n", `
+use id=1 account=acme meter=api on=2026-01-01 qty=100
+use id=2 account=acme meter=disk on=2026-01-02 qty=900
+use id=3 account=acme meter=api on=2026-01-03 qty=1
+use id=4 account=acme meter=api on=2026-01-04 qty=9
+`)
+	january, _ := calendar.ParsePeriod("2026-01")
+	got, ok := alert.Check(account.Alert{Account: "acme", Meter: "api", Above: 100}, data.Usage, january)
+	if !ok || got.On.String() != "2026-01-03" || got.Quantity != 110 {
+		t.Errorf("got %+v, %t", got, ok)
+	}
+	if got, ok := alert.Check(account.Alert{Account: "acme", Meter: "api", Above: 110}, data.Usage, january); ok {
+		t.Errorf("a limit that is met is not passed, but got %+v", got)
+	}
+}

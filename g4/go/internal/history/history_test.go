@@ -43,3 +43,43 @@ payment account=a on=2026-02-02 amount=5.00
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
 }
+
+func TestOrderAndSigns(t *testing.T) {
+	tests := []struct{ name, accounts, want string }{
+		{
+			"by date, invoices first",
+			`payment account=a on=2026-02-01 amount=40.00
+subscribe account=a on=2026-01-01 plan=pro
+change account=a on=2026-01-01 seats=2
+cancel account=a on=2026-02-01
+credit account=a on=2026-02-01 amount=0.00
+payment account=a on=2026-02-02 amount=1.00
+`,
+			`date        event      detail        amount  balance
+2026-01-01  subscribe  pro, 1 seat        -     0.00
+2026-01-01  change     pro, 2 seats       -     0.00
+2026-02-01  invoice    2026-01/0001   62.00    62.00
+2026-02-01  payment    -             -40.00    22.00
+2026-02-01  cancel     pro                -    22.00
+2026-02-01  credit     -               0.00    22.00
+`,
+		},
+		{
+			"a payment of 0 keeps its sign and a balance does not",
+			"payment account=a on=2026-01-01 amount=0.00\n",
+			`date        event    detail  amount  balance
+2026-01-01  payment  -        -0.00     0.00
+`,
+		},
+	}
+	january, _ := calendar.ParsePeriod("2026-01")
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			data := datatest.Load(t, "plan id=pro name=Pro fee=31.00\n", "account id=a name=A region=ZZ\n"+tt.accounts, "")
+			invoices := ledger.Replay(data, january).History("a")
+			if got := history.Rows(data.Catalog, data.Events["a"], invoices, january).String(); got != tt.want {
+				t.Errorf("got\n%s\nwant\n%s", got, tt.want)
+			}
+		})
+	}
+}

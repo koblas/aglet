@@ -1,0 +1,114 @@
+module tariff.source
+
+import std.fs
+import std.task
+import std.testing
+import std.time
+import tariff.problem
+
+fn test_usage_files_are_the_txt_entries_in_order(t: Test) {
+  testing.file(t.io, "in/usage/b.txt", content: "")
+  testing.file(t.io, "in/usage/a.txt", content: "")
+  testing.file(t.io, "in/usage/README", content: "")
+  testing.file(t.io, "in/usage/old.txt/c.txt", content: "")
+  t.equal(
+    usage_files(t.io.fs, "in"),
+    want: Ok(
+      [problem.UsageFile("a.txt"), problem.UsageFile("b.txt"), problem.UsageFile("old.txt")],
+    ),
+  )
+  t.equal(usage_files(t.io.fs, "elsewhere"), want: Ok([]))
+  t.equal(read(t.io.fs, "in", problem.UsageFile("old.txt")), want: Err(Unreadable("usage/old.txt")))
+}
+
+fn test_a_missing_file_is_named(t: Test) {
+  testing.file(t.io, "in/catalog.txt", content: "# empty")
+  t.equal(read(t.io.fs, "in", problem.CatalogFile), want: Ok("# empty"))
+  t.equal(read(t.io.fs, "in", problem.AccountsFile), want: Err(Unreadable("accounts.txt")))
+}
+
+fn test_a_failure_does_not_stop_the_other_files(t: Test) {
+  testing.file(t.io, "in/usage/b.txt", content: "xy")
+  let files = [problem.UsageFile("a.txt"), problem.UsageFile("b.txt")]
+  let lengths = read_each<Int>(t.io, "in", files, fn(io, file, text) { Ok(text.len()) }, limit: 2)
+  t.equal(lengths, want: [Err(Unreadable("usage/a.txt")), Ok(2)])
+}
+
+fn test_write_makes_directories_and_replaces(t: Test)
+  -> Result<(), Unwritable | fs.Error | Cancelled>
+{
+  testing.file(t.io, "in/catalog.txt", content: "")
+  write(t.io.fs, "in", ["one", "two"], path: "out/2026-01/a.txt")?
+  t.equal(t.io.fs.read_string("in/out/2026-01/a.txt")?, want: "one\ntwo\n")
+  write(t.io.fs, "in", [], path: "out/2026-01/a.txt")?
+  t.equal(t.io.fs.read_string("in/out/2026-01/a.txt")?, want: "")
+  return Ok(())
+}
+
+fn test_a_file_in_the_way_stops_a_write(t: Test) {
+  testing.file(t.io, "in/out", content: "")
+  t.equal(write(t.io.fs, "in", [], path: "out/x/a.txt"), want: Err(Unwritable("out/x/a.txt")))
+}
+
+fn test_usage_files_go_by_the_bytes_of_their_names(t: Test) {
+  for name in ["b.txt", "C.txt", "10.txt", "9.txt", "notes.md", "x.txt.bak", "sub/c.txt"] {
+    testing.file(t.io, f"in/usage/{name}", content: "")
+  }
+  t.equal(
+    usage_files(t.io.fs, "in"),
+    want: Ok(["10.txt", "9.txt", "C.txt", "b.txt"].map(fn(name) { problem.UsageFile(name) })),
+  )
+}
+
+fn test_a_file_in_place_of_the_usage_directory(t: Test) {
+  testing.file(t.io, "in/usage", content: "")
+  t.equal(usage_files(t.io.fs, "in"), want: Err(Unreadable("usage")))
+}
+
+type Running = { now: Int, most: Int }
+
+fn test_files_are_read_at_most_so_many_at_once(t: Test) -> Result<(), Cancelled> {
+  let names = ["a", "b", "c", "d", "e"]
+  for name in names {
+    testing.file(t.io, f"in/usage/{name}", content: f"text of {name}")
+  }
+  for limit in [1, 3, 64] {
+    guard let Some(jobs) = Positive.of(limit) else {
+      t.fail("a limit above 0")
+    }
+    let running = task.locked(t.io, Running(now: 0, most: 0))
+    let got = read_each<String>(
+      t.io,
+      "in",
+      names.map(fn(name) { problem.UsageFile(name) }),
+      fn(io, file, text) {
+        running.with(io, fn(mut all) {
+          all.now = all.now + 1
+          all.most = all.most.max(all.now)
+        })?
+        io.clock.sleep(time.seconds(1))?
+        running.with(io, fn(mut all) { all.now = all.now - 1 })?
+        return Ok(text)
+      },
+      limit: jobs,
+    )
+    t.equal(got, want: names.map(fn(name) { Ok(f"text of {name}") }))
+    t.equal(running.read(t.io)?.most, want: limit.min(5))
+  }
+  return Ok(())
+}
+
+fn test_a_directory_in_place_of_a_file_stops_a_write(t: Test) {
+  testing.file(t.io, "in/out/2026-03/journal.txt/x", content: "")
+  t.equal(
+    write(t.io.fs, "in", [], path: "out/2026-03/journal.txt"),
+    want: Err(Unwritable("out/2026-03/journal.txt")),
+  )
+}
+
+fn test_a_longer_file_is_replaced_whole(t: Test) -> Result<(), Unwritable | fs.Error | Cancelled> {
+  testing.file(t.io, "in/out/2026-03/invoices.txt", content: "old and longer\n")
+  write(t.io.fs, "in", ["new"], path: "out/2026-03/invoices.txt")?
+  t.equal(t.io.fs.read_string("in/out/2026-03/invoices.txt")?, want: "new\n")
+  return Ok(())
+}

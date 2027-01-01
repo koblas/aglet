@@ -1,0 +1,179 @@
+module tariff.reminder
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.ledger
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+// The same with prices and usage of its own.
+fn replayed(; offers: String, accounts: String, used: String, until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(offers, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(used, usage.read)),
+    month(until),
+  )
+}
+
+fn test_a_reminder_goes_to_an_account_that_is_a_little_late(t: Test) {
+  let got = letters(
+    ledger_of(
+      """
+          account id=beta name="Beta  Ltd" region=ZZ
+          account id=core name=Core region=ZZ
+          extra account=beta on=2026-01-01 amount=5.00 text=Setup
+          extra account=core on=2026-03-01 amount=5.00 text=Setup""",
+      until: "2026-02",
+    ),
+  )
+  t.equal(got, want: [])
+  let late = letters(
+    ledger_of(
+      """
+          account id=beta name="Beta  Ltd" region=ZZ terms=27
+          extra account=beta on=2026-01-01 amount=5.00 text=Setup
+          extra account=beta on=2026-02-01 amount=7.00 text=Setup""",
+      until: "2026-02",
+    ),
+  )
+  t.equal(
+    late,
+    want: [
+      [
+        "To: beta (Beta  Ltd)",
+        "Date: 2026-03-01",
+        "",
+        "Dear Beta Ltd, 5.00 of your account is past the day it was",
+        "payable. If you have paid in the last few days, please",
+        "ignore this letter.",
+        "",
+        "invoice       payable     days late  open",
+        "2026-01/0001  2026-02-28          1  5.00",
+        "total         -                   -  5.00",
+      ],
+    ],
+  )
+}
+
+fn test_the_paragraph_follows_the_stage(t: Test) {
+  for (terms, want) in [
+    (13, "Dear Beta, 5.00 of your account is up to 15 days late. Please"),
+    (0, "Dear Beta, 5.00 of your account is up to 28 days late. Please"),
+  ] {
+    let accounts = f"account id=beta name=Beta region=ZZ terms={terms}\nextra account=beta on=2026-01-01 amount=5.00 text=x"
+    let first = letters(ledger_of(accounts, until: "2026-02")).first().or([])
+    t.equal(first.get(3), want: Some(want.slice(from: 0, to: 54)))
+  }
+}
+
+// The letters on 2026-05-01 to an account with 10.00 of March and 5.00 of
+// April to pay, and 99.00 of April to an account that is not late.
+fn in_may(terms: Int) -> List<List<String>> {
+  letters(
+    replayed(
+      offers: "",
+      accounts: f"account id=a name=Acme region=ZZ terms={terms}\naccount id=b name=B region=ZZ\nextra account=a on=2026-03-01 amount=10.00 text=x\nextra account=a on=2026-04-01 amount=5.00 text=x\nextra account=b on=2026-04-01 amount=99.00 text=x",
+      used: "",
+      until: "2026-04",
+    ),
+  )
+}
+
+fn test_a_warning_has_the_day_to_pay_by(t: Test) {
+  t.equal(
+    in_may(10),
+    want: [
+      [
+        "To: a (Acme)",
+        "Date: 2026-05-01",
+        "",
+        "Dear Acme, 10.00 of your account is up to 20 days late.",
+        "Please pay it by 2026-05-15 to keep your plan running.",
+        "",
+        "invoice       payable     days late   open",
+        "2026-03/0001  2026-04-11         20  10.00",
+        "total         -                   -  10.00",
+      ],
+    ],
+  )
+}
+
+fn test_the_last_letter_adds_up_all_that_is_late(t: Test) {
+  let got = letters(
+    replayed(
+      offers: "",
+      accounts: """
+          account id=a name=Acme region=ZZ terms=0
+          extra account=a on=2026-02-01 amount=10.00 text=x
+          extra account=a on=2026-03-01 amount=5.00 text=x
+          extra account=a on=2026-04-01 amount=99.00 text=x""",
+      used: "",
+      until: "2026-04",
+    ),
+  )
+  t.equal(
+    got,
+    want: [
+      [
+        "To: a (Acme)",
+        "Date: 2026-05-01",
+        "",
+        "Dear Acme, 15.00 of your account is up to 61 days late. Your",
+        "plan will be suspended on 2026-05-08 unless the full amount",
+        "reaches us before that day.",
+        "",
+        "invoice       payable     days late   open",
+        "2026-02/0001  2026-03-01         61  10.00",
+        "2026-03/0001  2026-04-01         30   5.00",
+        "total         -                   -  15.00",
+      ],
+    ],
+  )
+}

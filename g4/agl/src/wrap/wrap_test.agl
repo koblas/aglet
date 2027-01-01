@@ -1,0 +1,42 @@
+module tariff.wrap
+
+import std.string
+
+fn test_words_fill_a_line_up_to_the_width(t: Test) {
+  t.equal(wrap("aa bb cc", width: 5), want: ["aa bb", "cc"])
+  t.equal(wrap("aa bb cc", width: 4), want: ["aa", "bb", "cc"])
+  t.equal(wrap("aa bb cc", width: 8), want: ["aa bb cc"])
+}
+
+fn test_a_long_word_has_its_own_line(t: Test) {
+  t.equal(wrap("a bbbbbb c d", width: 3), want: ["a", "bbbbbb", "c d"])
+}
+
+fn test_runs_of_spaces_are_one(t: Test) {
+  t.equal(wrap("  a   b  ", width: 9), want: ["a b"])
+  t.equal(wrap("   ", width: 9), want: [])
+}
+
+fn test_no_word_is_lost(t: Test) {
+  t.forall<List<Bool>>(fn(each, longs) {
+    let words = longs.map(fn(long) {
+      if long {
+        "long-word"
+      } else {
+        "x"
+      }
+    })
+    let text = string.join(words, separator: " ")
+    each.equal(string.join(wrap(text, width: 12), separator: " "), want: text)
+  })
+}
+
+fn test_no_text_has_no_lines(t: Test) {
+  t.equal(wrap("", width: 10), want: [])
+}
+
+fn test_a_line_can_be_as_long_as_the_width(t: Test) {
+  t.equal(wrap("12345 7890", width: 10), want: ["12345 7890"])
+  t.equal(wrap("12345 78901", width: 10), want: ["12345", "78901"])
+  t.equal(wrap("a 12345678901234 b", width: 10), want: ["a", "12345678901234", "b"])
+}

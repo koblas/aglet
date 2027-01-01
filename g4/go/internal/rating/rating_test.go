@@ -75,3 +75,49 @@ use id=after account=a meter=sum on=2026-01-22 qty=1
 		}
 	}
 }
+
+func TestWhatIsCounted(t *testing.T) {
+	data := datatest.Load(t, `meter id=api name=API unit=call
+meter id=last name=L unit=u agg=last
+meter id=disk name=D unit=gb
+plan id=p name=P fee=1.00 trial=3
+charge plan=p meter=api model=flat rate=1 included=100
+charge plan=p meter=last model=flat rate=1 included=100
+`, `account id=a name=A region=ON
+subscribe account=a on=2026-01-17 plan=p
+`, `use id=before account=a meter=api on=2026-01-16 qty=1000
+use id=trial account=a meter=api on=2026-01-19 qty=1000
+use id=x account=a meter=api on=2026-01-20 qty=30
+use id=other account=a meter=disk on=2026-01-21 qty=1000
+use id=y account=a meter=api on=2026-01-25 qty=50
+use id=z account=a meter=api on=2026-01-31 qty=40
+use id=l account=a meter=last on=2026-01-31 qty=40
+`)
+	january, _ := calendar.ParsePeriod("2026-01")
+	segments := timeline.Segments(data.Events["a"], data.Catalog)
+	parts := timeline.Parts(segments, january)
+	if len(parts) != 1 {
+		t.Fatalf("got %d parts", len(parts))
+	}
+	charges := data.Catalog.Charges("p")
+	// 15 of 31 days: the trial counts for the allowance.
+	got, ok := rating.Rate(data.Usage, "a", data.Catalog.Meter("api"), charges[0], parts[0])
+	if !ok || got.Quantity != 120 || got.Allowance != 48 || got.Billable != 72 {
+		t.Errorf("got %+v, %t", got, ok)
+	}
+	var ids string
+	for _, r := range got.Records {
+		ids += string(r.ID)
+	}
+	if ids != "xyz" {
+		t.Errorf("counted %q, want xyz", ids)
+	}
+	if got, ok := rating.Rate(data.Usage, "a", data.Catalog.Meter("last"), charges[1], parts[0]); !ok || got.Quantity != 40 || got.Billable != 0 {
+		t.Errorf("less than the allowance: got %+v, %t", got, ok)
+	}
+	for _, r := range data.Usage.Between(january.First(), (january + 1).First()) {
+		if got, want := rating.IsUnrated(r, segments, data.Catalog), r.ID == "before" || r.ID == "other"; got != want {
+			t.Errorf("%s: unrated is %t", r.ID, got)
+		}
+	}
+}

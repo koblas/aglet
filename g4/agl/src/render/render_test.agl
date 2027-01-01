@@ -1,0 +1,307 @@
+module tariff.render
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.ledger
+import tariff.money
+import tariff.pricing
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+// The same with prices and usage of its own.
+fn replayed(; offers: String, accounts: String, used: String, until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(offers, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(used, usage.read)),
+    month(until),
+  )
+}
+
+let accounts: String = """
+    account id=acme name=Acme region=ON
+    subscribe account=acme on=2026-01-01 plan=pro
+    change account=acme on=2026-01-11 plan=team
+    extra account=acme on=2026-01-12 amount=5.00 text="Setup "
+    redeem account=acme on=2026-01-01 coupon=half
+    credit account=acme on=2026-01-01 amount=2.00"""
+
+fn test_an_invoice_in_full(t: Test) {
+  let got = ledger_of(accounts, until: "2026-01").latest.map(invoice_text)
+  t.equal(
+    separated(got),
+    want: [
+      "INVOICE 2026-01/0001",
+      "account  acme (Acme)",
+      "period   2026-01-01 to 2026-01-31",
+      "issued   2026-02-01",
+      "payable  2026-03-03",
+      "",
+      "line                              amount",
+      "Pro, 1 seat, 10 of 31 days         10.00",
+      "API calls: 400 call, 32 included    3.68",
+      "Team, 1 seat, 21 of 31 days        42.00",
+      "API calls: 300 call, 0 included     4.00",
+      "Team: minimum usage                 2.77",
+      "Setup                               5.00",
+      "",
+      "subtotal         67.45",
+      "coupon half     -33.73",
+      "tax HST 10.00%    3.37",
+      "total            37.09",
+      "credit           -2.00",
+      "due              35.09",
+    ],
+  )
+}
+
+fn test_an_explanation_has_the_steps_of_each_line(t: Test) {
+  let got = ledger_of(accounts, until: "2026-01").latest.map(explanation).first().or([])
+  t.equal(
+    got,
+    want: [
+      "EXPLAIN 2026-01/0001",
+      "1. Pro, 1 seat, 10 of 31 days",
+      "   fee 31.00 x 1 x 10 / 31 = 10.00",
+      "2. API calls: 400 call, 32 included",
+      "   2 2026-01-05 400",
+      "   sum = 400",
+      "   included 100 x 10 / 31 = 32",
+      "   billable 368",
+      "   flat 368 x 0.01 = 3.68",
+      "3. Team, 1 seat, 21 of 31 days",
+      "   fee 62.00 x 1 x 21 / 31 = 42.00",
+      "4. API calls: 300 call, 0 included",
+      "   1 2026-01-20 300",
+      "   sum = 300",
+      "   billable 300",
+      "   tier 1: 100 x 0.02",
+      "   tier 2: 200 x 0.01",
+      "   graduated = 4.00",
+      "5. Team: minimum usage",
+      "   minimum 10.00 x 21 / 31 = 6.77",
+      "   usage 4.00",
+      "   short 2.77",
+      "6. Setup",
+      "   extra 2026-01-12 = 5.00",
+    ],
+  )
+}
+
+fn test_the_journal_and_the_summary(t: Test) {
+  let book = ledger_of(accounts, until: "2026-01")
+  t.equal(
+    journal_text(book.latest).slice(from: 0, to: 3),
+    want: ["2026-01/0001 acme", "  debit receivable 35.09", "  debit account-credit 2.00"],
+  )
+  t.equal(
+    summary(book, unrated: 1),
+    want: [
+      "period 2026-01",
+      "invoices 1",
+      "subtotal 67.45",
+      "discounts 33.73",
+      "tax 3.37",
+      "total 37.09",
+      "credit 2.00",
+      "due 35.09",
+      "unrated 1",
+    ],
+  )
+}
+
+fn test_a_line_stands_only_between_documents(t: Test) {
+  t.equal(separated([]), want: [])
+  t.equal(separated([["a"], ["b", "c"]]), want: ["a", "---", "b", "c"])
+}
+
+let max_prices: String = """
+    meter id=m name=M unit=u agg=max
+    plan id=p name=P fee=10.00 minimum=40.00
+    charge plan=p meter=m model=package size=2 price=1.00 included=3
+    coupon id=c kind=percent value=10
+    tax region=ON name=HST rate=13"""
+
+let two_accounts: String = """
+    account id=a name="A Co" region=ON terms=0
+    account id=b name=B region=XX
+    subscribe account=a on=2026-01-01 plan=p
+    redeem account=a on=2026-01-01 coupon=c
+    credit account=a on=2026-01-01 amount=1.00
+    extra account=a on=2026-01-09 amount=1.00 text="ends in spaces  "
+    extra account=b on=2026-01-09 amount=1.00 text=X"""
+
+fn two_invoices() -> ledger.Ledger {
+  replayed(
+    offers: max_prices,
+    accounts: two_accounts,
+    used: "use id=u1 account=a meter=m on=2026-01-05 qty=6",
+    until: "2026-01",
+  )
+}
+
+fn test_an_invoice_leaves_out_what_it_does_not_have(t: Test) {
+  t.equal(
+    separated(two_invoices().latest.map(invoice_text)),
+    want: [
+      "INVOICE 2026-01/0001",
+      "account  a (A Co)",
+      "period   2026-01-01 to 2026-01-31",
+      "issued   2026-02-01",
+      "payable  2026-02-01",
+      "",
+      "line                      amount",
+      "P, 1 seat, 31 of 31 days   10.00",
+      "M: 6 u, 3 included          2.00",
+      "P: minimum usage           38.00",
+      "ends in spaces              1.00",
+      "",
+      "subtotal        51.00",
+      "coupon c        -5.10",
+      "tax HST 13.00%   5.97",
+      "total           51.87",
+      "credit          -1.00",
+      "due             50.87",
+      "---",
+      "INVOICE 2026-01/0002",
+      "account  b (B)",
+      "period   2026-01-01 to 2026-01-31",
+      "issued   2026-02-01",
+      "payable  2026-03-03",
+      "",
+      "line  amount",
+      "X       1.00",
+      "",
+      "subtotal  1.00",
+      "total     1.00",
+      "due       1.00",
+    ],
+  )
+}
+
+fn test_an_explanation_of_packages(t: Test) {
+  t.equal(
+    two_invoices().latest.map(explanation).first().or([]),
+    want: [
+      "EXPLAIN 2026-01/0001",
+      "1. P, 1 seat, 31 of 31 days",
+      "   fee 10.00 x 1 x 31 / 31 = 10.00",
+      "2. M: 6 u, 3 included",
+      "   u1 2026-01-05 6",
+      "   max = 6",
+      "   included 3 x 31 / 31 = 3",
+      "   billable 3",
+      "   package 2 x 1.00 = 2.00",
+      "3. P: minimum usage",
+      "   minimum 40.00 x 31 / 31 = 40.00",
+      "   usage 2.00",
+      "   short 38.00",
+      "4. ends in spaces",
+      "   extra 2026-01-09 = 1.00",
+    ],
+  )
+}
+
+fn test_the_sums_and_the_journal_of_two_invoices(t: Test) {
+  let book = two_invoices()
+  t.equal(
+    summary(book, unrated: 3),
+    want: [
+      "period 2026-01",
+      "invoices 2",
+      "subtotal 52.00",
+      "discounts 5.10",
+      "tax 5.97",
+      "total 52.87",
+      "credit 1.00",
+      "due 51.87",
+      "unrated 3",
+    ],
+  )
+  t.equal(
+    journal_text(book.latest.slice(from: 1, to: 2)),
+    want: ["2026-01/0002 b", "  debit receivable 1.00", "  credit revenue-extra 1.00"],
+  )
+}
+
+// The steps of a price as an explanation has them.
+fn priced(model: catalog.Model, units: Int) -> List<String> {
+  let billable = units.clamp(low: 0, high: 999_999_999)
+  let price = pricing.price(model, billable)
+  return price_steps(model, price.steps, price.amount)
+}
+
+fn test_the_steps_of_every_model(t: Test) {
+  let tiers = [
+    catalog.Tier(bound: Some(10), rate: money.Rate(500_000)),
+    catalog.Tier(bound: Some(20), rate: money.Rate(250_000)),
+    catalog.Tier(bound: None, rate: money.Rate(100_000)),
+  ]
+  let flat = catalog.Flat(money.Rate(5000))
+  let package = catalog.Package(size: 500, price: money.Money(250))
+  for (model, units, want) in [
+    (flat, 1, ["flat 1 x 0.005 = 0.01"]),
+    (flat, 0, ["flat 0 x 0.005 = 0.00"]),
+    (catalog.Graduated(tiers), 10, ["tier 1: 10 x 0.5", "graduated = 5.00"]),
+    (
+      catalog.Graduated(tiers),
+      25,
+      ["tier 1: 10 x 0.5", "tier 2: 10 x 0.25", "tier 3: 5 x 0.1", "graduated = 8.00"],
+    ),
+    (catalog.Graduated(tiers), 0, ["graduated = 0.00"]),
+    (catalog.Volume(tiers), 20, ["volume 20 x 0.25 = 5.00"]),
+    (catalog.Volume(tiers), 21, ["volume 21 x 0.1 = 2.10"]),
+    (catalog.Volume(tiers), 0, ["volume 0 x 0.5 = 0.00"]),
+    (package, 1000, ["package 2 x 2.50 = 5.00"]),
+    (package, 1001, ["package 3 x 2.50 = 7.50"]),
+    (package, 0, ["package 0 x 2.50 = 0.00"]),
+  ] {
+    t.equal(priced(model, units), want: want)
+  }
+}

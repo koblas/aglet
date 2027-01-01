@@ -1,0 +1,17 @@
+module tariff.tax
+
+import tariff.account
+import tariff.catalog
+import tariff.money
+
+/// A tax and what it comes to on one invoice.
+pub type Levy = { tax: catalog.Tax, amount: money.Money }
+
+/// The tax on `taxable`, or `None` for an account that pays none.
+pub fn levy(payer: account.Account, taxable: money.Money, taxes: catalog.Catalog) -> Option<Levy> {
+  if payer.exempt {
+    return None
+  }
+  return taxes.tax(payer.region)
+    .map(fn(tax) { Levy(tax: tax, amount: taxable.portion(tax.rate)) })
+}

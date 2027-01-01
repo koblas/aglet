@@ -1,0 +1,140 @@
+module tariff.ledger
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.discount
+import tariff.fields
+import tariff.invoice
+import tariff.money
+import tariff.rating
+import tariff.timeline
+import tariff.usage
+
+/// An account with what replaying its events gives.
+pub type Client = {
+  account: account.Account,
+  events: List<account.Event>,
+  steps: List<timeline.Step>,
+  segments: List<timeline.Segment>,
+}
+
+/// Every account and its invoices up to the month `until`. Clients go by account
+/// id, `latest` are the invoices of `until` by number, and those of one account
+/// go by month.
+pub type Ledger = {
+  until: calendar.Period,
+  clients: List<Client>,
+  latest: List<invoice.Invoice>,
+  by_account: Map<fields.Id, List<invoice.Invoice>>,
+}
+
+/// Works out all invoices up to `until`, month by month.
+pub fn replay(
+  plans: catalog.Catalog,
+  book: account.Book,
+  readings: usage.Readings,
+  until: calendar.Period,
+)
+  -> Ledger
+{
+  let clients = book.accounts.map(fn(each) { client_of(each, book, plans) })
+  var latest: List<invoice.Invoice> = []
+  var by_account: Map<fields.Id, List<invoice.Invoice>> = Map.from([])
+  var used: Map<fields.Id, money.Money> = Map.from([])
+  // Without an event there is no line, so nothing comes before the first one.
+  var month = book.first_day()
+    .map(fn(day) { day.period() })
+    .or(until)
+  while month <= until {
+    var place: Natural = 1
+    latest = []
+    for client in clients {
+      let id = client.account.id
+      let lines = invoice.lines(
+        client.segments,
+        client.events,
+        readings.of(id, month),
+        plans,
+        month,
+      )
+      if lines.is_empty() {
+        continue
+      }
+      let spent = used.get(id).or(money.Money.zero)
+      let made = invoice.issue(
+        client.account,
+        month,
+        lines,
+        client.redemptions(plans),
+        plans,
+        client.credited(month.last_day()) - spent,
+        place: place,
+      )
+      used.insert(id, spent + made.credit)
+      latest.push(made)
+      let known = by_account.update(id, fn(mut all) { all.push(made) })
+      if known.is_none() {
+        by_account.insert(id, [made])
+      }
+      place = place + 1
+    }
+    month = month.plus(1)
+  }
+  return Ledger(until: until, clients: clients, latest: latest, by_account: by_account)
+}
+
+fn client_of(owner: account.Account, book: account.Book, plans: catalog.Catalog) -> Client {
+  let events = book.events_of(owner.id)
+  let steps = timeline.steps(events, plans)
+  return Client(account: owner, events: events, steps: steps, segments: timeline.segments(steps))
+}
+
+fn Client.redemptions(self, plans: catalog.Catalog) -> List<discount.Redemption> {
+  self.events.seq()
+    .filter_map(fn(event) {
+      match event.action {
+        account.Redeem(id) => Some(discount.Redemption(coupon: plans.coupon(id), on: event.on)),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+// All credit given up to `day`.
+fn Client.credited(self, day: calendar.Date) -> money.Money {
+  var sum = money.Money.zero
+  for event in self.events {
+    match event.action {
+      account.Credit(amount, ..) => if event.on <= day { sum = sum + amount },
+      _ => {},
+    }
+  }
+  return sum
+}
+
+/// The invoices of an account, oldest first.
+pub fn Ledger.invoices_of(self, id: fields.Id) -> List<invoice.Invoice> {
+  self.by_account.get(id).or([])
+}
+
+pub fn Ledger.invoice(self, id: fields.Id, month: calendar.Period) -> Option<invoice.Invoice> {
+  self.invoices_of(id)
+    .find(fn(each) { each.period == month })
+}
+
+pub fn Ledger.client(self, id: fields.Id) -> Option<Client> {
+  self.clients.find(fn(client) { client.account.id == id })
+}
+
+/// The usage records of the ledger's last month that no plan charges for.
+pub fn Ledger.unrated(self, readings: usage.Readings, plans: catalog.Catalog)
+  -> List<usage.Reading>
+{
+  var found: List<usage.Reading> = []
+  for client in self.clients {
+    let month = readings.of(client.account.id, self.until)
+    found.append(rating.unrated(month, client.segments, plans))
+  }
+  return found
+}

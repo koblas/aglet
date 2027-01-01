@@ -1,0 +1,7 @@
+module tariff
+
+import tariff.app
+
+pub fn main(io: Io, args: List<String>) -> Result<(), app.Failure | Cancelled> {
+  app.run(io, args)
+}

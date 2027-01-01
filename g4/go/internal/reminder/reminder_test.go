@@ -41,3 +41,20 @@ func TestWrite(t *testing.T) {
 		t.Error("an account that is not late gets a letter")
 	}
 }
+
+func TestTheTableOfLateInvoices(t *testing.T) {
+	day, _ := calendar.ParseDate("2026-03-01")
+	to := account.Account{ID: "beta", Name: "Beta", TermDays: 27}
+	invoiceOf := func(period calendar.Period) *invoice.Invoice {
+		return &invoice.Invoice{Account: to, Period: period, Place: 1, Due: 500}
+	}
+	standing := aging.StandingAt(day.Period()-1, []*invoice.Invoice{invoiceOf(day.Period() - 2), invoiceOf(day.Period() - 1)}, nil)
+	letter, ok := Write(to, standing)
+	const want = `invoice       payable     days late  open
+2026-01/0001  2026-02-28          1  5.00
+total         -                   -  5.00
+`
+	if got := letter.Late.String(); !ok || got != want {
+		t.Errorf("got\n%s\nwant\n%s", got, want)
+	}
+}

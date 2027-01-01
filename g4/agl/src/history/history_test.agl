@@ -1,0 +1,147 @@
+module tariff.history
+
+import tariff.account
+import tariff.calendar
+import tariff.catalog
+import tariff.fields
+import tariff.ledger
+import tariff.problem
+import tariff.record
+import tariff.usage
+
+let prices: String = """
+    meter id=api name="API calls" unit=call
+    meter id=mail name=Mail unit=mail
+    plan id=pro name=Pro fee=31.00
+    plan id=team name=Team fee=62.00 minimum=10.00
+    charge plan=pro meter=api model=flat rate=0.01 included=100
+    charge plan=team meter=api model=graduated tiers=100:0.02,*:0.01
+    coupon id=half kind=percent value=50 months=1
+    tax region=ON name=HST rate=10"""
+
+let readings: String = """
+    use id=1 account=acme meter=api on=2026-01-20 qty=300
+    use id=2 account=acme meter=api on=2026-01-05 qty=400
+    use id=3 account=acme meter=mail on=2026-01-05 qty=7"""
+
+fn parsed<T>(text: String, read: fn(record.Record) -> Result<T, problem.Flaw>) -> List<T> {
+  text.split("\n")
+    .seq()
+    .filter_map(fn(line) {
+      match record.parse(line) {
+        Ok(Some(found)) => read(found).ok(),
+        _ => None,
+      }
+    })
+    .to_list()
+}
+
+fn month(text: String) -> calendar.Period {
+  guard let Some(found) = calendar.period(text) else {
+    assert false, "a period"
+  }
+  return found
+}
+
+// The ledger of some accounts, with the prices and the usage above.
+fn ledger_of(accounts: String; until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(prices, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(readings, usage.read)),
+    month(until),
+  )
+}
+
+// The same with prices and usage of its own.
+fn replayed(; offers: String, accounts: String, used: String, until: String) -> ledger.Ledger {
+  ledger.replay(
+    catalog.Catalog.from(parsed(offers, catalog.read)),
+    account.Book.from(parsed(accounts, account.read)),
+    usage.Readings.from(parsed(used, usage.read)),
+    month(until),
+  )
+}
+
+fn rows(events: String; until: String) -> List<String> {
+  let accounts = f"account id=beta name=Beta region=ZZ\n{events}"
+  let book = ledger_of(accounts, until: until)
+  let id = fields.Id("beta")
+  let steps = book.client(id)
+    .map(fn(client) { client.steps })
+    .or([])
+  return table_of(book.invoices_of(id), steps, book.until).lines()
+}
+
+fn test_invoices_come_before_the_events_of_their_day(t: Test) {
+  let got = rows(
+    """
+        payment account=beta on=2026-02-01 amount=40.00
+        subscribe account=beta on=2026-01-01 plan=pro
+        change account=beta on=2026-01-01 seats=2
+        cancel account=beta on=2026-02-01
+        credit account=beta on=2026-02-01 amount=0.00
+        payment account=beta on=2026-02-02 amount=1.00""",
+    until: "2026-01",
+  )
+  t.equal(
+    got,
+    want: [
+      "date        event      detail        amount  balance",
+      "2026-01-01  subscribe  pro, 1 seat        -     0.00",
+      "2026-01-01  change     pro, 2 seats       -     0.00",
+      "2026-02-01  invoice    2026-01/0001   62.00    62.00",
+      "2026-02-01  payment    -             -40.00    22.00",
+      "2026-02-01  cancel     pro                -    22.00",
+      "2026-02-01  credit     -               0.00    22.00",
+    ],
+  )
+}
+
+fn test_a_payment_of_0_keeps_its_sign_and_a_balance_does_not(t: Test) {
+  let got = rows("payment account=beta on=2026-01-01 amount=0.00", until: "2026-01")
+  t.equal(got.last(), want: Some("2026-01-01  payment  -        -0.00     0.00"))
+}
+
+fn test_every_event_has_its_detail(t: Test) {
+  let book = replayed(
+    offers: """
+        plan id=p name=P fee=0.00 trial=5
+        plan id=q name=Q fee=0.00
+        coupon id=c kind=amount value=1.00""",
+    accounts: """
+        account id=a name=A region=ON
+        subscribe account=a on=2026-01-01 plan=p seats=2
+        change account=a on=2026-01-01 seats=1
+        change account=a on=2026-01-02 plan=q
+        redeem account=a on=2026-01-03 coupon=c
+        credit account=a on=2026-01-04 amount=2.00
+        credit account=a on=2026-01-04 amount=3.00 note=sorry
+        extra account=a on=2026-01-05 amount=9.00 text=Setup
+        payment account=a on=2026-02-01 amount=5.00
+        cancel account=a on=2026-02-01
+        payment account=a on=2026-02-02 amount=5.00""",
+    used: "",
+    until: "2026-01",
+  )
+  let id = fields.Id("a")
+  let steps = book.client(id)
+    .map(fn(client) { client.steps })
+    .or([])
+  t.equal(
+    table_of(book.invoices_of(id), steps, book.until).lines(),
+    want: [
+      "date        event      detail                           amount  balance",
+      "2026-01-01  subscribe  p, 2 seats, trial to 2026-01-05       -     0.00",
+      "2026-01-01  change     p, 1 seat                             -     0.00",
+      "2026-01-02  change     q, 1 seat                             -     0.00",
+      "2026-01-03  redeem     c                                     -     0.00",
+      "2026-01-04  credit     -                                  2.00     0.00",
+      "2026-01-04  credit     sorry                              3.00     0.00",
+      "2026-01-05  extra      Setup                              9.00     0.00",
+      "2026-02-01  invoice    2026-01/0001                       3.00     3.00",
+      "2026-02-01  payment    -                                 -5.00    -2.00",
+      "2026-02-01  cancel     q                                     -    -2.00",
+    ],
+  )
+}
