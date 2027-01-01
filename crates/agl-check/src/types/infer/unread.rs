@@ -1189,7 +1189,7 @@ fn copied_from(ast: Ast<'_>, stmt: u32) -> Option<String> {
         ast.text(ast.lower(root)?)
     };
     Some(
-        std::iter::once(name.to_string())
+        std::iter::once(name)
             .chain(fields)
             .collect::<Vec<_>>()
             .join("."),

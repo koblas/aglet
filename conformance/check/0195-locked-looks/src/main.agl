@@ -1,0 +1,314 @@
+module app
+
+import std.task
+import std.time
+
+pub fn add(io: Io, total: task.Locked<Int>, n: Int) -> Result<Int, Cancelled> {
+  total.with(io, fn(mut sum) {
+    sum = sum + n
+    return sum
+  })
+}
+
+// Looks again before it changes.
+pub fn cached(io: Io, cache: task.Locked<Map<Int, Int>>, k: Int) -> Result<Int, Cancelled> {
+  match cache.read(io)?.get(k) {
+    Some(v) => return Ok(v),
+    None => {},
+  }
+  let made = k * k
+  cache.with(io, fn(mut m) {
+    if !m.has(k) {
+      m.insert(k, made)
+    }
+  })?
+  return Ok(made)
+}
+
+pub fn swap(io: Io, cell: task.Locked<Int>) -> Result<Bool, Cancelled> {
+  let old = cell.read(io)?
+  return cell.with(io, fn(mut n) {
+    if n != old {
+      return false
+    }
+    n = old * 2
+    return true
+  })
+}
+
+// The cell is made here, and the group has ended when it is read.
+pub fn own(io: Io) -> Result<Int, Cancelled> {
+  let cell = task.locked(io, 1)
+  let now = cell.read(io)?
+  cell.with(io, fn(mut n) { n = now + 1 })?
+  return cell.read(io)
+}
+
+pub fn two(io: Io, from: task.Locked<Int>; to: task.Locked<Int>) -> Result<(), Cancelled> {
+  let n = from.read(io)?
+  return to.with(io, fn(mut sum) { sum = sum + n })
+}
+
+// The sleep can wait, so the read is a new look.
+pub fn settle(io: Io, cell: task.Locked<Int>) -> Result<Int, Cancelled> {
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  io.clock.sleep(time.ms(5))?
+  return cell.read(io)
+}
+
+// What was read goes to the caller, not into the change.
+pub fn count(io: Io, cell: task.Locked<Int>) -> Result<Int, Cancelled> {
+  let before = cell.read(io)?
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  return Ok(before)
+}
+
+pub type Shared = { cell: task.Locked<Int>, name: String }
+
+pub fn own_record(io: Io) -> Result<Int, Cancelled> {
+  let s = Shared(cell: task.locked(io, 1), name: "one")
+  let now = s.cell.read(io)?
+  s.cell.with(io, fn(mut n) { n = now + 1 })?
+  return s.cell.read(io)
+}
+
+fn work(io: Io, id: Int) -> Result<(), Cancelled> {
+  io.log.info(f"{id}")
+  return io.clock.sleep(time.ms(1))
+}
+
+// Claimed in one `with`, released in another: the work needs `io` in between.
+pub fn claim(io: Io, busy: task.Locked<Set<Int>>, id: Int) -> Result<Bool, Cancelled> {
+  let mine = busy.with(io, fn(mut all) {
+    if all.has(id) {
+      return false
+    }
+    all.insert(id)
+    return true
+  })?
+  if !mine {
+    return Ok(false)
+  }
+  work(io, id)?
+  busy.with(io, fn(mut all) { let _ = all.remove(id) })?
+  return Ok(true)
+}
+
+pub fn queue(io: Io, left: task.Locked<List<Int>>) -> Result<(), Cancelled> {
+  while let Some(n) = left.with(io, fn(mut q) { q.pop() })? {
+    work(io, n)?
+    if n > 1 {
+      left.with(io, fn(mut q) { q.push(n / 2) })?
+    }
+  }
+  return Ok(())
+}
+
+pub fn finish_all(io: Io, open: task.Locked<Set<Int>>) -> Result<(), Cancelled> {
+  for id in open.read(io)?.to_list() {
+    work(io, id)?
+    open.with(io, fn(mut s) { let _ = s.remove(id) })?
+  }
+  return Ok(())
+}
+
+// The exit is for `Cancelled`, not for what was read.
+pub fn by_hand(io: Io, total: task.Locked<Int>) {
+  guard let Ok(n) = total.read(io) else _ {
+    return
+  }
+  io.log.info(f"{n}")
+  match total.with(io, fn(mut sum) { sum = sum + 1 }) {
+    Ok(_) => {},
+    Err(_) => {},
+  }
+}
+
+pub fn repaired(io: Io, cell: task.Locked<List<Int>>, n: Int) -> Result<(), Cancelled> {
+  let outcome = io.isolate(fn(inner) {
+    cell.with(inner, fn(mut xs) {
+      xs.push(n)
+      assert n > 0, "an entry is positive"
+    })
+  })
+  return match outcome {
+    Ok(done) => done,
+    Err(trap) => {
+      cell.with(io, fn(mut xs) { let _ = xs.pop() })?
+      trap.raise()
+    },
+  }
+}
+
+pub fn fresh(io: Io, cell: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  var next = cell.read(io)?
+  io.log.info(f"{next}")
+  next = n
+  return cell.with(io, fn(mut v) { v = next })
+}
+
+fn grow(n: mut Int) {
+  n = n + 1
+}
+
+pub fn named(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
+  if cell.read(io)? > 3 {
+    return cell.with(io, grow)
+  }
+  return Ok(())
+}
+
+pub fn until(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
+  cell.with(io, fn(mut n) { n = n + 1 })?
+  while cell.read(io)? < 3 {
+    io.clock.sleep(time.ms(5))?
+  }
+  return Ok(())
+}
+
+pub type State = { enabled: Bool, url: String, body: String, runs: Int }
+
+fn fetch(io: Io, url: String) -> Result<String, Cancelled> {
+  io.clock.sleep(time.ms(1))?
+  return Ok(f"body of {url}")
+}
+
+// The look is at `enabled` and `url`; the change is to `body` and `runs`.
+pub fn refresh(io: Io, state: task.Locked<State>) -> Result<(), Cancelled> {
+  let now = state.read(io)?
+  if !now.enabled {
+    return Ok(())
+  }
+  let body = fetch(io, now.url)?
+  return state.with(io, fn(mut s) {
+    s.body = body
+    s.runs = s.runs + 1
+  })
+}
+
+pub fn build(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let step = total.read(io)?
+  return total.with(io, fn(mut sum) {
+    let next = sum + step
+    sum = next
+  })
+}
+
+fn check(io: Io, id: Int) -> Result<Bool, Cancelled> {
+  work(io, id)?
+  return Ok(id > 1)
+}
+
+// A cheap look first; the claim looks again, so the release rests on that.
+pub fn claim_once(io: Io, busy: task.Locked<Set<Int>>, id: Int) -> Result<Bool, Cancelled> {
+  if busy.read(io)?.has(id) {
+    return Ok(false)
+  }
+  let mine = busy.with(io, fn(mut all) {
+    if all.has(id) {
+      return false
+    }
+    all.insert(id)
+    return true
+  })?
+  if !mine {
+    return Ok(false)
+  }
+  let _ = check(io, id)?
+  busy.with(io, fn(mut all) { let _ = all.remove(id) })?
+  return Ok(true)
+}
+
+pub fn claim_deferred(io: Io, busy: task.Locked<Set<Int>>, id: Int) -> Result<Bool, Cancelled> {
+  if !busy.read(io)?.has(id) {
+    let mine = busy.with(io, fn(mut all) {
+      if all.has(id) {
+        return false
+      }
+      all.insert(id)
+      return true
+    })?
+    if mine {
+      defer busy.with(io, fn(mut all) { let _ = all.remove(id) })?
+      return check(io, id)
+    }
+  }
+  return Ok(false)
+}
+
+// What `pop` returns is decided with the change, and the return rests on it.
+pub fn pooled(io: Io, pool: task.Locked<List<Int>>) -> Result<Bool, Cancelled> {
+  if pool.read(io)?.is_empty() {
+    return Ok(false)
+  }
+  guard let Some(one) = pool.with(io, fn(mut p) { p.pop() })? else {
+    return Ok(false)
+  }
+  work(io, one)?
+  pool.with(io, fn(mut p) { p.push(one) })?
+  return Ok(true)
+}
+
+// The test is of what the work found, not of the look.
+pub fn finish_some(io: Io, open: task.Locked<Set<Int>>) -> Result<(), Cancelled> {
+  for id in open.read(io)?.to_list() {
+    if check(io, id)? {
+      open.with(io, fn(mut s) { let _ = s.remove(id) })?
+    }
+  }
+  return Ok(())
+}
+
+pub fn finish_rest(io: Io, open: task.Locked<Set<Int>>) -> Result<(), Cancelled> {
+  for id in open.read(io)?.to_list() {
+    if !check(io, id)? {
+      continue
+    }
+    open.with(io, fn(mut s) { let _ = s.remove(id) })?
+  }
+  return Ok(())
+}
+
+pub fn own_named(io: Io) -> Result<Int, Cancelled> {
+  let cell = task.locked(io, 1)
+  let s = Shared(cell: cell, name: "one")
+  let again = s
+  let now = again.cell.read(io)?
+  again.cell.with(io, fn(mut n) { n = now + 1 })?
+  return s.cell.read(io)
+}
+
+// `isolate`, `within` and `shielded` run their literals in this task.
+pub fn own_inside(io: Io) -> Result<Int, Cancelled> {
+  let cell = task.locked(io, 1)
+  let tried = io.isolate(fn(inner) -> Result<Int, Cancelled> {
+    let s = Shared(cell: cell, name: "one")
+    s.cell.with(inner, fn(mut n) { n = n + 1 })?
+    let calmed = inner.shielded(time.ms(5), fn(calm) -> Result<Int, Cancelled> {
+      cell.with(calm, fn(mut n) { n = n + 1 })?
+      return cell.read(calm)
+    })
+    return match calmed {
+      Finished(n) => n,
+      TimedOut => s.cell.read(inner),
+    }
+  })
+  let timed = io.within(time.ms(5), fn(w) -> Result<(), Cancelled> {
+    let now = cell.read(w)?
+    return cell.with(w, fn(mut n) { n = now + 1 })
+  })
+  match timed {
+    Finished(done) => done?,
+    TimedOut => {},
+  }
+  return match tried {
+    Ok(n) => n,
+    Err(_) => cell.read(io),
+  }
+}
+
+// The read is of a field that the `with` did not change.
+pub fn other_field(io: Io, state: task.Locked<State>) -> Result<String, Cancelled> {
+  state.with(io, fn(mut s) { s.runs = s.runs + 1 })?
+  return Ok(state.read(io)?.url)
+}

@@ -46,6 +46,7 @@ mod interval;
 mod invariant;
 mod join;
 mod linear;
+mod locked;
 mod loop_body;
 mod marker;
 mod noalloc;
@@ -55,6 +56,7 @@ pub(crate) use notrap::unknowns as notrap_unknowns;
 mod old;
 mod origins;
 mod pattern;
+mod place;
 mod reach;
 mod rewrite;
 mod select;
@@ -984,6 +986,7 @@ impl<'e, 'a> Walk<'e, 'a> {
         self.settle_api_reach();
         // Last, so a change with an error of its own has that one report.
         self.unread_changes();
+        self.stale_looks();
         #[cfg(test)]
         tests::record_nones(&self.tab);
         judged

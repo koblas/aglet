@@ -361,7 +361,7 @@ impl<'p> Render<'p> {
     /// Uses each variable from `scope` on that nothing used yet, and reads
     /// what this block changed and did not read: every other one on one path
     /// only, so that the changed value ends unread on the other.
-    fn settle(&mut self, scope: usize) {
+    pub fn settle(&mut self, scope: usize) {
         let mut lines = String::new();
         for v in self.vars.iter_mut().skip(scope).filter(|v| !v.used) {
             v.used = true;

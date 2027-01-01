@@ -1,0 +1,171 @@
+module app
+
+import std.task
+
+pub type Seen = { ids: task.Locked<Set<Int>> }
+
+// The new value is made from the old look.
+pub fn add(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  return total.with(io, fn(mut sum) { sum = now + n })
+}
+
+// Through a second local.
+pub fn double(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  let twice = now * 2
+  return total.with(io, fn(mut sum) { sum = twice })
+}
+
+// A `with` that changes nothing is a look.
+pub fn next(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let now = total.with(io, fn(mut sum) { sum })?
+  return total.with(io, fn(mut sum) { sum = now + 1 })
+}
+
+// Branch: two tasks can both find the id new.
+pub fn claim(io: Io, ids: task.Locked<Set<Int>>, id: Int) -> Result<Bool, Cancelled> {
+  if ids.read(io)?.has(id) {
+    return Ok(false)
+  } else {
+    ids.with(io, fn(mut all) { all.insert(id) })?
+    return Ok(true)
+  }
+}
+
+// Early exit, on a field path.
+pub fn mark(io: Io, seen: Seen, id: Int) -> Result<(), Cancelled> {
+  let known = seen.ids.read(io)?
+  if known.has(id) {
+    return Ok(())
+  }
+  return seen.ids.with(io, fn(mut all) { all.insert(id) })
+}
+
+// A captured cell is shared inside the task that captures it.
+pub fn all(io: Io) -> Result<Int, Cancelled> {
+  let total = task.locked(io, 0)
+  io.group(fn(g) -> Result<(), Cancelled> {
+    let one = g.spawn(fn(t) -> Result<(), Cancelled> {
+      let now = total.read(t)?
+      return total.with(t, fn(mut sum) { sum = now + 1 })
+    })
+    return one.join()
+  })?
+  return total.read(io)
+}
+
+// Another name for the same cell.
+pub fn alias(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let same = total
+  let now = total.read(io)?
+  return same.with(io, fn(mut sum) { sum = now + n })
+}
+
+pub fn bound(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  let put = fn(mut sum: Int) { sum = now + n }
+  return total.with(io, put)
+}
+
+// The check comes after the overwrite, so it decides nothing.
+pub fn capped(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  return total.with(io, fn(mut sum) {
+    sum = now + n
+    if sum > 100 {
+      sum = 100
+    }
+  })
+}
+
+// The literal's own local holds the stale value.
+pub fn inner(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  return total.with(io, fn(mut sum) {
+    let next = now + n
+    sum = next
+  })
+}
+
+// The condition looks again, but not at what the new value is made from.
+pub fn limited(io: Io, total: task.Locked<Int>; max: Int) -> Result<Bool, Cancelled> {
+  let now = total.read(io)?
+  return total.with(io, fn(mut sum) {
+    if sum >= max {
+      return false
+    }
+    sum = now + 1
+    return true
+  })
+}
+
+// `true` says nothing about what the cell held.
+pub fn always(io: Io, ids: task.Locked<Set<Int>>, id: Int) -> Result<Bool, Cancelled> {
+  if ids.read(io)?.has(id) {
+    return Ok(false)
+  }
+  return ids.with(io, fn(mut all) {
+    all.insert(id)
+    return true
+  })
+}
+
+pub fn hit(io: Io, hits: task.Locked<Map<Int, Int>>, k: Int) -> Result<(), Cancelled> {
+  let now = hits.read(io)?.get(k).or(0)
+  return hits.with(io, fn(mut all) { all.insert(k, now + 1) })
+}
+
+// A change that is right whatever the cell holds is reported too.
+pub fn forget(io: Io, ids: task.Locked<Set<Int>>, id: Int) -> Result<(), Cancelled> {
+  if ids.read(io)?.has(id) {
+    ids.with(io, fn(mut all) { let _ = all.remove(id) })?
+  }
+  return Ok(())
+}
+
+pub fn clamp(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  if total.read(io)? > 100 {
+    total.with(io, fn(mut v) { v = v.min(100) })?
+  }
+  return Ok(())
+}
+
+fn later(io: Io, n: Int) -> Result<Int, Cancelled> {
+  io.log.info(f"{n}")
+  return Ok(n + 1)
+}
+
+// Work that waits still gives a value made from the old look.
+pub fn worked(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let next = later(io, total.read(io)?)?
+  return total.with(io, fn(mut sum) { sum = next })
+}
+
+pub type Shared = { cell: task.Locked<Int>, name: String }
+
+// A record around a cell that others have, and a cell used in `isolate`.
+pub fn wrapped(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let s = Shared(cell: total, name: "a")
+  let now = s.cell.read(io)?
+  return s.cell.with(io, fn(mut sum) { sum = now + 1 })
+}
+
+pub fn isolated(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
+  let done = io.isolate(fn(inner) -> Result<(), Cancelled> {
+    let now = total.read(inner)?
+    return total.with(inner, fn(mut sum) { sum = now + 1 })
+  })
+  return match done {
+    Ok(r) => r,
+    Err(trap) => trap.raise(),
+  }
+}
+
+// The type error is the one report of this body.
+pub fn mistyped(io: Io, total: task.Locked<Int>, n: Int) -> Result<(), Cancelled> {
+  let now = total.read(io)?
+  let text: String = n
+  io.log.info(text)
+  return total.with(io, fn(mut sum) { sum = now + n })
+}

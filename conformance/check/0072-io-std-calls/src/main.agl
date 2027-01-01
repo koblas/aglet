@@ -95,8 +95,10 @@ fn send_all(io: Io, orders: List<Order>) -> Result<Int, task.Closed | Cancelled>
 
 // `with` takes a closure over a `mut` parameter (DOC-SPEC 11).
 fn bump(io: Io, cell: task.Locked<Int>) -> Result<Int, Cancelled> {
-  cell.with(io, fn(mut n) { n = n + 1 })?
-  return cell.read(io)
+  cell.with(io, fn(mut n) {
+    n = n + 1
+    return n
+  })
 }
 
 fn timed(io: Io) -> Result<Int, Cancelled> {
