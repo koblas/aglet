@@ -1,0 +1,53 @@
+module app
+
+// An arm or a branch that only traps stands where the others give a value.
+fn first(xs: List<String>) -> String {
+  let v = match xs.get(0) {
+    Some(v) => v,
+    None => {
+      assert false, "no first"
+    },
+  }
+  return f"first {v}"
+}
+
+fn even(n: Int) -> Int {
+  let half = if n % 2 == 0 {
+    n / 2
+  } else {
+    let text = f"{n} is odd"
+    assert false, f"{text}"
+  }
+  return half + 1
+}
+
+fn opened(r: Result<Int, String>) -> Int {
+  guard let Ok(n) = r else e {
+    assert false, f"refused: {e}"
+  }
+  return match r {
+    Ok(m) => m + n,
+    Err(e) => {
+      assert false, f"{e}"
+    },
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print(first(["a"]))?
+  io.console.print(f"{even(4)}")?
+  io.console.print(f"{opened(Ok(2))}")?
+  match io.isolate(fn(t) { first([]) }) {
+    Ok(text) => io.console.print(text)?,
+    Err(trap) => io.console.print(f"trap: {trap.message}")?,
+  }
+  match io.isolate(fn(t) { even(3) }) {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(trap) => io.console.print(f"trap: {trap.message}")?,
+  }
+  match io.isolate(fn(t) { opened(Err("no")) }) {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(trap) => io.console.print(f"trap: {trap.message}")?,
+  }
+  return Ok(())
+}

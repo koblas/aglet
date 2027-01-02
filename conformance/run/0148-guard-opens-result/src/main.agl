@@ -1,0 +1,99 @@
+module app
+
+import std.fs
+import std.string
+
+// `guard let Ok(..)` runs its `else` on an `Err` and binds the error there, or
+// drops it under `_`.
+pub type Wrong =
+  | Odd(text: String, near: List<Int>)
+  | Empty
+
+pub fn Wrong.show(self) -> String {
+  match self {
+    Odd(text, near: _) => text,
+    Empty => "empty",
+  }
+}
+
+impl Show for Wrong
+
+fn half(n: Int) -> Result<List<String>, Wrong> {
+  if n == 0 {
+    return Err(Empty)
+  }
+  if n % 2 == 1 {
+    return Err(Odd(text: f"{n} is odd", near: [n - 1, n + 1]))
+  }
+  return Ok([f"half of {n}", f"is {n / 2}"])
+}
+
+fn passes(n: Int) -> Result<String, Wrong> {
+  guard let Ok(words) = half(n) else e {
+    return Err(e)
+  }
+  return Ok(f"{string.debug(words)}")
+}
+
+fn names(n: Int) -> Result<Int, String> {
+  guard let Ok(words) = half(n) else _ {
+    return Err("no half")
+  }
+  return Ok(words.len())
+}
+
+fn told(n: Int) -> String {
+  let asked = half(n)
+  guard let Ok(words) = asked else problem {
+    return match problem {
+      Odd(text, near) => f"{text}, near {near.len()}",
+      Empty => "nothing",
+    }
+  }
+  return f"{words.len()} words"
+}
+
+fn count(items: List<Int>) -> Int {
+  var total = 0
+  run: for n in items {
+    guard let Ok(words) = half(n) else e {
+      match e {
+        Odd(text: _, near) => {
+          total = total + near.len()
+          continue run
+        },
+        Empty => break run,
+      }
+    }
+    total = total + words.len() * 10
+  }
+  return total
+}
+
+fn stored(io: Io, path: String) -> Result<String, fs.Error | Cancelled> {
+  guard let Ok(()) = io.fs.write_string(path, content: "kept") else e {
+    return Err(e)
+  }
+  guard let Ok(text) = io.fs.read_string(path) else e {
+    return Err(e)
+  }
+  return Ok(text)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Wrong | fs.Error | Cancelled> {
+  for n in [4, 3, 0] {
+    match passes(n) {
+      Ok(text) => io.console.print(text)?,
+      Err(Odd(text, near: _)) => io.console.print(f"odd: {text}")?,
+      Err(Empty) => io.console.print("empty")?,
+    }
+    match names(n) {
+      Ok(size) => io.console.print(f"{size}")?,
+      Err(why) => io.console.print(why)?,
+    }
+    io.console.print(told(n))?
+  }
+  io.console.print(f"{count([4, 3, 6, 0, 8])}")?
+  io.console.print(stored(io, "a.txt")?)?
+  return Ok(())
+}

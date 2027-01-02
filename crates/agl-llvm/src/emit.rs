@@ -3861,12 +3861,16 @@ impl<'m, 'p> Fn<'m, 'p> {
                         v
                     }
                     // A block that ends by leaving (`{ log(); return x }`
-                    // as a `match` arm) has no value.
+                    // as a `match` arm) or by a trap has no value.
                     None if matches!(
                         stmts.last(),
-                        Some(Stmt::Expr(
-                            Expr::Return(_) | Expr::Break(_) | Expr::Continue(_)
-                        ))
+                        Some(
+                            Stmt::Expr(Expr::Return(_) | Expr::Break(_) | Expr::Continue(_))
+                                | Stmt::Assert {
+                                    cond: Expr::Bool(false),
+                                    ..
+                                }
+                        )
                     ) =>
                     {
                         V::never()
@@ -3986,10 +3990,12 @@ impl<'m, 'p> Fn<'m, 'p> {
         }
     }
 
-    /// `guard let Some(pat) = value else { els }`: binds `pat` to the
-    /// payload, which the scope then owns, or runs `els`, which
-    /// never falls through. A `None` holds nothing while `els` runs (NS-9).
-    fn guard(&mut self, pat: &Pat, value: &Expr, els: &Expr) -> R<()> {
+    /// `guard let Some(pat) = value else { els }`, or the same of an `Ok`:
+    /// binds `pat` to the payload, which the scope then owns, or runs `els`,
+    /// which never falls through. While `els` runs a `None` holds nothing
+    /// (NS-9), and of an `Err` only what `failed`, the pattern of an `Ok`
+    /// guard's failure, binds of it is held.
+    fn guard(&mut self, pat: &Pat, value: &Expr, failed: Option<&Pat>, els: &Expr) -> R<()> {
         let v = self.expr(value, None)?;
         if matches!(v.ty, ValTy::Never) {
             return Ok(());
@@ -3998,7 +4004,12 @@ impl<'m, 'p> Fn<'m, 'p> {
             return no("this `guard let`", None);
         };
         let decl = *decl;
-        if decl != self.m.prog.prelude.option {
+        let prelude = &self.m.prog.prelude;
+        let opens = match failed {
+            Some(_) => prelude.result,
+            None => prelude.option,
+        };
+        if decl != opens {
             return no("this `guard let`", None);
         }
         let v = self.own(value, v)?;
@@ -4011,8 +4022,21 @@ impl<'m, 'p> Fn<'m, 'p> {
         let (ok, bad) = (self.label("guardok"), self.label("guardelse"));
         self.line(&format!("br i1 {isok}, label %{ok}, label %{bad}"));
         self.start(&bad);
+        self.scopes.push(Vec::new());
+        if let Some(failed) = failed {
+            let other = self.label("guardother");
+            self.pat(failed, &p, &v.ty, &other)?;
+            self.hold_binds(failed)?;
+            self.release_at(&p, &v.ty)?;
+            let run = self.label("guardrun");
+            self.br(&run);
+            self.start(&other);
+            self.line("unreachable");
+            self.start(&run);
+        }
         self.expr(els, None)?;
         self.line("unreachable");
+        self.drop_scope();
         self.start(&ok);
         let fs = self.m.fields(&v.ty, Some(0))?;
         let Some(ft) = fs.first().cloned() else {
@@ -4511,16 +4535,27 @@ impl<'m, 'p> Fn<'m, 'p> {
             Stmt::Guard {
                 pat,
                 value,
-                error: None,
-                trace: None,
+                error,
+                trace,
                 els,
-            } => self.guard(pat, value, els)?,
+            } => {
+                let failed = trace.map(|slot| {
+                    let error = error.map_or(Pat::Wild, Pat::Bind);
+                    Pat::Traced {
+                        slot,
+                        pat: Box::new(Pat::Ctor {
+                            name: "Err".into(),
+                            fields: vec![(FieldKey::Only, error)],
+                        }),
+                    }
+                });
+                self.guard(pat, value, failed.as_ref(), els)?;
+            }
             Stmt::Defer(call) => match self.defers.last_mut() {
                 // Emitted at each normal exit of its block ([`Fn::leave`]).
                 Some(b) => b.calls.push(Rc::new(call.clone())),
-                None => return no(describe_stmt(s), Some(self.f.loc)),
+                None => return no("`defer`", Some(self.f.loc)),
             },
-            other => return no(describe_stmt(other), Some(self.f.loc)),
         }
         Ok(())
     }
@@ -6124,17 +6159,6 @@ fn describe(e: &Expr) -> String {
         Expr::Cmp { .. } | Expr::OrdTest { .. } => "`cmp`".into(),
         Expr::Move(_) => "a move out of a field".into(),
         _ => "this expression".into(),
-    }
-}
-
-fn describe_stmt(s: &Stmt) -> String {
-    match s {
-        Stmt::Defer(_) => "`defer`".into(),
-        Stmt::ForEach { .. } => "a `for` over a list".into(),
-        Stmt::WhileSome { .. } => "`while let`".into(),
-        Stmt::Guard { .. } => "`guard let`".into(),
-        Stmt::Assign(..) => "an assignment to a field".into(),
-        _ => "this statement".into(),
     }
 }
 
