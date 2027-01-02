@@ -26,5 +26,20 @@ fn Fs.rename(self; from: String, to: String) -> Result<(), Error | Cancelled>
 fn Fs.open(self, path: String) -> Result<stream.Reader<File>, Error | Cancelled>
 fn Fs.create(self, path: String) -> Result<stream.Writer<File>, Error | Cancelled>
 fn Fs.dir(self, path: String) -> Fs
-fn Fs.read_only(self) -> Fs
+fn Fs.read_only(self) -> FsRead
+fn Fs.add_only(self) -> FsAdd
 
+// The narrower types run `Fs`'s own members (DOC-SPEC 8, "Narrowing").
+fn FsRead.read_string(self, path: String) -> Result<String, Error | Cancelled>
+fn FsRead.read_bytes(self, path: String) -> Result<Bytes, Error | Cancelled>
+fn FsRead.list(self, path: String) -> Result<List<Entry>, Error | Cancelled>
+fn FsRead.stat(self, path: String) -> Result<Entry, Error | Cancelled>
+fn FsRead.open(self, path: String) -> Result<stream.Reader<File>, Error | Cancelled>
+fn FsRead.dir(self, path: String) -> FsRead
+
+// A path that exists is `Err(Exists(path))`.
+fn FsAdd.write_string(self, path: String; content: String) -> Result<(), Error | Cancelled>
+fn FsAdd.write_bytes(self, path: String, content: Bytes) -> Result<(), Error | Cancelled>
+fn FsAdd.make_dir(self, path: String) -> Result<(), Error | Cancelled>
+fn FsAdd.create(self, path: String) -> Result<stream.Writer<File>, Error | Cancelled>
+fn FsAdd.dir(self, path: String) -> FsAdd

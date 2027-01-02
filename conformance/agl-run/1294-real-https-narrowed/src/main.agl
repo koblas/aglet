@@ -35,8 +35,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let trusted_port = port(io, "AGL_TLS_PORT")
   let url = f"https://localhost:{trusted_port}/"
   let n = io.net.only(hosts: ["a"])
-  io.console.print(answer(http.get(n, url)))?
-  let resp = http.get(n, url)?
+  io.console.print(answer(http.get(n.connect_only(), url)))?
+  let resp = http.get(n.connect_only(), url)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

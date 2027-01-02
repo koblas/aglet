@@ -15,14 +15,14 @@ fn boom(io: Io, req: http.Request) -> http.Response {
 
 fn test_a_wrong_status(t: Test) -> Result<(), http.Error | Cancelled> {
   testing.host(t.io, "api.test", handler: hello)
-  let resp = http.get(t.io.net, "http://api.test/")?
+  let resp = http.get(t.io.net.connect_only(), "http://api.test/")?
   t.equal(resp.status, want: 404)
   return Ok(())
 }
 
 fn test_a_wrong_response(t: Test) {
   testing.host(t.io, "api.test", handler: hello)
-  t.equal(http.get(t.io.net, "http://api.test/"), want: Ok(http.text(200, "bye")))
+  t.equal(http.get(t.io.net.connect_only(), "http://api.test/"), want: Ok(http.text(200, "bye")))
 }
 
 fn test_a_wrong_body(t: Test) {
@@ -64,7 +64,7 @@ fn test_an_empty_host_name(t: Test) {
 }
 
 fn again(io: Io, req: http.Request) -> http.Response {
-  match http.get(io.net, "http://loop.test/") {
+  match http.get(io.net.connect_only(), "http://loop.test/") {
     Ok(r) => r,
     Err(_) => http.text(500, "failed"),
   }
@@ -73,7 +73,7 @@ fn again(io: Io, req: http.Request) -> http.Response {
 // A handler that calls its own host recurses until the call limit traps.
 fn test_a_handler_that_calls_itself(t: Test) -> Result<(), http.Error | Cancelled> {
   testing.host(t.io, "loop.test", handler: again)
-  let _ = http.get(t.io.net, "http://loop.test/")?
+  let _ = http.get(t.io.net.connect_only(), "http://loop.test/")?
   return Ok(())
 }
 

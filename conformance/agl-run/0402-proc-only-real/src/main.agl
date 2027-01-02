@@ -1,0 +1,23 @@
+module app
+
+import std.proc
+
+fn ran(p: Proc, name: String) -> String {
+  match p.run(name, args: [], stdin: Bytes.empty()) {
+    Ok(o) => f"status {o.status}",
+    Err(proc.NotFound(n)) => f"NotFound({n})",
+    Err(proc.Denied(n)) => f"Denied({n})",
+    Err(proc.Failed(why)) => f"Failed({why})",
+    Err(Cancelled) => "Cancelled",
+  }
+}
+
+// A program is compared by the name passed to `run`, before it is
+// looked up.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let p = io.proc.only(programs: ["true", "agl-no-such-program"])
+  for name in ["true", "false", "/bin/true", "TRUE", "agl-no-such-program", "agl-other"] {
+    io.console.print(f"{name}: {ran(p, name)}")?
+  }
+  return io.console.print(ran(p.only(programs: ["false"]), "true"))
+}

@@ -71,12 +71,12 @@ fn test_its_hosts_are_its_own(t: Test) {
   let other = t.simulated(seed: 4)
   testing.host(other, "api.test", handler: hello)
   t.equal(
-    http.get(other.net, "http://api.test/")
+    http.get(other.net.connect_only(), "http://api.test/")
       .map(fn(r) { r.status }),
     want: Ok(200),
   )
   t.equal(
-    http.get(t.io.net, "http://api.test/")
+    http.get(t.io.net.connect_only(), "http://api.test/")
       .map(fn(r) { r.status }),
     want: Err(http.Connect(net.Unreachable)),
   )

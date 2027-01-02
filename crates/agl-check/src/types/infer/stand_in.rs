@@ -71,7 +71,7 @@ impl Walk<'_, '_> {
             self.facts.leading_io.insert(callee);
             return;
         }
-        self.mismatch(self.ast.span(value), &want, got);
+        self.mismatch(value, &want, got);
     }
 
     /// When `arg` is the `with:` argument of a call of `testing.stand_in`:

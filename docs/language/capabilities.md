@@ -96,30 +96,43 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled>
   reaches Io
 ```
 
-A capability can also be narrowed in place. The narrowed value has the same
-type and less authority.
+A capability can also be narrowed in place, in two ways. Some calls give a
+type with fewer operations:
+
+| Call | Result | What it can do |
+| --- | --- | --- |
+| `files.read_only()` | `FsRead` | Read and list files |
+| `files.add_only()` | `FsAdd` | Create files and directories where nothing exists |
+| `net.connect_only()` | `NetConnect` | Connect to other hosts |
+| `net.listen_only()` | `NetListen` | Accept connections |
+| `console.print_only()` | `ConsolePrint` | Print |
+
+The others keep the type and limit what it reaches:
 
 | Call | Result |
 | --- | --- |
-| `files.dir("data")` | An `Fs` that sees only that directory |
-| `files.read_only()` | An `Fs` that cannot write |
-| `net.only(hosts: ["api.example.com"])` | A `Net` limited to those hosts |
+| `files.dir("data")` | The same type, limited to that directory |
+| `net.only(hosts: ["api.example.com"])` | The same type, limited to those hosts |
+| `proc.only(programs: ["git"])` | A `Proc` that runs only those programs, compared by the name given to `run` |
 
-An operation outside the limit returns a `Denied` error.
+`dir` also works on an `FsRead` and an `FsAdd`, and `only` on a `NetConnect`
+and a `NetListen`. No call leads back to the wider capability.
+
+An operation that the type leaves out does not compile. A path, a host or a
+program outside the limit returns a `Denied` error, and an `FsAdd` returns
+`Exists` for a path that is taken.
 
 ```rust title="AGL"
 module app
 
 import std.fs
 
-pub fn load(files: Fs, name: String) -> Result<String, fs.Error | Cancelled> {
-  let data = files.dir("data").read_only()
-  return data.read_string(name)
+pub fn load(files: FsRead, name: String) -> Result<String, fs.Error | Cancelled> {
+  files.read_string(name)
 }
 
-pub fn save(files: Fs, name: String) -> Result<(), fs.Error | Cancelled> {
-  let frozen = files.read_only()
-  return frozen.write_string(name, content: "changed")
+pub fn save(files: FsAdd, name: String) -> Result<(), fs.Error | Cancelled> {
+  files.write_string(name, content: "new")
 }
 ```
 
@@ -133,9 +146,11 @@ import std.testing
 fn test_a_narrowed_fs_refuses_the_rest(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "data/a.txt", content: "hello")
   testing.file(t.io, "b.txt", content: "secret")
-  t.equal(load(t.io.fs, "a.txt")?, want: "hello")
-  t.equal(load(t.io.fs, "../b.txt"), want: Err(fs.Denied("../b.txt")))
-  t.equal(save(t.io.fs, "b.txt"), want: Err(fs.Denied("b.txt")))
+  let data = t.io.fs.dir("data")
+  t.equal(load(data.read_only(), "a.txt")?, want: "hello")
+  t.equal(load(data.read_only(), "../b.txt"), want: Err(fs.Denied("../b.txt")))
+  t.equal(save(data.add_only(), "c.txt"), want: Ok(()))
+  t.equal(save(data.add_only(), "a.txt"), want: Err(fs.Exists("a.txt")))
   return Ok(())
 }
 ```
@@ -146,9 +161,67 @@ ok    app.test_a_narrowed_fs_refuses_the_rest
 1 test: 1 passed, 0 failed
 ```
 
-`load` cannot leave `data/`, and `save` cannot write at all, whatever path
-the caller passes. The test runs on the simulated `Io` that every test gets:
+Neither function can leave `data/`. `load` cannot write, and `save` cannot
+read, replace or remove a file, whatever path the caller passes. The test runs on the simulated `Io` that every test gets:
 see [Tests](tests.md).
+
+Narrowing is written at the call, so a reader sees each place where authority
+shrinks. An `Fs` passed where an `FsRead` is expected is an error:
+
+<!-- agl: new -->
+```rust title="AGL, rejected"
+module app
+
+import std.fs
+
+fn load(files: FsRead, name: String) -> Result<String, fs.Error | Cancelled> {
+  files.read_string(name)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.console.print(load(io.fs, "a.txt")?)?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl check"
+src/main.agl:10:25-10:30: error[type-value-mismatch] expected `FsRead`, found `Fs`
+  fix (safe): narrow it with `.read_only()`
+    10:30-10:30 -> ".read_only()"
+  docs: agl explain type-value-mismatch
+```
+
+`agl fix` adds the call.
+
+The clients of `std.http` take a `NetConnect`. `http.serve` takes a `NetListen`
+after the `Io` that its handlers run with:
+
+<!-- agl: new -->
+```rust title="AGL"
+module app
+
+import std.http
+
+pub fn home(net: NetConnect) -> Result<http.Response, http.Error | Cancelled> {
+  http.get(net, "http://api.example.com/")
+}
+
+fn answer(io: Io, req: http.Request) -> http.Response {
+  io.log.info(req.url)
+  return http.text(200, "ok")
+}
+
+pub fn run(io: Io, net: NetListen) -> Result<(), http.Error | Cancelled> {
+  http.serve(io, net, host: "127.0.0.1", port: 8080, handler: answer)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
+  run(io, io.net.listen_only().only(hosts: ["127.0.0.1"]))
+}
+```
+
+<!-- agl: run check -->
 
 ## A capability cannot be stored
 

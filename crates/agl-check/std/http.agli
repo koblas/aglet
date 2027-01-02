@@ -10,9 +10,9 @@ pub type Error =
   | BadUrl(url: String)
   | Connect(cause: net.Error)
   | Protocol(reason: String)
-pub fn send(net: Net, request: Request) -> Result<Response, Error | Cancelled>
-pub fn get(net: Net, url: String) -> Result<Response, Error | Cancelled>
-pub fn serve(io: Io; host: String, port: net.Port, handler: fn(Io, Request) -> Response) -> Result<(), Error | Cancelled>
+pub fn send(net: NetConnect, request: Request) -> Result<Response, Error | Cancelled>
+pub fn get(net: NetConnect, url: String) -> Result<Response, Error | Cancelled>
+pub fn serve(io: Io, net: NetListen; host: String, port: net.Port, handler: fn(Io, Request) -> Response) -> Result<(), Error | Cancelled>
 pub fn text(status: Status, body: String) -> Response
 pub fn json<T: Json>(status: Status, value: T) -> Response
 
@@ -21,8 +21,8 @@ pub type ResponseHead = { status: Status, headers: List<(String, String)> }
 pub resource type Body
 impl stream.Source for Body
 pub resource type Responder
-pub fn fetch(net: Net, request: Request) -> Result<(ResponseHead, stream.Reader<Body>), Error | Cancelled>
-pub fn upload<S: stream.Source>(net: Net, request: Request, body: stream.Reader<S>) -> Result<Response, Error | Cancelled>
-pub fn serve_streams(io: Io; host: String, port: net.Port, handler: fn(Io, Request, stream.Reader<Body>, take Responder) -> ()) -> Result<(), Error | Cancelled>
+pub fn fetch(net: NetConnect, request: Request) -> Result<(ResponseHead, stream.Reader<Body>), Error | Cancelled>
+pub fn upload<S: stream.Source>(net: NetConnect, request: Request, body: stream.Reader<S>) -> Result<Response, Error | Cancelled>
+pub fn serve_streams(io: Io, net: NetListen; host: String, port: net.Port, handler: fn(Io, Request, stream.Reader<Body>, take Responder) -> ()) -> Result<(), Error | Cancelled>
 
 fn Responder.start(take self, head: ResponseHead) -> stream.Writer<net.Outgoing>

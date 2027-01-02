@@ -56,31 +56,31 @@ fn port(io: Io, name: String) -> String {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let trusted_port = port(io, "AGL_TLS_PORT")
   let base = f"https://localhost:{trusted_port}"
-  io.console.print(answer(http.get(io.net, f"{base}/a")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"{base}/a")))?
   let req = http.Request(
     method: http.Post,
     url: f"{base}/post",
     headers: [("x-test", "1")],
     body: "hello".to_bytes(),
   )
-  io.console.print(answer(http.send(io.net, req)))?
+  io.console.print(answer(http.send(io.net.connect_only(), req)))?
   let upper = f"HTTPS://localhost:{trusted_port}/x?q=1"
-  io.console.print(answer(http.get(io.net, upper)))?
-  io.console.print(answer(http.get(io.net, f"{base}/chunked")))?
-  io.console.print(answer(http.get(io.net, f"{base}/to-end")))?
+  io.console.print(answer(http.get(io.net.connect_only(), upper)))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"{base}/chunked")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"{base}/to-end")))?
   let narrowed = io.net.only(hosts: ["localhost"])
-  io.console.print(answer(http.get(narrowed, f"{base}/narrowed")))?
-  io.console.print(answer(http.get(io.net, f"https://127.0.0.1:{trusted_port}/ip")))?
+  io.console.print(answer(http.get(narrowed.connect_only(), f"{base}/narrowed")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"https://127.0.0.1:{trusted_port}/ip")))?
   let v12_port = port(io, "AGL_TLS_12_PORT")
-  io.console.print(answer(http.get(io.net, f"https://localhost:{v12_port}/v12")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"https://localhost:{v12_port}/v12")))?
   let ticket_port = port(io, "AGL_TLS_TICKET_PORT")
-  io.console.print(sized(http.get(io.net, f"https://localhost:{ticket_port}/big")))?
+  io.console.print(sized(http.get(io.net.connect_only(), f"https://localhost:{ticket_port}/big")))?
   let upload = http.Request(
     method: http.Post,
     url: f"{base}/upload",
     headers: [],
     body: doubled("x", 21).to_bytes(),
   )
-  io.console.print(answer(http.send(io.net, upload)))?
+  io.console.print(answer(http.send(io.net.connect_only(), upload)))?
   return Ok(())
 }

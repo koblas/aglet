@@ -1,4 +1,4 @@
-error: Denied("out.txt")
+error: Exists("out.txt")
   return trace:
-    src/main.agl:10:11  create
-    src/main.agl:10:46  ?
+    src/main.agl:11:11  create
+    src/main.agl:11:45  ?

@@ -61,12 +61,12 @@ impl Place {
     }
 }
 
-/// What a real `Fs` sees: the world or a view, and whether it is
-/// read-only.
+/// What a real `Fs` sees: the world or a view, and whether a write may
+/// only add (NC-1).
 #[derive(Clone, Debug)]
 pub(crate) struct Lens {
     pub(crate) place: Option<Arc<Place>>,
-    pub(crate) read_only: bool,
+    pub(crate) add_only: bool,
 }
 
 /// An operation's failure: an `fs.Error` variant and its field.
@@ -115,6 +115,17 @@ pub(crate) fn fault(e: Errno, shown: &str) -> Fault {
         Errno::LOOP => failed("too many links"),
         e => failed(&format!("host error {}", e.raw_os_error())),
     }
+}
+
+/// The `fs.Error` of a failed link, which publishes an add: one the file
+/// system cannot make is `Failed`, where `EPERM` is `Denied` elsewhere
+/// (NC-3).
+fn link_fault(e: Errno, shown: &str) -> Fault {
+    // `NOTSUP` is another number than `OPNOTSUPP` only on macOS.
+    if [Errno::PERM, Errno::NOTSUP, Errno::OPNOTSUPP].contains(&e) {
+        return failed("hard links are not supported");
+    }
+    fault(e, shown)
 }
 
 /// `p` as SM-9 normalises it, for the checks the simulated `Fs` makes on
@@ -564,15 +575,16 @@ pub(crate) fn list(lens: &Lens, p: &str) -> Result<Vec<Info>, Fault> {
 }
 
 /// A file written to a temporary name beside where it goes (AR-30):
-/// [`Staged::publish`] renames it into place; dropped first, it is
-/// unlinked.
+/// [`Staged::publish`] puts it in place; dropped first, it is unlinked.
 #[derive(Debug)]
 pub(crate) struct Staged {
     dir: OwnedFd,
-    /// Empty once published.
+    /// Empty once it is gone.
     tmp: String,
     leaf: String,
     file: Option<OwnedFd>,
+    /// Whether it may only be added, never replace what is there.
+    add_only: bool,
 }
 
 impl Staged {
@@ -593,12 +605,19 @@ impl Staged {
         Ok(())
     }
 
-    /// Renames the file into place, written `shown`: the publishing step,
-    /// which the worker runs.
+    /// Puts the file in place, written `shown`: the publishing step, which
+    /// the worker runs. A rename replaces what is there. An add links the
+    /// file to its name, which fails with `Exists` when the name is taken,
+    /// and the drop then removes the temporary name; an add whose
+    /// temporary name stays has still succeeded (NC-3).
     pub(crate) fn publish(mut self, shown: &str) -> Result<(), Fault> {
         self.file = None;
-        rustix::fs::renameat(&self.dir, self.tmp.as_str(), &self.dir, self.leaf.as_str())
-            .map_err(|e| fault(e, shown))?;
+        let (dir, tmp, leaf) = (&self.dir, self.tmp.as_str(), self.leaf.as_str());
+        if self.add_only {
+            return rustix::fs::linkat(dir, tmp, dir, leaf, AtFlags::empty())
+                .map_err(|e| link_fault(e, shown));
+        }
+        rustix::fs::renameat(dir, tmp, dir, leaf).map_err(|e| fault(e, shown))?;
         self.tmp.clear();
         Ok(())
     }
@@ -616,8 +635,8 @@ impl Drop for Staged {
 static TEMPS: AtomicU64 = AtomicU64::new(0);
 
 /// The directory and name a world write to `p` goes to, a final link
-/// followed as the host would.
-fn world_target(p: &str) -> Result<(OwnedFd, String), Fault> {
+/// followed as the host would when `follow`.
+fn world_target(p: &str, follow: bool) -> Result<(OwnedFd, String), Fault> {
     let mut path = if p.is_empty() {
         ".".to_string()
     } else {
@@ -641,6 +660,9 @@ fn world_target(p: &str) -> Result<(OwnedFd, String), Fault> {
         )
         .map_err(|e| fault(e, p))?;
         let leaf = if leaf.is_empty() { "." } else { leaf };
+        if !follow {
+            return Ok((dir, leaf.to_string()));
+        }
         match link(&dir, leaf)? {
             Some(t) if t.starts_with('/') => path = t,
             Some(t) => path = format!("{parent}/{t}"),
@@ -650,15 +672,15 @@ fn world_target(p: &str) -> Result<(OwnedFd, String), Fault> {
     Err(failed("too many links"))
 }
 
-/// The first half of a whole-file write or of `create` (AR-30): checks as
-/// the simulated `creatable` does, then `data` written to a temporary file
-/// beside the target, which nothing sees until it is published. A world
-/// path ending in `/` names a directory.
-pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> {
-    if lens.read_only {
-        return Err(denied(p));
-    }
-    if at_root(lens, p) || (lens.place.is_none() && p.ends_with('/')) {
+/// Whether world path `p` names a directory by ending in `/`.
+fn names_dir(lens: &Lens, p: &str) -> bool {
+    lens.place.is_none() && p.ends_with('/')
+}
+
+/// The directory and name a write to `p` goes to, a link there followed,
+/// checked as the simulated `creatable` does.
+fn write_target(lens: &Lens, p: &str) -> Result<(OwnedFd, String), Fault> {
+    if at_root(lens, p) || names_dir(lens, p) {
         return Err(failed("is a directory"));
     }
     let (dir, leaf) = match resolve(lens, p, true)? {
@@ -667,7 +689,7 @@ pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> 
             dir: Dir::Cwd,
             name,
             ..
-        } => world_target(&name)?,
+        } => world_target(&name, true)?,
         Spot::Leaf {
             dir: Dir::Fd(fd),
             name,
@@ -675,10 +697,52 @@ pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> 
         } => (fd, name),
     };
     match rustix::fs::statat(&dir, leaf.as_str(), AtFlags::SYMLINK_NOFOLLOW) {
-        Ok(st) if is_dir(&st) => return Err(failed("is a directory")),
-        Ok(_) | Err(Errno::NOENT) => {}
-        Err(e) => return Err(fault(e, p)),
+        Ok(st) if is_dir(&st) => Err(failed("is a directory")),
+        Ok(_) | Err(Errno::NOENT) => Ok((dir, leaf)),
+        Err(e) => Err(fault(e, p)),
     }
+}
+
+/// The directory and name an add of `p` goes to, in NC-1's order: above
+/// the view's root is `Denied`; the root, and a path where anything is, a
+/// link whatever it points at included, is `Exists`; then the checks of a
+/// write.
+fn add_target(lens: &Lens, p: &str) -> Result<(OwnedFd, String), Fault> {
+    let spot = resolve(lens, p, false);
+    let above = matches!(&spot, Err(f) if f.variant == "Denied");
+    if at_root(lens, p) && !above {
+        return Err(exists(p));
+    }
+    let (dir, leaf) = match spot? {
+        Spot::Root(_) | Spot::Leaf { root: true, .. } => return Err(exists(p)),
+        Spot::Leaf {
+            dir: Dir::Cwd,
+            name,
+            ..
+        } => world_target(&name, false)?,
+        Spot::Leaf {
+            dir: Dir::Fd(fd),
+            name,
+            ..
+        } => (fd, name),
+    };
+    match rustix::fs::statat(&dir, leaf.as_str(), AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(_) => Err(exists(p)),
+        Err(Errno::NOENT) if names_dir(lens, p) => Err(failed("is a directory")),
+        Err(Errno::NOENT) => Ok((dir, leaf)),
+        Err(e) => Err(fault(e, p)),
+    }
+}
+
+/// The first half of a whole-file write or of `create` (AR-30): the
+/// checks, then `data` written to a temporary file beside the target,
+/// which nothing sees until it is published.
+pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> {
+    let (dir, leaf) = if lens.add_only {
+        add_target(lens, p)?
+    } else {
+        write_target(lens, p)?
+    };
     let n = TEMPS.fetch_add(1, Ordering::Relaxed);
     let tmp = format!("{}{n}", temp_prefix());
     let file = rustix::fs::openat(
@@ -693,6 +757,7 @@ pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> 
         tmp,
         leaf,
         file: Some(file),
+        add_only: lens.add_only,
     };
     s.write(data).map_err(|e| fault(e, p))?;
     Ok(s)
@@ -700,9 +765,6 @@ pub(crate) fn stage(lens: &Lens, p: &str, data: &[u8]) -> Result<Staged, Fault> 
 
 /// `Fs.make_dir`: one level.
 pub(crate) fn make_dir(lens: &Lens, p: &str) -> Result<(), Fault> {
-    if lens.read_only {
-        return Err(denied(p));
-    }
     if at_root(lens, p) {
         return Err(exists(p));
     }
@@ -717,7 +779,7 @@ pub(crate) fn make_dir(lens: &Lens, p: &str) -> Result<(), Fault> {
 
 /// `Fs.remove`: a file, a link or an empty directory.
 pub(crate) fn remove(lens: &Lens, p: &str) -> Result<(), Fault> {
-    if lens.read_only || at_root(lens, p) {
+    if at_root(lens, p) {
         return Err(denied(p));
     }
     match resolve(lens, p, false)? {
@@ -744,9 +806,6 @@ pub(crate) fn remove(lens: &Lens, p: &str) -> Result<(), Fault> {
 /// root and own-subtree rules on the paths as written, before `from` is
 /// looked up.
 pub(crate) fn rename(lens: &Lens, from: &str, to: &str) -> Result<(), Fault> {
-    if lens.read_only {
-        return Err(denied(from));
-    }
     if at_root(lens, from) || at_root(lens, to) || lexically_under(lens, from, to) {
         return Err(denied(to));
     }
@@ -832,7 +891,7 @@ mod tests {
         }
         Lens {
             place: Some(Arc::new(p)),
-            read_only: false,
+            add_only: false,
         }
     }
 
@@ -904,7 +963,7 @@ mod tests {
     fn world() -> Lens {
         Lens {
             place: None,
-            read_only: false,
+            add_only: false,
         }
     }
 
@@ -1018,6 +1077,63 @@ mod tests {
         stage(&v, "a", b"two").unwrap().publish("a").unwrap();
         assert_eq!(names(&t.0), vec!["a".to_string()]);
         assert_eq!(text(&v, "a"), Ok("two".into()));
+    }
+
+    fn adding(l: Lens) -> Lens {
+        Lens {
+            add_only: true,
+            ..l
+        }
+    }
+
+    #[test]
+    fn an_add_refuses_every_path_where_something_is() {
+        let t = sample();
+        t.link("v/dangling", "nowhere");
+        let add = |l: &Lens, p: &str| stage(l, p, b"no").err();
+        let v = adding(view(&t, "v", &[]));
+        for p in ["x", "a", "in", "l", "esc", "abs", "dangling", ".", "a/.."] {
+            assert_eq!(add(&v, p), Some(exists(p)), "{p}");
+        }
+        for p in ["../out", "../new"] {
+            assert_eq!(add(&v, p), Some(denied(p)), "{p}");
+        }
+        assert_eq!(add(&v, "no/x"), Some(not_found("no/x")));
+        let above = adding(view(&t, "v", &[".."]));
+        assert_eq!(add(&above, "."), Some(denied(".")));
+        // A view whose root is missing still has one.
+        let gone = adding(view(&t, "gone", &["x"]));
+        assert_eq!(add(&gone, "."), Some(exists(".")));
+        let w = adding(world());
+        for p in ["v/x", "v/dangling", "v/dangling/", "v/esc", "v/a/"] {
+            let p = t.path(p);
+            assert_eq!(add(&w, &p), Some(exists(&p)), "{p}");
+        }
+        assert_eq!(add(&w, &t.path("v/new/")), Some(failed("is a directory")));
+        assert!(!names(&t.0).iter().any(|n| n == "nowhere"));
+        assert!(!names(&t.0.join("v")).iter().any(|n| n.starts_with(".agl")));
+    }
+
+    #[test]
+    fn an_add_is_published_only_where_nothing_is() {
+        let t = Tree::new("add");
+        let v = adding(view(&t, "", &[]));
+        stage(&v, "a", b"one").unwrap().publish("a").unwrap();
+        assert_eq!(text(&v, "a"), Ok("one".into()));
+        let late = stage(&v, "b", b"late").unwrap();
+        t.link("b", "nowhere");
+        assert_eq!(late.publish("b"), Err(exists("b")));
+        assert_eq!(names(&t.0), vec!["a".to_string(), "b".to_string()]);
+    }
+
+    #[test]
+    fn a_file_system_with_no_links_fails_an_add() {
+        let unsupported = failed("hard links are not supported");
+        assert_eq!(link_fault(Errno::PERM, "a"), unsupported);
+        assert_eq!(link_fault(Errno::OPNOTSUPP, "a"), unsupported);
+        assert_eq!(link_fault(Errno::MLINK, "a").variant, "Failed");
+        assert_eq!(link_fault(Errno::EXIST, "a"), exists("a"));
+        assert_eq!(link_fault(Errno::ACCESS, "a"), denied("a"));
     }
 
     #[test]

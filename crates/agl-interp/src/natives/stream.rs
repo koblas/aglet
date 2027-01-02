@@ -94,10 +94,12 @@ enum Src {
 #[derive(Debug)]
 enum Snk {
     /// A file to be published at `finish`: its canonical path, the path
-    /// as written, and the bytes drained so far.
+    /// as written, whether it may only be added (NC-2), and the bytes
+    /// drained so far.
     File {
         at: String,
         shown: String,
+        add_only: bool,
         staged: Vec<u8>,
         /// The world whose file system it publishes to (TS-R1).
         world: WorldRef,
@@ -189,11 +191,13 @@ pub(crate) fn file_reader(i: &mut Interp<'_>, data: Arc<[u8]>) -> Value {
     alloc(i, Res::Reader(Reader::over(src, BUFFER)))
 }
 
-/// A writer that publishes to canonical path `at` at `finish`.
-pub(crate) fn file_writer(i: &mut Interp<'_>, at: String, shown: String) -> Value {
+/// A writer that publishes to canonical path `at` at `finish`, only where
+/// nothing is when `add_only`.
+pub(crate) fn file_writer(i: &mut Interp<'_>, at: String, shown: String, add_only: bool) -> Value {
     let sink = Snk::File {
         at,
         shown,
+        add_only,
         staged: Vec::new(),
         world: i.world.current.clone(),
     };
@@ -665,6 +669,7 @@ impl Snk {
             Snk::File {
                 at,
                 shown,
+                add_only,
                 staged,
                 world,
             } => {
@@ -672,14 +677,15 @@ impl Snk {
                     return Ok(Err(cancelled(i)));
                 }
                 let was = i.world.switch(world);
-                let published = super::fs::publish_bytes(i, at, &shown, Arc::from(staged));
+                let data = Arc::from(staged);
+                let published = super::fs::publish_bytes(i, at, &shown, data, add_only);
                 i.world.switch(was);
                 match published? {
                     Ok(()) => Ok(Ok(())),
                     Err(cause) => Ok(Err(error(i, "File", vec![cause])?)),
                 }
             }
-            // Past its io point, the rename that publishes runs on the
+            // Past its io point, the step that publishes runs on the
             // worker and is never cut short (AR-31).
             Snk::Host { staged, shown } => {
                 if i.io_point(i.scope, loc)? {

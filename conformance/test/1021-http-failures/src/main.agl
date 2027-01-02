@@ -4,6 +4,6 @@ import std.http
 
 // Fetches a page's body.
 pub fn page(net: Net, url: String) -> Result<Bytes, http.Error | Cancelled> {
-  let resp = http.get(net, url)?
+  let resp = http.get(net.connect_only(), url)?
   return Ok(resp.body)
 }

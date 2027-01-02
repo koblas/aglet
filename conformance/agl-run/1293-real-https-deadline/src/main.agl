@@ -38,7 +38,7 @@ fn port(io: Io, name: String) -> String {
 
 // `get` of `url` within `ms` milliseconds.
 fn timed(io: Io, url: String, ms: Int) -> Result<String, Cancelled> {
-  match io.within(time.ms(ms), fn(inner) { answer(http.get(inner.net, url)) }) {
+  match io.within(time.ms(ms), fn(inner) { answer(http.get(inner.net.connect_only(), url)) }) {
     Finished(s) => return Ok(f"finished: {s}"),
     TimedOut => return Ok("timed out"),
   }

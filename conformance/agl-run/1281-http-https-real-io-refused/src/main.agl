@@ -34,10 +34,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let n = io.net
   let key = "AGL_TLS_PORT"
   let p = io.env.get(key).or("0")
-  io.console.print(answer(http.get(n, f"https://localhost:{p}/")))?
-  io.console.print(answer(http.get(n, f"HTTPS://localhost:{p}/x")))?
-  io.console.print(answer(http.get(n.only(hosts: ["a"]), "https://b/")))?
-  io.console.print(answer(http.get(n, "https://[::1/")))?
+  io.console.print(answer(http.get(n.connect_only(), f"https://localhost:{p}/")))?
+  io.console.print(answer(http.get(n.connect_only(), f"HTTPS://localhost:{p}/x")))?
+  io.console.print(answer(http.get(n.only(hosts: ["a"]).connect_only(), "https://b/")))?
+  io.console.print(answer(http.get(n.connect_only(), "https://[::1/")))?
   let headers = [("a b", "x")]
   let req = http.Request(
     method: http.Get,
@@ -45,10 +45,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
     headers: headers,
     body: Bytes.empty(),
   )
-  io.console.print(answer(http.send(n, req)))?
+  io.console.print(answer(http.send(n.connect_only(), req)))?
   let other = "AGL_TLS_OTHER_PORT"
   let q = io.env.get(other).or("0")
-  let resp = http.get(n, f"https://localhost:{q}/")?
+  let resp = http.get(n.connect_only(), f"https://localhost:{q}/")?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

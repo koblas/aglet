@@ -1,0 +1,60 @@
+module app
+
+import std.fs
+import std.net
+
+// A narrower type has no method for what it leaves out (DOC-SPEC 8).
+fn read(files: FsRead) -> Result<(), fs.Error | Cancelled> {
+  files.remove("a.txt")?
+  files.write_string("a.txt", content: "a")?
+  return files.read_only().remove("a.txt")
+}
+
+fn add(files: FsAdd) -> Result<(), fs.Error | Cancelled> {
+  files.read_string("a.txt")?
+  files.rename(from: "a.txt", to: "b.txt")?
+  return files.remove("a.txt")
+}
+
+fn out(net: NetConnect) -> Result<net.Listener, net.Error | Cancelled> {
+  net.listen(host: "127.0.0.1", port: 0)
+}
+
+fn into(net: NetListen) -> Result<net.Conn, net.Error | Cancelled> {
+  net.connect(host: "127.0.0.1", port: 80)
+}
+
+fn ask(console: ConsolePrint) -> Int {
+  console.read_line()
+  return 1
+}
+
+// Each is second-class, as `Fs` is.
+type Reader = { files: FsRead, name: String }
+
+type Out =
+  | To(add: FsAdd)
+  | Nowhere
+
+type Said = { out: Option<ConsolePrint> }
+
+fn kept(io: Io) -> Int {
+  var c = io.net.connect_only()
+  let all = [io.net.listen_only()]
+  return all.len() + held(c)
+}
+
+fn held(net: NetConnect) -> Int { 1 }
+
+fn captured(io: Io) -> fn() -> Int {
+  let files = io.fs.read_only()
+  return fn() { size(files) }
+}
+
+fn size(files: FsRead) -> Int { 1 }
+
+// A closure's result cannot be one.
+fn made(io: Io) -> Int {
+  let _ = io.group(fn(g) { g.io.console.print_only() })
+  return 1
+}

@@ -21,6 +21,15 @@ pub fn serve(io: Io, listener: take Listener, handler: fn(Io, take Conn) -> ()) 
 fn Net.connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
 fn Net.listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
 fn Net.only(self; hosts: List<String>) -> Net
+fn Net.connect_only(self) -> NetConnect
+fn Net.listen_only(self) -> NetListen
+
+// The narrower types run `Net`'s own members (DOC-SPEC 8, "Narrowing").
+fn NetConnect.connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
+fn NetConnect.only(self; hosts: List<String>) -> NetConnect
+
+fn NetListen.listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>
+fn NetListen.only(self; hosts: List<String>) -> NetListen
 
 fn Listener.accept(self) -> Result<Conn, Error | Cancelled>
 fn Listener.port(self) -> Port

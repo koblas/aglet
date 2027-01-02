@@ -1,0 +1,86 @@
+module app
+
+import std.fs
+import std.stream
+import std.testing
+import std.time
+
+// An `FsAdd` puts new things in place and never replaces one
+// (DOC-SPEC 8 and 13).
+fn test_adds_new_paths(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let add = t.io.fs.add_only()
+  add.make_dir("out")?
+  add.write_string("out/a.txt", content: "a")?
+  add.write_bytes("out/b.bin", Bytes.empty())?
+  let w = add.dir("out").create("c.txt")?
+  w.write_string("c")?
+  w.finish()?
+  t.equal(t.io.fs.read_string("out/a.txt")?, want: "a")
+  t.equal(t.io.fs.read_string("out/c.txt")?, want: "c")
+  return Ok(())
+}
+
+fn test_a_taken_path_exists(t: Test) -> Result<(), fs.Error | Cancelled> {
+  testing.file(t.io, "d/a.txt", content: "kept")
+  let add = t.io.fs.add_only()
+  t.equal(add.write_string("d/a.txt", content: "b"), want: Err(fs.Exists("d/a.txt")))
+  t.equal(add.write_bytes("d/a.txt", Bytes.empty()), want: Err(fs.Exists("d/a.txt")))
+  t.equal(add.make_dir("d"), want: Err(fs.Exists("d")))
+  t.equal(made(add, "d/a.txt"), want: Err(fs.Exists("d/a.txt")))
+  t.equal(t.io.fs.read_string("d/a.txt")?, want: "kept")
+  t.equal(add.dir("d").write_string("a.txt", content: "b"), want: Err(fs.Exists("a.txt")))
+  return Ok(())
+}
+
+fn made(add: FsAdd, path: String) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  add.create(path)?.finish()
+}
+
+// Above the root first, then what exists, a directory and the root
+// included, then the parent.
+fn test_checks_in_order(t: Test) {
+  testing.file(t.io, "d/a.txt", content: "a")
+  let add = t.io.fs.dir("d").add_only()
+  t.equal(add.write_string("../x", content: ""), want: Err(fs.Denied("../x")))
+  t.equal(add.write_string(".", content: ""), want: Err(fs.Exists(".")))
+  t.equal(add.make_dir("."), want: Err(fs.Exists(".")))
+  t.equal(add.write_string("no/x", content: ""), want: Err(fs.NotFound("no/x")))
+  t.equal(t.io.fs.add_only().write_string("d", content: ""), want: Err(fs.Exists("d")))
+}
+
+// A path taken after `create` is not replaced by `finish`.
+fn test_a_path_taken_before_finish(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let w = t.io.fs.add_only().create("a.txt")?
+  w.write_string("late")?
+  t.io.fs.write_string("a.txt", content: "first")?
+  t.equal(w.finish(), want: Err(stream.File(fs.Exists("a.txt"))))
+  t.equal(t.io.fs.read_string("a.txt")?, want: "first")
+  return Ok(())
+}
+
+// Of two tasks that add one path, one succeeds.
+fn test_two_tasks_one_path(t: Test) -> Result<(), fs.Error | Cancelled> {
+  let (a, b) = t.io
+    .group(fn(g) {
+      let a = g.spawn(fn(c) { c.fs.add_only().write_string("x", content: "a").is_ok() })
+      let b = g.spawn(fn(c) { c.fs.add_only().write_string("x", content: "b").is_ok() })
+      return (a.join(), b.join())
+    })
+  t.equal(a == b, want: false)
+  t.equal(t.io.fs.read_string("x")?, want: if a { "a" } else { "b" })
+  return Ok(())
+}
+
+// A cancelled scope gives `Cancelled` and adds nothing.
+fn test_cancelled(t: Test) {
+  let r = t.io.within(time.ns(0), fn(c) { c.fs.add_only().write_string("x", content: "a") })
+  t.equal(timed_out(r), want: true)
+  t.equal(t.io.fs.read_string("x"), want: Err(fs.NotFound("x")))
+}
+
+fn timed_out<T>(r: Timed<T>) -> Bool {
+  match r {
+    TimedOut => true,
+    Finished(_) => false,
+  }
+}

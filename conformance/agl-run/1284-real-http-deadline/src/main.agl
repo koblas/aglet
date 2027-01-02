@@ -109,7 +109,7 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
   let url = f"http://127.0.0.1:{port}/slow"
   let r = io.group(fn(g) -> Timed<String> {
     let server = g.spawn(fn(t) { net.serve(t, take l, silent) })
-    let r = g.io.within(time.ms(50), fn(inner) { answer(http.get(inner.net, url)) })
+    let r = g.io.within(time.ms(50), fn(inner) { answer(http.get(inner.net.connect_only(), url)) })
     server.cancel()
     return r
   })

@@ -81,12 +81,14 @@ fn serve(io: Io, rounds: Int, handler: fn(Io, take net.Conn) -> ()) {
 fn http_get(io: Io, rounds: Int) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
     let server = g.spawn(fn(t) {
-      http.serve(t, host: "127.0.0.1", port: 17001, handler: fn(hio, q) { http.text(200, "x") })
+      http.serve(t, t.net.listen_only(), host: "127.0.0.1", port: 17001, handler: fn(hio, q) {
+          http.text(200, "x")
+        })
         .is_ok()
     })
     g.io.clock.sleep(time.ms(50))?
     for i in 0..<rounds {
-      match http.get(g.io.net, f"http://127.0.0.1:17001/{i}") {
+      match http.get(g.io.net.connect_only(), f"http://127.0.0.1:17001/{i}") {
         _ => {},
       }
     }
@@ -288,7 +290,7 @@ fn narrowed(f: Fs, i: Int) -> Fs {
   if there(f.dir("a")) {
     return f
   }
-  return f.dir(f"d{i}").read_only()
+  return f.dir(f"d{i}").dir(".")
 }
 
 fn narrowed_trap(io: Io, i: Int) -> Int {

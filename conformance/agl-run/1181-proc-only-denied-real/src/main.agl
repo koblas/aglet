@@ -1,0 +1,13 @@
+module app
+
+import std.proc
+
+// `main` returns the `Denied` of a program off the list: status 1.
+pub fn main(io: Io, args: List<String>) -> Result<(), proc.Error | Cancelled> {
+  let p = io.proc.only(programs: ["true"])
+  let ok = p.run("true", args: [], stdin: Bytes.empty())?
+  io.console.print(f"{ok.status}")?
+  let lost = p.run("false", args: [], stdin: Bytes.empty())?
+  io.console.print(f"{lost.status}")?
+  return Ok(())
+}

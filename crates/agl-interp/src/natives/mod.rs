@@ -36,6 +36,7 @@ use crate::counted::Counted;
 use crate::eval::{Eval, Interp, fail, internal};
 use crate::value::{Cap, Text, Value};
 use agl_ir::{FloatTy, IntTy, Loc};
+use std::sync::Arc;
 
 /// A native: the interpreter, the owner it was called through (`Int8` for
 /// `Int8.of`), the arguments, and the call's place.
@@ -242,6 +243,27 @@ pub(crate) fn cap(args: &[Value], i: usize) -> Eval<&Cap> {
 /// The scope of the capability argument `i`.
 pub(crate) fn scope(args: &[Value], i: usize) -> Eval<u32> {
     cap(args, i).map(|c| c.scope)
+}
+
+/// `only` of a `Net` or a `Proc` (DOC-SPEC 8 "Narrowing"): the receiver
+/// limited to the names of the list after it, each as `key` writes it. A
+/// nested `only` keeps what both lists allow (NH-4, NC-4).
+fn only(args: &[Value], key: fn(&str) -> String) -> Eval<Value> {
+    let c = cap(args, 0)?;
+    let mut keep: Vec<String> = Vec::new();
+    for v in list(args, 1)?.iter() {
+        let Value::Str(t) = v else {
+            return wrong();
+        };
+        let name = key(t.str());
+        if c.allows(&name) && !keep.contains(&name) {
+            keep.push(name);
+        }
+    }
+    Ok(Value::Cap(Arc::new(Cap {
+        only: Some(Arc::from(keep)),
+        ..c.clone()
+    })))
 }
 
 #[cfg(test)]

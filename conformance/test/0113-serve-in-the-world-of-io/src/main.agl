@@ -1,0 +1,7 @@
+module app
+
+import std.http
+
+pub fn show(io: Io, req: http.Request) -> http.Response {
+  http.text(200, req.url)
+}

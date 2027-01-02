@@ -166,12 +166,19 @@ pub(crate) enum Owner {
 }
 
 /// The prelude types whose members sections 11 and 13 list, besides the
-/// primitives `Int`, `Float`, `String` and `Bytes`: the containers, and
-/// `Ordering`, `Trap`, the capabilities and `Task`.
+/// primitives `Int`, `Float`, `String` and `Bytes`, and the capabilities:
+/// the containers, and `Ordering`, `Trap` and `Task`.
 const PRELUDE_OWNERS: &[&str] = &[
-    "List", "Map", "Set", "Option", "Result", "Seq", "Ordering", "Io", "Group", "Task", "Sender",
-    "Receiver", "Trap", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
+    "List", "Map", "Set", "Option", "Result", "Seq", "Ordering", "Task", "Sender", "Receiver",
+    "Trap",
 ];
+
+/// The prelude type named `name` whose members std lists.
+fn prelude_owner(name: &str) -> Option<&'static str> {
+    (PRELUDE_OWNERS.iter().chain(std_lib::CAPABILITIES))
+        .find(|n| **n == name)
+        .copied()
+}
 
 impl Owner {
     /// The owner of `t`'s std members: its head, when DOC-SPEC 4 or 13
@@ -180,7 +187,7 @@ impl Owner {
     pub(crate) fn of(t: &Ty) -> Option<Owner> {
         match t {
             Ty::Prim(p) if *p != Prim::Bool => Some(Owner::Prim(*p)),
-            Ty::Named(Def::Prelude(n), _) if PRELUDE_OWNERS.contains(n) => Some(Owner::Prelude(n)),
+            Ty::Named(Def::Prelude(n), _) => prelude_owner(n).map(Owner::Prelude),
             Ty::Named(Def::Std(m, n), _) => Some(Owner::Std(m, n)),
             _ => None,
         }
@@ -191,10 +198,7 @@ impl Owner {
     pub(crate) fn named(name: &str) -> Option<Owner> {
         match Prim::from_name(name) {
             Some(p) => Some(Owner::Prim(p)),
-            None => PRELUDE_OWNERS
-                .iter()
-                .find(|n| **n == name)
-                .map(|n| Owner::Prelude(n)),
+            None => prelude_owner(name).map(Owner::Prelude),
         }
     }
 
@@ -541,7 +545,8 @@ impl StdSigs {
 
     /// Every `(owner, name)` the embedded files declare that the
     /// interpreter runs: a type's members under the type's name, a module's
-    /// functions and constants under the module's name. Sorted.
+    /// functions and constants under the module's name. A narrower
+    /// capability's members are its wide one's. Sorted.
     pub(crate) fn listing(&self) -> Vec<(String, String)> {
         let members = self
             .members
@@ -559,9 +564,10 @@ impl StdSigs {
             .chain(functions)
             .chain(constants)
             .filter(|(o, n)| self.built(o, n))
-            .map(|(o, n)| (o.to_string(), n.clone()))
+            .map(|(o, n)| (std_lib::wide_owner(o).to_string(), n.clone()))
             .collect();
         out.sort_unstable();
+        out.dedup();
         out
     }
 
@@ -1142,7 +1148,7 @@ impl Lower<'_, '_> {
                 if name == "Never" {
                     return Ty::Never;
                 }
-                if let Some(x) = std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
+                if let Some(x) = std_lib::prelude_type(name) {
                     return Ty::prelude(x, args);
                 }
                 // The module's own types are unqualified in its listing.
@@ -1544,12 +1550,40 @@ mod tests {
         }
     }
 
-    /// Every accessor's capability is an owner whose members std lists.
+    /// Every accessor and every narrowing call goes from a capability to a
+    /// capability, and together they reach each one but `Group`.
     #[test]
-    fn accessors_belong_to_capabilities() {
-        for (owner, _, ty) in super::super::env::ACCESSORS {
-            assert!(PRELUDE_OWNERS.contains(owner), "{owner}");
-            assert!(PRELUDE_OWNERS.contains(ty), "{ty}");
+    fn every_capability_is_reached() {
+        let mut given = vec!["Io", "Group"];
+        for (from, _, to) in super::super::env::ACCESSORS.iter().chain(std_lib::NARROWER) {
+            assert!(std_lib::CAPABILITIES.contains(from), "{from}");
+            given.push(to);
+        }
+        given.sort_unstable();
+        given.dedup();
+        let mut all = std_lib::CAPABILITIES.to_vec();
+        all.sort_unstable();
+        assert_eq!(given, all);
+    }
+
+    /// A narrower capability lists only members of its wide one, with the
+    /// same parameters, so one implementation runs both; and the wide one
+    /// lists the call that gives it.
+    #[test]
+    fn a_narrower_type_lists_members_of_its_wide_one() {
+        let std = StdSigs::load();
+        for (wide, call, narrow) in std_lib::NARROWER {
+            let of = |o: &'static str| std.members.get(&Owner::Prelude(o)).expect("listed");
+            assert!(of(wide).contains_key(*call), "{wide}.{call}");
+            for (name, sig) in of(narrow) {
+                let whole = of(wide).get(name).expect("a member of the wide type");
+                let params = |s: &Sig| {
+                    let of =
+                        |p: &super::super::env::Param| (p.name.clone(), p.labeled, p.ty.clone());
+                    s.params.iter().map(of).collect::<Vec<_>>()
+                };
+                assert_eq!(params(sig), params(whole), "{narrow}.{name}");
+            }
         }
     }
 

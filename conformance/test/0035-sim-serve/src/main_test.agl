@@ -105,10 +105,13 @@ fn test_http_serve_answers(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<String, Cancelled> {
       let server = g.spawn(fn(io) {
-        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: show))
+        log_serve(
+          io,
+          http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: show),
+        )
       })
       g.io.clock.sleep(time.ms(1))?
-      let a = answer(http.get(g.io.net, "http://API.test/items?id=3"))
+      let a = answer(http.get(g.io.net.connect_only(), "http://API.test/items?id=3"))
       server.cancel()
       return Ok(a)
     })?
@@ -130,18 +133,18 @@ fn test_http_lookup_order(t: Test) -> Result<(), net.Error | Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let server = g.spawn(fn(io) {
-        http.serve(io, host: "api.test", port: 8080, handler: from_serve)
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 8080, handler: from_serve)
       })
       let other = g.spawn(fn(io) {
-        http.serve(io, host: "only.test", port: 8080, handler: from_serve)
+        http.serve(io, io.net.listen_only(), host: "only.test", port: 8080, handler: from_serve)
       })
       g.io.clock.sleep(time.ms(1))?
       let seen = [
-        answer(http.get(g.io.net, "http://api.test:8080/")),
-        answer(http.get(g.io.net, "http://api.test/")),
-        answer(http.get(g.io.net, "http://raw.test/")),
-        answer(http.get(g.io.net, "http://only.test/")),
-        answer(http.get(g.io.net, "http://none.test/")),
+        answer(http.get(g.io.net.connect_only(), "http://api.test:8080/")),
+        answer(http.get(g.io.net.connect_only(), "http://api.test/")),
+        answer(http.get(g.io.net.connect_only(), "http://raw.test/")),
+        answer(http.get(g.io.net.connect_only(), "http://only.test/")),
+        answer(http.get(g.io.net.connect_only(), "http://none.test/")),
       ]
       server.cancel()
       other.cancel()
@@ -159,14 +162,17 @@ fn test_http_serve_isolates_a_trap(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let server = g.spawn(fn(io) {
-        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: boom))
+        log_serve(
+          io,
+          http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: boom),
+        )
       })
       g.io.clock.sleep(time.ms(1))?
       let again = answer(
-        http.serve(g.io, host: "api.test", port: 80, handler: boom)
+        http.serve(g.io, g.io.net.listen_only(), host: "api.test", port: 80, handler: boom)
           .map(fn(u) { http.text(200, "") }),
       )
-      let first = answer(http.get(g.io.net, "http://api.test/"))
+      let first = answer(http.get(g.io.net.connect_only(), "http://api.test/"))
       server.cancel()
       return Ok([again, first])
     })?
@@ -187,10 +193,14 @@ fn test_a_client_deadline_does_not_reach_the_handler(t: Test) -> Result<(), Canc
   let got = t.io
     .group(fn(g) -> Result<String, Cancelled> {
       let server = g.spawn(fn(io) {
-        log_serve(io, http.serve(io, host: "api.test", port: 80, handler: slow))
+        log_serve(
+          io,
+          http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: slow),
+        )
       })
       g.io.clock.sleep(time.ms(1))?
-      let r = g.io.within(time.ms(10), fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      let r = g.io
+        .within(time.ms(10), fn(io) { answer(http.get(io.net.connect_only(), "http://api.test/")) })
       g.io.clock.sleep(time.seconds(2))?
       server.cancel()
       return Ok(
@@ -235,18 +245,22 @@ fn test_serve_frees_its_listener_as_it_returns(t: Test) -> Result<(), net.Error 
 fn test_cancel_finishes_in_flight_and_drops_queued(t: Test) -> Result<(), Cancelled> {
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stubborn) })
-      let client = g.spawn(fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: stubborn)
+      })
+      let client = g.spawn(fn(io) { answer(http.get(io.net.connect_only(), "http://api.test/")) })
       g.io.clock.sleep(time.ms(10))?
       server.cancel()
-      let queued = answer(http.get(g.io.net, "http://api.test/"))
+      let queued = answer(http.get(g.io.net.connect_only(), "http://api.test/"))
       return Ok([client.join(), queued])
     })?
   t.equal(got, want: ["200 done", "reset"])
   let cut = t.io
     .group(fn(g) -> Result<String, Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: slow) })
-      let client = g.spawn(fn(io) { answer(http.get(io.net, "http://api.test/")) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: slow)
+      })
+      let client = g.spawn(fn(io) { answer(http.get(io.net.connect_only(), "http://api.test/")) })
       g.io.clock.sleep(time.ms(10))?
       server.cancel()
       return Ok(client.join())
@@ -263,18 +277,18 @@ fn test_raw_and_http_share_addresses(t: Test) -> Result<(), net.Error | Cancelle
   let got = t.io
     .group(fn(g) -> Result<List<String>, Cancelled> {
       let clash = answer(
-        http.serve(g.io, host: "api.test", port: 80, handler: show)
+        http.serve(g.io, g.io.net.listen_only(), host: "api.test", port: 80, handler: show)
           .map(fn(u) { http.text(200, "") }),
       )
       let other = g.spawn(fn(io) {
-        http.serve(io, host: "web.test", port: 443, handler: from_serve)
+        http.serve(io, io.net.listen_only(), host: "web.test", port: 443, handler: from_serve)
       })
       g.io.clock.sleep(time.ms(1))?
       let seen = [
         clash,
         open(g.io.net, "web.test", 443),
         dial(g.io.net, "web.test", 443),
-        answer(http.get(g.io.net, "https://web.test/")),
+        answer(http.get(g.io.net.connect_only(), "https://web.test/")),
       ]
       other.cancel()
       return Ok(seen)

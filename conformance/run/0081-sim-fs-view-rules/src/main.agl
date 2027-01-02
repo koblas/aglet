@@ -91,15 +91,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
 
   let ro = data.read_only()
   text(io, "read-only read", ro.read_string("new/g.txt"))?
-  say(io, "read-only write_string", ro.write_string("new/g.txt", content: "no"))?
-  say(io, "read-only write_bytes", ro.write_bytes("b.bin", "no".to_bytes()))?
-  say(io, "read-only remove", ro.remove("new/g.txt"))?
-  say(io, "read-only make_dir", ro.make_dir("other"))?
-  say(io, "read-only rename", ro.rename(from: "new/g.txt", to: "h.txt"))?
-  say(io, "read-only above the view", ro.write_string("../top.txt", content: "no"))?
-  created(io, "read-only create", take ro.create("c.txt"))?
+  let add = data.add_only()
+  say(io, "add-only write_string", add.write_string("new/g.txt", content: "no"))?
+  say(io, "add-only write_bytes", add.write_bytes("new/g.txt", "no".to_bytes()))?
+  say(io, "add-only make_dir", add.make_dir("new"))?
+  say(io, "add-only above the view", add.write_string("../top.txt", content: "no"))?
+  created(io, "add-only create", take add.create("new/g.txt"))?
   opened(io, "read-only open", take ro.open("new/g.txt"))?
-  say(io, "read-only, narrowed: write", ro.dir("new").write_string("g.txt", content: "no"))?
+  say(io, "add-only, narrowed: write", add.dir("new").write_string("g.txt", content: "no"))?
   text(io, "read-only, narrowed: read", ro.dir("new").read_string("g.txt"))?
   say(io, "the world is still writable", io.fs.write_string("data/new/g.txt", content: "yes"))?
   text(io, "after", data.read_string("new/g.txt"))?
@@ -127,8 +126,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   created(io, "create at a missing view's root", take gone.create("."))?
   created(io, "create at a file view's root", take io.fs.dir("f").create("."))?
   say(io, "write at a missing view's root through ..", gone.write_string("x/..", content: "no"))?
-  say(io, "read-only make_dir at the root", gone.read_only().make_dir("."))?
-  say(io, "read-only write at the root", gone.read_only().write_string(".", content: "no"))?
+  say(io, "add-only make_dir at the root", gone.add_only().make_dir("."))?
+  say(io, "add-only write at the root", gone.add_only().write_string(".", content: "no"))?
   let deep = io.fs.dir("no/such")
   say(io, "make_dir at a root under a missing parent", deep.make_dir("."))?
   say(io, "write at a root under a missing parent", deep.write_string(".", content: "no"))?
@@ -142,7 +141,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   say(io, "stat at a missing view's root", stated(gone.stat(".")))?
   say(io, "list at a missing view's root", listed(gone.list(".")))?
   say(io, "write under a missing view's root", gone.write_string("x", content: "no"))?
-  say(io, "read-only rename onto the root", a.read_only().rename(from: "x", to: "."))?
   text(io, "the world after", io.fs.read_string("gone"))?
   return Ok(())
 }

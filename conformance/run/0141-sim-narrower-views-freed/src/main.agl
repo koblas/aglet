@@ -1,0 +1,61 @@
+module app
+
+import std.fs
+import std.net
+import std.proc
+
+// A view made through a narrower type ends with the block that made it,
+// as one made through `Fs` does.
+fn found(files: FsRead) -> Int {
+  var n = 0
+  for i in 0..<200 {
+    if files.dir(f"d{i % 3}").stat("f.txt").is_ok() {
+      n = n + 1
+    }
+  }
+  return n
+}
+
+fn added(files: FsAdd) -> Int {
+  var n = 0
+  for i in 0..<200 {
+    if files.dir("d1").write_string(f"{i % 50}", content: "x").is_ok() {
+      n = n + 1
+    }
+  }
+  return n
+}
+
+fn denied(io: Io) -> Int {
+  var n = 0
+  for i in 0..<100 {
+    match io.proc.only(programs: [f"p{i}"]).run("p7", args: [], stdin: Bytes.empty()) {
+      Err(proc.Denied(_)) => {
+        n = n + 1
+      },
+      _ => {},
+    }
+  }
+  return n
+}
+
+fn off_the_list(io: Io) -> Int {
+  var n = 0
+  for i in 0..<100 {
+    match io.net.connect_only().only(hosts: [f"h{i}.test"]).connect(host: "h7.test", port: 1) {
+      Err(net.Denied(_)) => {
+        n = n + 1
+      },
+      _ => {},
+    }
+  }
+  return n
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("d1")?
+  io.fs.write_string("d1/f.txt", content: "x")?
+  io.console
+    .print(f"{found(io.fs.read_only())} {added(io.fs.add_only())} {denied(io)} {off_the_list(io)}")?
+  return Ok(())
+}

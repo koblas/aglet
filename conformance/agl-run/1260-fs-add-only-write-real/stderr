@@ -1,0 +1,4 @@
+error: Exists("a.txt")
+  return trace:
+    src/main.agl:10:3   write_string
+    src/main.agl:10:58  ?

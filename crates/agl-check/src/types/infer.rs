@@ -28,6 +28,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 mod member;
+mod narrowing;
 pub(crate) use member::std_contract;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
@@ -1380,7 +1381,9 @@ impl Walk<'_, '_> {
         );
     }
 
-    fn mismatch(&mut self, span: Span, expected: &Ty, found: &Ty) {
+    /// E0200 at expression `n`, of type `found` where `expected` is wanted.
+    fn mismatch(&mut self, n: u32, expected: &Ty, found: &Ty) {
+        let span = self.ast.span(n);
         if self.ambiguous_member(span, expected, found) {
             return;
         }
@@ -1388,7 +1391,9 @@ impl Walk<'_, '_> {
         // leaves open, as `xs.map(None)`'s `T` (decision T-9d).
         self.tab.free_vars(found, &mut self.quiet_vars);
         let (e, f) = (self.name_of(expected), self.name_of(found));
-        let fix = self.char_fix(span, expected, found);
+        let fix = self
+            .char_fix(span, expected, found)
+            .or_else(|| self.narrowing_fix(n, expected, found));
         let hint = self.iface_hint(span, expected, found);
         let found = match self.tab.shallow(found) {
             Ty::Var(v) if self.tab.origin(v) == Some(Origin::IntLit) => {
@@ -2826,7 +2831,7 @@ impl Walk<'_, '_> {
                         // An operator operand asks for no SQL (decision SQ-5).
                         let sql = !self.operand() && self.sql_mismatch(n, &e, &ty);
                         if !sql {
-                            self.mismatch(span, &e, &ty);
+                            self.mismatch(n, &e, &ty);
                             self.value_mismatch = Some((span, ty.clone()));
                         }
                     }
@@ -5514,7 +5519,7 @@ impl Walk<'_, '_> {
                     || matches!(l, Ty::Named(Def::Std(..), _))
                         && self.env.implements(&l, &Bound::bare(Def::Prelude("Add"))) == Tri::No;
                 if !no_add && !self.fits(&r, &l) {
-                    self.mismatch(self.ast.span(rn), &l, &r);
+                    self.mismatch(rn, &l, &r);
                 }
             }
         }
@@ -5530,7 +5535,7 @@ impl Walk<'_, '_> {
                 && self.env.implements(&lr, &Bound::bare(Def::Prelude(iface))) != Tri::No
                 && !self.fits(&r, &lr)
             {
-                self.mismatch(self.ast.span(rn), &lr, &r);
+                self.mismatch(rn, &lr, &r);
             }
         }
         let l = self.env.root(&self.tab.resolve(&l));
@@ -7199,12 +7204,12 @@ impl Walk<'_, '_> {
             }
             (Bound::Free, Bound::Other) => {
                 self.try_unify(&t0, &int);
-                self.mismatch(self.ast.span(n1), &int, &t1);
+                self.mismatch(n1, &int, &t1);
                 Ty::Unknown
             }
             (Bound::Other, Bound::Free) => {
                 self.try_unify(&t1, &int);
-                self.mismatch(self.ast.span(n0), &int, &t0);
+                self.mismatch(n0, &int, &t0);
                 Ty::Unknown
             }
             (Bound::Int(a), Bound::Int(b)) => {
@@ -7227,10 +7232,10 @@ impl Walk<'_, '_> {
             }
             (k0, k1) => {
                 if matches!(k0, Bound::Other) {
-                    self.mismatch(self.ast.span(n0), &want(&k1), &t0);
+                    self.mismatch(n0, &want(&k1), &t0);
                 }
                 if matches!(k1, Bound::Other) {
-                    self.mismatch(self.ast.span(n1), &want(&k0), &t1);
+                    self.mismatch(n1, &want(&k0), &t1);
                 }
                 Ty::Unknown
             }

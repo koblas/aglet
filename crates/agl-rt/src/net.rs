@@ -1064,9 +1064,10 @@ pub(crate) mod run {
     }
 
     /// The checks every real `connect` and `listen` makes first, in the
-    /// simulated order: the switch point, the host rule (NH-1) and the
-    /// narrowed `Net` (NH-4). `Some(code)` when the call ends there.
-    fn first_checks(scope: *mut Scope, h: &[u8], why: *mut Str) -> Option<i32> {
+    /// simulated order: the switch point in `scope`, the host rule (NH-1)
+    /// and the list of a narrowed `net` (NH-4). `Some(code)` when the call
+    /// ends there.
+    fn first_checks(scope: *mut Scope, net: *mut Scope, h: &[u8], why: *mut Str) -> Option<i32> {
         if agl_rt_io_point(scope) {
             return Some(CANCELLED);
         }
@@ -1074,7 +1075,7 @@ pub(crate) mod run {
             text(why, &[b"not a host name: ", h]);
             return Some(FAILED);
         }
-        if !allows(scope, h) {
+        if !allows(net, h) {
             text(why, &[h]);
             return Some(DENIED);
         }
@@ -1095,7 +1096,7 @@ pub(crate) mod run {
         site: i32,
     ) -> i32 {
         let h = sys::bytes(host);
-        if let Some(code) = first_checks(scope, h, why) {
+        if let Some(code) = first_checks(scope, scope, h, why) {
             return code;
         }
         match connect_sock(scope, h, port, why, site) {
@@ -1309,8 +1310,24 @@ pub(crate) mod run {
         why: *mut Str,
         site: i32,
     ) -> i32 {
+        agl_rt_real_http_listen(scope, scope, host, port, out, why, site)
+    }
+
+    /// `http.serve`'s listener, as [`agl_rt_real_net_listen`] opens one: it
+    /// waits through `scope`, the server's `Io`, and binds through `net`
+    /// (NC-5).
+    #[unsafe(no_mangle)]
+    pub extern "C" fn agl_rt_real_http_listen(
+        scope: *mut Scope,
+        net: *mut Scope,
+        host: *const Str,
+        port: i64,
+        out: *mut *mut Listener,
+        why: *mut Str,
+        site: i32,
+    ) -> i32 {
         let h = sys::bytes(host);
-        if let Some(code) = first_checks(scope, h, why) {
+        if let Some(code) = first_checks(scope, net, h, why) {
             return code;
         }
         let Ok(p) = u16::try_from(port) else {

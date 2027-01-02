@@ -1,0 +1,59 @@
+module app
+
+import std.fs
+import std.http
+import std.net
+import std.proc
+import std.stream
+
+// Each narrowing call gives its own type, and `dir` and `only` keep the
+// type they are called on (DOC-SPEC 8 "Narrowing").
+fn read(files: FsRead) -> Result<String, fs.Error | Cancelled> {
+  let entries = files.list(".")?
+  let size = files.stat("a.txt")?.size
+  let raw = files.read_bytes("a.txt")?
+  let sub: FsRead = files.dir("data")
+  return sub.read_string(f"{entries.len()} {size} {raw.len()}")
+}
+
+fn add(files: FsAdd) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let sub: FsAdd = files.dir("data")
+  sub.make_dir("new")?
+  sub.write_string("new/a.txt", content: "a")?
+  sub.write_bytes("new/b.bin", Bytes.empty())?
+  let out = sub.create("new/c.txt")?
+  return out.finish()
+}
+
+fn fetch(net: NetConnect) -> Result<Bytes, http.Error | net.Error | stream.Error | Cancelled> {
+  let near: NetConnect = net.only(hosts: ["api.test"])
+  let _ = near.connect(host: "api.test", port: 80)?.reader().read_all(max: 10)?
+  return Ok(http.get(near, "http://api.test/")?.body)
+}
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  http.text(200, req.url)
+}
+
+fn serve(io: Io) -> Result<(), http.Error | Cancelled> {
+  let local: NetListen = io.net.listen_only().only(hosts: ["127.0.0.1"])
+  return http.serve(io, local, host: "127.0.0.1", port: 8080, handler: show)
+}
+
+fn say(out: ConsolePrint) -> Result<(), Cancelled> {
+  out.print("hi")
+}
+
+fn run(io: Io) -> Result<Int, fs.Error | stream.Error | http.Error | net.Error | Cancelled> {
+  let text = read(io.fs.dir("in").read_only())?
+  add(io.fs.add_only())?
+  let body = fetch(io.net.connect_only())?
+  say(io.console.print_only())?
+  return Ok(text.len() + body.len())
+}
+
+fn git(io: Io) -> Result<Int, proc.Error | Cancelled> {
+  let only: Proc = io.proc.only(programs: ["git"])
+  let out = only.run("git", args: [], stdin: Bytes.empty())?
+  return Ok(out.status)
+}

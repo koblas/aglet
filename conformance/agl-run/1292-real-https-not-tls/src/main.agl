@@ -37,9 +37,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let silent_port = port(io, "AGL_TLS_SILENT_PORT")
   let plain = f"https://localhost:{plain_port}/"
   let silent = f"https://localhost:{silent_port}/"
-  io.console.print(answer(http.get(io.net, plain)))?
-  io.console.print(answer(http.get(io.net, silent)))?
-  let resp = http.get(io.net, silent)?
+  io.console.print(answer(http.get(io.net.connect_only(), plain)))?
+  io.console.print(answer(http.get(io.net.connect_only(), silent)))?
+  let resp = http.get(io.net.connect_only(), silent)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

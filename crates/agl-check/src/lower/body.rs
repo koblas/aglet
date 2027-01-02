@@ -1794,7 +1794,8 @@ impl<'c, 'a> Body<'c, 'a> {
             if !s.built {
                 return self.unsupported(n, io_not_built(s.owner, &s.name));
             }
-            return self.std_call(n, callee, (s.owner, &s.name), s.method, &args);
+            let owner = crate::std_lib::wide_owner(s.owner);
+            return self.std_call(n, callee, (owner, &s.name), s.method, &args);
         }
         if let Some(r) = facts.and_then(|f| f.refine_of.get(&callee)).copied() {
             return self.refine_of(n, r, &args);

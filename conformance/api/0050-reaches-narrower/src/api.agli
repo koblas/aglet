@@ -1,0 +1,13 @@
+module app
+
+pub fn all(files: Fs, net: Net, console: Console) -> Int
+  reaches Console, Fs, Net
+
+pub fn load(files: FsRead) -> Int
+  reaches FsRead
+
+pub fn save(files: FsAdd, log: Log) -> Int
+  reaches FsAdd, Log
+
+pub fn talk(out: NetConnect, into: NetListen, console: ConsolePrint) -> Int
+  reaches ConsolePrint, NetConnect, NetListen

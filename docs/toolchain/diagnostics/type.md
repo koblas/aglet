@@ -92,7 +92,7 @@ An interface of a package is the type of a value, made by `Handler(x)`, when it 
 
 value's type differs from the expected type
 
-A value has one static type, and it must be the type its place expects: an annotation, a parameter, a field, a function's result, a `Bool` condition, a bound of a refinement. Nothing converts implicitly; a refinement and its base are interchangeable here (its range is contract-refinement-not-proved's), and `Never` fits anywhere. A `return` without a value in a function that returns one, an `if` used as a value with no `else`, and a conversion `Float(x)` applied to something that is not a number are mismatches of the same kind.
+A value has one static type, and it must be the type its place expects: an annotation, a parameter, a field, a function's result, a `Bool` condition, a bound of a refinement. Nothing converts implicitly; a refinement and its base are interchangeable here (its range is contract-refinement-not-proved's), and `Never` fits anywhere. A `return` without a value in a function that returns one, an `if` used as a value with no `else`, and a conversion `Float(x)` applied to something that is not a number are mismatches of the same kind. So is a capability passed where a narrower one is expected, an `Fs` for an `FsRead`: the fix adds the call that narrows it.
 
 **Example.** `let s: String = 1`, `takes("one")` where `takes(n: Int)`, `if n { … }` with `n: Int`.
 

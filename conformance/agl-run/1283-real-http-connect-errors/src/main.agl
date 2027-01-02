@@ -29,12 +29,13 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let n = io.net
-  io.console.print(answer(http.get(n, "http://127.0.0.1:1/")))?
-  io.console.print(answer(http.get(n, "http://127.0.0.1:0/")))?
-  io.console.print(answer(http.get(n.only(hosts: ["localhost"]), "http://127.0.0.1:1/")))?
-  io.console.print(answer(http.get(n, "http://127.0.0.1:1/a b")))?
-  io.console.print(answer(http.get(n, "ftp://127.0.0.1:1/")))?
-  let resp = http.get(n, "http://127.0.0.1:1/")?
+  io.console.print(answer(http.get(n.connect_only(), "http://127.0.0.1:1/")))?
+  io.console.print(answer(http.get(n.connect_only(), "http://127.0.0.1:0/")))?
+  io.console
+    .print(answer(http.get(n.only(hosts: ["localhost"]).connect_only(), "http://127.0.0.1:1/")))?
+  io.console.print(answer(http.get(n.connect_only(), "http://127.0.0.1:1/a b")))?
+  io.console.print(answer(http.get(n.connect_only(), "ftp://127.0.0.1:1/")))?
+  let resp = http.get(n.connect_only(), "http://127.0.0.1:1/")?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

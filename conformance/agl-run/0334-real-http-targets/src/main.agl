@@ -49,7 +49,7 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>, port: net.Port) -> S
 // `http.get`, again every 10 ms while nothing listens yet, at most
 // `tries` times: `serve` binds inside its task (AR-59).
 fn get_when_up(io: Io, url: String, tries: Int) -> Result<http.Response, http.Error | Cancelled> {
-  let r = http.get(io.net, url)
+  let r = http.get(io.net.connect_only(), url)
   match r {
     Err(http.Connect(net.Refused)) => {
       if tries > 1 {
@@ -69,14 +69,16 @@ fn show(io: Io, req: http.Request) -> http.Response {
 fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
   let at = f"127.0.0.1:{port}"
   let seen = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "127.0.0.1", port: port, handler: show)
+    })
     let n = g.io.net
     let got = [
       answer(get_when_up(g.io, f"http://{at}?x=1", 100), port),
-      answer(http.get(n, f"HTTP://{at}/a#f"), port),
-      answer(http.get(n, f"http://{at}/é?q=ü"), port),
-      answer(http.get(n, f"http://{at}/a%20b"), port),
-      answer(http.get(n, f"http://{at}/é b"), port),
+      answer(http.get(n.connect_only(), f"HTTP://{at}/a#f"), port),
+      answer(http.get(n.connect_only(), f"http://{at}/é?q=ü"), port),
+      answer(http.get(n.connect_only(), f"http://{at}/a%20b"), port),
+      answer(http.get(n.connect_only(), f"http://{at}/é b"), port),
     ]
     server.cancel()
     return Ok(got)

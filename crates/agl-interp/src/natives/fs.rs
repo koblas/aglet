@@ -11,7 +11,7 @@
 //! parks on, then any publishing step on the worker. A call cut short
 //! while parked gives `Err(Cancelled)` and publishes nothing (AR-31).
 
-use super::{Entry, bytes, cap, text};
+use super::{Entry, arg, bytes, cap, text};
 use crate::eval::{Eval, Flow, Interp, internal};
 use crate::host::fs::{self as hfs, Lens, Place};
 use crate::host::poll::JobId;
@@ -42,6 +42,10 @@ fn not_found(p: &str) -> Fault {
 
 fn denied(p: &str) -> Fault {
     Fault::Fs("Denied", p.to_string())
+}
+
+fn exists(p: &str) -> Fault {
+    Fault::Fs("Exists", p.to_string())
 }
 
 fn failed(why: &str) -> Fault {
@@ -85,24 +89,22 @@ fn path(c: &Cap, p: &str) -> Result<String, Fault> {
         .ok_or_else(|| denied(p))
 }
 
-fn writable(c: &Cap, p: &str) -> Result<String, Fault> {
-    if c.read_only {
-        return Err(denied(p));
-    }
-    path(c, p)
-}
-
 /// Whether canonical path `at` is view `c`'s root, which is a directory
 /// whatever node is there (design 812).
 fn is_root(c: &Cap, at: &str) -> bool {
     c.root.as_deref() == Some(at)
 }
 
-/// As [`writable`], `Failed("is a directory")` at the view's root.
-fn writable_file_path(c: &Cap, p: &str) -> Result<String, Fault> {
-    let at = writable(c, p)?;
+/// As [`path`], refusing the view's root: `Failed("is a directory")`, or
+/// `Exists` when `c` may only add (NC-1).
+fn file_path(c: &Cap, p: &str) -> Result<String, Fault> {
+    let at = path(c, p)?;
     if is_root(c, &at) {
-        return Err(failed("is a directory"));
+        return Err(if c.add_only {
+            exists(p)
+        } else {
+            failed("is a directory")
+        });
     }
     Ok(at)
 }
@@ -117,8 +119,8 @@ fn read(i: &Interp<'_>, c: &Cap, p: &str) -> Result<Arc<[u8]>, Fault> {
 
 /// Writes `data` to the file at `p`, whose parent must be a directory.
 fn write(i: &mut Interp<'_>, c: &Cap, p: &str, data: Arc<[u8]>) -> Result<(), Fault> {
-    let at = writable_file_path(c, p)?;
-    publish(i, at, p, data)
+    let at = file_path(c, p)?;
+    publish(i, at, p, data, c.add_only)
 }
 
 /// Publishes a writer's bytes at `finish`: `Err` holds the `fs.Error`.
@@ -127,8 +129,9 @@ pub(super) fn publish_bytes(
     at: String,
     shown: &str,
     data: Arc<[u8]>,
+    add_only: bool,
 ) -> Eval<Result<(), Value>> {
-    match publish(i, at, shown, data) {
+    match publish(i, at, shown, data, add_only) {
         Ok(()) => Ok(Ok(())),
         Err(Fault::Fs(variant, field)) => Ok(Err(i.std_value(
             "fs.Error",
@@ -142,25 +145,34 @@ pub(super) fn publish_bytes(
 /// The canonical path a writer for `p` would publish to: what
 /// `write_bytes` checks, done at `create` (decision ST-2).
 fn creatable(i: &Interp<'_>, c: &Cap, p: &str) -> Result<String, Fault> {
-    let at = writable_file_path(c, p)?;
-    writable_file(i, &at, p)?;
+    let at = file_path(c, p)?;
+    writable_file(i, &at, p, c.add_only)?;
     Ok(at)
 }
 
-/// Puts `data` at canonical path `at`, which the caller wrote as `shown`:
-/// its parent must be a directory, and `at` must not be one.
-fn publish(i: &mut Interp<'_>, at: String, shown: &str, data: Arc<[u8]>) -> Result<(), Fault> {
-    writable_file(i, &at, shown)?;
+/// Puts `data` at canonical path `at`, which the caller wrote as `shown`,
+/// where [`writable_file`] allows it.
+fn publish(
+    i: &mut Interp<'_>,
+    at: String,
+    shown: &str,
+    data: Arc<[u8]>,
+    add_only: bool,
+) -> Result<(), Fault> {
+    writable_file(i, &at, shown, add_only)?;
     let modified = i.world.now;
     i.world.files.insert(at, Node::File { data, modified });
     Ok(())
 }
 
 /// Whether a file may be written at canonical path `at`, written as
-/// `shown`: not over a directory, and under one.
-fn writable_file(i: &Interp<'_>, at: &str, shown: &str) -> Result<(), Fault> {
-    if matches!(i.world.files.get(at), Some(Node::Dir { .. })) {
-        return Err(failed("is a directory"));
+/// `shown`: not over a directory, nor over anything when `add_only`, and
+/// under a directory.
+fn writable_file(i: &Interp<'_>, at: &str, shown: &str, add_only: bool) -> Result<(), Fault> {
+    match i.world.files.get(at) {
+        Some(_) if add_only => return Err(exists(shown)),
+        Some(Node::Dir { .. }) => return Err(failed("is a directory")),
+        _ => {}
     }
     match i.world.files.get(world::parent(at)) {
         Some(Node::Dir { .. }) => Ok(()),
@@ -197,7 +209,7 @@ fn real(i: &Interp<'_>, args: &[Value]) -> Eval<Option<Lens>> {
     let c = cap(args, 0)?;
     Ok((i.world.real.is_some() && c.world.is_test()).then(|| Lens {
         place: c.place.clone(),
-        read_only: c.read_only,
+        add_only: c.add_only,
     }))
 }
 
@@ -424,7 +436,7 @@ pub(super) const ENTRIES: &[Entry] = &[
             return real_now(i, a, || hfs::remove(&l, &p));
         }
         run(i, a, 0, |i, c| {
-            let at = writable(c, &p)?;
+            let at = path(c, &p)?;
             // A view's root, the world's included, is not the view's to
             // remove (decision SM-9).
             if is_root(c, &at) {
@@ -447,9 +459,9 @@ pub(super) const ENTRIES: &[Entry] = &[
             return real_now(i, a, || hfs::make_dir(&l, &p));
         }
         run(i, a, 0, |i, c| {
-            let at = writable(c, &p)?;
+            let at = path(c, &p)?;
             if is_root(c, &at) || i.world.files.contains_key(&at) {
-                return Err(Fault::Fs("Exists", p.clone()));
+                return Err(exists(&p));
             }
             if !matches!(
                 i.world.files.get(world::parent(&at)),
@@ -469,8 +481,8 @@ pub(super) const ENTRIES: &[Entry] = &[
             return real_now(i, a, || hfs::rename(&l, &from, &to));
         }
         run(i, a, 0, |i, c| {
-            let src = writable(c, &from)?;
-            let dst = writable(c, &to)?;
+            let src = path(c, &from)?;
+            let dst = path(c, &to)?;
             // Every path in the view is at or under its root, a directory.
             if is_root(c, &src) || is_root(c, &dst) || dst.starts_with(&format!("{src}/")) {
                 return Err(denied(&to));
@@ -479,9 +491,9 @@ pub(super) const ENTRIES: &[Entry] = &[
                 return Err(not_found(&from));
             };
             match i.world.files.get(&dst) {
-                Some(Node::Dir { .. }) => return Err(Fault::Fs("Exists", to.clone())),
+                Some(Node::Dir { .. }) => return Err(exists(&to)),
                 Some(Node::File { .. }) if matches!(node, Node::Dir { .. }) => {
-                    return Err(Fault::Fs("Exists", to.clone()));
+                    return Err(exists(&to));
                 }
                 _ => {}
             }
@@ -532,7 +544,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         }
         run(i, a, 0, |i, c| {
             let at = creatable(i, c, &p)?;
-            Ok(super::stream::file_writer(i, at, p.clone()))
+            Ok(super::stream::file_writer(i, at, p.clone(), c.add_only))
         })
     }),
     Entry(&["Fs"], "dir", |_, _, a, _| {
@@ -552,10 +564,12 @@ pub(super) const ENTRIES: &[Entry] = &[
             ..c.clone()
         })))
     }),
-    Entry(&["Fs"], "read_only", |_, _, a, _| {
+    // The type refuses a write, so the value is the same one.
+    Entry(&["Fs"], "read_only", |_, _, a, _| Ok(arg(a, 0)?.clone())),
+    Entry(&["Fs"], "add_only", |_, _, a, _| {
         let c = cap(a, 0)?;
         Ok(Value::Cap(Arc::new(Cap {
-            read_only: true,
+            add_only: true,
             ..c.clone()
         })))
     }),

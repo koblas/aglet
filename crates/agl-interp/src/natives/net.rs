@@ -10,7 +10,7 @@
 //! `World::listeners` by host and port.
 
 use super::stream::{Got, Res, alloc, cancelled, error, handle, index, take};
-use super::{Entry, arg, cap, int_arg, list, scope, text};
+use super::{Entry, arg, cap, int_arg, scope, text};
 use crate::eval::{Eval, Flow, Interp, Stop, fail, internal};
 use crate::host::net as host_net;
 use crate::host::poll::{Dir, Level};
@@ -89,24 +89,15 @@ pub(crate) struct Served {
 
 pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Net"], "only", |_, _, a, _| {
-        let c = cap(a, 0)?;
-        let mut keep: Vec<String> = Vec::new();
-        for h in list(a, 1)?.iter() {
-            let Value::Str(t) = h else {
-                return super::wrong();
-            };
-            let h = t.str().to_ascii_lowercase();
-            // A nested `only` keeps what both lists allow (NH-4).
-            let allowed = allows(c, &h);
-            if allowed && !keep.contains(&h) {
-                keep.push(h);
-            }
-        }
-        Ok(Value::Cap(Arc::new(Cap {
-            hosts: Some(Arc::from(keep)),
-            ..c.clone()
-        })))
+        super::only(a, str::to_ascii_lowercase)
     }),
+    // The type refuses the other operation, so the value is the same one.
+    Entry(
+        &["Net"],
+        "connect_only",
+        |_, _, a, _| Ok(arg(a, 0)?.clone()),
+    ),
+    Entry(&["Net"], "listen_only", |_, _, a, _| Ok(arg(a, 0)?.clone())),
     Entry(&["Net"], "connect", |i, _, a, loc| {
         let c = cap(a, 0)?.clone();
         let host = text(a, 1)?.str().to_string();
@@ -122,7 +113,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         let e = if !host_name(&host) {
             // NH-3: a host as a URL writes it; an IPv6 literal in brackets.
             not_a_host(i, &host)?
-        } else if !allows(&c, &key) {
+        } else if !c.allows(&key) {
             i.std_value("net.Error", "Denied", vec![Value::string(&host)])?
         } else if i.world.real.is_some() {
             return i.host_connect(c.scope, &host, port, loc);
@@ -153,12 +144,7 @@ pub(super) const ENTRIES: &[Entry] = &[
         if i.io_point(c.scope, loc)? {
             return Ok(i.cancelled());
         }
-        if !host_name(&host) {
-            let e = not_a_host(i, &host)?;
-            return Ok(i.result(Err(e)));
-        }
-        if !allows(&c, &host.to_ascii_lowercase()) {
-            let e = i.std_value("net.Error", "Denied", vec![Value::string(&host)])?;
+        if let Some(e) = unbindable(i, &c, &host)? {
             return Ok(i.result(Err(e)));
         }
         if i.world.real.is_some() {
@@ -218,23 +204,25 @@ pub(super) const ENTRIES: &[Entry] = &[
         i.serve(io, l, handler, false, None, loc)
     }),
     Entry(&["http"], "serve", |i, _, a, loc| {
+        // It waits and starts its tasks through `io`, and binds through
+        // `net`, which gives only its host list (NC-5, NC-7).
         let io = scope(a, 0)?;
-        let host = text(a, 1)?.str().to_string();
-        let port = port(a, 2, loc)?;
-        let handler = arg(a, 3)?.clone();
+        let net = cap(a, 1)?.clone();
+        let host = text(a, 2)?.str().to_string();
+        let port = port(a, 3, loc)?;
+        let handler = arg(a, 4)?.clone();
         if i.io_point(io, loc)? {
             return Ok(i.cancelled());
         }
-        if i.world.real.is_some() {
+        let refused = if let Some(e) = unbindable(i, &net, &host)? {
+            e
+        } else if i.world.real.is_some() {
             return i.real_serve(io, &host, port, handler, loc);
-        }
-        let refused = if host_name(&host) {
+        } else {
             match i.open_listener(&host, port, true)? {
                 Ok(l) => return i.serve(io, l, handler, true, None, loc),
                 Err(e) => e,
             }
-        } else {
-            not_a_host(i, &host)?
         };
         let e = i.std_value("http.Error", "Connect", vec![refused])?;
         Ok(i.result(Err(e)))
@@ -643,11 +631,18 @@ pub(super) fn status_of(i: &Interp<'_>, resp: &Value, loc: Loc) -> Eval<()> {
     }
 }
 
-/// Whether `net` may reach lower-case host `key` (DOC-SPEC 8, NH-4).
-pub(super) fn allows(net: &Cap, key: &str) -> bool {
-    net.hosts
-        .as_ref()
-        .is_none_or(|hs| hs.iter().any(|h| h == key))
+/// The `net.Error` of listening at `host` through `net` before the host is
+/// asked: not a host name, then off the list of `net.only`.
+fn unbindable(i: &Interp<'_>, net: &Cap, host: &str) -> Eval<Option<Value>> {
+    if !host_name(host) {
+        return not_a_host(i, host).map(Some);
+    }
+    if !net.allows(&host.to_ascii_lowercase()) {
+        return i
+            .std_value("net.Error", "Denied", vec![Value::string(host)])
+            .map(Some);
+    }
+    Ok(None)
 }
 
 impl Interp<'_> {
@@ -680,7 +675,7 @@ impl Interp<'_> {
             Value::Data(ref d) => crate::value::data_name(self.prog(), d) == "Head",
             _ => return super::wrong(),
         };
-        let cause = if allows(net, &key) {
+        let cause = if net.allows(&key) {
             None
         } else {
             Some(self.std_value("net.Error", "Denied", vec![Value::string(host)])?)

@@ -26,24 +26,33 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
 }
 
 fn show(io: Io, req: http.Request) -> http.Response {
-  let inner = http.get(io.net, "http://web.test/in")
+  let inner = http.get(io.net.connect_only(), "http://web.test/in")
   return http.text(200, f"{req.url} {answer(inner)}")
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let a = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: show) })
+    let a = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: show)
+    })
     g.io.clock.sleep(time.ms(1))?
     let n = g.io.net.only(hosts: ["API.test", "none.test"])
-    let bad = http.Request(method: http.Get, url: "http://Other.TEST/h", headers: [("x", "a\nb")], body: Bytes.empty())
+    let bad = http.Request(
+      method: http.Get,
+      url: "http://Other.TEST/h",
+      headers: [("x", "a\nb")],
+      body: Bytes.empty(),
+    )
     let seen = [
-      answer(http.get(n, "http://Api.Test/x")),
-      answer(http.get(n, "http://Other.TEST/y")),
-      answer(http.get(n, "http://none.test/z")),
-      answer(http.get(n, "ftp://other.test/")),
-      answer(http.send(n, bad)),
-      answer(http.get(n.only(hosts: ["other.test", "none.test"]), "http://api.test/x")),
-      answer(http.get(n.only(hosts: ["other.test"]), "http://other.test/x")),
+      answer(http.get(n.connect_only(), "http://Api.Test/x")),
+      answer(http.get(n.connect_only(), "http://Other.TEST/y")),
+      answer(http.get(n.connect_only(), "http://none.test/z")),
+      answer(http.get(n.connect_only(), "ftp://other.test/")),
+      answer(http.send(n.connect_only(), bad)),
+      answer(
+        http.get(n.only(hosts: ["other.test", "none.test"]).connect_only(), "http://api.test/x"),
+      ),
+      answer(http.get(n.only(hosts: ["other.test"]).connect_only(), "http://other.test/x")),
     ]
     a.cancel()
     return Ok(seen)

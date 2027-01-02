@@ -5,10 +5,11 @@
 //! then one call into `agl-rt` through the capability's token: the
 //! simulated `Io`'s in-memory file system (`sim/fs.rs`) or the host's
 //! (`host_fs.rs`), where a call waiting on the host and cut short gives
-//! `Err(Cancelled)` too. `dir` and `read_only` make a view's token, without
-//! an io point (DOC-SPEC 8 "Narrowing"; design 782), and `open` and
-//! `create` give runtime file streams. The simulated standard input is
-//! empty. A member's `Err` starts its return trace at the call (AR-2).
+//! `Err(Cancelled)` too. `dir` and `add_only` make a view's token, without
+//! an io point (DOC-SPEC 8 "Narrowing"; designs 782 and 1094), `read_only`
+//! gives its receiver, and `open` and `create` give runtime file streams.
+//! The simulated standard input is empty. A member's `Err` starts its
+//! return trace at the call (AR-2).
 
 use super::helper::Helper;
 use super::stream::BUFFER;
@@ -27,7 +28,7 @@ const CUT: i32 = 5;
 /// same on every host (decision AR-49).
 const STDIN_FAILED_REASON: &[u8] = b"standard input could not be read";
 
-/// The compiled `Fs` members but the views: name, arguments after the
+/// The compiled `Fs` members but the narrowing calls: name, arguments after the
 /// receiver, what it calls and its return-trace site. Each is a switch
 /// point (TK-3).
 const MEMBERS: [(&str, usize, Op, Site); 11] = [
@@ -44,8 +45,8 @@ const MEMBERS: [(&str, usize, Op, Site); 11] = [
     ("create", 1, Op::Create, Site::Create),
 ];
 
-/// Whether `Fs.name` is a compiled member that is a switch point: not
-/// `dir` nor `read_only`, which only make a view.
+/// Whether `Fs.name` is a compiled member that is a switch point: no
+/// narrowing call is.
 pub(super) fn is_member(name: &str) -> bool {
     MEMBERS.iter().any(|m| m.0 == name)
 }
@@ -77,13 +78,15 @@ impl Fn<'_, '_> {
             return refuse();
         };
         // A view is a token of its own, made without an io point
-        // (`agl-rt` `sim/fs.rs` `View`).
+        // (`agl-rt` `view.rs`).
         let view = match (name, args) {
+            // The type refuses a write, so the value is the same one.
+            ("read_only", []) => return Ok(io.clone()),
             ("dir", [p]) => {
                 let pp = self.spill(p)?;
                 Some(format!("agl_rt_fs_dir(ptr {}, ptr {pp})", io.op))
             }
-            ("read_only", []) => Some(format!("agl_rt_fs_read_only(ptr {})", io.op)),
+            ("add_only", []) => Some(format!("agl_rt_fs_add_only(ptr {})", io.op)),
             _ => None,
         };
         if let Some(call) = view {

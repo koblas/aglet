@@ -106,11 +106,11 @@ fn test_a_whole_buffer_is_read_back(t: Test) -> Result<(), fs.Error | Cancelled>
   return Ok(())
 }
 
-// The order of the checks at a root (decision SM-9): a read-only view is
-// denied first; then a root is a directory.
+// The order of the checks at a root (decision SM-9): through an add-only
+// view it exists; else a root is a directory.
 fn test_the_root_checks_in_order(t: Test) {
   let files = t.io.fs
-  t.equal(files.read_only().write_string("/", content: "x"), want: Err(fs.Denied("/")))
+  t.equal(files.add_only().write_string("/", content: "x"), want: Err(fs.Exists("/")))
   t.equal(files.write_bytes("/", "x".to_bytes()), want: Err(fs.Failed("is a directory")))
   t.equal(files.write_string("a/..", content: "x"), want: Err(fs.Failed("is a directory")))
   t.equal(files.make_dir("/"), want: Err(fs.Exists("/")))
@@ -124,12 +124,12 @@ fn test_the_root_checks_in_order(t: Test) {
   }
 }
 
-fn test_create_through_a_read_only_view_is_denied(t: Test) {
-  match t.io.fs.read_only().create("new") {
+fn test_create_through_an_add_only_view_at_a_root(t: Test) {
+  match t.io.fs.add_only().create("/") {
     Ok(w) => {
       w.finish().or(())
-      t.fail("a writer through a read-only view")
+      t.fail("a writer at the root")
     },
-    Err(e) => t.equal(e, want: fs.Denied("new")),
+    Err(e) => t.equal(e, want: fs.Exists("/")),
   }
 }

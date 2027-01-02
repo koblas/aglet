@@ -31,28 +31,28 @@ FAIL  app.test_a_narrowed_listen_returns_denied
 FAIL  app.test_a_trapped_request_returns_reset
       returned Err(Connect(Reset))
         return trace:
-          src/main_test.agl:57:15  get
-          src/main_test.agl:57:53  ?
+          src/main_test.agl:59:15  get
+          src/main_test.agl:59:68  ?
 FAIL  app.test_a_second_http_serve_returns_failed
       returned Err(Connect(Failed("address in use: api.test:80")))
         return trace:
-          src/main_test.agl:68:19  serve
+          src/main_test.agl:72:19  serve
 FAIL  app.test_http_to_a_raw_listener_returns_refused
       returned Err(Connect(Refused))
         return trace:
-          src/main_test.agl:80:11  get
-          src/main_test.agl:80:49  ?
+          src/main_test.agl:90:11  get
+          src/main_test.agl:90:64  ?
 FAIL  app.test_accept_with_no_client_deadlocks
-      src/main_test.agl:88:3: deadlock: no task can run
-        the test waits at src/main_test.agl:88:3 to accept a connection
+      src/main_test.agl:98:3: deadlock: no task can run
+        the test waits at src/main_test.agl:98:3 to accept a connection
 FAIL  app.test_a_read_with_a_live_writer_deadlocks
-      src/main_test.agl:98:13: deadlock: no task can run
-        the test waits at src/main_test.agl:98:13 to read from a connection
+      src/main_test.agl:108:13: deadlock: no task can run
+        the test waits at src/main_test.agl:108:13 to read from a connection
 FAIL  app.test_a_stuck_handler_deadlocks
-      src/main_test.agl:111:15: deadlock: no task can run
-        the test waits at src/main_test.agl:111:15 for an HTTP response
-        task 1 (spawned at src/main_test.agl:109:20) waits at src/main_test.agl:109:37 to accept a connection
-        task 2 (spawned at src/main_test.agl:109:37) waits at src/main.agl:21:13 to receive on channel 2
+      src/main_test.agl:123:15: deadlock: no task can run
+        the test waits at src/main_test.agl:123:15 for an HTTP response
+        task 1 (spawned at src/main_test.agl:119:20) waits at src/main_test.agl:120:9 to accept a connection
+        task 2 (spawned at src/main_test.agl:120:9) waits at src/main.agl:21:13 to receive on channel 2
 FAIL  app.test_a_handler_stop_passes_through
       src/main.agl:41:9: not built yet in the bootstrap interpreter: `http.fetch` (step 5)
 

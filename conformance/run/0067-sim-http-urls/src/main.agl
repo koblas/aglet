@@ -35,48 +35,61 @@ fn show(io: Io, req: http.Request) -> http.Response {
 }
 
 fn ask(n: Net, m: http.Method, url: String, hs: List<(String, String)>) -> String {
-  answer(http.send(n, http.Request(method: m, url: url, headers: hs, body: Bytes.empty())))
+  answer(
+    http.send(
+      n.connect_only(),
+      http.Request(method: m, url: url, headers: hs, body: Bytes.empty()),
+    ),
+  )
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let a = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: show) })
-    let b = g.spawn(fn(t) { http.serve(t, host: "WEB.test", port: 443, handler: show) })
-    let c = g.spawn(fn(t) { http.serve(t, host: "[::1]", port: 8080, handler: show) })
-    let d = g.spawn(fn(t) { http.serve(t, host: "z.test", port: 0, handler: show) })
+    let a = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: show)
+    })
+    let b = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "WEB.test", port: 443, handler: show)
+    })
+    let c = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "[::1]", port: 8080, handler: show)
+    })
+    let d = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "z.test", port: 0, handler: show)
+    })
     g.io.clock.sleep(time.ms(1))?
     let n = g.io.net
     let seen = [
-      answer(http.get(n, "http://api.test:80/x")),
-      answer(http.get(n, "HTTP://API.TEST/x")),
-      answer(http.get(n, "HTTPS://web.test/s")),
-      answer(http.get(n, "https://web.test:443/s")),
-      answer(http.get(n, "http://web.test/s")),
-      answer(http.get(n, "http://[::1]:8080/v6")),
-      answer(http.get(n, "http://[::1]/v6")),
-      answer(http.get(n, "http://z.test:0/")),
-      answer(http.get(n, "http://api.test:/")),
-      answer(http.get(n, "http://api.test:99999/")),
-      answer(http.get(n, "http://api.test:080/lead")),
-      answer(http.get(n, "http://user@api.test/")),
-      answer(http.get(n, "")),
-      answer(http.get(n, "http://api.test")),
-      answer(http.get(n, "http://api.test?q")),
-      answer(http.get(n, "http://api.test#f")),
-      answer(http.get(n, "http://äpi.test/")),
-      answer(http.get(n, "http://api.test/ä")),
-      answer(http.get(n, "http://api.test./")),
-      answer(http.get(n, "http://api.test/a b")),
-      answer(http.get(n, "http://[::1/")),
-      answer(http.get(n, "http://[]/")),
+      answer(http.get(n.connect_only(), "http://api.test:80/x")),
+      answer(http.get(n.connect_only(), "HTTP://API.TEST/x")),
+      answer(http.get(n.connect_only(), "HTTPS://web.test/s")),
+      answer(http.get(n.connect_only(), "https://web.test:443/s")),
+      answer(http.get(n.connect_only(), "http://web.test/s")),
+      answer(http.get(n.connect_only(), "http://[::1]:8080/v6")),
+      answer(http.get(n.connect_only(), "http://[::1]/v6")),
+      answer(http.get(n.connect_only(), "http://z.test:0/")),
+      answer(http.get(n.connect_only(), "http://api.test:/")),
+      answer(http.get(n.connect_only(), "http://api.test:99999/")),
+      answer(http.get(n.connect_only(), "http://api.test:080/lead")),
+      answer(http.get(n.connect_only(), "http://user@api.test/")),
+      answer(http.get(n.connect_only(), "")),
+      answer(http.get(n.connect_only(), "http://api.test")),
+      answer(http.get(n.connect_only(), "http://api.test?q")),
+      answer(http.get(n.connect_only(), "http://api.test#f")),
+      answer(http.get(n.connect_only(), "http://äpi.test/")),
+      answer(http.get(n.connect_only(), "http://api.test/ä")),
+      answer(http.get(n.connect_only(), "http://api.test./")),
+      answer(http.get(n.connect_only(), "http://api.test/a b")),
+      answer(http.get(n.connect_only(), "http://[::1/")),
+      answer(http.get(n.connect_only(), "http://[]/")),
       ask(n, http.Get, "http://api.test/h", [("a:b", "x")]),
       ask(n, http.Get, "http://api.test/h", [("x", "a\rb")]),
       ask(n, http.Get, "http://api.test/h", [("x-ok", ""), ("t", "tab\there")]),
       ask(n, http.Get, "http://api.test/h", [("é", "x")]),
       ask(n, http.Get, "http://none.test/h", [("x", "a\nb")]),
       ask(n, http.Get, "bad", [("x", "a\nb")]),
-      answer(http.get(n, "http://api.test/badname")),
-      answer(http.get(n, "http://api.test/colon")),
+      answer(http.get(n.connect_only(), "http://api.test/badname")),
+      answer(http.get(n.connect_only(), "http://api.test/colon")),
       ask(n, http.Head, "http://api.test/headbody", [("k", "v")]),
       ask(n, http.Head, "http://api.test/badname", []),
       ask(n, http.Head, "http://api.test/trap", []),

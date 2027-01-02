@@ -1335,7 +1335,7 @@ impl Walk<'_, '_> {
             format!("{article} {noun} of this module")
         } else if crate::types::PRELUDE_IFACES.contains(&name) {
             "a prelude interface".to_string()
-        } else if std_lib::PRELUDE_TYPES.contains(&name)
+        } else if std_lib::prelude_type(name).is_some()
             || std_lib::PRELUDE_REFINEMENTS.contains(&name)
         {
             "a prelude type".to_string()
@@ -1427,7 +1427,7 @@ impl Walk<'_, '_> {
             .any(|(_, ps)| ps.iter().any(|p| p == name))
             || self.table.types.contains_key(name)
             || self.table.dropped.contains(name)
-            || std_lib::PRELUDE_TYPES.contains(&name)
+            || std_lib::prelude_type(name).is_some()
     }
 
     /// Whether `name` is a constructor of this module or of the prelude.

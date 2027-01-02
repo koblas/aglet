@@ -34,18 +34,10 @@ impl Fn<'_, '_> {
             return self.http_member(name, vals, loc);
         }
         match (owner, name, vals) {
-            ("Net", "only", [io, hosts]) => {
-                let es = self.esize(&ValTy::Str)?;
-                let v = self.t();
-                self.line(&format!(
-                    "{v} = call ptr @agl_rt_net_only(ptr {}, ptr {}, i64 {es})",
-                    io.op, hosts.op
-                ));
-                Ok(V {
-                    op: v,
-                    ty: io.ty.clone(),
-                })
-            }
+            ("Net", "only", [io, hosts]) => self.only("agl_rt_net_only", io, hosts),
+            // The type refuses the other operation, so the value is the
+            // same one.
+            ("Net", "connect_only" | "listen_only", [io]) => Ok(io.clone()),
             ("Net", "listen" | "connect", [io, host, port]) => {
                 self.net_open(name, io, host, port, loc)
             }
@@ -83,6 +75,21 @@ impl Fn<'_, '_> {
             }
             _ => no(format!("`{owner}.{name}`"), Some(loc)),
         }
+    }
+
+    /// `net.only(names)` or `proc.only(names)`: the view `agl-rt`'s `make`
+    /// gives of capability `io` limited to `names`.
+    pub(super) fn only(&mut self, make: &str, io: &V, names: &V) -> R<V> {
+        let es = self.esize(&ValTy::Str)?;
+        let v = self.t();
+        self.line(&format!(
+            "{v} = call ptr @{make}(ptr {}, ptr {}, i64 {es})",
+            io.op, names.op
+        ));
+        Ok(V {
+            op: v,
+            ty: io.ty.clone(),
+        })
     }
 
     /// `agl-rt`'s symbol `base` of the `Io` `main` runs under: the

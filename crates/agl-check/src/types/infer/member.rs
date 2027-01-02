@@ -2699,8 +2699,7 @@ impl Walk<'_, '_> {
                     .iter()
                     .find(|(a, _)| *a == s.arg)
                     .map_or(Ty::Unknown, |(_, t)| self.tab.resolve(t));
-                let at = self.ast.span(self.tail_value(s.arg));
-                self.mismatch(at, &want, &have);
+                self.mismatch(self.tail_value(s.arg), &want, &have);
                 return Settled::Quiet;
             }
             return Settled::At(pin, true);
@@ -2733,8 +2732,7 @@ impl Walk<'_, '_> {
         }
         let root = self.env.root(&head);
         if let Some((a, t)) = joined.iter().find(|(_, t)| self.env.root(t) != root) {
-            let at = self.ast.span(self.tail_value(*a));
-            self.mismatch(at, &root, t);
+            self.mismatch(self.tail_value(*a), &root, t);
         }
         Settled::Quiet
     }

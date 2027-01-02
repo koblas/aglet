@@ -4,7 +4,7 @@ module app
 // given to a closure as a parameter (DOC-SPEC 8).
 fn tick(c: Clock) -> Int { 1 }
 
-fn near(files: Fs) -> Int { 0 }
+fn near(files: FsRead) -> Int { 0 }
 
 fn far(net: Net) -> Int { 0 }
 

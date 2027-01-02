@@ -17,6 +17,7 @@ use crate::Unit;
 use crate::deprecate::Deprecations;
 use crate::imports::FileImports;
 use crate::modules::Package;
+use crate::std_lib::CAPABILITIES;
 use crate::syntax::Ast;
 use crate::types::Env;
 use agl_syntax::diag::Edit;
@@ -35,11 +36,6 @@ pub struct ApiFile {
     pub path: String,
     pub text: String,
 }
-
-/// The capability types of spec section 8, the ones a `reaches` line lists.
-pub(crate) const CAPABILITIES: &[&str] = &[
-    "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group",
-];
 
 /// One entry and where it sorts: by type (or item) name, then by rank
 /// within a type's group, then by member name.

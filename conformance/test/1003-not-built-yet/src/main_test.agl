@@ -12,7 +12,7 @@ fn test_a_streaming_fetch(t: Test) -> Result<(), http.Error | Cancelled> {
     headers: [],
     body: "".to_bytes(),
   )
-  let (head, body) = http.fetch(t.io.net, req)?
+  let (head, body) = http.fetch(t.io.net.connect_only(), req)?
   body.close()
   t.equal(head.status, want: 200)
   return Ok(())

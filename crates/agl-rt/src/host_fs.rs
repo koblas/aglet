@@ -41,6 +41,7 @@ unsafe extern "C" {
     fn mkdirat(dir: i32, path: *const u8, mode: u32) -> i32;
     fn unlinkat(dir: i32, path: *const u8, flags: i32) -> i32;
     fn renameat(from_dir: i32, from: *const u8, to_dir: i32, to: *const u8) -> i32;
+    fn linkat(from_dir: i32, from: *const u8, to_dir: i32, to: *const u8, flags: i32) -> i32;
     fn readlinkat(dir: i32, path: *const u8, buf: *mut u8, n: usize) -> isize;
     #[cfg_attr(
         all(target_os = "macos", target_arch = "x86_64"),
@@ -109,6 +110,8 @@ mod os {
     pub(super) const AT_REMOVEDIR: i32 = 0x80;
     pub(super) const ELOOP: i32 = 62;
     pub(super) const ENOTEMPTY: i32 = 66;
+    pub(super) const ENOTSUP: i32 = 45;
+    pub(super) const EOPNOTSUPP: i32 = 102;
     /// `st_mode`, a `u16`; `st_mtimespec`; `st_size`.
     pub(super) const MODE_AT: usize = 4;
     pub(super) const MODE_WIDE: bool = false;
@@ -140,6 +143,8 @@ mod os {
     pub(super) const AT_REMOVEDIR: i32 = 0x200;
     pub(super) const ELOOP: i32 = 40;
     pub(super) const ENOTEMPTY: i32 = 39;
+    pub(super) const ENOTSUP: i32 = 95;
+    pub(super) const EOPNOTSUPP: i32 = ENOTSUP;
     /// `st_mode`, a `u32`; `st_mtim`; `st_size`.
     #[cfg(target_arch = "x86_64")]
     pub(super) const MODE_AT: usize = 24;
@@ -388,6 +393,13 @@ fn sys_rename(fd: i32, from: &[u8], td: i32, to: &[u8]) -> Result<(), i32> {
         .map(|_| ())
 }
 
+fn sys_link(fd: i32, from: &[u8], td: i32, to: &[u8]) -> Result<(), i32> {
+    let (a, b) = (c_path(from)?, c_path(to)?);
+    // SAFETY: NUL-terminated paths.
+    retry(|| unsafe { linkat(fd, a.as_slice().as_ptr(), td, b.as_slice().as_ptr(), 0) } as isize)
+        .map(|_| ())
+}
+
 // ---- faults ----
 
 /// An operation's failure: its outcome and the variant's field.
@@ -465,6 +477,16 @@ pub(crate) fn fault(e: i32, shown: &[u8]) -> Fault {
     }
 }
 
+/// The `fs.Error` of a failed link, which publishes an add: one the file
+/// system cannot make is `Failed`, where `EPERM` is `Denied` elsewhere
+/// (NC-3).
+fn link_fault(e: i32, shown: &[u8]) -> Fault {
+    if [EPERM, os::ENOTSUP, os::EOPNOTSUPP].contains(&e) {
+        return failed(b"hard links are not supported");
+    }
+    fault(e, shown)
+}
+
 // ---- places and paths ----
 
 /// The segments of `p`: `/`, empty and `.` dropped, `..` kept.
@@ -523,11 +545,11 @@ fn root_name(place: &[u8]) -> &[u8] {
 }
 
 /// What a real `Fs` sees: the world (`place` `None`) or a view, and
-/// whether it is read-only.
+/// whether a write may only add (NC-1).
 #[derive(Clone, Copy)]
 pub(crate) struct Lens<'a> {
     pub(crate) place: Option<&'a [u8]>,
-    pub(crate) read_only: bool,
+    pub(crate) add_only: bool,
 }
 
 /// A directory an operation acts in: the current one, or one opened.
@@ -1109,14 +1131,15 @@ pub(crate) fn list(lens: Lens<'_>, p: &[u8]) -> Result<Listing, Fault> {
 }
 
 /// A file written to a temporary name beside where it goes (AR-30):
-/// [`Staged::publish`] renames it into place; dropped first, it is
-/// unlinked.
+/// [`Staged::publish`] puts it in place; dropped first, it is unlinked.
 pub(crate) struct Staged {
     dir: Fd,
-    /// Empty once published.
+    /// Empty once it is gone.
     tmp: Bytes,
     leaf: Bytes,
     file: Option<Fd>,
+    /// Whether it may only be added, never replace what is there.
+    add_only: bool,
 }
 
 impl Staged {
@@ -1136,12 +1159,18 @@ impl Staged {
         Ok(())
     }
 
-    /// Renames the file into place, written `shown`: the publishing step,
-    /// which the worker runs.
+    /// Puts the file in place, written `shown`: the publishing step, which
+    /// the worker runs. A rename replaces what is there. An add links the
+    /// file to its name, which fails with `Exists` when the name is taken,
+    /// and the drop then removes the temporary name; an add whose
+    /// temporary name stays has still succeeded (NC-3).
     pub(crate) fn publish(mut self, shown: &[u8]) -> Result<(), Fault> {
         self.file = None;
-        let d = self.dir.raw();
-        sys_rename(d, self.tmp.as_slice(), d, self.leaf.as_slice()).map_err(|e| fault(e, shown))?;
+        let (d, tmp, leaf) = (self.dir.raw(), self.tmp.as_slice(), self.leaf.as_slice());
+        if self.add_only {
+            return sys_link(d, tmp, d, leaf).map_err(|e| link_fault(e, shown));
+        }
+        sys_rename(d, tmp, d, leaf).map_err(|e| fault(e, shown))?;
         self.tmp = Bytes::new();
         Ok(())
     }
@@ -1159,8 +1188,8 @@ impl Drop for Staged {
 static TEMPS: AtomicU64 = AtomicU64::new(0);
 
 /// The directory and name a world write to `p` goes to, a final link
-/// followed as the host would.
-fn world_target(p: &[u8]) -> Result<(Fd, Bytes), Fault> {
+/// followed as the host would when `follow`.
+fn world_target(p: &[u8], follow: bool) -> Result<(Fd, Bytes), Fault> {
     let mut path = Bytes::of(if p.is_empty() { b"." } else { p });
     for _ in 0..=MAX_LINKS {
         let s = path.as_slice();
@@ -1189,6 +1218,9 @@ fn world_target(p: &[u8]) -> Result<(Fd, Bytes), Fault> {
         )
         .map_err(|e| fault(e, p))?;
         let leaf = if leaf.is_empty() { &b"."[..] } else { leaf };
+        if !follow {
+            return Ok((dir, Bytes::of(leaf)));
+        }
         match link(dir.raw(), leaf)? {
             Some(t) if t.as_slice().first() == Some(&b'/') => path = t,
             Some(t) => {
@@ -1203,15 +1235,15 @@ fn world_target(p: &[u8]) -> Result<(Fd, Bytes), Fault> {
     Err(failed(b"too many links"))
 }
 
-/// The first half of a whole-file write or of `create` (AR-30): checks as
-/// the simulated `creatable` does, then `data` written to a temporary file
-/// beside the target, which nothing sees until it is published. A world
-/// path ending in `/` names a directory.
-pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fault> {
-    if lens.read_only {
-        return Err(denied(p));
-    }
-    if at_root(lens, p) || (lens.place.is_none() && p.last() == Some(&b'/')) {
+/// Whether world path `p` names a directory by ending in `/`.
+fn names_dir(lens: Lens<'_>, p: &[u8]) -> bool {
+    lens.place.is_none() && p.last() == Some(&b'/')
+}
+
+/// The directory and name a write to `p` goes to, a link there followed,
+/// checked as the simulated `creatable` does.
+fn write_target(lens: Lens<'_>, p: &[u8]) -> Result<(Fd, Bytes), Fault> {
+    if at_root(lens, p) || names_dir(lens, p) {
         return Err(failed(b"is a directory"));
     }
     let (dir, leaf) = match resolve(lens, p, true)? {
@@ -1220,7 +1252,7 @@ pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fau
             dir: Dir::Cwd,
             name,
             ..
-        } => world_target(name.as_slice())?,
+        } => world_target(name.as_slice(), true)?,
         Spot::Leaf {
             dir: Dir::Fd(fd),
             name,
@@ -1229,10 +1261,53 @@ pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fau
         Spot::Root(_) => return Err(failed(b"is a directory")),
     };
     match sys_statat(dir.raw(), leaf.as_slice(), false) {
-        Ok(st) if st.is_dir() => return Err(failed(b"is a directory")),
-        Ok(_) | Err(ENOENT) => {}
-        Err(e) => return Err(fault(e, p)),
+        Ok(st) if st.is_dir() => Err(failed(b"is a directory")),
+        Ok(_) | Err(ENOENT) => Ok((dir, leaf)),
+        Err(e) => Err(fault(e, p)),
     }
+}
+
+/// The directory and name an add of `p` goes to, in NC-1's order: above
+/// the view's root is `Denied`; the root, and a path where anything is, a
+/// link whatever it points at included, is `Exists`; then the checks of a
+/// write.
+fn add_target(lens: Lens<'_>, p: &[u8]) -> Result<(Fd, Bytes), Fault> {
+    let spot = resolve(lens, p, false);
+    let above = matches!(&spot, Err(f) if f.kind == DENIED);
+    if at_root(lens, p) && !above {
+        return Err(exists(p));
+    }
+    let (dir, leaf) = match spot? {
+        s if s.is_root() => return Err(exists(p)),
+        Spot::Leaf {
+            dir: Dir::Cwd,
+            name,
+            ..
+        } => world_target(name.as_slice(), false)?,
+        Spot::Leaf {
+            dir: Dir::Fd(fd),
+            name,
+            ..
+        } => (fd, name),
+        Spot::Root(_) => return Err(exists(p)),
+    };
+    match sys_statat(dir.raw(), leaf.as_slice(), false) {
+        Ok(_) => Err(exists(p)),
+        Err(ENOENT) if names_dir(lens, p) => Err(failed(b"is a directory")),
+        Err(ENOENT) => Ok((dir, leaf)),
+        Err(e) => Err(fault(e, p)),
+    }
+}
+
+/// The first half of a whole-file write or of `create` (AR-30): the
+/// checks, then `data` written to a temporary file beside the target,
+/// which nothing sees until it is published.
+pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fault> {
+    let (dir, leaf) = if lens.add_only {
+        add_target(lens, p)?
+    } else {
+        write_target(lens, p)?
+    };
     let mut tmp = temp_prefix();
     push_num(&mut tmp, TEMPS.fetch_add(1, Ordering::Relaxed));
     let flags = O_WRONLY | os::O_CREAT | os::O_EXCL | os::O_NOFOLLOW | os::O_CLOEXEC;
@@ -1242,6 +1317,7 @@ pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fau
         tmp,
         leaf,
         file: Some(file),
+        add_only: lens.add_only,
     };
     s.write(data).map_err(|e| fault(e, p))?;
     Ok(s)
@@ -1249,9 +1325,6 @@ pub(crate) fn stage(lens: Lens<'_>, p: &[u8], data: &[u8]) -> Result<Staged, Fau
 
 /// `Fs.make_dir`: one level.
 pub(crate) fn make_dir(lens: Lens<'_>, p: &[u8]) -> Result<(), Fault> {
-    if lens.read_only {
-        return Err(denied(p));
-    }
     if at_root(lens, p) {
         return Err(exists(p));
     }
@@ -1270,7 +1343,7 @@ pub(crate) fn make_dir(lens: Lens<'_>, p: &[u8]) -> Result<(), Fault> {
 
 /// `Fs.remove`: a file, a link or an empty directory.
 pub(crate) fn remove(lens: Lens<'_>, p: &[u8]) -> Result<(), Fault> {
-    if lens.read_only || at_root(lens, p) {
+    if at_root(lens, p) {
         return Err(denied(p));
     }
     match resolve(lens, p, false)? {
@@ -1338,9 +1411,6 @@ fn lexically_under(lens: Lens<'_>, from: &[u8], to: &[u8]) -> bool {
 /// root and own-subtree rules on the paths as written, before `from` is
 /// looked up.
 pub(crate) fn rename(lens: Lens<'_>, from: &[u8], to: &[u8]) -> Result<(), Fault> {
-    if lens.read_only {
-        return Err(denied(from));
-    }
     if at_root(lens, from) || at_root(lens, to) || lexically_under(lens, from, to) {
         return Err(denied(to));
     }
@@ -1380,42 +1450,44 @@ pub(crate) fn rename(lens: Lens<'_>, from: &[u8], to: &[u8]) -> Result<(), Fault
 
 // ---- helper jobs (design 844) ----
 
+/// A [`Lens`] and a path in it, copied for a job, which owns what it
+/// reads.
+pub(crate) struct At {
+    place: Option<Bytes>,
+    add_only: bool,
+    path: Bytes,
+}
+
+impl At {
+    pub(crate) fn of(lens: Lens<'_>, path: &[u8]) -> At {
+        At {
+            place: lens.place.map(Bytes::of),
+            add_only: lens.add_only,
+            path: Bytes::of(path),
+        }
+    }
+
+    fn lens(&self) -> Lens<'_> {
+        Lens {
+            place: self.place.as_ref().map(Bytes::as_slice),
+            add_only: self.add_only,
+        }
+    }
+
+    fn path(&self) -> &[u8] {
+        self.path.as_slice()
+    }
+}
+
 /// What a helper job does, on what it owns.
 pub(crate) enum Work {
-    Read {
-        place: Option<Bytes>,
-        read_only: bool,
-        path: Bytes,
-    },
-    Stat {
-        place: Option<Bytes>,
-        read_only: bool,
-        path: Bytes,
-    },
-    List {
-        place: Option<Bytes>,
-        read_only: bool,
-        path: Bytes,
-    },
-    Open {
-        place: Option<Bytes>,
-        read_only: bool,
-        path: Bytes,
-    },
-    Stage {
-        place: Option<Bytes>,
-        read_only: bool,
-        path: Bytes,
-        data: Bytes,
-    },
-    Fill {
-        fd: Fd,
-        max: usize,
-    },
-    Drain {
-        staged: Staged,
-        data: Bytes,
-    },
+    Read { at: At },
+    Stat { at: At },
+    List { at: At },
+    Open { at: At },
+    Stage { at: At, data: Bytes },
+    Fill { fd: Fd, max: usize },
+    Drain { staged: Staged, data: Bytes },
 }
 
 /// What a helper job hands back.
@@ -1435,48 +1507,14 @@ pub(crate) struct Job {
     done: Option<Done>,
 }
 
-fn lens_of(place: Option<&Bytes>, read_only: bool) -> Lens<'_> {
-    Lens {
-        place: place.map(Bytes::as_slice),
-        read_only,
-    }
-}
-
 impl Work {
     fn run(self) -> Done {
         match self {
-            Work::Read {
-                place,
-                read_only,
-                path,
-            } => Done::Bytes(read_all(
-                lens_of(place.as_ref(), read_only),
-                path.as_slice(),
-            )),
-            Work::Stat {
-                place,
-                read_only,
-                path,
-            } => Done::Info(stat(lens_of(place.as_ref(), read_only), path.as_slice())),
-            Work::List {
-                place,
-                read_only,
-                path,
-            } => Done::List(list(lens_of(place.as_ref(), read_only), path.as_slice())),
-            Work::Open {
-                place,
-                read_only,
-                path,
-            } => Done::Fd(open(lens_of(place.as_ref(), read_only), path.as_slice())),
-            Work::Stage {
-                place,
-                read_only,
-                path,
-                data,
-            } => {
-                let l = lens_of(place.as_ref(), read_only);
-                Done::Staged(stage(l, path.as_slice(), data.as_slice()))
-            }
+            Work::Read { at } => Done::Bytes(read_all(at.lens(), at.path())),
+            Work::Stat { at } => Done::Info(stat(at.lens(), at.path())),
+            Work::List { at } => Done::List(list(at.lens(), at.path())),
+            Work::Open { at } => Done::Fd(open(at.lens(), at.path())),
+            Work::Stage { at, data } => Done::Staged(stage(at.lens(), at.path(), data.as_slice())),
             Work::Fill { fd, max } => {
                 let r = read_some(fd.raw(), max);
                 Done::Fill(fd, r)

@@ -7,7 +7,7 @@ import std.http
 // exit 1 in both builds.
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   io.console.print("before")?
-  let resp = http.get(io.net, "http://db.test:5432/health")?
+  let resp = http.get(io.net.connect_only(), "http://db.test:5432/health")?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

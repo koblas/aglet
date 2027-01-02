@@ -34,8 +34,8 @@ fn port(io: Io, name: String) -> String {
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let untrusted_port = port(io, "AGL_TLS_UNTRUSTED_PORT")
   let url = f"https://localhost:{untrusted_port}/"
-  io.console.print(answer(http.get(io.net, url)))?
-  let resp = http.get(io.net, url)?
+  io.console.print(answer(http.get(io.net.connect_only(), url)))?
+  let resp = http.get(io.net.connect_only(), url)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

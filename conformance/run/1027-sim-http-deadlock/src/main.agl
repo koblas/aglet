@@ -21,9 +21,11 @@ fn stuck(io: Io, req: http.Request) -> http.Response {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   io.group(fn(g) -> Result<(), http.Error | Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: stuck) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: stuck)
+    })
     g.io.clock.sleep(time.ms(1))?
-    let resp = http.get(g.io.net, "http://api.test/")?
+    let resp = http.get(g.io.net.connect_only(), "http://api.test/")?
     g.io.console.print(f"{resp.status}")?
     server.cancel()
     return Ok(())

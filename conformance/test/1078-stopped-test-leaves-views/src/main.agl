@@ -1,5 +1,5 @@
 module app
 
-pub fn there(f: Fs) -> Bool {
-  f.dir("d").read_only().stat("f").is_ok()
+pub fn there(f: FsRead) -> Bool {
+  f.dir("d").stat("f").is_ok()
 }

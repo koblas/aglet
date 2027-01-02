@@ -36,5 +36,5 @@ pub fn dial(n: Net, host: String) -> String {
 
 // Narrows `n` again, more widely: `only` never widens (NH-4).
 pub fn widen(n: Net, url: String) -> String {
-  why(http.get(n.only(hosts: ["api.test", "other.test"]), url))
+  why(http.get(n.only(hosts: ["api.test", "other.test"]).connect_only(), url))
 }

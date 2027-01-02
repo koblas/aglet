@@ -59,7 +59,7 @@ fn test_a_trap_outside_isolate_ends_the_test(t: Test) {
 fn test_not_built_inside_isolate_is_not_caught(t: Test) {
   let r = t.io
     .isolate(fn(inner) -> Result<(), http.Error | Cancelled> {
-      let (_, body) = http.fetch(inner.net, bare_get("http://a.example.com/"))?
+      let (_, body) = http.fetch(inner.net.connect_only(), bare_get("http://a.example.com/"))?
       body.close()
       return Ok(())
     })

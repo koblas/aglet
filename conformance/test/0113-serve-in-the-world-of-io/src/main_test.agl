@@ -1,0 +1,21 @@
+module app
+
+import std.http
+import std.net
+
+// A server given capabilities of two worlds runs in the world of its
+// `Io`; its `NetListen` gives only the host list (design 1094, NC-7).
+fn test_the_address_is_taken_in_the_world_of_io(t: Test) -> Result<(), net.Error | Cancelled> {
+  let other = t.simulated(seed: 1)
+  let held = t.io.net.listen(host: "api.test", port: 80)?
+  let r = http.serve(t.io, other.net.listen_only(), host: "api.test", port: 80, handler: show)
+  t.equal(r, want: Err(http.Connect(net.Failed("address in use: api.test:80"))))
+  t.equal(held.port(), want: 80)
+  return Ok(())
+}
+
+fn test_the_list_is_the_one_of_net(t: Test) {
+  let near = t.simulated(seed: 1).net.listen_only().only(hosts: ["localhost"])
+  let r = http.serve(t.io, near, host: "api.test", port: 80, handler: show)
+  t.equal(r, want: Err(http.Connect(net.Denied("api.test"))))
+}
