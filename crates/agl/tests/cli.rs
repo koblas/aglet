@@ -903,7 +903,7 @@ fn test_json_reports_steps_no_stand_in_and_misuse() {
             ),
             (
                 "src/main.agl",
-                "module app\n\nforeign fn bound(size: Int) -> Int = \"bound\"\n\npub fn spin() {\n  for {}\n}\n\npub fn twice(n: Int) -> Int {\n  bound(n) * 2\n}\n",
+                "module app\n\n@trusted_pure\nforeign fn bound(size: Int) -> Int = \"bound\"\n\npub fn spin() {\n  for {}\n}\n\npub fn twice(n: Int) -> Int {\n  bound(n) * 2\n}\n",
             ),
             (
                 "src/main_test.agl",

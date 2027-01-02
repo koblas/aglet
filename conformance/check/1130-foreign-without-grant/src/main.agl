@@ -2,4 +2,4 @@ module app
 
 // The grant names a dependency, not this package: one E0900 for the
 // package, at its first foreign item.
-pub foreign fn tick() -> Int = "tick"
+pub foreign fn tick(native: Foreign) -> Int = "tick"

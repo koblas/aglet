@@ -5,6 +5,7 @@ import billing
 // A dependency constructor runs nothing: a constant that holds a function
 // calling foreign code reaches no foreign call (decisions TL-6, TL-11o).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn compress(x: Int) -> Int {

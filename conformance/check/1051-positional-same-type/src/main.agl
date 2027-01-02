@@ -12,6 +12,7 @@ fn Blend.mix(self, a: Int, b: Int) -> Int {
 
 impl Mix for Blend
 
+@trusted_pure
 foreign fn c_max(a: Int, b: Int) -> Int = "max"
 
 fn span(start: Int, end: Int) -> Int {

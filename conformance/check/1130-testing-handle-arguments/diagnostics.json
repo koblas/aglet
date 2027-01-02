@@ -79,18 +79,18 @@
     "code": "type-value-mismatch",
     "docs": "agl explain type-value-mismatch",
     "fixes": [],
-    "message": "expected `fn(Io) -> Int`, found `fn(Io, Io) -> Int`",
+    "message": "expected `fn(Io) -> List<String>`, found `fn(Io, Io) -> List<String>`",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 73,
-        "line": 22
+        "col": 93,
+        "line": 23
       },
       "file": "src/main_test.agl",
       "start": {
-        "col": 39,
-        "line": 22
+        "col": 49,
+        "line": 23
       }
     }
   },
@@ -104,12 +104,12 @@
     "span": {
       "end": {
         "col": 50,
-        "line": 27
+        "line": 28
       },
       "file": "src/main_test.agl",
       "start": {
         "col": 40,
-        "line": 27
+        "line": 28
       }
     }
   }

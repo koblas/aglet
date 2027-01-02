@@ -4,6 +4,6 @@ module app
 // labels.
 pub foreign resource type Stream = "free_stream"
 
-pub foreign fn stream_new() -> Option<Stream> = "stream_new"
+pub foreign fn stream_new(native: Foreign) -> Option<Stream> = "stream_new"
 
-pub foreign fn tick() -> Int = "tick"
+pub foreign fn tick(native: Foreign) -> Int = "tick"

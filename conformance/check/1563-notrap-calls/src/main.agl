@@ -40,6 +40,7 @@ pub fn again(trap: Trap) -> Int {
   trap.raise()
 }
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 @notrap

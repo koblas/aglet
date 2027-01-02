@@ -345,9 +345,11 @@ src/main.agl:8:22-8:27: error[name-type-deprecated] `Cents` is deprecated: use M
 
 ### The other attributes
 
-`@deprecated` is one of four attributes; the list is closed, and a program
+`@deprecated` is one of five attributes; the list is closed, and a program
 cannot add one. `@budget` sits above a bench, which [Tests](tests.md#benches)
-covers, and `@notrap` has [a section of its own](#functions-that-cannot-trap).
+covers, `@notrap` has [a section of its own](#functions-that-cannot-trap), and
+`@trusted_pure` sits above a `foreign fn`, which
+[Capabilities](capabilities.md#a-foreign-function-names-its-authority) covers.
 `@noalloc` sits above a function or a method and states that it does
 not allocate, directly or through anything it calls. Building a `List`, an
 f-string, a closure that captures, a value of a recursive sum type and a call
@@ -403,7 +405,7 @@ pub fn triple(n: Int) -> Int {
 ```
 
 ```text title="agl check"
-src/main.agl:3:2-3:8: error[name-attribute-unknown] `@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget` and `@notrap`
+src/main.agl:3:2-3:8: error[name-attribute-unknown] `@inline` is not an attribute; the attributes are `@deprecated`, `@noalloc`, `@budget`, `@notrap` and `@trusted_pure`
   docs: agl explain name-attribute-unknown
 src/main.agl:8:1-8:9: error[syntax-attribute-forbidden] `@noalloc` cannot sit on a type; it sits above a function or a method
   docs: agl explain syntax-attribute-forbidden
@@ -416,8 +418,8 @@ method that an `impl Interface for Type` line relies on is
 `name-impl-deprecation-forbidden`, because callers also reach that method
 through the interface, where no migration applies.
 
-The words after `@` are not reserved: `deprecated`, `noalloc`, `budget` and
-`notrap` are ordinary names everywhere else.
+The words after `@` are not reserved: `deprecated`, `noalloc`, `budget`,
+`notrap` and `trusted_pure` are ordinary names everywhere else.
 
 ### Functions that cannot trap
 

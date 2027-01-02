@@ -2330,7 +2330,22 @@ The user asked for the access limits on 1 January 2027 (D-90 of the handoff note
 | CT-4 | Is `TaskScope` on a `reaches` line? | Yes, as every capability is | `api/0051-reaches-capability-type` |
 | CT-5 | `Group` with no argument, or with one that is not `Io`, `TaskScope` or a capability type | `type-argument-count-mismatch`; `type-bound-not-satisfied`, a type parameter included | `check/1703-capability-type-misused` |
 | CT-6 | May a program declare methods on a capability type? | Yes, with other names than the built-in ones | `check/0198-capability-types`, `check/1701-capability-part-invalid` |
-| CT-7 | A capability type or `TaskScope` in a foreign signature | `foreign-signature-type-invalid` | unpinned until #1096 |
+| CT-7 | A capability type or `TaskScope` in a foreign signature | `foreign-signature-type-invalid` | `check/1712-foreign-other-capability` |
 | CT-8 | What a program over a capability type prints | What the same program over `Io` prints, traces included | `run/1009-capability-type-trap`, `run/1019-capability-type-requires`, `run/1030-main-capability-type-trap`, `run/1031-main-capability-type-err` |
 | CT-9 | `Group` on a `reaches` line | What it holds: `Group<Io>` is `Io`. Amends API-5 | `api/0051-reaches-capability-type`, `api/0003-reaches` |
 | CT-10 | May a capability type be `@deprecated`? | Yes: DOC-SPEC 5 allows it on a type. The grammar of section 2 left it out by mistake and now has it | `check/1710-deprecated-capability-type`, `parse/1199-capability-type-attribute` |
+
+## The `Foreign` capability (#1096)
+
+The user asked for the access limits on 1 January 2027 (D-90 of the handoff notes; DOC-SPEC 8, "Foreign functions"). The rows are Claude's choices. Together they amend SI-4, SI-12 and SI-13: a foreign signature holds no capability but `Foreign`. They amend SI-3 and SI-8: the world a foreign call consults is its `Foreign`'s. They amend SH-9: no foreign function takes an `Io`, so its "already takes one" half is about std functions only. They amend API-5: `reaches` names `Foreign`.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| CF-1 | Does a missing grant hide `foreign-capability-missing`? | No. A human gives the grant and the author fixes the signature, so each is reported. A dependency's own check never judges its grant (SI-10), so the rule cannot wait for it | `check/1715-foreign-missing-no-grant`, `check/1717-foreign-missing-in-dependency` |
+| CF-2 | A destructor binding, `foreign fn free_a(s: take A)` | Excused: `take` of the resource is a resource parameter | `check/0201-foreign-authority` |
+| CF-3 | A `foreign fn` that only returns a resource | It needs `Foreign`. `@trusted_pure` there is refused, since making a resource is not computing | `check/1711-foreign-capability-missing`, `check/1716-trusted-pure-signature` |
+| CF-4 | `Foreign` and a resource parameter in one function | Allowed: the call may block | `check/0201-foreign-authority` |
+| CF-5 | Is a call with a resource parameter pure? | No, so a contract cannot make one | `check/1714-foreign-call-needs-capability` |
+| CF-6 | What a mismatch says where `Foreign` is expected and an `Io` is given | The plain `type-value-mismatch`, with no fix: `.native` is no narrowing call | `check/1714-foreign-call-needs-capability` |
+| CF-7 | The accessor's name | `io.native`. DOC-SPEC 8 first wrote `io.foreign`, which does not parse, since `foreign` is a keyword | `run/0147-foreign-part` |
+| CF-8 | A parameter that wraps an authority or an unknown type, `Option<Stream>`, `(Int, Foreign)`, `Option<Missing>` | The signature error alone. Once the wrapping goes, the authority is there | `check/1711-foreign-capability-missing` |

@@ -1,5 +1,6 @@
 module app
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 // A function that calls foreign code runs at run time, not in a constant.

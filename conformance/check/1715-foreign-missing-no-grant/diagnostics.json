@@ -1,0 +1,116 @@
+[
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 4
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 4
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `now_ms` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "foreign-grant-missing",
+    "docs": "agl explain foreign-grant-missing",
+    "fixes": [],
+    "message": "foreign function `now_ms` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it",
+    "related": [
+      {
+        "message": "foreign function `put` needs the grant too",
+        "span": {
+          "end": {
+            "col": 15,
+            "line": 6
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 6
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign, ",
+            "span": {
+              "end": {
+                "col": 16,
+                "line": 6
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 6
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `put` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 6
+      }
+    }
+  }
+]

@@ -6,7 +6,7 @@ import billing
 // (design 62): each rule below takes its loaded-dependency branch.
 
 // SI-15: a record type cannot cross to C.
-pub foreign fn send(c: billing.Config) -> Int = "send"
+pub foreign fn send(native: Foreign, c: billing.Config) -> Int = "send"
 
 // T-2: `billing.one()` is `Int`.
 pub fn label() -> String {

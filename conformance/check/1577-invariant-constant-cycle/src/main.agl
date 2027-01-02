@@ -15,6 +15,7 @@ let flag: Bool = false
 // The check is static: a branch evaluation would not take counts.
 let cap: Int = if flag { Cell(1).n } else { 9 }
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 type Buffer = { size: Int }

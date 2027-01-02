@@ -7,6 +7,7 @@ import billing
 // evaluator stops at the dependency call, so the static pass follows the
 // package value call after it (decision TL-11p): E0263 on `c`.
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn g(x: Int) -> Int {

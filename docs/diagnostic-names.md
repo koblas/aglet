@@ -452,6 +452,7 @@ matches the `format-` prefix.
 | E0830 | generated inputs almost all fail `requires` | `test-inputs-unsatisfiable` | `agl-interp/src/forall.rs:contract` | yes |
 | E0900 | foreign item in a package the manifest does not grant | `foreign-grant-missing` | `agl-check/src/foreign.rs:grant`, `agl-check/src/foreign.rs:dependency_grant` | yes |
 | E0901 | foreign function takes `self` | `foreign-receiver-forbidden` | `agl-check/src/foreign.rs:signature` | yes |
+| — | `foreign fn` with no `Foreign`, no foreign resource parameter and no `@trusted_pure` | `foreign-capability-missing` | `agl-check/src/foreign.rs:authority` | yes |
 | E0901 | parameter or result type that cannot cross to C | `foreign-signature-type-invalid` | `agl-check/src/foreign.rs:signature` | yes |
 | E0902 | foreign symbol is not a C identifier | `foreign-symbol-invalid` | `agl-check/src/foreign.rs:symbol` | yes |
 | E0910 | SQL statement is not a plain literal | `type-sql-statement-invalid` | `agl-check/src/types/infer.rs:unknown_statement`, `agl-check/src/types/infer.rs:sql_mismatch` | yes |

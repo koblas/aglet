@@ -1,0 +1,411 @@
+[
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 5
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 5
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `now_ms` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign, ",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 7
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 7
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `put` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `open` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign, ",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 13
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 13
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `names` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `all: List<String>` of foreign function `names` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [],
+    "message": "foreign function `taken` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `s: Option<Stream>` of foreign function `peek` cannot cross to C: `Option` crosses only as a result; a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `x: (Int, Foreign)` of foreign function `pair` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Foreign` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `x: Option<Foreign>` of foreign function `maybe` cannot cross to C: `Option` crosses only as a result; a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Foreign` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `s: Option<Missing>` of foreign function `part` cannot cross to C: `Option` crosses only as a result; a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `x: Option<Self>` of foreign function `own` cannot cross to C: a foreign function is not in an `impl`, so `Self` names no type there: name the type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 34
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 17,
+                "line": 34
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `back` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "foreign function `back` returns `Foreign`, which cannot cross from C: a C function cannot give a capability; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 34
+      }
+    }
+  }
+]

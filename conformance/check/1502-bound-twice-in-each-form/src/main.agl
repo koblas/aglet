@@ -2,6 +2,7 @@ module app
 
 // A name bound twice in one binding form is E0160, once per repeat, in
 // every form that binds.
+@trusted_pure
 foreign fn k(a: Int32, a: Int) -> Int32 = "k"
 
 interface Sized {

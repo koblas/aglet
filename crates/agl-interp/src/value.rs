@@ -123,6 +123,8 @@ pub(crate) enum CapKind {
     Console,
     Log,
     Net,
+    /// The authority to call C: a foreign call reads only its world.
+    Foreign,
     /// A `Group`: its scope is the group's (design 045).
     Group,
 }

@@ -1,0 +1,184 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Foreign`, found `Io`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Small` has no field or method `native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Foreign`, found `Log`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
+    "fixes": [],
+    "message": "`Foreign` is a type, not a value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `native`, a capability (`Foreign`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 33
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 33
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `s`, a resource (`Stream`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "type-constant-foreign-forbidden",
+    "docs": "agl explain type-constant-foreign-forbidden",
+    "fixes": [],
+    "message": "the constant `limit` is evaluated at compile time, where no foreign code runs: its initializer calls the foreign function `bound`",
+    "related": [
+      {
+        "message": "the call that leads to foreign code",
+        "span": {
+          "end": {
+            "col": 23,
+            "line": 43
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 18,
+            "line": 43
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Foreign` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 47
+      }
+    }
+  }
+]

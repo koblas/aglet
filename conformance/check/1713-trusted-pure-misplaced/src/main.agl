@@ -1,0 +1,23 @@
+module app
+
+@trusted_pure
+fn plain() -> Int { 1 }
+
+@trusted_pure
+type T = { a: Int }
+
+@trusted_pure
+foreign resource type Other = "other_free"
+
+@trusted_pure(true)
+foreign fn bound(n: Int) -> Int = "bound"
+
+@trusted_pure
+@trusted_pure
+foreign fn twice(n: Int) -> Int = "twice"
+
+@trusted
+foreign fn near(n: Int) -> Int = "near"
+
+@noalloc
+foreign fn other(n: Int) -> Int = "other"

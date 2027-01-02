@@ -24,6 +24,7 @@ fn mixed(n: Int, verbose: Bool; label: String) -> Int {
   }
 }
 
+@trusted_pure
 foreign fn c_flag(on: Bool) -> Int = "flag"
 
 type Lamp = { lit: Bool }

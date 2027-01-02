@@ -4,13 +4,14 @@ import std.http
 
 // A binding that takes a capability: its stand-in is looked up in that
 // capability's world (decision TS-R1).
-foreign fn stamp(clock: Clock) -> Int = "stamp"
+foreign fn stamp(native: Foreign) -> Int = "stamp"
 
 // One with none: the test's world.
+@trusted_pure
 foreign fn version() -> Int = "version"
 
 pub fn stamped(io: Io) -> Int {
-  stamp(io.clock)
+  stamp(io.native)
 }
 
 pub fn hello(io: Io, req: http.Request) -> http.Response {

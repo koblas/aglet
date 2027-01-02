@@ -17,7 +17,7 @@ that covers it in full.
 | [Contracts and tests](#contracts-and-tests) | [`requires`](#kw-requires) [`ensures`](#kw-ensures) [`assert`](#kw-assert) [`todo`](#kw-todo) [`law`](#kw-law) [`bench`](#kw-bench) |
 | [Values](#values) | [`true`](#kw-true) [`false`](#kw-false) [`self`](#kw-self) [`Self`](#kw-Self) |
 | [Contextual words](#contextual-words) | [`result`](#kw-result) [`old`](#kw-old) [`len`](#kw-len) [`matching`](#kw-matching) [`capability`](#kw-capability) |
-| [Attributes](#attributes) | [`@deprecated`](#kw-deprecated) [`@noalloc`](#kw-noalloc) [`@budget`](#kw-budget) [`@notrap`](#kw-notrap) |
+| [Attributes](#attributes) | [`@deprecated`](#kw-deprecated) [`@noalloc`](#kw-noalloc) [`@budget`](#kw-budget) [`@notrap`](#kw-notrap) [`@trusted_pure`](#kw-trusted_pure) |
 
 ## A reserved word is not a name
 
@@ -414,6 +414,7 @@ foreign = ["app"]
 ```rust title="AGL"
 module app
 
+@trusted_pure
 foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -429,13 +430,16 @@ yet:
 
 <!-- agl: exit 2 -->
 ```text title="agl run"
-src/main.agl:6:23: not built yet in the bootstrap interpreter: foreign fn `app.compress_bound` under the real `Io` (decision AR-15)
+src/main.agl:7:23: not built yet in the bootstrap interpreter: foreign fn `app.compress_bound` under the real `Io` (decision AR-15)
 ```
 
 `foreign` is not Rust's `unsafe` or `extern` block: there is no region of a
 file where the rules are off, only declarations that a person has granted.
 Without the grant, the declaration is [`foreign-grant-missing`](../toolchain/diagnostics/foreign.md#foreign-grant-missing). A symbol
 that is not a C identifier is [`foreign-symbol-invalid`](../toolchain/diagnostics/foreign.md#foreign-symbol-invalid).
+A `foreign fn` with no `Foreign` parameter, no foreign resource parameter and
+no [`@trusted_pure`](#kw-trusted_pure) is
+[`foreign-capability-missing`](../toolchain/diagnostics/foreign.md#foreign-capability-missing).
 
 In full: [Capabilities](capabilities.md#foreign-functions).
 
@@ -1797,6 +1801,53 @@ too. It does not catch a trap, as Go's `recover` does: it promises that there
 is none. `OutOfMemory` and `StackOverflow` are outside the promise.
 
 In full: [Functions](functions.md#functions-that-cannot-trap).
+
+### `@trusted_pure` { #kw-trusted_pure }
+
+`@trusted_pure` sits above a `foreign fn` and states that the C function only
+computes a result from its arguments. It takes no arguments. A call of the
+function needs no `Foreign` and is pure, so a contract may make one.
+
+<!-- agl: new -->
+```toml title="agl.toml"
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["app"]
+```
+
+```rust title="AGL, rejected"
+module app
+
+foreign resource type Stream = "ZSTD_freeCStream"
+
+@trusted_pure
+foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
+
+@trusted_pure
+foreign fn stream_new() -> Option<Stream> = "ZSTD_createCStream"
+
+pub fn room(size: Int) -> Int
+  ensures result == compress_bound(size)
+{
+  compress_bound(size)
+}
+```
+
+```text title="agl check"
+src/main.agl:8:1-8:14: error[syntax-attribute-forbidden] `@trusted_pure` cannot sit on `stream_new`, whose signature has a foreign resource type: the mark is for a function that only computes a result from its arguments
+  docs: agl explain syntax-attribute-forbidden
+```
+
+Making a resource is not computing, so `stream_new` takes a `Foreign`
+instead. Nothing checks the mark: it is the author's word, as the contents of
+a Rust `unsafe` block are. On any other declaration it is
+[`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden) too.
+
+In full: [Capabilities](capabilities.md#a-foreign-function-names-its-authority).
 
 ## Look it up
 

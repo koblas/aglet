@@ -7,9 +7,9 @@ import std.net
 import std.testing
 import std.time
 
-fn one(clock: Clock) -> Int { 1 }
+fn one(native: Foreign) -> Int { 1 }
 
-fn two(clock: Clock) -> Int { 2 }
+fn two(native: Foreign) -> Int { 2 }
 
 fn v1() -> Int { 10 }
 

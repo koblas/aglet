@@ -6,6 +6,7 @@ import billing
 // dependency calls are given only an `Int` or nothing: no value they get can
 // hold a function, so they cannot call either (decision TL-11p, INV-1).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn compress(x: Int) -> Int {

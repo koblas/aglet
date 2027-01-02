@@ -10,4 +10,5 @@ fn zeros(xs: List<Int>) -> List<Int> {
   xs.map(fn(x) { 0 })
 }
 
+@trusted_pure
 foreign fn c_abs(zeros: Int) -> Int = "abs"

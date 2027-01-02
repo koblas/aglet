@@ -7,11 +7,11 @@
         "applicability": "safe",
         "edits": [
           {
-            "replace": "module app\n\npub foreign fn tick() -> Int = \"tick\"\n  foreign\n\npub fn ticks() -> Int\n  foreign\n",
+            "replace": "module app\n\npub foreign fn tick(native: Foreign) -> Int = \"tick\"\n  reaches Foreign\n  foreign\n\npub fn ticks(native: Foreign) -> Int\n  reaches Foreign\n  foreign\n",
             "span": {
               "end": {
                 "col": 1,
-                "line": 7
+                "line": 9
               },
               "file": "src/api.agli",
               "start": {
@@ -30,12 +30,12 @@
     "span": {
       "end": {
         "col": 1,
-        "line": 7
+        "line": 9
       },
       "file": "src/api.agli",
       "start": {
         "col": 1,
-        "line": 7
+        "line": 9
       }
     }
   },

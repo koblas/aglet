@@ -6,6 +6,7 @@ import billing
 // evaluator judges the loaded call as a root-local one (decision LK-36;
 // E0263).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn sized(x: Int) -> Int {

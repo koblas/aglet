@@ -5,24 +5,24 @@ pub foreign resource type Handle = "handle"
 
 fn Handle.size(self) -> Int { 0 }
 
-foreign fn open_h() -> Handle = "open_h"
+foreign fn open_h(native: Foreign) -> Handle = "open_h"
 
-pub fn make() -> Handle
+pub fn make(native: Foreign) -> Handle
   ensures [1].all(fn(x) { result.size() >= x })
 {
-  open_h()
+  open_h(native)
 }
 
 // Read twice in one lambda, `result` is captured once: one E0421.
-pub fn twice() -> Handle
+pub fn twice(native: Foreign) -> Handle
   ensures [1].all(fn(x) { result.size() >= x && result.size() < 9 })
 {
-  open_h()
+  open_h(native)
 }
 
 // Two sibling lambdas each capture `result`: one E0421 each.
-pub fn siblings() -> Handle
+pub fn siblings(native: Foreign) -> Handle
   ensures [1].all(fn(x) { result.size() >= x }) && [2].all(fn(y) { result.size() >= y })
 {
-  open_h()
+  open_h(native)
 }

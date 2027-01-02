@@ -26,6 +26,7 @@ pub fn Point.shifted(self, by: Point; up: Bool) -> Point {
   }
 }
 
+@trusted_pure
 foreign fn c_abs(value: Int) -> Int = "abs"
 
 fn mixed(count: Int, ratio: Float, name: String; verbose: Bool) -> String {

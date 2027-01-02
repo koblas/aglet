@@ -18,7 +18,7 @@ ok    app.test_a_destructor_stand_in_gets_the_test_io
 ok    app.test_a_destructor_logs_in_the_test_world
 ok    app.test_the_first_destructor_binding_is_the_abandon_action
 ok    app.test_a_std_function_stands_in
-ok    app.test_a_leading_io_stand_in_for_a_binding_with_an_fs
+ok    app.test_a_leading_io_stand_in_for_a_binding_with_a_foreign
 ok    app.test_an_explicit_destructor_call_runs_once
 ok    app.test_a_while_let_releases_each_pass
 ok    app.test_a_guard_let_in_a_for_body_releases_each_pass

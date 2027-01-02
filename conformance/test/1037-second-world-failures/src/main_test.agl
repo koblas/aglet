@@ -5,7 +5,7 @@ import std.net
 import std.task
 import std.testing
 
-fn one(clock: Clock) -> Int { 1 }
+fn one(native: Foreign) -> Int { 1 }
 
 // No task runs in a second world (DOC-SPEC 11): each fails the test.
 fn test_a_group_in_a_second_world(t: Test) {

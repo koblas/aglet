@@ -1,0 +1,6 @@
+module app
+
+// A human gives the grant; the author fixes the signatures.
+foreign fn now_ms() -> Int = "now_ms"
+
+foreign fn put(text: String) = "put"

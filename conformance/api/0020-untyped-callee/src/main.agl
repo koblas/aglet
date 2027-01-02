@@ -2,6 +2,7 @@ module app
 
 import plain.text
 
+@trusted_pure
 foreign fn c_len(n: Int) -> Int = "c_len"
 
 pub type Money = { cents: Int }

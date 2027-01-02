@@ -2,4 +2,4 @@ module app
 
 // No `[grants]` table: E0900. The list is outside the signature table, an
 // independent E0901.
-pub foreign fn tick(xs: List<Int>) -> Int = "tick"
+pub foreign fn tick(native: Foreign, xs: List<Int>) -> Int = "tick"

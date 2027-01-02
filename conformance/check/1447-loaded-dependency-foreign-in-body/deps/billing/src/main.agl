@@ -1,7 +1,8 @@
 module billing
 
-foreign fn clock() -> Int = "clock"
+@trusted_pure
+foreign fn width() -> Int = "width"
 
-pub fn now() -> Int {
-  clock()
+pub fn columns() -> Int {
+  width()
 }

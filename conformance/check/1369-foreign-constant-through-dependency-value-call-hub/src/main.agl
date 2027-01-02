@@ -6,6 +6,7 @@ import billing
 // as a value, not only the one it was handed: `compress`, taken in
 // `register`, calls foreign code (decision TL-11o, as TL-11l for E0260).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn compress(x: Int) -> Int {

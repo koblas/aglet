@@ -1,16 +1,17 @@
 //! Foreign items (spec section 8, "Foreign functions"; design 313): the
 //! grant a package needs to declare them (E0900), the types a foreign
-//! signature may hold (E0901), and the C symbol each one names (E0902).
+//! signature may hold (E0901), the C symbol each one names (E0902), and
+//! the authority each function names (`foreign-capability-missing`;
+//! design 1096).
 
 use crate::Grant;
 use crate::manifest::Manifest;
-use crate::std_lib::CAPABILITIES;
 use crate::syntax::Ast;
-use crate::types::{Def, Env, Mode, Prim, Ty, plain, result_type};
-use agl_syntax::diag::Related;
-use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, TokenKind};
+use crate::types::{Def, Env, Mode, Prim, Sig, Ty, plain, result_type};
+use agl_syntax::diag::{Edit, Related};
+use agl_syntax::{Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind};
 
-/// Reports E0900, E0901 and E0902 for every unit of the package into `out`,
+/// Reports the rules of this module for every unit of the package into `out`,
 /// indexed like `env.units`. `grants`, when the package's `[grants]` are
 /// judged, holds the grant facts of each dependency they judge; a
 /// dependency's E0900 goes into `manifest_out`, at the root's entry.
@@ -41,7 +42,9 @@ pub(crate) fn check(
         for f in foreign_items(&ast) {
             symbol(&ast, f, o);
             if ast.has_keyword(f, Keyword::Fn) {
-                signature(env, unit, &ast, f, o);
+                let sig = env.sig(unit, f, None);
+                signature(env, &ast, f, &sig, o);
+                authority(env, &ast, f, &sig, o);
             }
         }
     }
@@ -231,7 +234,7 @@ fn dependency_grant(env: &Env<'_>, g: &Grant) -> Option<Diagnostic> {
 
 /// E0901 for each parameter and the result of `foreign fn` `f` outside
 /// the signature table (decision SI-13), on its type node.
-fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Diagnostic>) {
+fn signature(env: &Env<'_>, ast: &Ast<'_>, f: u32, sig: &Sig, out: &mut Vec<Diagnostic>) {
     let fn_name = ast.lower(f).map(|t| ast.text(t)).unwrap_or_default();
     // `self` and `Self` resolve to `Unknown` here, so they are found on
     // the syntax (decision SI-17).
@@ -249,7 +252,6 @@ fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Di
             }
         }
     }
-    let sig = env.sig(unit, f, None);
     for p in &sig.params {
         let Some(ty_node) = ast
             .nodes(p.node)
@@ -306,6 +308,105 @@ fn signature(env: &Env<'_>, unit: usize, ast: &Ast<'_>, f: u32, out: &mut Vec<Di
     }
 }
 
+/// The mark of a foreign function that only computes (spec section 5).
+const TRUSTED: &str = "trusted_pure";
+
+/// Whether foreign function `f` names its authority (spec section 8, rule
+/// 4): a `Foreign`, a foreign resource it acts on, or `@trusted_pure`,
+/// which sits on a function with neither.
+fn authority(env: &Env<'_>, ast: &Ast<'_>, f: u32, sig: &Sig, out: &mut Vec<Diagnostic>) {
+    let Some(name) = ast.lower(f) else { return };
+    let fn_name = ast.text(name);
+    let types = || sig.params.iter().map(|p| &p.ty).chain([&sig.result]);
+    if let Some(mark) = ast.attribute(f, TRUSTED) {
+        let Some(what) = types().find_map(|t| authority_in(env, t)) else {
+            return;
+        };
+        out.push(Diagnostic::error(
+            "syntax-attribute-forbidden",
+            ast.span(mark),
+            format!(
+                "`@{TRUSTED}` cannot sit on `{fn_name}`, whose signature has {what}: the mark is \
+                 for a function that only computes a result from its arguments"
+            ),
+        ));
+        return;
+    }
+    // Another capability, or an authority inside another type, is the
+    // signature check's. A type that did not resolve may be the authority
+    // (decision SI-15), and so may a `self`, which has no type here.
+    let named = |t: &Ty| has_unknown(t) || authority_in(env, t).is_some();
+    let list = ast.node_of(f, SyntaxKind::ParamList);
+    let takes_self =
+        list.is_some_and(|l| ast.nodes(l).any(|p| ast.has_keyword(p, Keyword::SelfValue)));
+    if takes_self
+        || sig.params.iter().any(|p| named(&p.ty))
+        || types().any(|t| holds(t, &|t| other_capability(env, t)))
+    {
+        return;
+    }
+    // No parameter holds an authority, so only the result can refuse the mark.
+    let or_mark = if authority_in(env, &sig.result).is_some() {
+        String::new()
+    } else {
+        format!(", or mark it `@{TRUSTED}` if it only computes a result from its arguments")
+    };
+    let mut d = Diagnostic::error(
+        "foreign-capability-missing",
+        ast.token_span(name),
+        format!(
+            "foreign function `{fn_name}` names no authority to run C: take a `{PARAM}: Foreign` \
+             parameter, which a caller passes as `io.native`{or_mark}"
+        ),
+    );
+    let taken = sig.params.iter().any(|p| p.name == PARAM);
+    if let Some(edit) = list.filter(|_| !taken).and_then(|l| first_param(ast, l)) {
+        d = d.with_fix(
+            format!("take `{PARAM}: Foreign` first"),
+            Applicability::Review,
+            vec![edit],
+        );
+    }
+    out.push(d);
+}
+
+/// What in `t` is an authority to run C, at any depth: a foreign resource
+/// or `Foreign`. `@trusted_pure` cannot sit beside either.
+fn authority_in(env: &Env<'_>, t: &Ty) -> Option<&'static str> {
+    if holds(t, &|t| env.foreign(t)) {
+        Some("a foreign resource type")
+    } else if holds(t, &is_foreign) {
+        Some("`Foreign`")
+    } else {
+        None
+    }
+}
+
+/// The name of the parameter the fix adds.
+const PARAM: &str = "native";
+
+/// The edit that gives parameter list `list` a first parameter of type
+/// `Foreign`.
+fn first_param(ast: &Ast<'_>, list: u32) -> Option<Edit> {
+    let punct = |p| {
+        ast.tokens(list)
+            .find(|&t| ast.token(t).is_some_and(|k| k.kind == TokenKind::Punct(p)))
+            .map(|t| ast.token_span(t).start)
+    };
+    let close = punct(Punct::RParen)?;
+    let param = ast.nodes(list).next().map(|p| ast.span(p).start);
+    let semi = punct(Punct::Semi);
+    let (at, sep) = match (param, semi) {
+        (Some(p), s) if s.is_none_or(|s| p < s) => (p, ", "),
+        (_, Some(s)) => (s, ""),
+        _ => (close, ""),
+    };
+    Some(Edit {
+        span: Span { start: at, end: at },
+        replace: format!("{PARAM}: Foreign{sep}"),
+    })
+}
+
 const SELF_TYPE: &str = "a foreign function is not in an `impl`, so `Self` names no type there: \
                          name the type";
 
@@ -320,6 +421,21 @@ fn shown(ast: &Ast<'_>, node: u32, ty: &Ty) -> String {
     } else {
         plain(ty)
     }
+}
+
+/// Whether `is` picks `t` or a type that a value of `t` holds as an
+/// argument, an element or a member; not what a function type names.
+fn holds(t: &Ty, is: &dyn Fn(&Ty) -> bool) -> bool {
+    let mut stack = vec![t];
+    while let Some(t) = stack.pop() {
+        if is(t) {
+            return true;
+        }
+        if let Ty::Named(_, args) | Ty::Tuple(args) | Ty::Union(args) = t {
+            stack.extend(args);
+        }
+    }
+    false
 }
 
 /// Whether `t` has an `Unknown` anywhere in it.
@@ -368,22 +484,21 @@ fn lent(t: &Ty) -> bool {
     )
 }
 
-/// One of the capabilities of spec section 8 (decision SI-12), a group of
-/// `Io` among them. `TaskScope` grants nothing outside the program, and a
-/// capability type is its parts.
-fn capability(t: &Ty) -> bool {
-    match t {
-        Ty::Named(Def::Prelude("Group"), args) => {
-            matches!(args.as_slice(), [Ty::Named(Def::Prelude("Io"), _)])
-        }
-        Ty::Named(Def::Prelude(n), _) => *n != "TaskScope" && CAPABILITIES.contains(n),
-        _ => false,
-    }
+/// The one capability a foreign signature may hold, as a parameter that is
+/// not passed to C (spec section 8, rule 4).
+fn is_foreign(t: &Ty) -> bool {
+    matches!(t, Ty::Named(Def::Prelude("Foreign"), _))
 }
 
-const PARAM_TYPES: &str = "a foreign function takes an integer, a float, `Bool`, `c.Size`, \
-                           `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type \
-                           (lent or `take`), or a capability";
+/// Any other capability, a capability type and a std type that holds one
+/// included. A `Task` is second-class too, and grants nothing.
+fn other_capability(env: &Env<'_>, t: &Ty) -> bool {
+    env.second_class(t) && !is_foreign(t) && !matches!(t, Ty::Named(Def::Prelude("Task"), _))
+}
+
+const PARAM_TYPES: &str = "a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, \
+                           `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type \
+                           (lent or `take`)";
 
 /// Why a parameter of mode `mode` and type `t` cannot cross to C, if it
 /// cannot. An unresolved type is not judged (decision SI-15).
@@ -392,7 +507,7 @@ fn param_fault(env: &Env<'_>, mode: Mode, t: &Ty) -> Option<String> {
         return None;
     }
     let resource = env.foreign(t);
-    let read = by_value(t) || lent(t) || resource || capability(t);
+    let read = by_value(t) || lent(t) || resource || is_foreign(t);
     match mode {
         Mode::Read if read => None,
         Mode::Mut if *t == Ty::Prim(Prim::Bytes) => None,
@@ -401,6 +516,11 @@ fn param_fault(env: &Env<'_>, mode: Mode, t: &Ty) -> Option<String> {
         Mode::Take if read => {
             Some("`take` is allowed only on a foreign resource type, which C then owns".into())
         }
+        _ if other_capability(env, t) => Some(
+            "`Foreign` is the one capability a foreign function takes, since nothing holds C to \
+             less than everything: take `Foreign`, which a caller passes as `io.native`"
+                .into(),
+        ),
         _ if matches!(t, Ty::Named(Def::Prelude("Option"), _)) => {
             Some(format!("`Option` crosses only as a result; {PARAM_TYPES}"))
         }
@@ -427,6 +547,8 @@ fn result_fault(env: &Env<'_>, t: &Ty) -> Option<String> {
                    resource type, or `Option` of a foreign resource type";
     Some(if lent(t) {
         format!("a C function cannot return a lent buffer; {returns}")
+    } else if is_foreign(t) || other_capability(env, t) {
+        format!("a C function cannot give a capability; {returns}")
     } else {
         returns.to_string()
     })
@@ -440,7 +562,7 @@ mod tests {
     /// related labels (decision SI-11).
     #[test]
     fn one_e0900_labels_the_other_items_of_its_file() {
-        let src = "module app\n\nforeign resource type Stream = \"free_stream\"\n\nforeign fn stream_new() -> Option<Stream> = \"stream_new\"\n";
+        let src = "module app\n\nforeign resource type Stream = \"free_stream\"\n\nforeign fn stream_new(native: Foreign) -> Option<Stream> = \"stream_new\"\n";
         let report = check_package(PackageSource {
             manifest: b"[package]\nname = \"app\"\n".to_vec(),
             files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],
@@ -458,7 +580,7 @@ mod tests {
     /// A type with a part that did not resolve is shown as written.
     #[test]
     fn a_partly_unresolved_type_is_shown_as_written() {
-        let src = "module app\n\nforeign fn me() -> Option<Self> = \"me\"\n";
+        let src = "module app\n\nforeign fn me(native: Foreign) -> Option<Self> = \"me\"\n";
         let report = check_package(PackageSource {
             manifest: b"[package]\nname = \"app\"\n[grants]\nforeign = [\"app\"]\n".to_vec(),
             files: vec![("src/main.agl".to_string(), src.as_bytes().to_vec())],

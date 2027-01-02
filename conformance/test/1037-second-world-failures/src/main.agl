@@ -3,16 +3,17 @@ module app
 import std.http
 import std.net
 
-foreign fn stamp(clock: Clock) -> Int = "stamp"
+foreign fn stamp(native: Foreign) -> Int = "stamp"
 
 pub fn stamped(io: Io) -> Int {
-  stamp(io.clock)
+  stamp(io.native)
 }
 
 pub fn show(io: Io, req: http.Request) -> http.Response {
   http.text(200, "x")
 }
 
+@trusted_pure
 foreign fn version() -> Int = "version"
 
 pub fn inner(io: Io) -> Int {

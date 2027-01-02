@@ -1,5 +1,6 @@
 module app
 
+@trusted_pure
 pub foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 // A foreign function under the simulated `main`: no stand-in can be set

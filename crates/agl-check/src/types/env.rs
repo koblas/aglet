@@ -3409,6 +3409,7 @@ pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
     ("Io", "proc", "Proc"),
     ("Io", "console", "Console"),
     ("Io", "log", "Log"),
+    ("Io", "native", "Foreign"),
 ];
 
 /// Whether `name` is `Io` or a capability got from one (`Console`,

@@ -17,9 +17,10 @@ fn test_a_resource_inside_the_argument(t: Test) {
 
 fn clock_free(c: Clock, s: take A) {}
 
-// A leading `Io` only for a target that takes none (ruling #349).
+// A leading `Io` only for a target that takes none (ruling #349): a std
+// function, since no foreign function takes an `Io`.
 fn test_a_leading_io_for_a_target_with_one(t: Test) {
-  testing.stand_in(t.io, opens, with: fn(io: Io, again: Io) -> Int { 0 })
+  testing.stand_in(t.io, testing.printed, with: fn(io: Io, again: Io) -> List<String> { [] })
 }
 
 // The leading parameter is the test's `Io`, not another capability.

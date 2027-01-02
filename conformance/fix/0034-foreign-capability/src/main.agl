@@ -1,0 +1,7 @@
+module app
+
+foreign fn now_ms() -> Int = "now_ms"
+
+pub foreign fn put(text: String; times: Int32) = "put"
+
+foreign fn label(; text: String) = "label"

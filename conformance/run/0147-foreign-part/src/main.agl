@@ -1,0 +1,16 @@
+module app
+
+pub capability type AppIo = { native: Foreign, out: ConsolePrint }
+
+fn pass(native: Foreign, n: Int) -> Int {
+  n + 1
+}
+
+// `Foreign` is passed about as any capability is; no C runs here.
+pub fn main(io: AppIo, args: List<String>) -> Result<(), Cancelled> {
+  let n = io.group(fn(g) {
+    g.spawn(fn(t) { pass(t.native, 1) })
+      .join()
+  })
+  return io.out.print(f"{pass(io.native, n)}")
+}

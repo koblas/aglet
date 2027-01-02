@@ -18,7 +18,7 @@ use crate::token::{Keyword, Punct, StrForm, Token, TokenKind};
 use crate::tree::{Child, Tree};
 
 /// The attributes, in table order: the order the formatter prints them.
-pub const KNOWN: [&str; 4] = ["deprecated", "noalloc", "budget", "notrap"];
+pub const KNOWN: [&str; 5] = ["deprecated", "noalloc", "budget", "notrap", "trusted_pure"];
 
 /// The labels `@budget` takes.
 pub const BUDGET_LABELS: [&str; 4] = ["time", "allocs", "bytes", "copied"];
@@ -26,6 +26,16 @@ pub const BUDGET_LABELS: [&str; 4] = ["time", "allocs", "bytes", "copied"];
 /// The place of `name` in table order; unknown names after.
 pub fn rank(name: &str) -> usize {
     KNOWN.iter().position(|k| *k == name).unwrap_or(KNOWN.len())
+}
+
+/// What an attribute sits on.
+#[derive(Clone, Copy)]
+struct Host {
+    kind: SyntaxKind,
+    /// A `foreign fn`, which a foreign resource type shares its kind with.
+    foreign_fn: bool,
+    /// Whether the declaration follows the attribute.
+    followed: bool,
 }
 
 struct Cx<'a> {
@@ -56,7 +66,13 @@ pub(crate) fn check(tree: &Tree, tokens: &[Token], src: &str, diags: &mut Vec<Di
             let followed = children.get(i + 1..).unwrap_or_default().iter().any(
                 |c| matches!(c, Child::Node(m) if tree.kind(*m) != Some(SyntaxKind::Attribute)),
             );
-            cx.attribute(a, kind, followed, &mut seen);
+            let host = Host {
+                kind,
+                foreign_fn: kind == SyntaxKind::ForeignDecl
+                    && cx.token_of(n, TokenKind::Keyword(Keyword::Fn)).is_some(),
+                followed,
+            };
+            cx.attribute(a, host, &mut seen);
         }
         match kind {
             SyntaxKind::Clause => cx.stale_clause(n),
@@ -177,7 +193,7 @@ impl Cx<'_> {
         })
     }
 
-    fn attribute(&mut self, a: u32, host: SyntaxKind, followed: bool, seen: &mut Vec<String>) {
+    fn attribute(&mut self, a: u32, host: Host, seen: &mut Vec<String>) {
         let Some(name_tok) = self.name(a) else { return };
         let name = self.text(name_tok).to_string();
         // A malformed name already has its `lex-identifier-invalid`.
@@ -188,7 +204,7 @@ impl Cx<'_> {
         if !KNOWN.contains(&name.as_str()) {
             let mut message = format!(
                 "`@{name}` is not an attribute; the attributes are `@deprecated`, `@noalloc`, \
-                 `@budget` and `@notrap`"
+                 `@budget`, `@notrap` and `@trusted_pure`"
             );
             if let Some(near) = nearest(&name) {
                 message.push_str(&format!("; did you mean `@{near}`?"));
@@ -199,7 +215,7 @@ impl Cx<'_> {
             return;
         }
         let span = self.node_span(a);
-        if let Some(place) = forbidden_place(host, followed, &name) {
+        if let Some(place) = forbidden_place(host, &name) {
             self.diags.push(Diagnostic::error(
                 "syntax-attribute-forbidden",
                 span,
@@ -265,7 +281,9 @@ impl Cx<'_> {
                 }
                 None
             }
-            "noalloc" | "notrap" if parens => Some(format!("`@{name}` takes no arguments")),
+            "noalloc" | "notrap" | "trusted_pure" if parens => {
+                Some(format!("`@{name}` takes no arguments"))
+            }
             "budget" if args.is_empty() => Some(
                 "`@budget` takes one or more of `time:`, `allocs:`, `bytes:` and `copied:`".into(),
             ),
@@ -515,21 +533,22 @@ impl Cx<'_> {
 }
 
 /// Where `@name` sits when `host` is not one it takes, as a phrase.
-fn forbidden_place(host: SyntaxKind, followed: bool, name: &str) -> Option<&'static str> {
+fn forbidden_place(host: Host, name: &str) -> Option<&'static str> {
     use SyntaxKind as K;
-    if !followed {
+    if !host.followed {
         return Some("here: no declaration follows it");
     }
-    let fits = match host {
+    let fits = match host.kind {
         K::FnDecl => matches!(name, "noalloc" | "notrap" | "deprecated"),
         K::TypeDecl => name == "deprecated",
         K::BenchDecl => name == "budget",
+        K::ForeignDecl => host.foreign_fn && name == "trusted_pure",
         _ => false,
     };
     if fits {
         return None;
     }
-    Some(match host {
+    Some(match host.kind {
         K::FnDecl => "on a function",
         K::TypeDecl => "on a type",
         K::BenchDecl => "on a bench",
@@ -537,7 +556,8 @@ fn forbidden_place(host: SyntaxKind, followed: bool, name: &str) -> Option<&'sta
         K::InterfaceDecl => "on an interface",
         K::ImplDecl => "on an `impl`",
         K::ConstDecl => "on a `let` constant",
-        K::ForeignDecl => "on a `foreign` item",
+        K::ForeignDecl if host.foreign_fn => "on a `foreign` item",
+        K::ForeignDecl => "on a foreign resource type",
         K::Field | K::RecordDef => "on a record field",
         K::Variant | K::SumDef => "on a variant",
         K::File | K::ItemList => "here: no declaration follows it",
@@ -551,6 +571,7 @@ fn hosts(name: &str) -> &'static str {
     match name {
         "deprecated" => "a function, a method or a type",
         "noalloc" | "notrap" => "a function or a method",
+        "trusted_pure" => "a `foreign fn`",
         _ => "a bench",
     }
 }

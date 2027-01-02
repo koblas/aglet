@@ -1048,6 +1048,7 @@ impl<'p> Interp<'p> {
                     "console" => CapKind::Console,
                     "log" => CapKind::Log,
                     "net" => CapKind::Net,
+                    "native" => CapKind::Foreign,
                     "io" | "scope" => CapKind::Io,
                     _ => return internal("an unknown capability accessor"),
                 };

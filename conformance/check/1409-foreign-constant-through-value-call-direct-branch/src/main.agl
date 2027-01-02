@@ -7,6 +7,7 @@ import billing
 // `g` is followed because `g` leads to a dependency call, whichever way is
 // shortest (decision TL-11p): E0263 on `c`.
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn step(x: Int) -> Int {

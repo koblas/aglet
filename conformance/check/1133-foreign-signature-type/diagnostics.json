@@ -3,17 +3,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `xs: List<Int>` of foreign function `list` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `xs: List<Int>` of foreign function `list` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 34,
+        "col": 51,
         "line": 20
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 42,
         "line": 20
       }
     }
@@ -22,17 +22,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `p: (Int, Int)` of foreign function `pair` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `p: (Int, Int)` of foreign function `pair` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 34,
+        "col": 51,
         "line": 22
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 22
       }
     }
@@ -41,17 +41,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `p: Point` of foreign function `point` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `p: Point` of foreign function `point` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
+        "col": 47,
         "line": 24
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 42,
         "line": 24
       }
     }
@@ -60,17 +60,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `s: Shape` of foreign function `shape` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `s: Shape` of foreign function `shape` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
+        "col": 47,
         "line": 26
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 42,
         "line": 26
       }
     }
@@ -79,17 +79,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `f: fn(Int) -> Int` of foreign function `call` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `f: fn(Int) -> Int` of foreign function `call` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 38,
+        "col": 55,
         "line": 28
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 28
       }
     }
@@ -98,17 +98,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `n: Natural` of foreign function `natural` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `n: Natural` of foreign function `natural` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 34,
+        "col": 51,
         "line": 31
       },
       "file": "src/main.agl",
       "start": {
-        "col": 27,
+        "col": 44,
         "line": 31
       }
     }
@@ -117,17 +117,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `m: Meters` of foreign function `meters` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `m: Meters` of foreign function `meters` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 49,
         "line": 33
       },
       "file": "src/main.agl",
       "start": {
-        "col": 26,
+        "col": 43,
         "line": 33
       }
     }
@@ -136,17 +136,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `l: Lease` of foreign function `lease` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `l: Lease` of foreign function `lease` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 30,
+        "col": 47,
         "line": 36
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 42,
         "line": 36
       }
     }
@@ -155,17 +155,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `f: fs.File` of foreign function `file` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `f: fs.File` of foreign function `file` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
+        "col": 48,
         "line": 38
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 38
       }
     }
@@ -174,7 +174,7 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `r: rand.Secure` of foreign function `secure` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `r: rand.Secure` of foreign function `secure` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
     "related": [],
     "severity": "error",
     "span": {
@@ -193,17 +193,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `t: Task<Int>` of foreign function `task` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `t: Task<Int>` of foreign function `task` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 33,
+        "col": 50,
         "line": 43
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 43
       }
     }
@@ -212,17 +212,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `n: Option<Int>` of foreign function `maybe` cannot cross to C: `Option` crosses only as a result; a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `n: Option<Int>` of foreign function `maybe` cannot cross to C: `Option` crosses only as a result; a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 36,
+        "col": 53,
         "line": 46
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 42,
         "line": 46
       }
     }
@@ -231,17 +231,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `s: Option<Stream>` of foreign function `maybe_stream` cannot cross to C: `Option` crosses only as a result; a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `s: Option<Stream>` of foreign function `maybe_stream` cannot cross to C: `Option` crosses only as a result; a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 46,
+        "col": 63,
         "line": 48
       },
       "file": "src/main.agl",
       "start": {
-        "col": 32,
+        "col": 49,
         "line": 48
       }
     }
@@ -255,12 +255,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
+        "col": 48,
         "line": 51
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 51
       }
     }
@@ -293,12 +293,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 34,
+        "col": 51,
         "line": 55
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 41,
         "line": 55
       }
     }
@@ -307,17 +307,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `io: take Io` of foreign function `hold` cannot cross to C: `take` is allowed only on a foreign resource type, which C then owns",
+    "message": "parameter `native: take Foreign` of foreign function `hold` cannot cross to C: `take` is allowed only on a foreign resource type, which C then owns",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 41,
         "line": 57
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 29,
         "line": 57
       }
     }
@@ -369,12 +369,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 32,
+        "col": 47,
         "line": 65
       },
       "file": "src/main.agl",
       "start": {
-        "col": 26,
+        "col": 41,
         "line": 65
       }
     }
@@ -388,12 +388,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 31,
+        "col": 46,
         "line": 67
       },
       "file": "src/main.agl",
       "start": {
-        "col": 26,
+        "col": 41,
         "line": 67
       }
     }
@@ -407,12 +407,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 33,
+        "col": 48,
         "line": 69
       },
       "file": "src/main.agl",
       "start": {
-        "col": 28,
+        "col": 43,
         "line": 69
       }
     }
@@ -421,7 +421,7 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "foreign function `io` returns `Io`, which cannot cross from C: it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "message": "foreign function `io` returns `Io`, which cannot cross from C: a C function cannot give a capability; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
     "related": [],
     "severity": "error",
     "span": {
@@ -445,12 +445,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 42,
+        "col": 57,
         "line": 75
       },
       "file": "src/main.agl",
       "start": {
-        "col": 31,
+        "col": 46,
         "line": 75
       }
     }
@@ -464,12 +464,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 36,
+        "col": 51,
         "line": 77
       },
       "file": "src/main.agl",
       "start": {
-        "col": 31,
+        "col": 46,
         "line": 77
       }
     }
@@ -483,12 +483,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 46,
+        "col": 61,
         "line": 79
       },
       "file": "src/main.agl",
       "start": {
-        "col": 33,
+        "col": 48,
         "line": 79
       }
     }
@@ -502,12 +502,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 55,
+        "col": 70,
         "line": 81
       },
       "file": "src/main.agl",
       "start": {
-        "col": 33,
+        "col": 48,
         "line": 81
       }
     }
@@ -521,12 +521,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 49,
+        "col": 64,
         "line": 84
       },
       "file": "src/main.agl",
       "start": {
-        "col": 42,
+        "col": 57,
         "line": 84
       }
     }

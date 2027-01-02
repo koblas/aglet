@@ -1,0 +1,6 @@
+ok    app.test_a_function_with_foreign
+ok    app.test_a_stand_in_uses_its_foreign
+ok    app.test_a_resource
+ok    app.test_a_trusted_function
+
+4 tests: 4 passed, 0 failed
