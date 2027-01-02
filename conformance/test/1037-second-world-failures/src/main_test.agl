@@ -20,7 +20,10 @@ fn test_each_in_a_second_world(t: Test) {
 
 fn test_serve_in_a_second_world(t: Test) {
   let other = t.simulated(seed: 1)
-  t.equal(http.serve(other, host: "api.test", port: 80, handler: show), want: Ok(()))
+  t.equal(
+    http.serve(other, other.net.listen_only(), host: "api.test", port: 80, handler: show),
+    want: Ok(()),
+  )
 }
 
 // A stand-in registered in the test's world is not the second world's.

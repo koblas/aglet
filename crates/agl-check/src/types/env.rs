@@ -335,12 +335,12 @@ const STD_NO_CODEC: &[(&str, &str)] = &[
     ("collections", "SortedSet"),
 ];
 
-/// The prelude types that are capabilities or handles, never `Data`
+/// Whether prelude type `name` is a capability or a handle, never `Data`
 /// (decision GN-6).
-const NOT_DATA_PRELUDE: &[&str] = &[
-    "Seq", "Task", "Sender", "Receiver", "Io", "Test", "Clock", "Net", "Fs", "Rand", "Env", "Proc",
-    "Console", "Log", "Group",
-];
+fn not_data_prelude(name: &str) -> bool {
+    std_lib::CAPABILITIES.contains(&name)
+        || matches!(name, "Seq" | "Task" | "Sender" | "Receiver" | TEST)
+}
 
 /// The std handle types, never `Data` (DOC-SPEC 8, Handles). `Sender`
 /// and `Receiver` are the prelude's (decision SL-31).
@@ -365,12 +365,6 @@ struct Walked {
 /// Only an instance with one of its own type on the path counts, so a
 /// type that does not hold itself is always judged in full.
 const INSTANCE_BUDGET: usize = 256;
-
-/// The std types that are resources (spec section 13).
-/// The prelude owners of section 8 and 11 whose listing is complete.
-const CAPABILITY_OWNERS: &[&str] = &[
-    "Io", "Group", "Task", "Clock", "Fs", "Net", "Rand", "Env", "Proc", "Console", "Log",
-];
 
 /// The std resource types that declare `requires`, with the names they
 /// list (spec section 13); a unit test holds this list to the std text.
@@ -1349,7 +1343,7 @@ impl<'a> Env<'a> {
         if name == "Never" {
             return Ty::Never;
         }
-        match std_lib::PRELUDE_TYPES.iter().find(|x| **x == name) {
+        match std_lib::prelude_type(name) {
             Some(x) => Ty::prelude(x, args),
             None => Ty::Unknown,
         }
@@ -1972,7 +1966,7 @@ impl<'a> Env<'a> {
                     return if has { Tri::No } else { Tri::Yes };
                 }
                 Ty::Named(Def::Prelude(n), args) => {
-                    return if NOT_DATA_PRELUDE.contains(n) {
+                    return if not_data_prelude(n) {
                         Tri::Yes
                     } else {
                         any(args, w)
@@ -2193,7 +2187,7 @@ impl<'a> Env<'a> {
                 };
                 if handle {
                     Tri::Yes
-                } else if NOT_DATA_PRELUDE.contains(n) {
+                } else if not_data_prelude(n) {
                     Tri::No
                 } else {
                     any(args, w)
@@ -3066,8 +3060,7 @@ impl<'a> Env<'a> {
             // sums `Timed` and `TrapKind` have no listing: only the
             // package's impls (decision GN-30).
             Ty::Named(Def::Prelude(n), _) => {
-                return CAPABILITY_OWNERS.contains(n)
-                    || super::std_sigs::Owner::of(t).is_some()
+                return super::std_sigs::Owner::of(t).is_some()
                     || matches!(*n, "Trap" | "Timed" | "TrapKind");
             }
             Ty::Named(Def::Std(m, n), _) => return self.std.sealed(m, n),
@@ -3330,10 +3323,10 @@ pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
     ("Group", "io", "Io"),
 ];
 
-/// Whether `name` is `Io` or a capability member an `Io` accessor gives
-/// (`Console`, `Clock`, …): the compiled backend's `Io` token (BK-50).
+/// Whether `name` is `Io` or a capability got from one (`Console`,
+/// `FsRead`, …): the compiled backend's `Io` token (BK-50).
 pub(crate) fn is_io_member(name: &str) -> bool {
-    name == "Io" || ACCESSORS.iter().any(|(o, _, t)| *o == "Io" && *t == name)
+    name != "Group" && std_lib::CAPABILITIES.contains(&name)
 }
 
 /// The type of accessor `name` of capability `t`.

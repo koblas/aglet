@@ -111,7 +111,7 @@ fn test_a_stop_in_a_task_ends_the_test(t: Test)
   return t.io
     .group(fn(g) -> Result<(), http.Error | task.Closed | Cancelled> {
       let job = g.spawn(fn(io) -> Result<(), http.Error | task.Closed | Cancelled> {
-        let (_, body) = http.fetch(io.net, bare_get("http://a.example.com/"))?
+        let (_, body) = http.fetch(io.net.connect_only(), bare_get("http://a.example.com/"))?
         body.close()
         return tx.send(io, 1)
       })
@@ -127,7 +127,7 @@ fn test_a_stop_in_the_body_kills_the_tasks(t: Test) -> Result<(), http.Error | C
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
       let job = g.spawn(fn(io) { io.clock.sleep(time.seconds(10)) })
-      let (_, body) = http.fetch(g.io.net, bare_get("http://a.example.com/"))?
+      let (_, body) = http.fetch(g.io.net.connect_only(), bare_get("http://a.example.com/"))?
       body.close()
       return job.join()
     })

@@ -13,7 +13,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
     headers: [],
     body: "".to_bytes(),
   )
-  let (head, body) = http.fetch(io.net, req)?
+  let (head, body) = http.fetch(io.net.connect_only(), req)?
   body.close()
   io.console.print(f"{head.status}")?
   return Ok(())

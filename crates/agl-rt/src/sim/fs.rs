@@ -211,18 +211,19 @@ impl Drop for Path {
 
 /// What an `Fs` capability sees (`agl-interp` `Cap`, DOC-SPEC 8
 /// "Narrowing"): the canonical root of its view, `None` for a view above
-/// the world's root, which sees nothing, and whether it may write.
+/// the world's root, which sees nothing, and whether a write may only add
+/// (NC-1).
 #[derive(Clone, Copy)]
 struct Lens<'v> {
     root: Option<&'v [u8]>,
-    read_only: bool,
+    add_only: bool,
 }
 
 impl Lens<'_> {
     /// The whole file system, writable.
     const WORLD: Lens<'static> = Lens {
         root: Some(b""),
-        read_only: false,
+        add_only: false,
     };
 
     /// The canonical path `p` names in the view: `Denied` above its root
@@ -233,26 +234,23 @@ impl Lens<'_> {
             .ok_or_else(|| denied(p))
     }
 
-    /// As [`Lens::path`], `Denied` first in a read-only view.
-    fn writable<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
-        if self.read_only {
-            return Err(denied(p));
-        }
-        self.path(p)
-    }
-
     /// Whether canonical path `at` is the view's root, which is a
     /// directory whatever node is there (design 812).
     fn is_root(self, at: &[u8]) -> bool {
         self.root == Some(at)
     }
 
-    /// As [`Lens::writable`], `Failed("is a directory")` at the view's
-    /// root (`natives/fs.rs` `writable_file_path`).
-    fn writable_file_path<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
-        let at = self.writable(p)?;
+    /// As [`Lens::path`], refusing the view's root: `Failed("is a
+    /// directory")`, or `Exists` when it may only add (`natives/fs.rs`
+    /// `file_path`).
+    fn file_path<'a>(self, p: &'a [u8]) -> Done<'a, Path> {
+        let at = self.path(p)?;
         if self.is_root(at.get()) {
-            return Err(failed(b"is a directory"));
+            return Err(if self.add_only {
+                exists(p)
+            } else {
+                failed(b"is a directory")
+            });
         }
         Ok(at)
     }
@@ -506,15 +504,19 @@ impl Table {
 
     /// Writes `data` to the file at `p`.
     fn write<'a>(&mut self, v: Lens<'_>, p: &'a [u8], data: &[u8], now: i64) -> Done<'a, ()> {
-        let at = v.writable_file_path(p)?;
-        self.writable_file(at.get(), p)?;
+        let at = v.file_path(p)?;
+        self.writable_file(at.get(), p, v.add_only)?;
         self.publish(at.get(), Buf::of(&[data]), now);
         Ok(())
     }
 
     /// Whether a file may be written at canonical path `at`, written as
-    /// `shown`: not over a directory, and under one (`writable_file`).
-    fn writable_file<'a>(&self, at: &[u8], shown: &'a [u8]) -> Done<'a, ()> {
+    /// `shown`: not over a directory, nor over anything when `add_only`,
+    /// and under a directory (`writable_file`).
+    fn writable_file<'a>(&self, at: &[u8], shown: &'a [u8], add_only: bool) -> Done<'a, ()> {
+        if add_only && self.get(at).is_some() {
+            return Err(exists(shown));
+        }
         if self.is_dir(at) {
             return Err(failed(b"is a directory"));
         }
@@ -568,8 +570,8 @@ impl Table {
     /// The canonical path a writer for `p` would publish to, checked at
     /// `create` as a write is (decision ST-2; `creatable`).
     fn creatable<'a>(&self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, Path> {
-        let at = v.writable_file_path(p)?;
-        self.writable_file(at.get(), p)?;
+        let at = v.file_path(p)?;
+        self.writable_file(at.get(), p, v.add_only)?;
         Ok(at)
     }
 
@@ -594,7 +596,7 @@ impl Table {
     /// Removes the file or empty directory at `p`; the view's root, the
     /// world's included, is not the view's to remove.
     fn remove<'a>(&mut self, v: Lens<'_>, p: &'a [u8]) -> Done<'a, ()> {
-        let at = v.writable(p)?;
+        let at = v.path(p)?;
         if v.is_root(at.get()) {
             return Err(denied(p));
         }
@@ -611,7 +613,7 @@ impl Table {
     }
 
     fn make_dir<'a>(&mut self, v: Lens<'_>, p: &'a [u8], now: i64) -> Done<'a, ()> {
-        let at = v.writable(p)?;
+        let at = v.path(p)?;
         if v.is_root(at.get()) || self.get(at.get()).is_some() {
             return Err(exists(p));
         }
@@ -631,8 +633,8 @@ impl Table {
     /// not the view's root, nor onto it or into its own subtree
     /// (design 812).
     fn rename<'a>(&mut self, v: Lens<'_>, from: &'a [u8], to: &'a [u8]) -> Done<'a, ()> {
-        let src = v.writable(from)?;
-        let dst = v.writable(to)?;
+        let src = v.path(from)?;
+        let dst = v.path(to)?;
         let (s, d) = (src.get(), dst.get());
         if v.is_root(s) || v.is_root(d) || rest(d, s).is_some() {
             return Err(denied(to));
@@ -709,7 +711,8 @@ impl Shape {
 pub(crate) mod entry {
     use super::blocks::{alloc, free_raw};
     use super::{
-        Buf, Done, Fault, Lens, NOT_FOUND, Node, Path, Shape, Staged, Table, base_name, resolve,
+        Buf, Done, EXISTS, Fault, Lens, NOT_FOUND, Node, Path, Shape, Staged, Table, base_name,
+        resolve,
     };
     use crate::Str;
     use crate::cap::EPOCH;
@@ -733,7 +736,7 @@ pub(crate) mod entry {
     /// world.
     fn lens<'a>(tok: *mut Scope) -> Lens<'a> {
         match view::fs_at(tok) {
-            Some((root, read_only)) => Lens { root, read_only },
+            Some((root, add_only)) => Lens { root, add_only },
             None => Lens::WORLD,
         }
     }
@@ -964,12 +967,12 @@ pub(crate) mod entry {
         let v = lens(tok);
         real::Lens {
             place: v.root.filter(|r| !r.is_empty()),
-            read_only: v.read_only,
+            add_only: v.add_only,
         }
     }
 
     /// `Fs.dir(path)`: the view of `path` under `tok`'s root, `None` when
-    /// above it, keeping `tok`'s read-only flag. Never an error. Under the
+    /// above it, keeping `tok`'s add-only flag. Never an error. Under the
     /// real `Io` a view is a path, so one above the root is still made,
     /// and each use of it is `Denied` (design 846).
     #[unsafe(no_mangle)]
@@ -977,15 +980,15 @@ pub(crate) mod entry {
         let v = lens(tok);
         if !crate::simulated() {
             let place = crate::host_fs::place_under(host(tok).place, bytes(path));
-            return view::fs(tok, Some(place.as_slice()), v.read_only);
+            return view::fs(tok, Some(place.as_slice()), v.add_only);
         }
         let root = v.root.and_then(|r| resolve(r, bytes(path)));
-        view::fs(tok, root.as_ref().map(Path::get), v.read_only)
+        view::fs(tok, root.as_ref().map(Path::get), v.add_only)
     }
 
-    /// `Fs.read_only()`: `tok`'s view, read-only.
+    /// `Fs.add_only()`: `tok`'s view, whose writes only add.
     #[unsafe(no_mangle)]
-    pub extern "C" fn agl_rt_fs_read_only(tok: *mut Scope) -> *mut Scope {
+    pub extern "C" fn agl_rt_fs_add_only(tok: *mut Scope) -> *mut Scope {
         view::fs(tok, lens(tok).root, true)
     }
 
@@ -1021,18 +1024,21 @@ pub(crate) mod entry {
     }
 
     /// A writer's sink: what it was given so far, published at `finish`
-    /// to canonical path `at`, written `shown`. Its errors are, in order,
-    /// `Cancelled`, `stream.File(fs.NotFound(shown))` and
-    /// `stream.File(fs.Failed("is a directory"))`; `er` and `ed` retain
-    /// and release one.
+    /// to canonical path `at`, written `shown`, only where nothing is when
+    /// `add_only`. Its errors are, in order, `Cancelled`,
+    /// `stream.File(fs.NotFound(shown))` and `stream.File(fs.Failed("is a
+    /// directory"))`; `er` and `ed` retain and release one, and `mkerr`
+    /// makes an add's `stream.File(fs.Exists(shown))`.
     #[repr(C)]
     struct FileOut {
         staged: Staged,
         at: Buf,
         shown: Buf,
+        add_only: bool,
         eb: i64,
         er: Drop,
         ed: Drop,
+        mkerr: real::MkErr,
     }
 
     const STOPPED: usize = 0;
@@ -1127,8 +1133,9 @@ pub(crate) mod entry {
             give_err(o, STOPPED, err)
         } else {
             // SAFETY: the writer's live sink.
-            let (at, shown) = unsafe { ((*o).at, (*o).shown) };
-            match files().writable_file(at.get(), shown.get()) {
+            let (at, shown, add_only, mkerr) =
+                unsafe { ((*o).at, (*o).shown, (*o).add_only, (*o).mkerr) };
+            match files().writable_file(at.get(), shown.get(), add_only) {
                 Ok(()) => {
                     // The staged block moves into the file: the sink no
                     // longer holds it.
@@ -1138,8 +1145,18 @@ pub(crate) mod entry {
                     0
                 }
                 Err(Fault(NOT_FOUND, _)) => give_err(o, GONE, err),
-                // `writable_file` gives `NotFound` or `Failed("is a
-                // directory")`, nothing else.
+                Err(Fault(EXISTS, p)) => {
+                    let mut s = Str {
+                        ptr: null_mut(),
+                        off: 0,
+                        len: 0,
+                    };
+                    give(&mut s, p);
+                    mkerr(EXISTS, &mut s, err);
+                    FILL_ERR
+                }
+                // `writable_file` gives only `Failed("is a directory")`
+                // besides.
                 Err(_) => give_err(o, IS_DIR, err),
             }
         };
@@ -1219,16 +1236,19 @@ pub(crate) mod entry {
             return real::create(host(tok), tok, bytes(path), file, sink, wr, out, site);
         }
         let shown = bytes(path);
-        let r = files().creatable(lens(tok), shown);
+        let v = lens(tok);
+        let r = files().creatable(v, shown);
         let failed = r.is_err();
         let code = outcome(r, out, |at: Path| {
             let head = FileOut {
                 staged: Staged::EMPTY,
                 at: Buf::of(&[at.get()]),
                 shown: Buf::of(&[shown]),
+                add_only: v.add_only,
                 eb,
                 er,
                 ed,
+                mkerr,
             };
             let b = boxed(head, errs, 3, eb);
             let w = agl_rt_writer_package(
@@ -1268,10 +1288,10 @@ mod tests {
         resolve(root.as_bytes(), p.as_bytes()).map(|a| String::from_utf8(a.get().to_vec()).unwrap())
     }
 
-    fn view(root: Option<&'static str>, read_only: bool) -> Lens<'static> {
+    fn view(root: Option<&'static str>, add_only: bool) -> Lens<'static> {
         Lens {
             root: root.map(str::as_bytes),
-            read_only,
+            add_only,
         }
     }
 
@@ -1301,7 +1321,7 @@ mod tests {
     }
 
     /// A view's root is a directory whatever node is there (design 812):
-    /// the writes refuse it after `read_only` and above-root `Denied`.
+    /// the writes refuse it after above-root `Denied`.
     #[test]
     fn views_check_as_agl_run_does() {
         let mut t = Table::new(0);
@@ -1354,21 +1374,36 @@ mod tests {
         assert_eq!(fault(t.rename(file, b"x", b".")), (DENIED, ".".into()));
         assert_eq!(t.read(W, b"f", true).unwrap().get(), b"x");
         assert_eq!(t.read(file, b".", true).unwrap().get(), b"x");
-        let ro_file = view(Some("f"), true);
-        assert_eq!(fault(t.write(ro_file, b".", b"y", 3)), (DENIED, ".".into()));
         let above = view(None, false);
         assert_eq!(fault(t.write(above, b"x", b"y", 2)), (DENIED, "x".into()));
-        let ro = view(Some("a"), true);
-        assert_eq!(t.read(ro, b"g", true).unwrap().get(), b"deep");
-        assert_eq!(fault(t.remove(ro, b"g")), (DENIED, "g".into()));
-        assert_eq!(fault(t.rename(ro, b"g", b"h")), (DENIED, "g".into()));
-        assert!(matches!(t.creatable(ro, b"c"), Err(Fault(DENIED, b"c"))));
         assert!(matches!(
             t.creatable(a, b"no/c"),
             Err(Fault(NOT_FOUND, b"no/c"))
         ));
         assert!(matches!(t.creatable(W, b"a"), Err(Fault(FAILED, _))));
         assert_eq!(t.creatable(a, b"c").ok().unwrap().get(), b"a/c");
+    }
+
+    /// An add-only view: above the root, then what exists, then the
+    /// checks of a write (NC-1).
+    #[test]
+    fn an_add_refuses_every_path_where_something_is() {
+        let mut t = Table::new(0);
+        t.make_dir(W, b"a", 1).unwrap();
+        t.write(W, b"a/f", b"x", 1).unwrap();
+        let add = view(Some("a"), true);
+        let mut w = |v, p: &'static [u8]| fault(t.write(v, p, b"y", 2));
+        assert_eq!(w(view(None, true), b"."), (DENIED, ".".into()));
+        assert_eq!(w(add, b"../x"), (DENIED, "../x".into()));
+        assert_eq!(w(add, b"."), (EXISTS, ".".into()));
+        assert_eq!(w(add, b"./f"), (EXISTS, "./f".into()));
+        assert_eq!(w(view(Some(""), true), b"a"), (EXISTS, "a".into()));
+        assert_eq!(w(view(Some("gone"), true), b"."), (EXISTS, ".".into()));
+        assert_eq!(w(add, b"no/x"), (NOT_FOUND, "no/x".into()));
+        assert!(matches!(t.creatable(add, b"f"), Err(Fault(EXISTS, b"f"))));
+        t.write(add, b"g", b"new", 2).unwrap();
+        assert_eq!(t.read(W, b"a/g", true).unwrap().get(), b"new");
+        assert_eq!(t.read(W, b"a/f", true).unwrap().get(), b"x");
     }
 
     fn names(t: &Table, at: &str) -> Vec<String> {

@@ -16,7 +16,7 @@ fn show(io: Io, req: http.Request) -> http.Response {
 fn talk(io: Io, l: take net.Listener, port: net.Port)
   -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
 {
-  match http.serve(io, host: "127.0.0.1", port: port, handler: show) {
+  match http.serve(io, io.net.listen_only(), host: "127.0.0.1", port: port, handler: show) {
     Ok(()) => io.console.print("served")?,
     Err(http.Connect(net.Failed(why))) => {
       let lead = "address in use"
@@ -26,7 +26,7 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
   }
   // The reason holds the port, which varies from run to run: `main`
   // returns it without.
-  match http.serve(io, host: "127.0.0.1", port: port, handler: show) {
+  match http.serve(io, io.net.listen_only(), host: "127.0.0.1", port: port, handler: show) {
     Ok(()) => io.console.print("served")?,
     Err(http.Connect(net.Failed(_))) => return Err(http.Connect(net.Failed("address in use"))),
     Err(e) => {

@@ -10,11 +10,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // A deadline that fires while the handler is still working: each wake
   // of the client checks the cancel before it takes a reply.
   let race = io.group(fn(g) -> Result<String, Cancelled> {
-    let server = g.spawn(fn(s) { http.serve(s, host: "api.test", port: 80, handler: ten) })
+    let server = g.spawn(fn(s) {
+      http.serve(s, s.net.listen_only(), host: "api.test", port: 80, handler: ten)
+    })
     g.io.clock.sleep(time.ms(1))?
     let r = g.io
       .within(time.ms(10), fn(c) {
-        let a = answer(http.get(c.net, "http://api.test/"))
+        let a = answer(http.get(c.net.connect_only(), "http://api.test/"))
         c.log.info(a)
         return a
       })
@@ -27,8 +29,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.within(time.ms(1), fn(c) {
     let slept = c.clock.sleep(time.ms(5)).is_ok()
     c.log.info(f"slept {slept}")
-    c.log.info(answer(http.get(c.net, "http://api.test/")))
-    let s = match http.serve(c, host: "api.test", port: 80, handler: ten) {
+    c.log.info(answer(http.get(c.net.connect_only(), "http://api.test/")))
+    let s = match http.serve(c, c.net.listen_only(), host: "api.test", port: 80, handler: ten) {
       Err(Cancelled) => "cancelled",
       Err(_) => "other",
       Ok(()) => "ok",
@@ -39,7 +41,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"cancelled scope {timed(r)}")?
   // A raw `listen` at an address `http.serve` holds.
   let clash = io.group(fn(g) -> Result<String, Cancelled> {
-    let server = g.spawn(fn(s) { http.serve(s, host: "web.test", port: 443, handler: ten) })
+    let server = g.spawn(fn(s) {
+      http.serve(s, s.net.listen_only(), host: "web.test", port: 443, handler: ten)
+    })
     g.io.clock.sleep(time.ms(1))?
     let r = match g.io.net.listen(host: "WEB.test", port: 443) {
       Ok(_) => "ok",
@@ -53,10 +57,12 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   // A handler that does not shield sees the server's cancel; its answer
   // still reaches the client.
   let unshielded = io.group(fn(g) -> Result<String, Cancelled> {
-    let server = g.spawn(fn(s) { http.serve(s, host: "api.test", port: 80, handler: slow) })
+    let server = g.spawn(fn(s) {
+      http.serve(s, s.net.listen_only(), host: "api.test", port: 80, handler: slow)
+    })
     let client = g.spawn(fn(c) {
       match c.clock.sleep(time.ms(1)) {
-        Ok(()) => answer(http.get(c.net, "http://api.test/")),
+        Ok(()) => answer(http.get(c.net.connect_only(), "http://api.test/")),
         Err(_) => "cancelled early",
       }
     })

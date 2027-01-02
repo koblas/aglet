@@ -7,7 +7,7 @@ import std.http
 // `serve` site.
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   io.console.print("before")?
-  http.serve(io, host: "not a host", port: 80, handler: answer)?
+  http.serve(io, io.net.listen_only(), host: "not a host", port: 80, handler: answer)?
   io.console.print("after")?
   return Ok(())
 }

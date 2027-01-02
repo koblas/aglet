@@ -17,6 +17,20 @@ It needs `agl`, Go and Rust, and for a real model Claude Code with a login. It u
 stopped. `--budget` (50 USD) stops it from starting more runs. The cost is what the API would charge; a
 subscription is not billed it. `--set DIR` takes the tasks from another directory, such as `../harder`.
 
+## Rival languages
+
+`--lang blood,moonbit` runs the same tasks in two more new languages, for the round of languages in Gate 4. The repository
+does not hold what they need. `G3_RIVALS` (`~/.cache/aglet-bench/rivals` when unset) has a directory for each:
+
+| Entry | What |
+| --- | --- |
+| `program/` | The frozen version of the program |
+| `guide.md` | The guide that the language ships for agents, put into the system prompt as AGL's is. Blood: `skills/blood/SKILL.md` at v0.0.30. MoonBit: `skills/moonbit-agent-guide/SKILL.md` of moonbitlang/skills |
+| `toolchain/` | The unpacked toolchain: `blood`, or `bin/moon` with `bin/moonrun`, used as `MOON_HOME` |
+
+Tasks 19 to 24 and the two bugs of the held-out set have no patch for these languages, so they cannot run there. Blood ships no
+formatter, so its models have no `format` tool. Each has tools for what its own toolchain explains and looks up, as AGL has.
+
 ## A run
 
 1. The workspace gets one version, with the bug patched in for tasks 19 to 24, and what

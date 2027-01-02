@@ -5,18 +5,19 @@
 //! note 025.
 
 use super::{Expect, Walk, has_type_params};
-use crate::std_lib::holds_capability;
-use crate::types::env::{Env, Scope, Sig};
+use crate::std_lib::{CAPABILITIES, holds_capability};
+use crate::types::env::{Env, Scope, Sig, TEST};
 use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param, has_unknown, subst};
 use agl_syntax::diag::Related;
 use agl_syntax::{Diagnostic, Keyword, Span, SyntaxKind, WalkEvent};
 use std::collections::HashSet;
 
-/// The prelude types whose values are second-class: the capabilities and
-/// `Task` (spec section 8). `Test` is a capability too (spec section 12).
-pub(super) const SECOND_CLASS: &[&str] = &[
-    "Io", "Clock", "Net", "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Test", "Task",
-];
+/// Whether the values of prelude type `name` are second-class: a
+/// capability, or `Task` (spec section 8). `Test` is a capability too
+/// (spec section 12).
+pub(super) fn second_class_prelude(name: &str) -> bool {
+    CAPABILITIES.contains(&name) || matches!(name, TEST | "Task")
+}
 
 /// Whether `t` is the prelude `Task`: the one second-class type a `within`
 /// or `shielded` literal may capture (decision TK-27).
@@ -28,7 +29,7 @@ pub(super) fn is_task(t: &Ty) -> bool {
 /// or a std type that holds a capability (`rand.Secure`).
 pub(crate) fn second_class(t: &Ty) -> bool {
     match t {
-        Ty::Named(Def::Prelude(n), _) => SECOND_CLASS.contains(n),
+        Ty::Named(Def::Prelude(n), _) => second_class_prelude(n),
         Ty::Named(Def::Std(m, n), _) => holds_capability(m, n).is_some(),
         _ => false,
     }
@@ -537,7 +538,7 @@ impl Walk<'_, '_> {
                         let second = if !stored {
                             None
                         } else if self.ast.qualifier(n).is_none() {
-                            (SECOND_CLASS.contains(&name)
+                            (second_class_prelude(name)
                                 && !e0800.contains(&self.ast.span(n))
                                 && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
                                 && !declared.contains(name))

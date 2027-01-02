@@ -3,8 +3,8 @@
 //! signature may hold (E0901), and the C symbol each one names (E0902).
 
 use crate::Grant;
-use crate::api::CAPABILITIES;
 use crate::manifest::Manifest;
+use crate::std_lib::CAPABILITIES;
 use crate::syntax::Ast;
 use crate::types::{Def, Env, Mode, Prim, Ty, plain, result_type};
 use agl_syntax::diag::Related;

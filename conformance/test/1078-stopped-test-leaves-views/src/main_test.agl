@@ -10,12 +10,12 @@ fn test_trap_leaves_a_view(t: Test) {
 }
 
 fn test_fail_leaves_a_view(t: Test) {
-  let d = t.io.fs.dir("a")
+  let d = t.io.fs.dir("a").read_only()
   t.check(that: !there(d), reason: "none yet")
   t.fail("stopped here")
 }
 
 fn test_return_leaves_none(t: Test) {
-  let d = t.io.fs.dir("a")
+  let d = t.io.fs.dir("a").read_only()
   t.check(that: !there(d), reason: "none yet")
 }

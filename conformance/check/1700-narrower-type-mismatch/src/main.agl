@@ -1,0 +1,49 @@
+module app
+
+import std.http
+
+fn read(files: FsRead) -> Int { 1 }
+
+fn add(files: FsAdd) -> Int { 1 }
+
+fn out(net: NetConnect) -> Int { 1 }
+
+fn into(net: NetListen) -> Int { 1 }
+
+fn say(console: ConsolePrint) -> Int { 1 }
+
+fn all(files: Fs) -> Int { 1 }
+
+// The safe fix adds the narrowing call, after a name, a field or a call.
+fn wide(io: Io, files: Fs) -> Int {
+  let a = read(files) + read(io.fs) + read(io.fs.dir("in"))
+  let b = add(files) + out(io.net) + into(io.net.only(hosts: [])) + say(io.console)
+  return a + b
+}
+
+fn given(io: Io) -> FsRead {
+  io.fs
+}
+
+// No call widens a capability or turns one into its sibling: no fix.
+fn narrow(files: FsRead, net: NetListen) -> Int {
+  all(files) + add(files) + out(net)
+}
+
+// Each branch is a value of its own, so there are two fixes.
+fn chosen(io: Io; here: Bool) -> Int {
+  read(if here { io.fs.dir("a") } else { io.fs })
+}
+
+fn page(io: Io) -> Result<http.Response, http.Error | Cancelled> {
+  http.get(io.net, "http://api.test/")
+}
+
+// A function that takes an `Fs` is not one that takes an `FsRead`.
+fn call(io: Io, body: fn(FsRead) -> Int) -> Int {
+  body(io.fs.read_only())
+}
+
+fn wrong(io: Io) -> Int {
+  call(io, all)
+}

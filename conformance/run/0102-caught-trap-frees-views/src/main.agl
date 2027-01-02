@@ -48,9 +48,11 @@ fn connects(io: Io) -> Result<(), net.Error | Cancelled> {
 
 fn requests(io: Io) -> Result<String, Cancelled> {
   io.group(fn(g) -> Result<String, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: on_request) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: on_request)
+    })
     g.io.clock.sleep(time.ms(1))?
-    let got = match http.get(g.io.net, "http://api.test/x") {
+    let got = match http.get(g.io.net.connect_only(), "http://api.test/x") {
       Err(http.Connect(net.Reset)) => "reset",
       _ => "other",
     }

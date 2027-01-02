@@ -34,13 +34,13 @@ fn get_with(headers: List<(String, String)>) -> http.Request {
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let n = io.net
   let bad = get_with([("a b", "x")])
-  io.console.print(answer(http.send(n, bad)))?
-  io.console.print(answer(http.send(n.only(hosts: ["b"]), bad)))?
+  io.console.print(answer(http.send(n.connect_only(), bad)))?
+  io.console.print(answer(http.send(n.only(hosts: ["b"]).connect_only(), bad)))?
   // A value with a control byte other than tab, which the reader refuses
   // too (AR-54).
-  io.console.print(answer(http.send(n, get_with([("x-c", "a\u{1}b")]))))?
-  io.console.print(answer(http.send(n, get_with([("x-ok", "fine")]))))?
-  let resp = http.send(n, bad)?
+  io.console.print(answer(http.send(n.connect_only(), get_with([("x-c", "a\u{1}b")]))))?
+  io.console.print(answer(http.send(n.connect_only(), get_with([("x-ok", "fine")]))))?
+  let resp = http.send(n.connect_only(), bad)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

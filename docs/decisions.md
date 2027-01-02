@@ -2303,3 +2303,17 @@ the interval rules prove is neither checked nor counted as a `Contract` trap.
 | OD-13 | An ignored file at a protected path | Listed as `added` | `tests/cli.rs` |
 | OD-14 | A proved clause's constants | The test generator no longer tries them | none |
 | OD-15 | A dependency's refinement that accepts more | Listed at each use, as a dependency has no rows of its own | `oracle/1030-dependency-refinement` |
+
+## Narrower capability types (design 1094)
+
+The user asked for the access limits on 1 January 2027 (D-90 of the handoff notes; DOC-SPEC 8, "Narrowing"). The rows are Claude's choices.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| NC-1 | The order of an add-only view's checks | Above the root is `Denied`; then the root and any path where something exists, a directory and a dangling link included, is `Exists`; then `Fs`'s own checks. An add does not follow a link at the end of its path. `make_dir(".")` of a real view above its root stays `Exists`, as on `Fs` (AR-28) | `test/0111-add-only-files`, `run/0139-sim-narrower-types`, `agl-run/0401-fs-add-only-real` |
+| NC-2 | A path taken between `create` and `finish` | `finish` gives `stream.File(Exists(path))`, and the file that took it stays. Amends ST-2 for an `FsAdd` | `test/0111-add-only-files` (`a_path_taken_before_finish`), `agl-run/0401-fs-add-only-real` |
+| NC-3 | How a real add publishes | By a hard link to the temporary file, which fails when the name is taken; then the temporary name is removed, and a failure of that alone is still `Ok`. A file system without hard links gives `Failed("hard links are not supported")`. Amends AR-29 to AR-31 for an `FsAdd` | `agl-run/0401-fs-add-only-real`, unit tests in both hosts |
+| NC-4 | `proc.only` nested, and with an empty list | Both lists must allow the name; an empty list allows none. Names are compared exactly, after the io point and before the lookup | `test/0112-narrowed-programs-and-servers`, `run/0139-sim-narrower-types`, `agl-run/0402-proc-only-real` |
+| NC-5 | `http.serve` on a `NetListen` that leaves `host` out | `Connect(Denied(host))`, where `net.listen` gives `Denied` | `run/0140-sim-serve-off-the-list`, `agl-run/0403-serve-off-the-list-real` |
+| NC-6 | Is a write through `read_only` refused at run time? | No, `FsRead` has no such method. Replaces the `read_only` parts of SM-9, SM-17, ST-13, SIM-13, SIM-33 and AR-28. Only `dir`, `add_only` and `only` make a view (amends SIM-33, BK-81 and AR-85). GN-6's list holds the five new types too | `check/1699-narrower-type-members`, `run/0141-sim-narrower-views-freed` |
+| NC-7 | `http.serve` given capabilities of two worlds | The server runs in the world of `io`, its first capability (SI-8); `net` gives only its host list | `test/0113-serve-in-the-world-of-io` |

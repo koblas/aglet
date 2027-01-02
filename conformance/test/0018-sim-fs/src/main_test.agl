@@ -78,23 +78,16 @@ fn test_a_directory_view_sees_only_its_tree(t: Test) -> Result<(), fs.Error | Ca
   return Ok(())
 }
 
-fn test_a_read_only_view_cannot_write(t: Test) -> Result<(), fs.Error | Cancelled> {
+fn test_an_add_only_view_cannot_replace(t: Test) -> Result<(), fs.Error | Cancelled> {
   testing.file(t.io, "f", content: "x")
-  let ro = t.io.fs.read_only()
-  t.equal(ro.read_string("f")?, want: "x")
+  t.equal(t.io.fs.read_only().read_string("f")?, want: "x")
   t.equal(
     why(
-      ro.write_string("f", content: "y")
+      t.io.fs.add_only()
+        .write_string("f", content: "y")
         .map(fn(u) { "w" }),
     ),
-    want: "denied: f",
-  )
-  t.equal(
-    why(
-      ro.remove("f")
-        .map(fn(u) { "r" }),
-    ),
-    want: "denied: f",
+    want: "exists: f",
   )
   t.equal(t.io.fs.read_string("f")?, want: "x")
   return Ok(())
@@ -174,12 +167,15 @@ fn test_a_view_cannot_remove_its_root(t: Test) -> Result<(), fs.Error | Cancelle
 // Decision SM-10's view rules, on readers and writers (design 044): a
 // stream's methods take no capability, so the view is checked when the
 // stream is made.
-fn test_a_read_only_view_cannot_create(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
-  match t.io.fs.read_only().create("w") {
+fn test_an_add_only_view_cannot_create_over_a_file(t: Test)
+  -> Result<(), fs.Error | stream.Error | Cancelled>
+{
+  testing.file(t.io, "w", content: "kept")
+  match t.io.fs.add_only().create("w") {
     Ok(w) => w.finish()?,
-    Err(e) => t.equal(f"{e}", want: "Denied(\"w\")"),
+    Err(e) => t.equal(f"{e}", want: "Exists(\"w\")"),
   }
-  t.equal(t.io.fs.stat("w").is_ok(), want: false)
+  t.equal(t.io.fs.read_string("w")?, want: "kept")
   return Ok(())
 }
 

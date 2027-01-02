@@ -133,9 +133,9 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
   let base = f"http://127.0.0.1:{port}"
   return io.group(fn(g) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
     let server = g.spawn(fn(t) { net.serve(t, take l, raw) })
-    g.io.console.print(answer(http.get(g.io.net, f"{base}/big-head")))?
-    g.io.console.print(answer(http.get(g.io.net, f"{base}/big-length")))?
-    let last = http.get(g.io.net, f"{base}/huge-length")
+    g.io.console.print(answer(http.get(g.io.net.connect_only(), f"{base}/big-head")))?
+    g.io.console.print(answer(http.get(g.io.net.connect_only(), f"{base}/big-length")))?
+    let last = http.get(g.io.net.connect_only(), f"{base}/huge-length")
     server.cancel()
     g.io.console.print(answer(last))?
     let resp = last?

@@ -38,6 +38,21 @@ class Serve(unittest.TestCase):
         self.assertIn("run_samples", [t["name"] for t in json.loads(r.stdout)["result"]["tools"]])
 
 
+class Rivals(unittest.TestCase):
+    def test_their_tools_are_their_own(self):
+        names = {lang: {t["name"] for t in loop.tools(lang)} for lang in loop.LANGUAGES}
+        self.assertEqual(names["go"], names["rust"])
+        self.assertNotIn("format", names["blood"])
+        self.assertEqual(names["moonbit"] - names["go"], {"moon_explain", "moon_ide"})
+        for lang in loop.LANGUAGES:
+            self.assertFalse([n for n in names[lang] if not hasattr(loop.Server, f"do_{n}")])
+
+    def test_a_name_is_no_option(self):
+        with tempfile.TemporaryDirectory() as root:
+            server = loop.Server("blood", root, {}, io.StringIO(), 9)
+            self.assertIn("cannot start", server.call({"name": "blood_show", "arguments": {"name": "--db"}})[0])
+
+
 class Tools(unittest.TestCase):
     def setUp(self):
         self.dir = tempfile.TemporaryDirectory()
@@ -144,6 +159,13 @@ class TestCode(unittest.TestCase):
         rust = "%s\n#[cfg(test)]\nmod tests {\n    %s\n}\n"
         got = self.changed({"src/a.rs": rust % ("x", "t")}, {"src/a.rs": rust % ("y\nz", "u\n    v\n    w")})
         self.assertEqual(got, (5, 2, 2, 1))
+
+    def test_a_test_block_ends_at_its_closing_brace(self):
+        for path in ("src/a.blood", "src/a/a.mbt"):
+            text = 'fn f() {\n}\ntest "one" { assert f() }\n\ntest "two" {\n  if x {\n  }\n}\nfn testing() {\n}\n'
+            self.assertEqual(testcode.test_lines({path: text})[path], {3, 5, 6, 7, 8}, path)
+        for path in ("src/a_tests.blood", "src/a/a_test.mbt", "src/a/a_wbtest.mbt"):
+            self.assertEqual(testcode.test_lines({path: "x\ny"})[path], {1, 2}, path)
 
     def test_test_code_outside_a_test_file(self):
         files = {

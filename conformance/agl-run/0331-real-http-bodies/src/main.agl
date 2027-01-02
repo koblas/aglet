@@ -251,7 +251,9 @@ fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
   let sized = "POST /len HTTP/1.1\r\nhost: up.test\r\ncontent-length: 3\r\n\r\nabc"
   let seen = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
     let raw_server = g.spawn(fn(t) { net.serve(t, take l, raw) })
-    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "127.0.0.1", port: port, handler: show)
+    })
     let n = g.io.net
     var got: List<String> = []
     let targets = [
@@ -265,10 +267,10 @@ fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
       "/not-modified",
     ]
     for target in targets {
-      got.push(answer(http.get(n, f"{base}{target}"), at))
+      got.push(answer(http.get(n.connect_only(), f"{base}{target}"), at))
     }
     let head = request(http.Head, f"{base}/head", headers: [], body: "")
-    got.push(answer(http.send(n, head), at))
+    got.push(answer(http.send(n.connect_only(), head), at))
     let framed = [
       ("Content-Length", "99"),
       ("Connection", "keep-alive"),
@@ -276,7 +278,7 @@ fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
       ("x-k", "v"),
     ]
     let echo = request(http.Post, f"{base}/echo", headers: framed, body: "abc")
-    got.push(answer(http.send(n, echo), at))
+    got.push(answer(http.send(n.connect_only(), echo), at))
     got.push(served(exchange(g.io, port, chunked)?))
     got.push(served(exchange(g.io, port, sized)?))
     raw_server.cancel()

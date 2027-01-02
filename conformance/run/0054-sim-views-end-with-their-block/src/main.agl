@@ -17,7 +17,7 @@ fn pick(f: Fs, n: Int) -> Fs {
     return f.dir("a")
   }
   return match n {
-    1 => f.dir("b").read_only(),
+    1 => f.dir("b").dir("."),
     2 => f,
     _ => f.dir("a").dir("deep"),
   }

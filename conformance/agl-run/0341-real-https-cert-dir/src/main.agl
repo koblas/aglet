@@ -29,6 +29,7 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let trusted_port = io.env.get("AGL_TLS_PORT").or("0")
-  io.console.print(answer(http.get(io.net, f"https://localhost:{trusted_port}/dir")))?
+  io.console
+    .print(answer(http.get(io.net.connect_only(), f"https://localhost:{trusted_port}/dir")))?
   return Ok(())
 }

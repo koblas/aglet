@@ -9,3 +9,4 @@ pub type Error =
   | Failed(reason: String)
 
 fn Proc.run(self, program: String; args: List<String>, stdin: Bytes) -> Result<Output, Error | Cancelled>
+fn Proc.only(self; programs: List<String>) -> Proc

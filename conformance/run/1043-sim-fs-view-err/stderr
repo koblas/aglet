@@ -1,4 +1,4 @@
-error: Denied("in.txt")
+error: Denied("../in.txt")
   return trace:
     src/main.agl:13:3   remove
-    src/main.agl:13:37  ?
+    src/main.agl:13:28  ?

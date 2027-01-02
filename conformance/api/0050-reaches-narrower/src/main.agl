@@ -1,0 +1,11 @@
+module app
+
+// `reaches` names the narrower type, so a change from `FsRead` to `Fs`
+// shows (DOC-SPEC 14).
+pub fn load(files: FsRead) -> Int { 1 }
+
+pub fn save(files: FsAdd, log: Log) -> Int { 1 }
+
+pub fn talk(out: NetConnect, into: NetListen, console: ConsolePrint) -> Int { 1 }
+
+pub fn all(files: Fs, net: Net, console: Console) -> Int { 1 }

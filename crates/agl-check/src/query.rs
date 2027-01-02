@@ -581,11 +581,8 @@ impl Builder<'_, '_> {
                 self.push(e);
             }
         }
-        // `PRELUDE_TYPES` names the interfaces too, which have theirs.
-        for &n in std_lib::PRELUDE_TYPES
-            .iter()
-            .chain(std_lib::PRELUDE_REFINEMENTS)
-        {
+        // `prelude_types` names the interfaces too, which have theirs.
+        for n in std_lib::prelude_types().chain(std_lib::PRELUDE_REFINEMENTS.iter().copied()) {
             self.std_type(prelude_key(n), Kind::Type, n);
         }
     }

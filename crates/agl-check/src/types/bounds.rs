@@ -529,7 +529,7 @@ pub(crate) fn std_method_level(
         None => match Prim::from_name(base) {
             Some(p) => Ty::Prim(p),
             None => {
-                let n = std_lib::PRELUDE_TYPES.iter().find(|n| **n == base)?;
+                let n = std_lib::prelude_type(base)?;
                 Ty::prelude(n, Vec::new())
             }
         },

@@ -1,0 +1,31 @@
+module app
+
+import std.http
+import std.net
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  io.log.info(req.url)
+  return http.text(200, req.url)
+}
+
+// A server binds through the `NetListen` it is given (DOC-SPEC 13).
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let near = io.net.listen_only().only(hosts: ["localhost"])
+  match http.serve(io, near, host: "127.0.0.1", port: 8080, handler: show) {
+    Err(http.Connect(net.Denied(h))) => io.console.print(f"Denied({h})")?,
+    _ => io.console.print("unexpected")?,
+  }
+  // On the list, at a port that is taken: the server got as far as the host.
+  let held = io.net.listen_only().listen(host: "127.0.0.1", port: 0)
+  match held {
+    Ok(l) => {
+      let on = io.net.listen_only().only(hosts: ["127.0.0.1"])
+      match http.serve(io, on, host: "127.0.0.1", port: l.port(), handler: show) {
+        Err(http.Connect(net.Failed(_))) => io.console.print("taken")?,
+        _ => io.console.print("unexpected")?,
+      }
+    },
+    Err(_) => io.console.print("no listener")?,
+  }
+  return Ok(())
+}

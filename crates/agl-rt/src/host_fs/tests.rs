@@ -49,7 +49,7 @@ fn place(root: &str, layers: &[&str]) -> Bytes {
 fn lens(p: &Bytes) -> Lens<'_> {
     Lens {
         place: Some(p.as_slice()),
-        read_only: false,
+        add_only: false,
     }
 }
 
@@ -121,7 +121,7 @@ fn the_walk_keeps_every_path_inside_its_view() {
     // The world is the host's.
     let w = Lens {
         place: None,
-        read_only: false,
+        add_only: false,
     };
     assert_eq!(text(w, &t.path("root/up")), ok("outside"));
 }
@@ -332,7 +332,7 @@ fn a_staged_file_is_seen_only_once_published_and_unlinked_when_dropped() {
     assert!(names(&t.0).is_empty());
     let w = Lens {
         place: None,
-        read_only: false,
+        add_only: false,
     };
     let s = stage(w, t.path("g").as_bytes(), b"two")
         .map_err(show)
@@ -340,14 +340,82 @@ fn a_staged_file_is_seen_only_once_published_and_unlinked_when_dropped() {
         .unwrap();
     s.publish(b"g").map_err(show).unwrap();
     assert_eq!(names(&t.0), ["g"]);
-    let ro = Lens {
-        place: Some(p.as_slice()),
-        read_only: true,
+}
+
+fn adding(p: &Bytes) -> Lens<'_> {
+    Lens {
+        add_only: true,
+        ..lens(p)
+    }
+}
+
+/// `agl-interp` `host/fs.rs`'s test of the same name, its rows as written
+/// there: both hosts must agree (BK-4).
+#[test]
+fn an_add_refuses_every_path_where_something_is() {
+    let t = sample();
+    t.link("root/dangling", "nowhere");
+    let add = |l: Lens<'_>, p: &str| stage(l, p.as_bytes(), b"no").map(|_| ()).map_err(show);
+    let err = |kind: i32, p: &str| Err((kind, p.to_string()));
+    let v = place(&t.path("root"), &[]);
+    for p in ["x", "a", "dir", "up", "dangling", ".", "a/.."] {
+        assert_eq!(add(adding(&v), p), err(EXISTS, p), "{p}");
+    }
+    for p in ["../out", "../new"] {
+        assert_eq!(add(adding(&v), p), err(DENIED, p), "{p}");
+    }
+    assert_eq!(add(adding(&v), "no/x"), err(NOT_FOUND, "no/x"));
+    let above = place(&t.path("root"), &[".."]);
+    assert_eq!(add(adding(&above), "."), err(DENIED, "."));
+    // A view whose root is missing still has one.
+    let gone = place(&t.path("gone"), &["x"]);
+    assert_eq!(add(adding(&gone), "."), err(EXISTS, "."));
+    let w = Lens {
+        add_only: true,
+        ..WORLD
     };
-    assert_eq!(
-        stage(ro, b"g", b"").map(|_| ()).map_err(show),
-        Err((DENIED, "g".into()))
+    for p in [
+        "root/x",
+        "root/dangling",
+        "root/dangling/",
+        "root/up",
+        "root/a/",
+    ] {
+        let p = t.path(p);
+        assert_eq!(add(w, &p), err(EXISTS, &p), "{p}");
+    }
+    assert_eq!(add(w, &t.path("root/new/")), err(FAILED, "is a directory"));
+    assert!(!names(&t.0).iter().any(|n| n == "nowhere"));
+    assert!(
+        !names(&t.0.join("root"))
+            .iter()
+            .any(|n| n.starts_with(".agl"))
     );
+}
+
+#[test]
+fn an_add_is_published_only_where_nothing_is() {
+    let t = Tree::new("add");
+    let p = place(&t.path(""), &[]);
+    let staged =
+        |p: &Bytes, name: &[u8]| stage(adding(p), name, b"one").map_err(show).ok().unwrap();
+    staged(&p, b"a").publish(b"a").map_err(show).unwrap();
+    assert_eq!(text(lens(&p), "a"), Ok("one".into()));
+    let late = staged(&p, b"b");
+    t.link("b", "nowhere");
+    assert_eq!(late.publish(b"b").map_err(show), Err((EXISTS, "b".into())));
+    assert_eq!(names(&t.0), ["a", "b"]);
+}
+
+#[test]
+fn a_file_system_with_no_links_fails_an_add() {
+    let unsupported = (FAILED, "hard links are not supported".to_string());
+    let kind = |e: i32| show(link_fault(e, b"a"));
+    assert_eq!(kind(EPERM), unsupported);
+    assert_eq!(kind(os::ENOTSUP), unsupported);
+    assert_eq!(kind(os::EOPNOTSUPP), unsupported);
+    assert_eq!(kind(EEXIST), (EXISTS, "a".into()));
+    assert_eq!(kind(EACCES), (DENIED, "a".into()));
 }
 
 #[test]
@@ -377,7 +445,7 @@ fn rename_checks_in_the_simulated_order() {
 
 const WORLD: Lens<'static> = Lens {
     place: None,
-    read_only: false,
+    add_only: false,
 };
 
 #[test]
@@ -472,9 +540,7 @@ fn an_abandoned_job_drops_its_result_unlinking_the_temporary_file() {
     let mut p = crate::poll::Poller::new().unwrap();
     let pl = place(&t.path(""), &[]);
     let rec = job(Work::Stage {
-        place: Some(Bytes::of(pl.as_slice())),
-        read_only: false,
-        path: Bytes::of(b"f"),
+        at: At::of(lens(&pl), b"f"),
         data: Bytes::of(b"lost"),
     });
     let j = p.submit(run_job, rec.cast()).unwrap();

@@ -6,7 +6,6 @@ use super::{Entry, arg, int_arg, list, scope};
 use crate::eval::{Eval, Flow, Interp, Stop, internal};
 use crate::sched::{CellId, CellRec, Chan, End, Ended, GroupRec, TState, TaskId, Wait};
 use crate::value::{Callable, Cap, CapKind, ResId, Value};
-use crate::world::WorldRef;
 use agl_ir::Loc;
 use std::collections::VecDeque;
 use std::sync::{Arc, Weak};
@@ -320,15 +319,7 @@ impl Interp<'_> {
     fn group(&mut self, parent: u32, body: Value, loc: Loc) -> Eval<Value> {
         let g = self.open_group(parent, loc)?;
         let gs = self.world.sched.group(g)?.scope;
-        let cap = Value::Cap(Arc::new(Cap {
-            kind: CapKind::Group,
-            scope: gs,
-            root: Some(String::new()),
-            place: None,
-            read_only: false,
-            hosts: None,
-            world: WorldRef::default(),
-        }));
+        let cap = Cap::of(CapKind::Group, gs);
         let outer = std::mem::replace(&mut self.scope, gs);
         let r = self.call_value(&body, vec![cap], loc);
         self.scope = outer;

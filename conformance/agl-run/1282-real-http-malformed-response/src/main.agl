@@ -156,9 +156,9 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
   return io.group(fn(g) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
     let server = g.spawn(fn(t) { net.serve(t, take l, raw) })
     for target in targets {
-      g.io.console.print(answer(http.get(g.io.net, f"{base}{target}")))?
+      g.io.console.print(answer(http.get(g.io.net.connect_only(), f"{base}{target}")))?
     }
-    let last = http.get(g.io.net, f"{base}/letters")
+    let last = http.get(g.io.net.connect_only(), f"{base}/letters")
     server.cancel()
     g.io.console.print(answer(last))?
     let resp = last?

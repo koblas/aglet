@@ -60,8 +60,10 @@ today.txt: 23 bytes
 - Every `Fs` call returns a `Result` whose error is
   `fs.Error | Cancelled`. `import std.fs` is needed to name the error and
   its variants.
-- `dir` and `read_only` narrow an `Fs`. The narrowed value has the same
-  type and less authority: a call outside the limit returns `Denied`.
+- `read_only` gives an `FsRead`, which has no call that writes, and
+  `add_only` an `FsAdd`, which creates files and never replaces one. `dir`
+  keeps the type and limits it to a directory: a path outside it returns
+  `Denied`.
 - `read_string` and `write_string` move a whole file at once.
   `write_string` replaces a file that is already there.
 - Under `agl test` the `Fs` is simulated and starts empty.

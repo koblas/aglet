@@ -14,19 +14,19 @@ FAIL  app.test_an_unscripted_host_returns_err
       returned Err(Connect(Unreachable))
         return trace:
           src/main.agl:7:14        get
-          src/main.agl:7:32        ?
+          src/main.agl:7:47        ?
           src/main_test.agl:35:49  ?
 FAIL  app.test_a_bad_url_returns_err
       returned Err(BadUrl("http://a.test:99999/"))
         return trace:
           src/main.agl:7:14        get
-          src/main.agl:7:32        ?
+          src/main.agl:7:47        ?
           src/main_test.agl:40:49  ?
 FAIL  app.test_a_denied_host_returns_err
       returned Err(Connect(Denied("api.test")))
         return trace:
           src/main.agl:7:14        get
-          src/main.agl:7:32        ?
+          src/main.agl:7:47        ?
           src/main_test.agl:46:71  ?
 FAIL  app.test_a_trap_in_a_handler_ends_the_test
       src/main_test.agl:13:28: trap Overflow: the result does not fit `Int`
@@ -40,7 +40,7 @@ FAIL  app.test_a_protocol_error_returns_err
       returned Err(Protocol("a response header is not valid HTTP/1.1"))
         return trace:
           src/main.agl:7:14        get
-          src/main.agl:7:32        ?
+          src/main.agl:7:47        ?
           src/main_test.agl:87:45  ?
 FAIL  app.test_connect_to_a_scripted_host_returns_refused
       returned Err(Refused)

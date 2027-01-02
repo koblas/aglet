@@ -127,9 +127,10 @@ pub(crate) enum CapKind {
     Group,
 }
 
-/// A capability: the scope of the world it belongs to, and, for an `Fs`,
-/// the narrowing `dir` and `read_only` made, for a `Net` the hosts `only`
-/// allows.
+/// A capability: the scope of the world it belongs to, and the limits its
+/// value carries (DOC-SPEC 8 "Narrowing"): for an `Fs` those `dir` and
+/// `add_only` made, for a `Net` or a `Proc` the names `only` allows. What
+/// its type alone refuses is not here.
 #[derive(Clone, Debug)]
 pub(crate) struct Cap {
     pub(crate) kind: CapKind,
@@ -140,10 +141,11 @@ pub(crate) struct Cap {
     /// Under the real `Io`, the view `dir` made: `None` for the world
     /// (design 846).
     pub(crate) place: Option<Arc<crate::host::fs::Place>>,
-    pub(crate) read_only: bool,
-    /// The hosts a `Net` may reach, lower case; `None` for every host
-    /// (decision NH-4).
-    pub(crate) hosts: Option<Arc<[String]>>,
+    /// Whether a write may only add: a path that exists is `Exists` (NC-1).
+    pub(crate) add_only: bool,
+    /// The names `only` allows, `None` for every one: a `Net`'s hosts,
+    /// lower case (decision NH-4), or a `Proc`'s programs (NC-4).
+    pub(crate) only: Option<Arc<[String]>>,
     /// The world it acts on: the test's, or one that `t.simulated` made
     /// (DOC-SPEC 11; decision TS-R1).
     pub(crate) world: WorldRef,
@@ -161,10 +163,17 @@ impl Cap {
             scope,
             root: Some(String::new()),
             place: None,
-            read_only: false,
-            hosts: None,
+            add_only: false,
+            only: None,
             world,
         }))
+    }
+
+    /// Whether its `only` allows `name`, written as the list holds it.
+    pub(crate) fn allows(&self, name: &str) -> bool {
+        self.only
+            .as_ref()
+            .is_none_or(|names| names.iter().any(|n| n == name))
     }
 }
 

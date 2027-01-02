@@ -35,13 +35,18 @@ fn reply(io: Io, req: http.Request) -> http.Response {
 
 fn ask(n: Net, url: String, headers: List<(String, String)>) -> String {
   answer(
-    http.send(n, http.Request(method: http.Put, url: url, headers: headers, body: "b".to_bytes())),
+    http.send(
+      n.connect_only(),
+      http.Request(method: http.Put, url: url, headers: headers, body: "b".to_bytes()),
+    ),
   )
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: reply) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: reply)
+    })
     g.io.clock.sleep(time.ms(1))?
     let n = g.io.net
     let seen = [

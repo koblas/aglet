@@ -80,11 +80,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
   // A client's deadline does not reach the handler (NS-11).
   let first = io.group(fn(g) -> Result<String, Cancelled> {
     let server = g.spawn(fn(t) {
-      let how = served(http.serve(t, host: "api.test", port: 80, handler: slow))
+      let how = served(
+        http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: slow),
+      )
       t.log.info(f"serve {how}")
     })
     g.io.clock.sleep(time.ms(1))?
-    let r = g.io.within(time.ms(10), fn(t) { answer(http.get(t.net, "http://api.test/")) })
+    let r = g.io
+      .within(time.ms(10), fn(t) { answer(http.get(t.net.connect_only(), "http://api.test/")) })
     g.io.clock.sleep(time.seconds(2))?
     server.cancel()
     return Ok(
@@ -98,11 +101,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
 
   // Cancel finishes the request in flight and resets the queued one (NS-7).
   let second = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 80, handler: stubborn) })
-    let client = g.spawn(fn(t) { answer(http.get(t.net, "http://api.test/")) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: stubborn)
+    })
+    let client = g.spawn(fn(t) { answer(http.get(t.net.connect_only(), "http://api.test/")) })
     g.io.clock.sleep(time.ms(10))?
     server.cancel()
-    let queued = answer(http.get(g.io.net, "http://api.test/"))
+    let queued = answer(http.get(g.io.net.connect_only(), "http://api.test/"))
     return Ok([client.join(), queued])
   })?
   for s in second {
@@ -112,18 +117,26 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
   // Raw and served addresses share one space (NS-1, NS-2, NS-6).
   let l = io.net.listen(host: "api.test", port: 80)?
   let third = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let clash = served(http.serve(g.io, host: "API.test", port: 80, handler: plain))
-    let bad = served(http.serve(g.io, host: "not a host", port: 80, handler: plain))
-    let other = g.spawn(fn(t) { http.serve(t, host: "web.test", port: 443, handler: plain) })
+    let clash = served(
+      http.serve(g.io, g.io.net.listen_only(), host: "API.test", port: 80, handler: plain),
+    )
+    let bad = served(
+      http.serve(g.io, g.io.net.listen_only(), host: "not a host", port: 80, handler: plain),
+    )
+    let other = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "web.test", port: 443, handler: plain)
+    })
     g.io.clock.sleep(time.ms(1))?
-    let again = served(http.serve(g.io, host: "web.test", port: 443, handler: plain))
+    let again = served(
+      http.serve(g.io, g.io.net.listen_only(), host: "web.test", port: 443, handler: plain),
+    )
     let seen = [
       clash,
       bad,
       again,
       dial(g.io.net, "web.test", 443),
-      answer(http.get(g.io.net, "https://web.test/secure")),
-      answer(http.get(g.io.net, "http://web.test/plain")),
+      answer(http.get(g.io.net.connect_only(), "https://web.test/secure")),
+      answer(http.get(g.io.net.connect_only(), "http://web.test/plain")),
     ]
     other.cancel()
     return Ok(seen)

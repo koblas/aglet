@@ -4,7 +4,7 @@
 //! `http.serve`'s listener and connection task, all speaking HTTP/1.1
 //! through the codec `agl-rt` shares ([`crate::http1`]).
 
-use super::net::{self as n, Incoming, Outgoing, allows, call_handler, park, status_of, url_port};
+use super::net::{Incoming, Outgoing, call_handler, park, status_of, url_port};
 use super::stream::{Res, take};
 use crate::eval::{Eval, Interp};
 use crate::host::net as host_net;
@@ -354,7 +354,7 @@ impl Interp<'_> {
         let Some(t) = http1::target(url.bytes()) else {
             return super::wrong();
         };
-        if !allows(net, &host.to_ascii_lowercase()) {
+        if !net.allows(&host.to_ascii_lowercase()) {
             let cause = self.std_value("net.Error", "Denied", vec![Value::string(host)])?;
             return self.connect_failed(cause);
         }
@@ -444,9 +444,9 @@ impl Interp<'_> {
         Ok(self.result(Err(e)))
     }
 
-    /// `http.serve` under the real `Io`, after its switch point: the host
-    /// rule, a host listener (its error is `Connect(cause)`), then the
-    /// serve loop, each connection a task of [`serve_conn`].
+    /// `http.serve` under the real `Io`, after its switch point, at a host
+    /// it may bind: a host listener (its error is `Connect(cause)`), then
+    /// the serve loop, each connection a task of [`serve_conn`].
     pub(super) fn real_serve(
         &mut self,
         io: u32,
@@ -455,16 +455,11 @@ impl Interp<'_> {
         handler: Value,
         loc: Loc,
     ) -> Eval<Value> {
-        let cause = if n::host_name(host) {
-            match self.host_bind(io, host, port, loc)? {
-                Ok(l) => return self.serve_host(io, l, handler, format!("{host}:{port}"), loc),
-                Err(Some(e)) => e,
-                Err(None) => return Ok(self.cancelled()),
-            }
-        } else {
-            n::not_a_host(self, host)?
-        };
-        self.connect_failed(cause)
+        match self.host_bind(io, host, port, loc)? {
+            Ok(l) => self.serve_host(io, l, handler, format!("{host}:{port}"), loc),
+            Err(Some(e)) => self.connect_failed(e),
+            Err(None) => Ok(self.cancelled()),
+        }
     }
 }
 

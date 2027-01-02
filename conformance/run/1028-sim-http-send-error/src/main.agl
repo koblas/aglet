@@ -12,7 +12,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
     headers: [],
     body: "hi".to_bytes(),
   )
-  let resp = http.send(io.net, req)?
+  let resp = http.send(io.net.connect_only(), req)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

@@ -52,9 +52,11 @@ fn test_a_narrowed_listen_returns_denied(t: Test) -> Result<(), net.Error | Canc
 fn test_a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: boom) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: boom)
+      })
       g.io.clock.sleep(time.ms(1))?
-      let _ = http.get(g.io.net, "http://api.test/")?
+      let _ = http.get(g.io.net.connect_only(), "http://api.test/")?
       server.cancel()
       return Ok(())
     })
@@ -63,9 +65,17 @@ fn test_a_trapped_request_returns_reset(t: Test) -> Result<(), http.Error | Canc
 fn test_a_second_http_serve_returns_failed(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: hello) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: hello)
+      })
       g.io.clock.sleep(time.ms(1))?
-      let again = http.serve(g.io, host: "api.test", port: 80, handler: hello)
+      let again = http.serve(
+        g.io,
+        g.io.net.listen_only(),
+        host: "api.test",
+        port: 80,
+        handler: hello,
+      )
       server.cancel()
       return again
     })
@@ -77,7 +87,7 @@ fn test_http_to_a_raw_listener_returns_refused(t: Test)
   -> Result<(), net.Error | http.Error | Cancelled>
 {
   let l = t.io.net.listen(host: "raw.test", port: 80)?
-  let _ = http.get(t.io.net, "http://raw.test/")?
+  let _ = http.get(t.io.net.connect_only(), "http://raw.test/")?
   t.equal(drop_listener(take l), want: 0)
   return Ok(())
 }
@@ -106,9 +116,11 @@ fn test_a_read_with_a_live_writer_deadlocks(t: Test)
 fn test_a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: stuck) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: stuck)
+      })
       g.io.clock.sleep(time.ms(1))?
-      let _ = http.get(g.io.net, "http://api.test/")?
+      let _ = http.get(g.io.net.connect_only(), "http://api.test/")?
       server.cancel()
       return Ok(())
     })
@@ -119,9 +131,11 @@ fn test_a_stuck_handler_deadlocks(t: Test) -> Result<(), http.Error | Cancelled>
 fn test_a_handler_stop_passes_through(t: Test) -> Result<(), http.Error | Cancelled> {
   t.io
     .group(fn(g) -> Result<(), http.Error | Cancelled> {
-      let server = g.spawn(fn(io) { http.serve(io, host: "api.test", port: 80, handler: fetching) })
+      let server = g.spawn(fn(io) {
+        http.serve(io, io.net.listen_only(), host: "api.test", port: 80, handler: fetching)
+      })
       g.io.clock.sleep(time.ms(1))?
-      let _ = http.get(g.io.net, "http://api.test/")?
+      let _ = http.get(g.io.net.connect_only(), "http://api.test/")?
       server.cancel()
       return Ok(())
     })

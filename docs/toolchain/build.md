@@ -105,7 +105,7 @@ module app
 
 import std.http
 
-fn reach(n: Net) -> Int {
+fn reach(n: NetConnect) -> Int {
   let req = http.Request(
     method: http.Get,
     url: "http://localhost:8080/",
@@ -122,7 +122,7 @@ fn reach(n: Net) -> Int {
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  io.console.print(f"{reach(io.net)}")?
+  io.console.print(f"{reach(io.net.connect_only())}")?
   return Ok(())
 }
 ```

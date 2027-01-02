@@ -1,0 +1,45 @@
+module app
+
+import std.fs
+import std.stream
+
+fn said(r: Result<(), fs.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "added",
+    Err(fs.Exists(p)) => f"Exists({p})",
+    Err(fs.Denied(p)) => f"Denied({p})",
+    Err(fs.NotFound(p)) => f"NotFound({p})",
+    Err(fs.Failed(why)) => f"Failed({why})",
+    Err(Cancelled) => "Cancelled",
+  }
+}
+
+// An add on the real file system never replaces a path, nor one taken
+// before `finish`, and leaves no temporary file behind.
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = io.console.print_only()
+  io.fs.make_dir("out")?
+  let add = io.fs.dir("out").add_only()
+  for path in ["b.txt", "b.txt", ".", "../c.txt", "no/c.txt", "d", "d"] {
+    let r = if path == "d" { add.make_dir(path) } else { add.write_string(path, content: path) }
+    out.print(f"{path}: {said(r)}")?
+  }
+  out.print(said(add.write_string("d", content: "over a directory")))?
+  let sub = io.fs.add_only().dir("out")
+  out.print(said(sub.write_string("b.txt", content: "lost")))?
+  let w = add.create("late.txt")?
+  w.write_string("late")?
+  io.fs.write_string("out/late.txt", content: "first")?
+  match w.finish() {
+    Err(stream.File(fs.Exists(p))) => out.print(f"finish: Exists({p})")?,
+    _ => out.print("finish: unexpected")?,
+  }
+  let fresh = add.create("new.txt")?
+  fresh.write_string("new")?
+  fresh.finish()?
+  for e in io.fs.read_only().list("out")? {
+    let text = if e.is_dir { "directory" } else { io.fs.read_string(f"out/{e.name}")? }
+    out.print(f"{e.name} {text}")?
+  }
+  return Ok(())
+}

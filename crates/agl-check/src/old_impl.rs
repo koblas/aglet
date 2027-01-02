@@ -324,7 +324,7 @@ impl<'a> Cx<'a> {
             let named = self.resolve(&b.ast, b.unit, b.module, b.ast.unparen(b.target));
             let no_type = match named {
                 Named::Unknown => true,
-                Named::Prelude(n) => !std_lib::PRELUDE_TYPES.contains(&n),
+                Named::Prelude(n) => std_lib::prelude_type(n).is_none(),
                 _ => false,
             };
             if b.name.is_some() && no_type {

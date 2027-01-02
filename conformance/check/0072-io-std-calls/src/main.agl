@@ -135,7 +135,7 @@ fn run(io: Io) -> Result<Int, proc.Error | Cancelled> {
 }
 
 fn fetch(network: Net) -> Result<Int, http.Error | Cancelled> {
-  let response = http.get(network, "http://example.com")?
+  let response = http.get(network.connect_only(), "http://example.com")?
   return Ok(response.body.len())
 }
 
@@ -160,7 +160,7 @@ fn answer(io: Io, request: http.Request) -> http.Response {
 }
 
 fn serve_http(io: Io) -> Result<(), http.Error | Cancelled> {
-  http.serve(io, host: "localhost", port: 8080, handler: answer)
+  http.serve(io, io.net.listen_only(), host: "localhost", port: 8080, handler: answer)
 }
 
 fn serve_net(io: Io, listener: take net.Listener) -> Result<(), net.Error | Cancelled> {

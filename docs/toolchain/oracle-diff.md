@@ -138,8 +138,7 @@ No file in the package records an approval, since an agent could write it.
 ## Not built yet
 
 - The specification also lists a change that widens what a function can reach,
-  such as a parameter that moves to a wider capability. It waits for the narrower
-  capability types.
+  such as a parameter that moves from `FsRead` to `Fs`.
 
 ## See also
 

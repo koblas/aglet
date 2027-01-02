@@ -1,0 +1,4 @@
+ok    app.test_the_address_is_taken_in_the_world_of_io
+ok    app.test_the_list_is_the_one_of_net
+
+2 tests: 2 passed, 0 failed

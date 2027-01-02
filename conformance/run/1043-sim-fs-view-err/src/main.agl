@@ -10,6 +10,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   let boxed = io.fs.dir("box")
   boxed.write_string("in.txt", content: "in")?
   io.console.print(boxed.read_string("in.txt")?)?
-  boxed.read_only().remove("in.txt")?
+  boxed.remove("../in.txt")?
   return Ok(())
 }

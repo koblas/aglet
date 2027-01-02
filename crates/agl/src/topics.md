@@ -610,7 +610,11 @@ fn count(a: UInt8, b: Int32) -> Int {
 ## files
 
 `Io` reaches the world through its fields: `io.console` (`Console`), `io.fs` (`Fs`), `io.clock`
-(`Clock`), `io.log` (`Log`), `io.net` and others. Pass a function the narrowest one it needs. Calls
+(`Clock`), `io.log` (`Log`), `io.net` and others. Pass a function the narrowest one it needs:
+`fs.read_only()` gives an `FsRead`, `fs.add_only()` an `FsAdd` (never replaces a file),
+`net.connect_only()` a `NetConnect` (for `http.get`), `net.listen_only()` a `NetListen` (for
+`http.serve`), `console.print_only()` a `ConsolePrint`. `fs.dir(path)`, `net.only(hosts:)` and
+`proc.only(programs:)` keep the type; outside their limit is `Denied`. Calls
 that can block, printing included, return `Result<_, … | Cancelled>`; `io.log.info(text)` and
 `io.clock.now()` do not.
 
@@ -634,7 +638,7 @@ fn count_chars(io: Io) -> Result<Int, stream.Error | Cancelled> {
 }
 
 // `fs.Error` is `NotFound(path:)`, `Denied(path:)`, `Exists(path:)` or `Failed(reason:)`.
-fn describe(files: Fs, path: String) -> Result<String, fs.Error | Cancelled> {
+fn describe(files: FsRead, path: String) -> Result<String, fs.Error | Cancelled> {
   match files.stat(path) {
     Ok(entry) => Ok(f"{entry.name}: {entry.size} bytes"),
     Err(fs.NotFound(_)) => Ok(f"{path}: none"),
@@ -670,8 +674,8 @@ fn test_files(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   t.equal(count_chars(t.io)?, want: 3)
   t.equal(testing.printed(t.io), want: ["name?"])
   testing.file(t.io, "docs/a.txt", content: "hello")
-  t.equal(describe(t.io.fs, "docs/a.txt")?, want: "a.txt: 5 bytes")
-  t.equal(describe(t.io.fs, "docs/b.txt")?, want: "docs/b.txt: none")
+  t.equal(describe(t.io.fs.read_only(), "docs/a.txt")?, want: "a.txt: 5 bytes")
+  t.equal(describe(t.io.fs.read_only(), "docs/b.txt")?, want: "docs/b.txt: none")
   t.equal(subdirs(t.io.fs, "docs")?, want: ["new"])
   return Ok(())
 }

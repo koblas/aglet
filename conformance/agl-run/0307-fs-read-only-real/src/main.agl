@@ -3,16 +3,7 @@ module app
 import std.fs
 import std.stream
 
-// `read_only` under the real `Io` (design 846): every read goes through;
-// every write and `create` is `Denied` with the path as written.
-fn say(io: Io, what: String, r: Result<(), fs.Error | Cancelled>) -> Result<(), Cancelled> {
-  match r {
-    Ok(_) => io.console.print(f"{what}: ok")?,
-    Err(e) => io.console.print(f"{what}: {e}")?,
-  }
-  return Ok(())
-}
-
+// `read_only` under the real `Io` (design 846): every read goes through.
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
   io.fs.make_dir("r")?
   io.fs.write_string("r/a.txt", content: "kept")?
@@ -26,18 +17,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   let all = rd.read_all(max: 64)?
   io.console.print(f"{all.len()}")?
   rd.close()
-  say(io, "write_string", ro.write_string("r/a.txt", content: "no"))?
-  say(io, "write_bytes", ro.write_bytes("r/b.bin", "no".to_bytes()))?
-  say(io, "make_dir", ro.make_dir("r/d"))?
-  say(io, "remove", ro.remove("r/a.txt"))?
-  say(io, "rename", ro.rename(from: "r/a.txt", to: "r/c.txt"))?
-  match ro.create("r/new.txt") {
-    Ok(w) => {
-      w.finish()?
-      io.console.print("create: ok")?
-    },
-    Err(e) => io.console.print(f"create: {e}")?,
-  }
-  io.console.print(io.fs.read_string("r/a.txt")?)?
+  io.console.print(ro.dir("r").read_string("a.txt")?)?
   return Ok(())
 }

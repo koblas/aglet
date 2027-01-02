@@ -1,0 +1,18 @@
+from in
+b.txt: added
+b.txt: Exists(b.txt)
+.: Exists(.)
+../c.txt: Denied(../c.txt)
+no/c.txt: NotFound(no/c.txt)
+d: added
+d: Exists(d)
+Exists(b.txt)
+b.txt
+Exists(late.txt)
+first
+NotFound(git)
+Denied(GIT)
+Denied(git)
+Denied(git)
+listening on 8080
+Denied(localhost)

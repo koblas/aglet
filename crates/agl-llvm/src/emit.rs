@@ -1142,6 +1142,8 @@ declare ptr @agl_rt_root()
 declare i1 @agl_rt_io_point(ptr)
 declare i32 @agl_rt_console_read_line(ptr, ptr, i32)
 declare i32 @agl_rt_proc_run(ptr, ptr, ptr, ptr, ptr, i32)
+declare i1 @agl_rt_proc_allows(ptr, ptr)
+declare ptr @agl_rt_proc_only(ptr, ptr, i64)
 declare i32 @agl_rt_fs_read(ptr, ptr, i32, ptr, i32)
 declare i32 @agl_rt_fs_write(ptr, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_list(ptr, ptr, ptr, ptr, ptr, i32)
@@ -1159,7 +1161,7 @@ declare ptr @agl_rt_testing_log_lines()
 declare i32 @agl_rt_fs_make_dir(ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_rename(ptr, ptr, ptr, ptr, i32)
 declare ptr @agl_rt_fs_dir(ptr, ptr)
-declare ptr @agl_rt_fs_read_only(ptr)
+declare ptr @agl_rt_fs_add_only(ptr)
 declare i32 @agl_rt_fs_open(ptr, ptr, ptr, i64, i64, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_fs_create(ptr, ptr, ptr, i64, ptr, ptr, i64, ptr, ptr, ptr, i32)
 declare ptr @agl_rt_group_open(ptr, i32)
@@ -1201,6 +1203,7 @@ declare void @agl_rt_listener_drop(ptr)
 declare i64 @agl_rt_listener_port(ptr)
 declare void @agl_rt_conn_drop(ptr)
 declare i32 @agl_rt_real_net_listen(ptr, ptr, i64, ptr, ptr, i32)
+declare i32 @agl_rt_real_http_listen(ptr, ptr, ptr, i64, ptr, ptr, i32)
 declare i32 @agl_rt_real_net_connect(ptr, ptr, i64, ptr, ptr, i32)
 declare i32 @agl_rt_real_net_accept(ptr, ptr, ptr, ptr, i32)
 declare i32 @agl_rt_real_net_serve_accept(ptr, ptr, ptr, i32)
@@ -1217,7 +1220,7 @@ declare i1 @agl_rt_real_http_read(ptr, ptr, ptr, ptr, i64, ptr, i32)
 declare void @agl_rt_real_http_respond(ptr, i32, i64, ptr, i64, ptr, i32)
 declare ptr @agl_rt_serve_spawn(ptr, ptr, ptr, ptr, ptr, i32)
 declare void @agl_rt_handler_trapped()
-declare i32 @agl_rt_http_listen(ptr, ptr, i64, ptr, ptr)
+declare i32 @agl_rt_http_listen(ptr, ptr, ptr, i64, ptr, ptr)
 declare i32 @agl_rt_http_request(ptr, ptr, ptr, ptr, i32)
 declare i1 @agl_rt_http_url_ok(ptr)
 declare i1 @agl_rt_http_headers_ok(ptr, i64)
@@ -5563,8 +5566,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ValTy::Str,
                     ]))))
                 }
-                // `Proc.run`'s `args:`, which may be written `[]`.
-                _ if (owner, name) == ("Proc", "run") && vals.len() == 2 => {
+                // `Proc.run`'s `args:` and the names of an `only`, which may
+                // be written `[]`.
+                _ if (owner, name, vals.len()) == ("Proc", "run", 2)
+                    || matches!((owner, name, vals.len()), ("Net" | "Proc", "only", 1)) =>
+                {
                     Some(ValTy::List(Box::new(ValTy::Str)))
                 }
                 // The value `json.encode` and `http.json` write, as `None`.
@@ -5640,6 +5646,8 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.release_at(&p, &ValTy::Str)?;
                 self.io_result(&c)
             }
+            // The type refuses `read_line`, so the value is the same one.
+            ("Console", "print_only") => arg(0),
             ("Console", "read_line") => {
                 let io = arg(0)?;
                 self.read_line(&io, loc)

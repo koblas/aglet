@@ -1,0 +1,78 @@
+module app
+
+import std.fs
+import std.net
+import std.proc
+import std.stream
+
+// The narrower types in a seeded native build (DOC-SPEC 8 and 13).
+fn head(files: FsRead, name: String) -> Result<String, fs.Error | Cancelled> {
+  files.dir("in").read_string(name)
+}
+
+fn said(r: Result<(), fs.Error | Cancelled>) -> String {
+  match r {
+    Ok(()) => "added",
+    Err(fs.Exists(p)) => f"Exists({p})",
+    Err(fs.Denied(p)) => f"Denied({p})",
+    Err(fs.NotFound(p)) => f"NotFound({p})",
+    Err(fs.Failed(why)) => f"Failed({why})",
+    Err(Cancelled) => "Cancelled",
+  }
+}
+
+fn ran(p: Proc, name: String) -> String {
+  match p.run(name, args: [], stdin: Bytes.empty()) {
+    Ok(_) => "ran",
+    Err(proc.NotFound(n)) => f"NotFound({n})",
+    Err(proc.Denied(n)) => f"Denied({n})",
+    Err(proc.Failed(why)) => f"Failed({why})",
+    Err(Cancelled) => "Cancelled",
+  }
+}
+
+fn port(net: NetListen) -> String {
+  match net.listen(host: "localhost", port: 8080) {
+    Ok(l) => f"listening on {l.port()}",
+    Err(net.Denied(h)) => f"Denied({h})",
+    Err(_) => "unexpected",
+  }
+}
+
+fn finished(files: FsAdd, all: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
+  let w = files.create("late.txt")?
+  w.write_string("late")?
+  all.write_string("out/late.txt", content: "first")?
+  match w.finish() {
+    Ok(()) => return Ok("replaced"),
+    Err(stream.File(fs.Exists(p))) => return Ok(f"Exists({p})"),
+    Err(_) => return Ok("unexpected"),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
+  let out = io.console.print_only()
+  io.fs.make_dir("in")?
+  io.fs.make_dir("out")?
+  io.fs.write_string("in/a.txt", content: "from in")?
+  out.print(head(io.fs.read_only(), "a.txt")?)?
+  let add = io.fs.dir("out").add_only()
+  for path in ["b.txt", "b.txt", ".", "../c.txt", "no/c.txt", "d", "d"] {
+    let r = if path == "d" { add.make_dir(path) } else { add.write_string(path, content: path) }
+    out.print(f"{path}: {said(r)}")?
+  }
+  let sub = io.fs.add_only().dir("out")
+  out.print(said(sub.write_string("b.txt", content: "lost")))?
+  out.print(io.fs.read_string("out/b.txt")?)?
+  out.print(finished(add, io.fs)?)?
+  out.print(io.fs.read_string("out/late.txt")?)?
+  let p = io.proc.only(programs: ["git", "hg"])
+  out.print(ran(p, "git"))?
+  out.print(ran(p, "GIT"))?
+  out.print(ran(p.only(programs: ["rm", "hg"]), "git"))?
+  out.print(ran(p.only(programs: []), "git"))?
+  let near = io.net.listen_only().only(hosts: ["localhost"])
+  out.print(port(near))?
+  out.print(port(near.only(hosts: [])))?
+  return Ok(())
+}
