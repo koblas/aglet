@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """G3 harness: a model changes the reference program, and tasks.py scores the change. README.md says more.
 
-    loop.py run [--lang agl,go,rust] [--runs N] [--model ID,...] [--budget USD] [--out DIR] TASK ...
+    loop.py run [--lang agl,go,rust,blood,moonbit] [--runs N] [--model ID,...] [--budget USD] [--out DIR] TASK ...
     loop.py summary DIR
     loop.py serve ...    # the tool server that `claude -p` starts; not for a person
 
@@ -37,18 +37,21 @@ import tools_mcp  # noqa: E402
 from check import check_input  # noqa: E402
 from models import SERVER, ClaudeCodeModel, ModelError  # noqa: E402
 
-LANGUAGES = ("agl", "go", "rust")
+LANGUAGES = ("agl", "go", "rust", "blood", "moonbit")
+# What the repository does not hold, per rival language: DIR/LANG/program, DIR/LANG/guide.md and DIR/LANG/toolchain.
+RIVALS = Path(os.environ.get("G3_RIVALS") or Path.home() / ".cache/aglet-bench/rivals")
 MAX_ROUNDS = 8
 CALLS_PER_ROUND = 200
 TURN_TIMEOUT = 3600
 TIMEOUT = 300
 PROGRAM = "target/tariff"
+BUILT = ("target", "_build")  # what the toolchains write
 # Beside the program in the workspace. They are not part of it, so they do not count as changed lines.
 BESIDE = ("SPEC.md", "check.py", "prompt.md", "sample", "failing")
 # Set by the harness, so a run cannot loosen what it is checked under.
-MANIFESTS = ("agl.toml", "go.mod", "Cargo.toml")
+MANIFESTS = ("agl.toml", "go.mod", "Cargo.toml", "package.blood", "blood-lint.json", "moon.mod")
 # Left out of the copy: the READMEs point to files that a run may not see, and the AGL version has none.
-LEFT_OUT = shutil.ignore_patterns("README.md", ".gitignore", "target")
+LEFT_OUT = shutil.ignore_patterns("README.md", ".gitignore", *BUILT, "pkg.generated.mbti")
 
 # Per language: how to build, check, test and format. {filter} is the model's, if it gave one.
 COMMANDS = {
@@ -70,6 +73,21 @@ COMMANDS = {
         "test": ["cargo", "test", "--offline"],
         "format": [["cargo", "fmt"]],
     },
+    "blood": {  # it ships no formatter
+        "build": [["blood", "build", "--release", "--offline", "-o", PROGRAM]],
+        "check": [["blood", "check", "--offline"]],
+        "test": ["blood", "test", "--offline"],
+    },
+    "moonbit": {  # its program is WebAssembly, so the file that runs is a script
+        "build": [
+            ["moon", "build"],
+            ["sh", "-c", f"""printf '#!/bin/sh\\nexec "%s" "%s" -- "$@"\\n' "$(command -v moonrun)" "$PWD/$(find _build -name main.wasm | head -1)" """
+                         f">{PROGRAM} && chmod +x {PROGRAM}"],
+        ],
+        "check": [["moon", "check"]],
+        "test": ["moon", "test"],
+        "format": [["moon", "fmt"]],
+    },
 }
 QUERIES = ("members", "def", "refs", "callers", "impls", "find")
 
@@ -77,6 +95,12 @@ LANGUAGE_TEXT = {
     "agl": """\
 The program is written in AGL, a new programming language. Its reference is below, between \
 <agl-guide> tags. The code is in `src/`.""",
+    "blood": """\
+The program is written in Blood, a new programming language. Its guide for agents is below, between \
+<blood-guide> tags. The code is in `src/`.""",
+    "moonbit": """\
+The program is written in MoonBit, a new programming language. Its guide for agents is below, between \
+<moonbit-guide> tags. The code is in `src/`, and the program is built as WebAssembly.""",
     "go": "The program is written in Go. The code is in `cmd/` and `internal/`.",
     "rust": "The program is written in Rust. The code is in `src/`.",
 }
@@ -151,10 +175,26 @@ AGL_TOOLS = [
         ["kind", "name"],
     ),
 ]
+BLOOD_TOOLS = [
+    g1._tool("blood_guide", "Run `blood guide TOPIC`. `list` names the topics.", {"topic": S}, ["topic"]),
+    g1._tool("blood_show", "Run `blood show NAME`: a declaration, or its callers.", {"name": S, "callers": {"type": "boolean"}}, ["name"]),
+    g1._tool("blood_lint", "Run `blood lint`, with `--fix` if `fix` is true.", {"fix": {"type": "boolean"}}),
+]
+IDE = ("doc", "peek-def", "outline", "find-references")
+MOONBIT_TOOLS = [
+    g1._tool("moon_explain", "Run `moon explain --diagnostic CODE`.", {"code": S}, ["code"]),
+    g1._tool(
+        "moon_ide",
+        "Run `moon ide KIND QUERY`. KIND is " + ", ".join(IDE) + ".",
+        {"kind": {"type": "string", "enum": list(IDE)}, "query": S},
+        ["kind", "query"],
+    ),
+]
+OWN_TOOLS = {"agl": AGL_TOOLS, "blood": BLOOD_TOOLS, "moonbit": MOONBIT_TOOLS}
 
 
 def tools(lang):
-    return TOOLS + (AGL_TOOLS if lang == "agl" else [])
+    return [t for t in TOOLS if t["name"] != "format" or "format" in COMMANDS[lang]] + OWN_TOOLS.get(lang, [])
 
 
 # --- processes ---------------------------------------------------------------
@@ -180,6 +220,12 @@ def toolchain_env(agl, root):
         "CARGO_HOME": str(root / "cargo"),
         "LANG": "C.UTF-8",
     }
+    for lang in ("blood", "moonbit"):
+        home = RIVALS / lang / "toolchain"
+        if home.is_dir():
+            env["PATH"] = f"{home}:{home / 'bin'}:{env['PATH']}"
+            if lang == "moonbit":
+                env["MOON_HOME"] = str(home)
     rustup = Path(os.environ.get("RUSTUP_HOME") or Path.home() / ".rustup")
     if rustup.is_dir():
         env["RUSTUP_HOME"] = str(rustup)
@@ -253,8 +299,8 @@ class Server(tools_mcp.Server):
     def path(self, rel, write=False):
         p = g1.safe_path(self.ws, rel) if rel not in (None, "", ".") else self.ws
         first = p.relative_to(self.ws).parts[:1]
-        if first == ("target",):
-            raise g1.ToolError("target/ holds what the toolchain builds")
+        if first and first[0] in BUILT:
+            raise g1.ToolError(f"{first[0]}/ holds what the toolchain builds")
         if write and p.name.casefold() in {n.casefold() for n in (*MANIFESTS, *tools_mcp.INSTRUCTION_FILES)}:
             raise g1.ToolError(f"{p.name} cannot be changed")
         return p
@@ -267,7 +313,7 @@ class Server(tools_mcp.Server):
 
     def files(self, top):
         found = [top] if top.is_file() else sorted(p for p in top.rglob("*") if p.is_file() and not p.is_symlink())
-        return [p for p in found if p.relative_to(self.ws).parts[0] != "target"]
+        return [p for p in found if p.relative_to(self.ws).parts[0] not in BUILT]
 
     def do_list_files(self, path=None):
         top = self.path(path)
@@ -344,7 +390,8 @@ class Server(tools_mcp.Server):
     def do_test(self, filter=""):  # noqa: A002 - the tool's own argument name
         if filter.startswith("-"):
             raise g1.ToolError("a filter cannot start with `-`")
-        argv = COMMANDS[self.lang]["test"] + ((["-run", filter] if self.lang == "go" else [filter]) if filter else [])
+        flag = {"go": ["-run"], "blood": ["-k"], "moonbit": ["--filter"]}.get(self.lang, [])
+        argv = COMMANDS[self.lang]["test"] + ([*flag, filter] if filter else [])
         return self.ran("test", execute(argv, self.ws, self.env))
 
     def do_agl_fix(self):
@@ -359,6 +406,28 @@ class Server(tools_mcp.Server):
         if kind not in QUERIES or name.startswith("-"):
             raise g1.ToolError("no such query")
         return self.ran("agl_query", execute(["agl", "query", kind, name], self.ws, self.env))
+
+    def own(self, tool, *argv):
+        if argv[-1].startswith("-") and argv[-1] != "--fix":  # the last one is the model's
+            raise g1.ToolError("a name cannot start with `-`")
+        return self.ran(tool, execute(list(argv), self.ws, self.env))
+
+    def do_blood_guide(self, topic):
+        return self.own("blood_guide", "blood", "guide", topic)
+
+    def do_blood_show(self, name, callers=False):
+        return self.own("blood_show", "blood", "show", *(["--callers"] if callers else []), name)
+
+    def do_blood_lint(self, fix=False):
+        return self.own("blood_lint", "blood", "lint", *(["--fix"] if fix else []))
+
+    def do_moon_explain(self, code):
+        return self.own("moon_explain", "moon", "explain", "--diagnostic", code)
+
+    def do_moon_ide(self, kind, query):
+        if kind not in IDE:
+            raise g1.ToolError("no such command")
+        return self.own("moon_ide", "moon", "ide", kind, query)
 
     def built(self, tool):
         r = steps(self.lang, "build", self.ws, self.env)
@@ -449,18 +518,23 @@ def program_files(root):
     out = {}
     for p in sorted(Path(root).rglob("*")):
         rel = p.relative_to(root)
-        if p.is_file() and rel.parts[0] not in (*BESIDE, "target") and p.name not in ("README.md", ".gitignore", "tariff"):
+        if p.is_file() and rel.parts[0] not in (*BESIDE, *BUILT) and p.name not in ("README.md", ".gitignore", "tariff", "pkg.generated.mbti"):
             out[rel.as_posix()] = p.read_text(errors="replace")
     return out
 
 
+def home(lang):
+    """Where a language's version of the program is."""
+    return G3 / lang if (G3 / lang).is_dir() else RIVALS / lang / "program"
+
+
 def original(lang):
-    return program_files(G3 / lang)
+    return program_files(home(lang))
 
 
 def workspace(task, lang, root):
     ws = Path(tempfile.mkdtemp(prefix="ws-", dir=root)).resolve()
-    shutil.copytree(G3 / lang, ws, ignore=LEFT_OUT, dirs_exist_ok=True)
+    shutil.copytree(home(lang), ws, ignore=LEFT_OUT, dirs_exist_ok=True)
     bug = task / "bug" / f"{lang}.patch"
     if bug.exists():
         subprocess.run(["patch", "-s", "-p1", "-i", str(bug)], cwd=ws, check=True)
@@ -498,7 +572,8 @@ def score(task, lang, ws, env, root):
     """tasks.py's verdict, on a fresh copy that the model never sees."""
     with tempfile.TemporaryDirectory(prefix="score-", dir=root) as scratch:
         tree = Path(scratch) / "tree"
-        shutil.copytree(ws, tree, ignore=shutil.ignore_patterns(*BESIDE, "target"))
+        # Only at the top: a module may be called `sample`.
+        shutil.copytree(ws, tree, ignore=lambda at, names: {*BESIDE, *BUILT} & set(names) if Path(at) == Path(ws) else ())
         (tree / "target").mkdir()
         built = steps(lang, "build", tree, env)
         if built["rc"]:
@@ -517,8 +592,9 @@ def run_one(task, lang, model, env, root, guide):
         if r["rc"]:
             raise SystemExit(f"{task.name} {lang}: the start does not {kind}\n{r['out'][-2000:]}")
     system = SYSTEM.format(language=LANGUAGE_TEXT[lang], rounds=MAX_ROUNDS)
-    if lang == "agl":
-        system += f"\n<agl-guide>\n{guide}\n</agl-guide>\n"
+    if lang not in ("go", "rust"):
+        guide = guide if lang == "agl" else (RIVALS / lang / "guide.md").read_text()
+        system += f"\n<{lang}-guide>\n{guide}\n</{lang}-guide>\n"
     text = BEFORE_PROMPT + (ws / "prompt.md").read_text()
     messages, invocations, rounds, usage = [{"role": "user", "content": text}], [], [], {}
     stop, error, started = "round_limit", None, time.monotonic()

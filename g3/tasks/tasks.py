@@ -33,7 +33,13 @@ sys.path.insert(0, str(REFERENCE))
 from check import check_input, tree  # noqa: E402
 
 LANGUAGES = ("agl", "go", "rust")
-UNIT_TESTS = {"agl": ["agl", "test"], "go": ["go", "test", "./..."], "rust": ["cargo", "test"]}
+UNIT_TESTS = {
+    "agl": ["agl", "test"],
+    "go": ["go", "test", "./..."],
+    "rust": ["cargo", "test"],
+    "blood": ["blood", "test", "--offline"],
+    "moonbit": ["moon", "test"],
+}
 CATCH = 0.8
 
 
@@ -190,9 +196,11 @@ def modules(lang: str, root: Path) -> dict[str, set[str]]:
     No version nests modules and the prompts ask for none, so in Rust `super::` is the same as `crate::`.
     """
     found: dict[str, set[str]] = {}
-    base, suffix = {"agl": ("src", ".agl"), "go": ("internal", ".go"), "rust": ("src", ".rs")}[lang]
+    base, suffix = {
+        "agl": ("src", ".agl"), "go": ("internal", ".go"), "rust": ("src", ".rs"), "blood": ("src", ".blood"), "moonbit": ("src", "moon.pkg")
+    }[lang]
     for path in sorted((root / base).rglob(f"*{suffix}")):
-        if path.stem.endswith("_test") or path.stem in ("main", "lib"):
+        if path.stem.endswith(("_test", "_tests")) or path.stem in ("main", "lib"):
             continue
         text = path.read_text()
         parts = path.relative_to(root / base).with_suffix("").parts
@@ -202,6 +210,13 @@ def modules(lang: str, root: Path) -> dict[str, set[str]]:
             uses = re.findall(r"\b(?:crate|super)::(\w+)", text)
             for group in re.findall(r"\b(?:crate|super)::\{(.*?)\};", text, re.S):
                 uses += re.findall(r"(\w+)", re.sub(r"::(\{[^}]*\}|\w+)", "", group))
+        elif lang == "blood":  # a file is a module, and names another one in full where it uses it
+            owners = list(parts)
+            uses = [name for name in re.findall(r"\btariff\.([a-z_]\w*)", re.sub(r"//.*", "", text)) if name not in parts]
+        elif lang == "moonbit":
+            owners = [p for p in parts[:-1] if p != "main"]
+            text = re.sub(r"import\s*\{[^}]*\}\s*for\s+\"test\"", "", text)
+            uses = [name for use in re.findall(r'"koblas/tariff/([\w/]+)"', text) for name in use.split("/")]
         else:
             owners = list(parts[:-1])
             pattern = r"^import tariff\.([\w.]+)" if lang == "agl" else r'"tariff/internal/([\w/]+)"'
@@ -310,7 +325,7 @@ def main() -> int:
     parser.add_argument("--set", type=Path, default=HERE)
     parser.add_argument("action", choices=("build", "verify", "score"))
     parser.add_argument("tasks", nargs="*")
-    parser.add_argument("--lang", choices=LANGUAGES)
+    parser.add_argument("--lang", choices=UNIT_TESTS)
     parser.add_argument("--tree", type=Path)
     parser.add_argument("--jobs")
     args = parser.parse_args(argv)

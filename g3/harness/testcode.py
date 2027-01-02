@@ -4,12 +4,16 @@ What counts is code that only a test build compiles, wherever the language keeps
 
 - AGL: a `_test.agl` file, and every file under `spec/`.
 - Go: a `_test.go` file, and a helper file that imports `testing`.
+- Blood: a `_tests.blood` file, and a `test` block in another file.
+- MoonBit: a `_test.mbt` or `_wbtest.mbt` file, and a `test` block in another file.
 - Rust: an item under `#[cfg(test)]` or `#[test]`, the file of a module declared so, and `tests/`.
 """
 
 import re
 
-TEST_FILE = re.compile(r"_test\.(agl|go)$|^spec/.*\.agl$|^tests/.*\.rs$")
+TEST_FILE = re.compile(r"_test\.(agl|go)$|^spec/.*\.agl$|^tests/.*\.rs$|_tests\.blood$|_(?:wb)?test\.mbt$")
+# A `test` block at the start of a line, to the brace that closes it at the start of a line. Both languages lay code out so.
+TEST_BLOCK = re.compile(r"^(?:async )?test\b[^\n]*\{(?:[^\n]*\}$|.*?^\}$)", re.M | re.S)
 GO_TESTING = re.compile(r'^(?:import)?\s*(?:[\w.]+\s+)?"testing(?:/\w+)?"', re.M)
 RUST_TEST = re.compile(r"#!?\[\s*(?:test|cfg\(\s*(?:test|all\(\s*test\b[^\]]*)\s*\))\s*\]")
 RUST_MODULE = re.compile(r"\s*(?:#\[[^\]]*\]\s*)*(?:pub(?:\([^)]*\))?\s+)?mod\s+(\w+)\s*;")
@@ -58,6 +62,9 @@ def test_lines(files):
         out[path] = set()
         if TEST_FILE.search(path) or (path.endswith(".go") and GO_TESTING.search(text)):
             out[path] = every
+        elif path.endswith((".blood", ".mbt")):
+            for m in TEST_BLOCK.finditer(text):
+                out[path].update(range(text.count("\n", 0, m.start()) + 1, text.count("\n", 0, m.end()) + 2))
         elif path.endswith(".rs"):
             out[path], modules = rust_items(text)
             folder, _, name = path.removesuffix(".rs").rpartition("/")
