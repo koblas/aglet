@@ -199,4 +199,4 @@ check prints no line. The fields are listed under
 - [`agl fmt`](fmt.md) repairs `format-file-not-canonical`.
 - [`agl explain`](explain.md) prints the rule behind a name.
 - [Diagnostics](diagnostics.md): how names are built, and every name by area.
-- [The specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76).
+- The specification, section 14.

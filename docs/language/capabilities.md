@@ -657,7 +657,7 @@ of plain data and functions that take the capability beside it.
   lists the area.
 - `test-simulation-forbidden` and `test-system-io-forbidden` keep the
   simulated and the real `Io` apart: see [Tests](tests.md).
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 8, defines the capability types, purity, narrowing and foreign
   functions. Section 13 lists the methods of each capability.
 - [Values and resources](resources.md) covers the values that carry authority over one

@@ -2,7 +2,7 @@
 
 AGL is designed for code that a model writes and a person reviews. This page
 is an orientation, not a definition: the
-[language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)
+language specification
 (draft 0.1) is normative. Each section below names the section of the
 specification that it summarizes and ends with the pages that cover it in
 full. [A tour of AGL](../tour/index.md) teaches the same ground one program

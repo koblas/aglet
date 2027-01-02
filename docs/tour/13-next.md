@@ -65,7 +65,7 @@ the compiler rejects.
   and what to write instead.
 - [Compared with Go and Rust](../language/compare/index.md) shows the same
   programs in all three languages and says what AGL gives up.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76) is
+- The specification is
   normative. Where this site and it disagree, the specification wins.
 
 ## Use the tools

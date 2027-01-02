@@ -424,7 +424,7 @@ of a class, and there is no inheritance.
   [`type-annotation-missing`](../toolchain/diagnostics/type.md#type-annotation-missing) and [`name-prelude-redefinition-forbidden`](../toolchain/diagnostics/name.md#name-prelude-redefinition-forbidden).
 - `agl query members <Type>` lists the fields, methods and interfaces of a
   type.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 4, defines every type, the four user forms, subtyping and
   equality.
 - [Match and patterns](match.md) reads a sum type. [Interfaces and generics](interfaces.md) covers

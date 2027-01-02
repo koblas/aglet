@@ -690,7 +690,7 @@ overloading: a second function takes a second name.
   [`name-impl-deprecation-forbidden`](../toolchain/diagnostics/name.md#name-impl-deprecation-forbidden), [`name-attribute-unknown`](../toolchain/diagnostics/name.md#name-attribute-unknown),
   [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden), [`syntax-attribute-spelling-stale`](../toolchain/diagnostics/syntax.md#syntax-attribute-spelling-stale) and
   [`call-attribute-arguments-mismatch`](../toolchain/diagnostics/call.md#call-attribute-arguments-mismatch).
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 5, defines parameters, modes, methods, constants and attributes.
   Section 7 defines how a body returns.
 - [Closures and iteration](closures.md) covers function values.

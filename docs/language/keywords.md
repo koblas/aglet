@@ -1854,7 +1854,7 @@ In full: [Capabilities](capabilities.md#a-foreign-function-names-its-authority).
 - [Grammar](grammar.md) gives the production each word appears in.
 - [Deliberate omissions](omissions.md) lists the words of other languages
   that AGL does not have, each with its replacement.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 1, lists the reserved words and the contextual words. Section 5
   defines the attributes.
 - [Diagnostics](../toolchain/diagnostics.md) explains how diagnostic names

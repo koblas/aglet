@@ -412,7 +412,6 @@ agl run                     # in a package directory: checks, then runs main
 <span class="landing-kicker">Documents</span>
 
 - [What has been measured](measurements.md): each gate's result, its pass line and its limits.
-- [Design brief and language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76). The "Language specification" tab is normative.
 - [A tour of AGL](tour/index.md): thirteen lessons, each with a program to run and one change to make.
 - [AGL by Example](by-example/index.md): short, complete programs with their output, one idea each, in the manner of Go by Example.
 - [The language in brief](language/index.md): types, functions, effects and tests, with a link to the page for each feature.

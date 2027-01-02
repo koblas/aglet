@@ -211,5 +211,5 @@ above:
   modules are laid out.
 - [`package` diagnostics](diagnostics/package.md).
 - [`agl query`](query.md) answers questions about the same interface.
-- [The specification, sections 3 and 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification, sections 3 and 14,
   "Interface files".

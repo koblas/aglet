@@ -356,7 +356,7 @@ Write `var n = 0`.
   [`foreign-let-mut`](../toolchain/diagnostics/foreign.md#foreign-let-mut) and [`foreign-compound-assignment`](../toolchain/diagnostics/foreign.md#foreign-compound-assignment).
 - For constants: [`type-constant-traps`](../toolchain/diagnostics/type.md#type-constant-traps), [`type-constant-cycle-forbidden`](../toolchain/diagnostics/type.md#type-constant-cycle-forbidden),
   [`type-constant-unfinished`](../toolchain/diagnostics/type.md#type-constant-unfinished) and [`type-constant-foreign-forbidden`](../toolchain/diagnostics/type.md#type-constant-foreign-forbidden).
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 7, defines bindings, assignment and shadowing. Section 5 defines
   constants.
 - [Functions](functions.md) covers `mut` parameters. [Match and patterns](match.md) covers

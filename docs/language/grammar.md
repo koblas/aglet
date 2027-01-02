@@ -1,7 +1,7 @@
 # Grammar
 
 This page gives the lexical rules and the grammar of AGL as
-[the specification, sections 1 and 2](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+the specification, sections 1 and 2,
 states them, with lines that `agl` accepts and rejects. It is a reference: the
 reason for each form is on the feature page that the section links.
 
@@ -728,7 +728,7 @@ Constraints:
 
 ## Look it up
 
-- [The specification, section 1](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76):
+- The specification, section 1:
   lexical structure. Section 2: the grammar.
 - `agl parse <file>` prints the syntax tree of one file, and `agl lex <file>`
   its tokens: [`agl lex` and `agl parse`](../toolchain/lex-parse.md).

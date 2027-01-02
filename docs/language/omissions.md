@@ -3,7 +3,7 @@
 AGL leaves things out on purpose. Each absence removes a second way to write
 the same thing, or a place where an effect or a failure could hide. This page
 collects them from the
-[language specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+language specification,
 which is normative.
 
 ## Foreign idioms
