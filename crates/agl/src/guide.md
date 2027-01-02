@@ -238,7 +238,8 @@ change an item inside a collection, use `update`, not a `get` and an `insert`.
 
 **Effects need a capability parameter.** `Io` and its parts (`io.console`, `io.fs`, `io.clock`, …) are
 passed as parameters, never stored in a field or captured by a closure. A function without one is pure. Narrow one where it is
-passed: `load(io.fs.read_only(), path)`.
+passed: `load(io.fs.read_only(), path)`. A `capability type JobIo = { files: FsRead, log: Log }` passes a
+few as one parameter.
 
 **Errors are values.** `Result<T, E>` for failure, with `E` a type or a union of types; `Option<T>` for
 absence. A `Result` may not be dropped: use `?` or `match`.

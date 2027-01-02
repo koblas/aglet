@@ -1,0 +1,32 @@
+module m
+
+capability type A<T> = { log: Log }
+
+fn a() -> Int { 1 }
+
+capability type B = | X | Y
+
+fn b() -> Int { 1 }
+
+capability type C = new Log
+
+fn c() -> Int { 1 }
+
+capability type D = {}
+
+fn d() -> Int { 1 }
+
+capability fn e() -> Int { 1 }
+
+pub opaque capability type F = { log: Log }
+
+fn f() -> Int { 1 }
+
+capability type G = { log: Log }
+  ensures true
+
+fn g() -> Int { 1 }
+
+capability resource type H = { log: Log }
+
+fn h() -> Int { 1 }

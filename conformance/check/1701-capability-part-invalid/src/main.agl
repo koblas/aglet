@@ -1,0 +1,54 @@
+module app
+
+import std.fs
+import std.rand
+import std.stream
+
+capability type Small = { log: Log }
+
+// A part is a capability of the table, and not one of the whole sets.
+capability type Wrong = {
+  io: Io,
+  group_of: Group<Io>,
+  tasks: TaskScope,
+  small: Small,
+  count: Int,
+  files: List<Fs>,
+  reader: stream.Reader<fs.File>,
+  secure: rand.Secure,
+  job: Task<Int>,
+  maybe: Option<Log>,
+  call: fn(Fs) -> Int,
+  lost: Missing,
+  ok: Env,
+}
+
+// Reading a wrong part says nothing more.
+fn use(io: Wrong) -> Int {
+  io.count + 1
+}
+
+// `scope` and the methods' names are taken.
+capability type Names = {
+  scope: Log,
+  group: Log,
+  within: Log,
+  shielded: Log,
+  isolate: Log,
+  checkpoint: Log,
+  spawn: Log,
+}
+
+// A wrong part that is private too is only a wrong part.
+pub capability type Shown = { small: Small, pairs: List<Pair<Int>> }
+
+// A type that is not known leaves the private one to report.
+pub capability type Half = { pair: Pair<Missing> }
+
+type Pair<T> = { left: T, right: T }
+
+fn Small.within(self) -> Int { 1 }
+
+fn Small.log_it(self) {
+  self.log.info("fine")
+}

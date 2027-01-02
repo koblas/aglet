@@ -8,6 +8,7 @@ use crate::items::{Item, ItemKind};
 use crate::scope::Resolved;
 use crate::syntax::Ast;
 use crate::types::Mode as TyMode;
+use crate::types::std_sigs::is_caller;
 use crate::types::{Def, Dispatch, Env, Facts, ParamId, Prim, RefineOf, StdSigs, Tri, Ty};
 use agl_ir::walk::{changed, read_place};
 use agl_ir::{
@@ -18,8 +19,11 @@ use agl_syntax::{Child, Keyword, Punct, SourceFile, Span, SyntaxKind, TokenKind}
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+mod caller;
 mod captures;
 mod invariant;
+
+pub(super) use caller::main_over_io;
 
 pub(super) use invariant::{fields_read, record_fn};
 
@@ -114,6 +118,12 @@ impl<'t> StdAt<'t> {
             .iter()
             .find(|(p, _)| &*p.name == param)
             .map(|(_, t)| t)
+    }
+
+    /// The type of the capability its `C` is, for a member over `C`.
+    fn caller(self) -> Option<&'t Ty> {
+        let mut all = self.targs.iter();
+        all.find(|(p, _)| is_caller(p)).map(|(_, t)| t)
     }
 }
 
@@ -372,11 +382,16 @@ impl<'c, 'a> Body<'c, 'a> {
     }
 
     /// The types of lambda `id`, node `n`, whose frame `open` is (design
-    /// 713). A lambda the type pass did not type gets none.
-    fn lambda_types(&mut self, n: u32, id: usize, open: &Open) {
-        let Some(Ty::Fn(ps, ret)) = self.facts().and_then(|f| f.lambda_tys.get(&n)).cloned() else {
+    /// 713), its first parameter what `hand` hands it. A lambda the type
+    /// pass did not type gets none.
+    fn lambda_types(&mut self, n: u32, id: usize, open: &Open, hand: Option<caller::Hand>) {
+        let Some(Ty::Fn(mut ps, ret)) = self.facts().and_then(|f| f.lambda_tys.get(&n)).cloned()
+        else {
             return;
         };
+        if let (Some(hand), Some((_, t))) = (hand, ps.first_mut()) {
+            *t = hand.token();
+        }
         self.lambda_frame(id, open, &ps, &ret);
     }
 
@@ -1436,6 +1451,12 @@ impl<'c, 'a> Body<'c, 'a> {
                 Some(&b) => self.expr(b),
                 None => return self.unsupported(n, "internal error: a field of nothing".into()),
             };
+            // `g.io` of a group opened through a capability type.
+            let opened = self.targs(n);
+            let opened = opened.iter().find(|(p, _)| is_caller(p));
+            if let Some(x) = opened.and_then(|(_, t)| self.caller(t)) {
+                return self.group_io(&x, base, self.loc(n));
+            }
             return Expr::Field {
                 base: Box::new(base),
                 name: self.member_name(n),
@@ -1492,10 +1513,14 @@ impl<'c, 'a> Body<'c, 'a> {
                 name: &s.name,
                 targs: &targs,
             };
-            let StdUses { ord, codec, stream } = match self.std_uses(at) {
+            let uses = match self.std_uses(at) {
                 Ok(uses) => uses,
                 Err(why) => return self.unsupported(n, why),
             };
+            if let Some(x) = at.caller().and_then(|t| self.caller(t)) {
+                return self.caller_value(n, &x, at, uses);
+            }
+            let StdUses { ord, codec, stream } = uses;
             // A value form is called later, with operands the prover does
             // not see: never proved.
             let overflow = if crate::types::std_may_overflow(s.owner, &s.name) {
@@ -1733,6 +1758,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 callee: Box::new(f),
                 args,
                 loc,
+                forward: false,
             },
             Err(e) => e,
         }
@@ -1765,6 +1791,10 @@ impl<'c, 'a> Body<'c, 'a> {
         let base = (self.ast().node_of(n, SyntaxKind::ArgList))
             .and_then(|l| self.ast().node_of(l, SyntaxKind::ArgRest));
         if let Some(base) = base {
+            let made = self.facts().and_then(|f| f.ctors.get(&callee));
+            if let Some(x) = made.and_then(|t| self.caller(t)) {
+                return self.caller_update(&x, &args, base, loc);
+            }
             return self.record_update(callee, &args, base);
         }
         let facts = self.facts();
@@ -1776,6 +1806,9 @@ impl<'c, 'a> Body<'c, 'a> {
         }
         if let Some(owner) = facts.and_then(|f| f.ctors.get(&callee)) {
             let values = args.iter().map(|&a| self.arg_value(a)).collect();
+            if let Some(x) = self.caller(owner) {
+                return self.assemble(&x, values, loc);
+            }
             let value = self.construct(callee, owner, values);
             return self.err_at(value, loc);
         }
@@ -1900,6 +1933,15 @@ impl<'c, 'a> Body<'c, 'a> {
             Ok(uses) => uses,
             Err(why) => return self.unsupported(n, why),
         };
+        if let Some(x) = at.caller().and_then(|t| self.caller(t)) {
+            let recv = method.then(|| self.exprs(callee).first().copied());
+            let values = args.iter().map(|&a| self.exprs(a).first().copied());
+            let Some(given) = recv.into_iter().chain(values).collect::<Option<Vec<_>>>() else {
+                return self.unsupported(n, "internal error: a call with an empty argument".into());
+            };
+            let given = given.into_iter().map(caller::Given::Node).collect();
+            return self.over_caller(self.loc(n), &x, (callee, at), uses, given);
+        }
         let mut out = Vec::new();
         if method {
             let Some(recv) = self.exprs(callee).first().copied() else {
@@ -2128,7 +2170,14 @@ impl<'c, 'a> Body<'c, 'a> {
     /// it captures the slots it reads that are bound outside it
     /// (DOC-SPEC 5; decision CL-1, design 348).
     fn lambda(&mut self, n: u32) -> Expr {
+        self.lambda_over(n, None)
+    }
+
+    /// Lambda `n`; `over`: the body of a std call over a capability type,
+    /// which the std call hands its scope alone.
+    fn lambda_over(&mut self, n: u32, over: Option<&caller::Handed<'_>>) -> Expr {
         let loc = self.loc(n);
+        let around = self.open.len();
         self.open.push(Open::default());
         let mut params = Vec::new();
         // A `mut` parameter is a slot like any other: the caller reads its
@@ -2142,6 +2191,7 @@ impl<'c, 'a> Body<'c, 'a> {
                 params.push(pat);
             }
         }
+        let first = over.and_then(|h| self.take_handed(h, around, params.first_mut()?, loc));
         // A lambda body starts fresh traces, even inside an `Err` arm.
         let outer = self.err_arm.take();
         let body = match self.ast().node_of(n, SyntaxKind::Block) {
@@ -2149,6 +2199,13 @@ impl<'c, 'a> Body<'c, 'a> {
             None => self.unsupported(n, "internal error: a lambda with no body".into()),
         };
         self.err_arm = outer;
+        let body = match first {
+            Some(s) => Expr::Block {
+                stmts: vec![s],
+                tail: Some(Box::new(body)),
+            },
+            None => body,
+        };
         let open = self.open.pop().unwrap_or_default();
         let taken = self
             .facts()
@@ -2161,7 +2218,7 @@ impl<'c, 'a> Body<'c, 'a> {
             .filter(|s| open.captures.iter().any(|(outer, _)| outer == s))
             .collect();
         let id = self.cx.lambdas.borrow().len();
-        self.lambda_types(n, id, &open);
+        self.lambda_types(n, id, &open, over.map(|h| h.hand));
         let mut all = self.cx.lambdas.borrow_mut();
         all.push(ir::Lambda {
             loc,
@@ -2891,6 +2948,8 @@ impl<'c, 'a> Body<'c, 'a> {
             .upper(p)
             .map(|t| self.ast().text(t).to_string())
             .unwrap_or_default();
+        // The one part of a capability type is not its record's only field.
+        let part = self.only_part(p);
         let mut fields = Vec::new();
         if let Some(list) = self.ast().node_of(p, SyntaxKind::SubPatList) {
             let kids: Vec<u32> = self
@@ -2926,16 +2985,17 @@ impl<'c, 'a> Body<'c, 'a> {
                             .map(|t| self.ast().text(t).to_string())
                             .unwrap_or_default();
                         let pat = self.pattern(c);
-                        let key = if single {
-                            FieldKey::Bare(field)
-                        } else {
-                            FieldKey::Name(field)
+                        let key = match &part {
+                            Some(part) => FieldKey::Name(part.clone()),
+                            None if single => FieldKey::Bare(field),
+                            None => FieldKey::Name(field),
                         };
                         fields.push((key, pat));
                     }
                     _ => {
                         let pat = self.pattern(c);
-                        fields.push((FieldKey::Only, pat));
+                        let key = part.clone().map_or(FieldKey::Only, FieldKey::Name);
+                        fields.push((key, pat));
                     }
                 }
             }

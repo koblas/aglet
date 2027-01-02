@@ -1,0 +1,23 @@
+module app
+
+capability type Two = { log: Log, clock: Clock }
+
+// Parts of two simulated worlds make no value.
+fn test_two_worlds(t: Test) {
+  let other = t.simulated(seed: 1)
+  let io = Two(log: t.io.log, clock: other.clock)
+  io.log.info("unreachable")
+}
+
+fn test_the_second_world_alone(t: Test) {
+  let other = t.simulated(seed: 1)
+  let io = Two(log: other.log, clock: other.clock)
+  io.log.info("fine")
+}
+
+fn test_an_update_from_another_world(t: Test) {
+  let other = t.simulated(seed: 1)
+  let io = Two(log: t.io.log, clock: t.io.clock)
+  let mixed = Two(log: other.log, ..io)
+  mixed.log.info("unreachable")
+}

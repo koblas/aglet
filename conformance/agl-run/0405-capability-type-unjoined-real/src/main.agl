@@ -1,0 +1,82 @@
+module app
+
+import std.fs
+import std.task
+import std.time
+
+capability type Work = { files: FsRead, clock: Clock, out: ConsolePrint }
+
+fn work(io: Io) -> Work {
+  Work(files: io.fs.dir("in").read_only(), clock: io.clock, out: io.console.print_only())
+}
+
+fn seen(io: Work, name: String) -> String {
+  match io.files.read_string(name) {
+    Ok(s) => s,
+    Err(fs.Denied(p)) => f"denied {p}",
+    Err(Cancelled) => "cancelled",
+    Err(_) => "not read",
+  }
+}
+
+// Shielded from the group's end, so the body of the group returns first
+// and the part is used after it.
+fn after(io: Work, name: String; wait: Int) {
+  let said = io.shielded(time.seconds(1), fn(s) {
+    match s.clock.sleep(time.ms(wait)) {
+      _ => {},
+    }
+    match s.out.print(f"{name}: {seen(s, name)}") {
+      _ => {},
+    }
+  })
+  match said {
+    _ => {},
+  }
+}
+
+fn unjoined(io: Work) -> Int {
+  io.group(fn(g) {
+    for (name, wait) in [("a.txt", 5), ("../b.txt", 200)] {
+      let job = g.spawn(fn(t) { after(t, name, wait: wait) })
+      if name.is_empty() {
+        job.join()
+      }
+    }
+    return 1
+  })
+}
+
+fn pick(io: Work) -> fn(Work, String) -> String {
+  match io.out.print("picked") {
+    _ => {},
+  }
+  return seen
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("in")?
+  io.fs.write_string("in/a.txt", content: "text")?
+  io.fs.write_string("b.txt", content: "secret")?
+  let w = work(io)
+  w.out.print(f"{unjoined(w)}")?
+  // The body is evaluated once, whatever the number of items.
+  for s in task.each(w, ["a.txt", "../b.txt", "a.txt"], pick(w), limit: 2) {
+    w.out.print(s)?
+  }
+  let joined = w.group(fn(g) {
+    let slow = g.spawn(fn(t) { nap(t) })
+    return match g.io.within(time.ms(1), fn(_t) { slow.join() }) {
+      Finished(s) => s,
+      TimedOut => "timed out",
+    }
+  })
+  return w.out.print(joined)
+}
+
+fn nap(io: Work) -> String {
+  match io.clock.sleep(time.seconds(1)) {
+    Ok(()) => "slept",
+    Err(Cancelled) => "cancelled",
+  }
+}

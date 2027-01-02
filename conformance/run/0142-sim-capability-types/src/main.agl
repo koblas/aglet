@@ -1,0 +1,99 @@
+module app
+
+import std.fs
+import std.net
+import std.task
+import std.time
+
+capability type Work = { input: FsRead, output: FsAdd, net: NetConnect, clock: Clock }
+
+fn work(io: Io) -> Work {
+  Work(
+    input: io.fs.dir("in").read_only(),
+    output: io.fs.dir("out").add_only(),
+    net: io.net.connect_only().only(hosts: ["near.test"]),
+    clock: io.clock,
+  )
+}
+
+fn copy(io: Work, name: String) -> String {
+  let text = match io.input.read_string(name) {
+    Ok(s) => s,
+    Err(fs.Denied(p)) => return f"read denied {p}",
+    Err(_) => return "not read",
+  }
+  match io.clock.sleep(time.ms(1)) {
+    _ => {},
+  }
+  let far = match io.net.connect(host: "far.test", port: 80) {
+    Err(net.Denied(_)) => "far denied",
+    _ => "far reached",
+  }
+  return match io.output.write_string(name, content: text) {
+    Ok(()) => f"copied {name}, {far}",
+    Err(fs.Exists(p)) => f"{p} exists, {far}",
+    Err(_) => "not written",
+  }
+}
+
+// Views made for a body end with it, so a loop of bodies holds no more
+// than one pass does.
+fn passes(io: Work) -> Int {
+  var n = 0
+  for _ in 0..<100 {
+    match io.within(time.seconds(1), fn(w) { w.input.stat("a.txt").is_ok() }) {
+      Finished(true) => {
+        n = n + 1
+      },
+      _ => {},
+    }
+  }
+  return n
+}
+
+fn nap(io: Work) -> String {
+  match io.clock.sleep(time.seconds(9)) {
+    Ok(()) => "slept",
+    Err(Cancelled) => "cancelled",
+  }
+}
+
+fn late(io: Work) -> String {
+  match io.within(time.ms(1), nap) {
+    Finished(s) => s,
+    TimedOut => "timed out",
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | task.Closed | Cancelled> {
+  io.fs.make_dir("in")?
+  io.fs.make_dir("out")?
+  for name in ["a.txt", "b.txt", "c.txt"] {
+    io.fs.write_string(f"in/{name}", content: name)?
+  }
+  let w = work(io)
+  let out = io.console.print_only()
+  let names = ["a.txt", "b.txt", "c.txt", "a.txt", "../out/a.txt"]
+  for line in task.each(w, names, fn(inner, name) { copy(inner, name) }, limit: 1) {
+    out.print(line)?
+  }
+  let spawned = w.group(fn(g) {
+    let a = g.spawn(fn(t) { copy(t, "b.txt") })
+    let b = g.spawn(fn(t) { late(t) })
+    let here = copy(g.io, "c.txt")
+    return f"{a.join()}; {b.join()}; {here}"
+  })
+  out.print(spawned)?
+  out.print(f"{passes(w)}")?
+  match w.isolate(fn(t) { copy(t, "a.txt") }) {
+    Ok(s) => out.print(s)?,
+    Err(_) => out.print("trapped")?,
+  }
+  let cell = task.locked(w, 1)
+  cell.with(w, fn(mut v) { v = v + 1 })?
+  let (tx, rx) = task.channel<Int>(w, capacity: 1)
+  tx.send(w, cell.read(w)?)?
+  let got = rx.recv(w.scope)?
+  out.print(f"{got.or(0)}")?
+  return Ok(())
+}

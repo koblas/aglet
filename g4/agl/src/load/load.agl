@@ -38,12 +38,12 @@ type Tally = { files: Int, records: Int, flawed: Int }
 
 /// Reads and checks the input below `dir`, `jobs` usage files at a time. With
 /// `verbose` it logs each usage file.
-pub fn load(io: Io, dir: String; jobs: Positive, verbose: Bool)
+pub fn load(io: source.ReadIo, dir: String; jobs: Positive, verbose: Bool)
   -> Result<Input, source.Unreadable | Invalid | Cancelled>
 {
-  let catalog_text = source.read(io.fs, dir, problem.CatalogFile)?
-  let accounts_text = source.read(io.fs, dir, problem.AccountsFile)?
-  let files = source.usage_files(io.fs, dir)?
+  let catalog_text = source.read(io.files, dir, problem.CatalogFile)?
+  let accounts_text = source.read(io.files, dir, problem.AccountsFile)?
+  let files = source.usage_files(io.files, dir)?
   let tally = task.locked(io, Tally(files: 0, records: 0, flawed: 0))
   let results = source.read_each<Page<usage.Reading>>(
     io,
@@ -73,7 +73,9 @@ pub fn load(io: Io, dir: String; jobs: Positive, verbose: Bool)
   return check(sheet, counted)
 }
 
-fn add_to(tally: task.Locked<Tally>, io: Io, page: Page<usage.Reading>) -> Result<(), Cancelled> {
+fn add_to(tally: task.Locked<Tally>, io: source.ReadIo, page: Page<usage.Reading>)
+  -> Result<(), Cancelled>
+{
   tally.with(io, fn(mut sum) {
     sum.files = sum.files + 1
     sum.records = sum.records + page.rows.len()

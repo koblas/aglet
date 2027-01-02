@@ -190,7 +190,7 @@ impl Walk<'_, '_> {
     pub(super) fn capability_uses(&self, uses: &[BoundUse]) -> HashSet<(u32, ParamId)> {
         let second: Vec<&BoundUse> = uses
             .iter()
-            .filter(|u| capture::second_class(self.tab.walk(&u.var)))
+            .filter(|u| self.env.second_class(self.tab.walk(&u.var)))
             .filter(|u| self.settled_use(&u.var).is_some())
             .collect();
         if second.is_empty() {
@@ -208,7 +208,7 @@ impl Walk<'_, '_> {
                 .collect(),
             verdicts: HashMap::new(),
             closures: (self.closures.iter())
-                .filter(|(_, t)| capture::second_class(self.tab.walk(t)))
+                .filter(|(_, t)| self.env.second_class(self.tab.walk(t)))
                 .map(|(n, _)| *n)
                 .collect(),
             returns: HashMap::new(),
@@ -260,7 +260,7 @@ impl Walk<'_, '_> {
     /// its declaration writes stays.
     pub(super) fn inferred_expect(&mut self, t: Ty, place: Option<u32>) -> Ty {
         let now = self.tab.resolve(&t);
-        if capture::second_class(&now) || !capture::holds_second_class(&now, 0) {
+        if self.env.second_class(&now) || !self.env.holds_second_class(&now) {
             return t;
         }
         self.mark_inferred(&t, place, &mut Vec::new())
@@ -271,7 +271,7 @@ impl Walk<'_, '_> {
             return t.clone();
         }
         let t = self.tab.shallow(t);
-        if capture::second_class(&t) {
+        if self.env.second_class(&t) {
             if place.is_some_and(|p| self.place_writes(p, at)) {
                 return t;
             }
@@ -404,7 +404,7 @@ impl Walk<'_, '_> {
             Ty::Param(p) => At::Param(p, path.len()),
             Ty::Unknown => At::Unknown,
             t if matches!(path.last(), Some(Step::Arg(_) | Step::Elem(_)))
-                && capture::second_class(&t) =>
+                && self.env.second_class(&t) =>
             {
                 At::Stored
             }
@@ -603,7 +603,7 @@ impl Walk<'_, '_> {
             let mut at = Vec::new();
             positions(t, p, &mut Vec::new(), &mut at);
             at.iter().any(|path| match path.last() {
-                None => (self.head_of(e)).is_none_or(capture::second_class),
+                None => (self.head_of(e)).is_none_or(|t| self.env.second_class(t)),
                 Some(s) => *s == Step::Result,
             })
         })

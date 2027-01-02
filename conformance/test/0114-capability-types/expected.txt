@@ -1,0 +1,9 @@
+ok    app.test_limits_travel
+ok    app.test_parts_follow_the_scope
+ok    app.test_the_opener_goes_on
+ok    app.test_a_task_scope_waits
+ok    app.test_a_server_hands_its_type_on
+ok    app.test_a_connection_handler
+ok    app.test_a_connection_handler_keeps_limits
+
+7 tests: 7 passed, 0 failed

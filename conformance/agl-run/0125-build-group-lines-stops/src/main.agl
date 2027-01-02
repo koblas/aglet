@@ -74,7 +74,7 @@ fn drain(io: Io, inbox: Receiver<Result<String, stream.Error>>) -> Result<String
 
 // The first line is received, the second is queued, and on another worker the
 // reader may have the third by when the receiver goes.
-fn take_one(g: Group) -> Result<String, Cancelled> {
+fn take_one(g: Group<Io>) -> Result<String, Cancelled> {
   let parts = stream.Reader.over(take Parts(parts: ["a\n", "b\n", "c\n", "d\n"], at: 0, most: 3))
   let inbox = g.lines(take parts)
   guard let Some(item) = inbox.recv(g.io)? else {

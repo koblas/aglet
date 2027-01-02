@@ -301,7 +301,12 @@ fn entry<'a>(
         }
         let (f, err) = crate::types::main_entry(input.env, unit)?;
         let func = *ids.funcs.get(&(unit, f))?;
-        Some((func, body::show_err(&cx_for(unit)?, f, &err)))
+        let cx = cx_for(unit)?;
+        let func = match body::main_over_io(&cx, f, func) {
+            Some(made) => cx.mono.borrow_mut().add(made),
+            None => func,
+        };
+        Some((func, body::show_err(&cx, f, &err)))
     })
 }
 
@@ -523,18 +528,29 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
             Shape::Sum(vs) => vs.iter().map(|v| v.name.as_str()).collect(),
             Shape::Foreign { .. } => continue,
         };
+        let def = Def::Pkg {
+            module: *module,
+            name: name.as_str().into(),
+        };
         let mut all = Vec::new();
         for c in ctors {
             let Some(ctor) = input.env.pkg_ctor(*module, c) else {
                 all.clear();
                 break;
             };
-            all.push(
-                ctor.fields
-                    .iter()
-                    .map(|(_, ft)| valty::val_ty(ids, input.env, ft, &ctor.tparams))
-                    .collect(),
-            );
+            let mut tys: Vec<ir::ValTy> = ctor
+                .fields
+                .iter()
+                .map(|(_, ft)| valty::val_ty(ids, input.env, ft, &ctor.tparams))
+                .collect();
+            // The scope `type_shape` adds.
+            if input
+                .env
+                .capability_type(&Ty::Named(def.clone(), Vec::new()))
+            {
+                tys.push(ir::ValTy::Io);
+            }
+            all.push(tys);
         }
         t.field_tys = all;
     }
@@ -567,6 +583,10 @@ fn field_tys(input: &Input<'_>, prog: &mut Program, ids: &Ids) {
         t.field_tys = all;
     }
 }
+
+/// The accessor of a capability's scope, and the field of a capability
+/// type that holds it.
+const SCOPE: &str = "scope";
 
 enum DeclKind {
     Fn(FuncId),
@@ -2013,7 +2033,10 @@ fn number(ast: &Ast<'_>, n: u32, float: bool) -> Option<Num> {
 }
 
 /// A record's, newtype's or sum's shape. A refinement has no constructor
-/// of its own (its values are its base type's), so it has none.
+/// of its own (its values are its base type's), so it has none. A
+/// capability type has one field more than it declares, its last: the
+/// scope its parts belong to, which `io.scope` reads (no part may have
+/// that name).
 fn type_shape(ast: &Ast<'_>, decl: u32) -> Option<Shape> {
     let fields = |n: u32| -> Vec<String> {
         ast.nodes(n)
@@ -2022,7 +2045,11 @@ fn type_shape(ast: &Ast<'_>, decl: u32) -> Option<Shape> {
             .collect()
     };
     if let Some(r) = ast.node_of(decl, SyntaxKind::RecordDef) {
-        return Some(Shape::Record(fields(r)));
+        let mut names = fields(r);
+        if ast.capability_type(decl) {
+            names.push(SCOPE.to_string());
+        }
+        return Some(Shape::Record(names));
     }
     if ast.node_of(decl, SyntaxKind::NewtypeDef).is_some() {
         return Some(Shape::Newtype);

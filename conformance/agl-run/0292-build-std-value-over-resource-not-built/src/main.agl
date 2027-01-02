@@ -6,7 +6,10 @@ import std.net
 // not built: only a constructor value's `take` slot is (decisions BK-63,
 // BK-92). `agl run` runs it.
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let serve = net.serve
+  let serve: fn(Io, take net.Listener, fn(Io, take net.Conn) -> ()) -> Result<
+    (),
+    net.Error | Cancelled,
+  > = net.serve
   io.console.print("built")?
   if args.len() > 5 {
     let _ = serve

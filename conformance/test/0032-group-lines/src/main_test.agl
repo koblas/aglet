@@ -151,7 +151,7 @@ fn test_the_reader_stops_when_no_receiver_is_left(t: Test) -> Result<(), Cancell
   return Ok(())
 }
 
-fn take_one(g: Group) -> Result<String, Cancelled> {
+fn take_one(g: Group<Io>) -> Result<String, Cancelled> {
   let inbox = g.lines(take Parts.over(["a\n", "b\n", "c\n", "d\n"], most: 2))
   guard let Some(item) = inbox.recv(g.io)? else {
     return Ok("")

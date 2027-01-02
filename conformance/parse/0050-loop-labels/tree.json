@@ -40,7 +40,14 @@
       ["Param",
         "lower g",
         "punct :",
-        ["PathType", "upper Group"]
+        ["PathType",
+          "upper Group",
+          ["TypeArgs",
+            "punct <",
+            ["PathType", "upper Io"],
+            "punct >"
+          ]
+        ]
       ],
       "punct ,",
       ["Param",

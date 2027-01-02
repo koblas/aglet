@@ -1,7 +1,7 @@
 # Keywords
 
 AGL reserves 39 words. A reserved word cannot name a binding, a parameter, a
-function, a field or a module. Four more words have a meaning in one position
+function, a field or a module. Five more words have a meaning in one position
 and are ordinary names elsewhere, and three names follow `@` as attributes.
 
 This page is a reference: each word has what it does, where it may appear, an
@@ -16,7 +16,7 @@ that covers it in full.
 | [Concurrency and resources](#concurrency-and-resources) | [`select`](#kw-select) [`resource`](#kw-resource) [`take`](#kw-take) [`defer`](#kw-defer) |
 | [Contracts and tests](#contracts-and-tests) | [`requires`](#kw-requires) [`ensures`](#kw-ensures) [`assert`](#kw-assert) [`todo`](#kw-todo) [`law`](#kw-law) [`bench`](#kw-bench) |
 | [Values](#values) | [`true`](#kw-true) [`false`](#kw-false) [`self`](#kw-self) [`Self`](#kw-Self) |
-| [Contextual words](#contextual-words) | [`result`](#kw-result) [`old`](#kw-old) [`len`](#kw-len) [`matching`](#kw-matching) |
+| [Contextual words](#contextual-words) | [`result`](#kw-result) [`old`](#kw-old) [`len`](#kw-len) [`matching`](#kw-matching) [`capability`](#kw-capability) |
 | [Attributes](#attributes) | [`@deprecated`](#kw-deprecated) [`@noalloc`](#kw-noalloc) [`@budget`](#kw-budget) [`@notrap`](#kw-notrap) |
 
 ## A reserved word is not a name
@@ -1621,6 +1621,38 @@ and no shorthand such as `\d`. A pattern outside the subset is
 tests a string in an expression.
 
 In full: [Contracts and refinements](contracts.md#the-refinement-forms).
+
+### `capability` { #kw-capability }
+
+Before `type`, after an optional `pub`, `capability` declares a capability
+type: a record of the few capabilities that a function, a task or `main`
+receives in place of the whole `Io`. Each field is called a part.
+
+```rust title="AGL"
+module app
+
+capability type Report = { out: ConsolePrint }
+
+fn greet(io: Report) -> Result<(), Cancelled> {
+  io.out.print("hello")
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  greet(Report(out: io.console.print_only()))
+}
+```
+
+```text title="agl run"
+hello
+```
+
+It is not a marker on an ordinary record: a value of the type follows the
+rules of a capability, so no field, list or `var` holds one. A part whose type
+is not a capability is
+[`capability-part-invalid`](../toolchain/diagnostics/capability.md#capability-part-invalid).
+Anywhere else `capability` is an ordinary name.
+
+In full: [Capabilities](capabilities.md#capability-types).
 
 ## Attributes
 

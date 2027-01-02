@@ -14,7 +14,7 @@ The core of the language is printed by `agl guide`, and each further topic by `a
 5. Read the diagnostic name: it says what is wrong. `agl explain <name>` prints the rule, an example and the fix.
 6. Run `agl fix` to apply the fixes marked `safe`. Apply a fix marked `review` by hand, after reading it.
 7. Run `agl fmt` last. Layout is never a matter of choice.
-8. Do not reach for `async`, `await`, threads or a runtime library. A function that waits or does I/O is a plain `fn` that takes `io: Io`, or a narrower capability such as `Clock`, and is called with a plain call. Start a task with `g.spawn` inside `io.group`, pass messages on a `task.channel`, and wait on several channels with `select`. A timeout is a `select` arm on `io.clock.after(span)`, or `io.within(limit, …)` around a call.
+8. Do not reach for `async`, `await`, threads or a runtime library. A function that waits or does I/O is a plain `fn` that takes `io: Io`, or a narrower capability such as `Clock`, or a `capability type` that names a few, and is called with a plain call. Start a task with `g.spawn` inside `io.group`, pass messages on a `task.channel`, and wait on several channels with `select`. A timeout is a `select` arm on `io.clock.after(span)`, or `io.within(limit, …)` around a call.
 
 ## A minimal program
 
@@ -118,7 +118,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 ## Common mistakes
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
-2. Writing `main` any other way than `pub fn main(io: Io, args: List<String>) -> Result<(), E>`. (`type-main-signature-invalid`)
+2. Writing `main` any other way than `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, or with a `pub capability type` of the package in place of `Io`. (`type-main-signature-invalid`)
 3. Dropping a `Result`. `io.console.print(…)` returns one: follow it with `?` or return it. (`call-value-unused`, `call-discard-forbidden`)
 4. Leaving a `match` short of every value. Add the missing arm; `agl fix` adds `_ => todo` for you to fill in. (`match-arms-not-exhaustive`)
 5. Using a private type in a `pub` signature. Mark the type `pub` too. (`name-private-type-exposed`)
@@ -175,7 +175,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 - [Errors and traps](https://koblas.github.io/aglet/language/errors/): `Result`, closed error unions, `?`, `guard let`, traps
 - [Closures and iteration](https://koblas.github.io/aglet/language/closures/): `fn(x) { … }`, captures, `seq()`
 - [Interfaces and generics](https://koblas.github.io/aglet/language/interfaces/): `impl`, bounds, operators
-- [Capabilities](https://koblas.github.io/aglet/language/capabilities/): `Io` and its parts, purity from the signature
+- [Capabilities](https://koblas.github.io/aglet/language/capabilities/): `Io` and its parts, capability types, purity from the signature
 - [Contracts and refinements](https://koblas.github.io/aglet/language/contracts/): `requires`, `ensures` on a function or a record type, interval proofs
 - [Tests](https://koblas.github.io/aglet/language/tests/): `_test.agl` files, `Test`, `agl test`
 - [Modules and packages](https://koblas.github.io/aglet/language/modules/): `module`, `import`, `pub`, `agl.toml`

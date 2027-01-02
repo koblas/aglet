@@ -23,7 +23,7 @@
 //! open a block recurse, and the parser bounds their nesting (E0059).
 
 use super::Walk;
-use super::capture::{root_node, second_class};
+use super::capture::root_node;
 use super::linear::path_names;
 use crate::syntax::{Ast, is_short_circuit, select_arms};
 use crate::types::ty::{Tri, Ty, has_unknown};
@@ -550,7 +550,7 @@ impl Walk<'_, '_> {
         }
         let plain = |t: Option<Ty>| {
             t.is_some_and(|t| {
-                !has_unknown(&t, 0) && !second_class(&t) && self.impure_name(&t).is_none()
+                !has_unknown(&t, 0) && !self.env.second_class(&t) && self.impure_name(&t).is_none()
             })
         };
         let recv = (ast.nodes(n).next())

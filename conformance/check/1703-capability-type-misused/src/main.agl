@@ -1,0 +1,86 @@
+module app
+
+import std.task
+
+capability type Out = { log: Log }
+
+// A capability that is left out is out of reach.
+fn beyond(io: Out) -> Int {
+  io.net.only(hosts: [])
+  return 1
+}
+
+// Only `Io` tells the time without a `Clock`.
+fn when(io: Out, s: TaskScope) -> Int {
+  let _ = io.now()
+  let _ = s.elapsed()
+  let _ = s.log
+  return 1
+}
+
+// What a function over tasks takes.
+fn wrong(io: Io) -> Int {
+  let _ = task.locked(io.fs, 1)
+  let _ = task.channel<Int>(3, capacity: 1)
+  let _ = io.fs.group(fn(g) { 1 })
+  return 1
+}
+
+// The caller's type is read from its argument, and never written.
+fn written(io: Io) -> Int {
+  let _ = task.channel<Io, Int>(io, capacity: 1)
+  return 1
+}
+
+// One capability type is not another, nor an `Io`.
+fn whole(io: Io) -> Int { 1 }
+
+fn out(io: Out) -> Int { 1 }
+
+fn mixed(io: Io, o: Out, s: TaskScope) -> Int {
+  whole(o) + out(io) + out(s) + tasks(o) + tasks(io)
+}
+
+fn tasks(io: TaskScope) -> Int { 1 }
+
+// A body takes what the value it is called on is.
+fn bodies(o: Out) -> Int {
+  o.group(fn(g) { g.spawn(whole).join() })
+}
+
+// `Group` names `Io`, `TaskScope` or a capability type.
+fn bare(g: Group) -> Int { 1 }
+
+fn narrow(g: Group<Fs>) -> Int { 1 }
+
+fn plain(g: Group<Int>) -> Int { 1 }
+
+fn any<C>(g: Group<C>) -> Int { 1 }
+
+// Built by label, from every part.
+fn built(io: Io) -> Int {
+  out(Out()) + out(Out(log: io.console)) + out(Out(log: io.log, fs: io.fs))
+}
+
+// Nobody makes these.
+fn made() -> Int {
+  let _ = TaskScope()
+  let _ = Io()
+  return 1
+}
+
+// A method is called on a value, and not through its type.
+fn Out.note(self) {
+  self.log.info("noted")
+}
+
+fn by_path(io: Io, o: Out) -> fn(Out) -> Result<(), Cancelled> {
+  match Io.checkpoint(io) {
+    _ => {},
+  }
+  match Out.checkpoint(o) {
+    _ => {},
+  }
+  Out.note(o)
+  return Out.checkpoint
+}

@@ -1,0 +1,8 @@
+module app
+
+pub capability type AppIo = { out: ConsolePrint }
+
+pub fn main(io: AppIo, args: List<String>) -> Result<(), Cancelled> {
+  io.out.print("before")?
+  return io.out.print(f"{9223372036854775807 - args.len() + 1}")
+}

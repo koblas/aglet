@@ -1,0 +1,28 @@
+module app
+
+// A capability type is retired as any type is: each use is reported, and its
+// own methods are not.
+@deprecated("use Wide")
+pub capability type Narrow = { log: Log }
+
+pub fn Narrow.note(self) {
+  self.log.info("noted")
+}
+
+pub capability type Wide = { log: Log, clock: Clock }
+
+pub fn param(io: Narrow) {
+  io.note()
+}
+
+pub fn build(io: Io) {
+  Narrow(log: io.log).note()
+}
+
+pub fn group(g: Group<Narrow>) {
+  g.io.log.info("in a group")
+}
+
+pub fn wide(io: Wide) {
+  io.log.info("fine")
+}

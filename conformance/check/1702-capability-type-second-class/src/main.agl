@@ -1,0 +1,59 @@
+module app
+
+import std.task
+
+capability type Out = { console: ConsolePrint, log: Log }
+
+type Held = { out: Out }
+
+type Choice =
+  | With(out: Out)
+  | Without
+
+type Key = new Out
+
+fn stored(out: Out) -> Int {
+  var o = out
+  let all = [out]
+  let _ = (out, 1)
+  let _ = Some(out)
+  return all.len() + say(o)
+}
+
+fn captured(out: Out) -> fn() -> Int {
+  fn() { say(out) }
+}
+
+fn say(out: Out) -> Int {
+  out.log.info("hi")
+  return 1
+}
+
+// A spawned task gets its own; it cannot take its parent's.
+fn spawned(io: Io, out: Out) -> Int {
+  io.group(fn(g) {
+    g.spawn(fn(t) { say(out) })
+      .join()
+  })
+}
+
+fn compared(a: Out; b: Out) -> Bool {
+  a == b
+}
+
+fn shown(a: Out) -> String { f"{a}" }
+
+fn sent(io: Io, out: Out) -> Int {
+  let _ = task.channel<Out>(io, capacity: 1)
+  return 1
+}
+
+fn result(io: Io) -> Int {
+  let _ = io.group(fn(g) { Out(console: g.io.console.print_only(), log: g.io.log) })
+  return 1
+}
+
+// A contract is pure, and a call that takes one is not.
+fn checked(out: Out) -> Int
+  requires say(out) == 1
+{ 1 }

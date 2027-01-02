@@ -79,9 +79,9 @@ bench requires ensures law
 foreign guard select defer true false self Self
 ```
 
-`result`, `old`, `len` and `matching` are keywords only in their own
-positions: the first two inside an `ensures` clause, the last two after the
-base type of a refinement. Elsewhere they are ordinary names, so a call to a
+`result`, `old`, `len`, `matching` and `capability` are keywords only in their
+own positions: the first two inside an `ensures` clause, the next two after
+the base type of a refinement, the last before `type`. Elsewhere they are ordinary names, so a call to a
 `len` method is always legal.
 
 The names after `@` in an [`Attribute`](#g-Attribute) are not reserved:
@@ -277,7 +277,7 @@ list that it breaks over lines.
 <span id="g-ImportDecl">ImportDecl</span>    = "import" <a href="#g-ModPath">ModPath</a> [ "as" <a href="#g-lower">lower</a> ] .
 <span id="g-ModPath">ModPath</span>       = <a href="#g-lower">lower</a> { "." <a href="#g-lower">lower</a> } .
 <span id="g-Item">Item</span>          = { <a href="#g-DocLine">DocLine</a> } ( <a href="#g-TypeDecl">TypeDecl</a> | <a href="#g-InterfaceDecl">InterfaceDecl</a> | <a href="#g-ImplDecl">ImplDecl</a> | <a href="#g-FnDecl">FnDecl</a>
-                | <a href="#g-ConstDecl">ConstDecl</a> | <a href="#g-ForeignDecl">ForeignDecl</a> )
+                | <a href="#g-ConstDecl">ConstDecl</a> | <a href="#g-ForeignDecl">ForeignDecl</a> | <a href="#g-CapabilityDecl">CapabilityDecl</a> )
               | <a href="#g-BenchDecl">BenchDecl</a> .
 <span id="g-ConstDecl">ConstDecl</span>     = [ "pub" ] "let" [ <a href="#g-Upper">Upper</a> "." ] <a href="#g-lower">lower</a> ":" <a href="#g-Type">Type</a> "=" <a href="#g-Expr">Expr</a> .
 <span id="g-ForeignDecl">ForeignDecl</span>   = [ "pub" ] "foreign" "fn" <a href="#g-lower">lower</a> "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ] "=" <a href="#g-StringLit">StringLit</a>
@@ -357,6 +357,7 @@ Constraints:
 ### Type declarations
 
 <pre class="grammar"><code><span id="g-TypeDecl">TypeDecl</span>      = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" [ "opaque" ] ] [ "resource" ] "type" <a href="#g-Upper">Upper</a> [ <a href="#g-TypeParams">TypeParams</a> ] [ <a href="#g-Requires">Requires</a> ] "=" <a href="#g-TypeDef">TypeDef</a> [ <a href="#g-Invariant">Invariant</a> ] .
+<span id="g-CapabilityDecl">CapabilityDecl</span> = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" ] "capability" "type" <a href="#g-Upper">Upper</a> "=" <a href="#g-RecordDef">RecordDef</a> .
 <span id="g-Invariant">Invariant</span>     = "ensures" <a href="#g-Expr">Expr</a> .
 <span id="g-Requires">Requires</span>      = "requires" <a href="#g-lower">lower</a> { "|" <a href="#g-lower">lower</a> } .
 <span id="g-TypeDef">TypeDef</span>       = <a href="#g-RecordDef">RecordDef</a> | <a href="#g-SumDef">SumDef</a> | "new" <a href="#g-Type">Type</a> | <a href="#g-Type">Type</a> <a href="#g-Refine">Refine</a> .
@@ -393,6 +394,8 @@ type Sorted<T: Ord + Show> = { items: List<T> }      // ok
 pub opaque type Percent = Int in 0..=100             // ok
 opaque type Percent = Int in 0..=100                 // rejected: syntax-token-unexpected
 resource type Upload requires finish | abort = { id: Int }   // ok
+pub capability type JobIo = { files: FsRead, log: Log }      // ok
+capability type Empty = {}                           // rejected: syntax-token-unexpected
 ```
 
 Constraints:
@@ -407,9 +410,12 @@ Constraints:
   takes a start and no end; between two bounds it is
   [`syntax-range-end-ambiguous`](../toolchain/diagnostics/syntax.md#syntax-range-end-ambiguous).
 - `opaque` follows `pub` only.
+- A capability type takes no type parameters and no clause. Its one attribute
+  is `@deprecated`, as for any type.
 
 [Types](types.md) covers records, sums, newtypes and refinements.
 [Contracts and refinements](contracts.md#a-records-ensures) covers a record's `ensures`.
+[Capabilities](capabilities.md#capability-types) covers capability types.
 [Ranges](ranges.md) covers the range forms. [Values and resources](resources.md) covers
 `resource` and `requires`.
 

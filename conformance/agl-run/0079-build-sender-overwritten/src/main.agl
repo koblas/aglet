@@ -10,7 +10,7 @@ import std.task
 // `Sender` released later, that wait would be a deadlock, whatever order
 // the tasks run in. A `_` in a destructure releases its handle at once:
 // `send` on the kept `Sender` gives `Err(Closed)`.
-fn open(g: Group, name: String, n: Int; news: Sender<String>) -> Sender<Int> {
+fn open(g: Group<Io>, name: String, n: Int; news: Sender<String>) -> Sender<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let listener = g.spawn(fn(t) -> Result<(), Cancelled> {
     while let Some(m) = rx.recv(t)? {

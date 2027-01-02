@@ -17,6 +17,10 @@ let good_accounts: String = """
     # The account may come later.
     account id=acme name=Acme region=ON"""
 
+fn reading(io: Io) -> source.ReadIo {
+  source.ReadIo(files: io.fs.read_only(), log: io.log)
+}
+
 fn problems(t: Test; catalog: String, accounts: String, readings: List<String>)
   -> Result<List<String>, source.Unreadable | Cancelled>
 {
@@ -25,7 +29,7 @@ fn problems(t: Test; catalog: String, accounts: String, readings: List<String>)
   for (i, text) in readings.enumerate() {
     testing.file(t.io, f"in/usage/{i}.txt", content: text)
   }
-  return match load(t.io, "in", jobs: 2, verbose: false) {
+  return match load(reading(t.io), "in", jobs: 2, verbose: false) {
     Ok(_) => Ok([]),
     Err(e is Invalid) => Ok(e.problems.map(fn(each) { each.show() })),
     Err(e is source.Unreadable) => Err(e),
@@ -39,7 +43,7 @@ fn test_counts_include_repeats(t: Test) -> Result<(), source.Unreadable | Invali
   let line = "use id=1 account=acme meter=api on=2026-01-01 qty=5"
   testing.file(t.io, "in/usage/a.txt", content: f"{line}\n\n{line}\n")
   testing.file(t.io, "in/usage/b.txt", content: line)
-  let input = load(t.io, "in", jobs: 4, verbose: true)?
+  let input = load(reading(t.io), "in", jobs: 4, verbose: true)?
   let want = Counts(
     meters: 1,
     plans: 1,
@@ -60,7 +64,7 @@ fn test_counts_include_repeats(t: Test) -> Result<(), source.Unreadable | Invali
 
 fn test_a_file_that_is_missing_goes_before_problems(t: Test) {
   testing.file(t.io, "in/catalog.txt", content: "Meter")
-  let got = load(t.io, "in", jobs: 1, verbose: false).map(fn(input) { input.counts })
+  let got = load(reading(t.io), "in", jobs: 1, verbose: false).map(fn(input) { input.counts })
   t.equal(got, want: Err(source.Unreadable("accounts.txt")))
 }
 
@@ -214,7 +218,7 @@ fn test_the_input_that_is_loaded(t: Test) -> Result<(), source.Unreadable | Inva
   let line = "use id=1 account=a meter=api on=2026-01-02 qty=1"
   testing.file(t.io, "in/usage/a.txt", content: line)
   testing.file(t.io, "in/usage/b.txt", content: line)
-  let input = load(t.io, "in", jobs: 8, verbose: true)?
+  let input = load(reading(t.io), "in", jobs: 8, verbose: true)?
   t.equal(input.counts.charges, want: 2)
   t.equal((input.counts.accounts, input.counts.events), want: (2, 1))
   t.equal((input.counts.files, input.counts.records, input.counts.repeats), want: (2, 2, 1))
@@ -237,6 +241,6 @@ fn test_the_first_file_that_cannot_be_read_is_named(t: Test) {
   testing.file(t.io, "in/usage/gone-1.txt/x", content: "")
   testing.file(t.io, "in/usage/good.txt", content: "")
   testing.file(t.io, "in/usage/gone-2.txt/x", content: "")
-  let got = load(t.io, "in", jobs: 2, verbose: false).map(fn(input) { input.counts })
+  let got = load(reading(t.io), "in", jobs: 2, verbose: false).map(fn(input) { input.counts })
   t.equal(got, want: Err(source.Unreadable("usage/gone-1.txt")))
 }

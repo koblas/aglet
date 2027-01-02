@@ -1,0 +1,298 @@
+[
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not wrapped in a newtype",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class value: it cannot be stored in a tuple; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Some`'s type argument `T` would be `Out`, a capability, a second-class type: a type argument cannot be one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `out`, a capability (`Out`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 5,
+            "line": 24
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 3,
+            "line": 24
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `out`, a capability (`Out`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 14,
+            "line": 34
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 12,
+            "line": 34
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-data-not-satisfied",
+    "docs": "agl explain type-data-not-satisfied",
+    "fixes": [],
+    "message": "`==` needs a `Data` type, and `Out` is not `Data`: it is a capability, which is second-class and has no equality",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Out` does not implement `Show`, so `{…}` cannot embed it: write `impl Show for Out`, or embed a field that has it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Out` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 47
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 47
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `Out`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "contract-clause-not-pure",
+    "docs": "agl explain contract-clause-not-pure",
+    "fixes": [],
+    "message": "this `requires` clause names `out`, a capability (`Out`): a contract must be pure, so it may read only plain values and handles",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 58
+      }
+    }
+  }
+]

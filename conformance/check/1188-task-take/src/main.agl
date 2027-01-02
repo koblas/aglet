@@ -46,6 +46,6 @@ fn captures(io: Io, files: Fs) -> Result<Int, fs.Error | stream.Error | Cancelle
 }
 
 // A closure returning a capability: one E0440, at the closure.
-fn leaks(io: Io) -> Group {
+fn leaks(io: Io) -> Group<Io> {
   io.group(fn(g) { g })
 }

@@ -1,0 +1,9 @@
+text
+denied ../b.txt
+text, denied ../b.txt
+text, denied ../b.txt
+text, denied ../b.txt
+other
+a.txt exists
+64
+the result does not fit `Int`, 4

@@ -1,0 +1,94 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "doc_comment /// Names three.",
+    "newline \n",
+    "keyword pub",
+    "lower capability",
+    "keyword type",
+    "upper ImportIo",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower input",
+        "punct :",
+        ["PathType", "upper FsRead"]
+      ],
+      "punct ,",
+      ["Field",
+        "lower output",
+        "punct :",
+        ["PathType", "upper FsAdd"]
+      ],
+      "punct ,",
+      ["Field",
+        "lower log",
+        "punct :",
+        ["PathType", "upper Log"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["TypeDecl",
+    "lower capability",
+    "keyword type",
+    "upper One",
+    "punct =",
+    ["RecordDef",
+      "punct {",
+      ["Field",
+        "lower log",
+        "punct :",
+        ["PathType", "upper Log"]
+      ],
+      "punct }"
+    ]
+  ],
+  "newline \n",
+  "newline \n",
+  ["FnDecl",
+    "keyword fn",
+    "lower capability",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower capability",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    ["Block",
+      "punct {",
+      "newline \n",
+      ["LetStmt",
+        "keyword let",
+        ["BindPat", "lower type_of"],
+        "punct =",
+        ["NameExpr", "lower capability"]
+      ],
+      "newline \n",
+      ["ReturnStmt",
+        "keyword return",
+        ["BinExpr",
+          ["NameExpr", "lower type_of"],
+          "punct +",
+          ["NameExpr", "lower capability"]
+        ]
+      ],
+      "newline \n",
+      "punct }"
+    ]
+  ],
+  "newline \n"
+]

@@ -322,6 +322,15 @@ pub struct TypeInfo {
     pub field_tys: Vec<Vec<ValTy>>,
 }
 
+impl TypeInfo {
+    /// Whether it is a capability type (DOC-SPEC 8), the one type whose
+    /// fields are capabilities: a value shows as `<Name>`, as the built-in
+    /// ones do.
+    pub fn is_capability(&self) -> bool {
+        self.field_tys.iter().flatten().any(|t| *t == ValTy::Io)
+    }
+}
+
 #[derive(Clone, Debug)]
 pub enum Shape {
     /// The field names, in declaration order.
@@ -800,6 +809,10 @@ pub enum Expr {
         callee: Box<Expr>,
         args: Vec<Arg>,
         loc: Loc,
+        /// The running function or lambda is one that lowering made around
+        /// this callee, and no frame of the program: the call takes its
+        /// place on the call stack, at the site it was itself called from.
+        forward: bool,
     },
     /// An `f` literal: the text of each part, joined.
     Format(Vec<Expr>),

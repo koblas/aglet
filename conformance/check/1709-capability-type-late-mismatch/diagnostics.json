@@ -1,0 +1,78 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found `Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  }
+]

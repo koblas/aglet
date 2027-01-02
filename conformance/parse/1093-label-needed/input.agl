@@ -24,7 +24,7 @@ fn two_in_match(xs: List<Int>) {
 }
 
 // A select arm, with the jump inside a block of the arm.
-fn in_select(g: Group, rx: Receiver<Int>) -> Result<(), Cancelled> {
+fn in_select(g: Group<Io>, rx: Receiver<Int>) -> Result<(), Cancelled> {
   for {
     select {
       m = rx.recv(g.io) => {
@@ -72,7 +72,7 @@ fn in_scrutinee(xs: List<Int>, c: Bool) {
   }
 }
 
-fn in_guard(g: Group, rx: Receiver<Int>, c: Bool) -> Result<(), Cancelled> {
+fn in_guard(g: Group<Io>, rx: Receiver<Int>, c: Bool) -> Result<(), Cancelled> {
   for {
     select {
       m = rx.recv(g.io) if (if c { continue } else { true }) => {},

@@ -5,15 +5,15 @@ module std.task
 // is this module's, and opaque.
 
 pub opaque type Locked<T>
-pub fn channel<T>(io: Io; capacity: Positive) -> (Sender<T>, Receiver<T>)
-pub fn locked<T>(io: Io, value: T) -> Locked<T>
-pub fn each<A, T>(io: Io, items: List<A>, body: fn(Io, A) -> T; limit: Positive) -> List<T>
+pub fn channel<T>(io: C; capacity: Positive) -> (Sender<T>, Receiver<T>)
+pub fn locked<T>(io: C, value: T) -> Locked<T>
+pub fn each<A, T>(io: C, items: List<A>, body: fn(C, A) -> T; limit: Positive) -> List<T>
 pub type Closed = | Closed
 
-fn Sender<T>.send(self, io: Io, message: T) -> Result<(), Closed | Cancelled>
-fn Sender<T>.close(self, io: Io)
+fn Sender<T>.send(self, io: C, message: T) -> Result<(), Closed | Cancelled>
+fn Sender<T>.close(self, io: C)
 
-fn Receiver<T>.recv(self, io: Io) -> Result<Option<T>, Cancelled>
+fn Receiver<T>.recv(self, io: C) -> Result<Option<T>, Cancelled>
 
-fn Locked<T>.with<R>(self, io: Io, body: fn(mut T) -> R) -> Result<R, Cancelled>
-fn Locked<T>.read(self, io: Io) -> Result<T, Cancelled>
+fn Locked<T>.with<R>(self, io: C, body: fn(mut T) -> R) -> Result<R, Cancelled>
+fn Locked<T>.read(self, io: C) -> Result<T, Cancelled>

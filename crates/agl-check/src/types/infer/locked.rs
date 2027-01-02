@@ -12,6 +12,7 @@ use super::Walk;
 use super::linear::path_names;
 use super::place::{Place, Root, meet};
 use super::unread::{bare, discarded, is_type};
+use crate::std_lib::CALLER;
 use crate::syntax::Ast;
 use crate::types::ty::{Def, Ty};
 use agl_syntax::diag::{Related, Severity};
@@ -398,7 +399,7 @@ impl<'a> Walk<'_, 'a> {
             call = origins.parent(call)?;
         }
         let (_, owner, name) = self.std_receiver(call)?;
-        (owner == "Io" && matches!(name, "isolate" | "within" | "shielded"))
+        (owner == CALLER && matches!(name, "isolate" | "within" | "shielded"))
             .then(|| self.body_of(body))
             .flatten()
     }

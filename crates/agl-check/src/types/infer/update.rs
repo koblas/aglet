@@ -183,15 +183,17 @@ impl Walk<'_, '_> {
     fn written_fields(&self, callee: &Callee, args: &[u32]) -> Result<Vec<Param>, String> {
         let params = &callee.params;
         let written = args.iter().filter(|&&a| !is_rest(&self.ast, a));
+        // A record of one field takes it without a label; a capability
+        // type's one part has its own.
+        let bare = !params.iter().any(|p| p.labeled);
         let mut out: Vec<Param> = Vec::new();
         let mut next = 0;
         for &a in written {
             let label = arg_label(&self.ast, a);
             let at = match &label {
-                // A record of one field takes it without a label.
-                None if params.len() == 1 && out.is_empty() => 0,
+                None if bare && out.is_empty() => 0,
                 None => {
-                    return Err(if params.len() == 1 {
+                    return Err(if bare {
                         "it has one field".to_string()
                     } else {
                         format!(
@@ -208,7 +210,7 @@ impl Walk<'_, '_> {
                             field_list(params)
                         ));
                     };
-                    if params.len() == 1 {
+                    if bare {
                         return Err(format!(
                             "its one field is written without a label, as in `{}(…)`",
                             callee.name

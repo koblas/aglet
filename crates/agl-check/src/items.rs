@@ -97,6 +97,8 @@ pub(crate) struct ItemTable {
     /// What each refinement and sum is, by type name: a type used as a
     /// value says how a value of it is made (design 013).
     pub(crate) shapes: HashMap<String, Shape>,
+    /// The capability types (spec section 8), by name.
+    pub(crate) capabilities: HashSet<String>,
 }
 
 impl ItemTable {
@@ -273,6 +275,9 @@ impl Builder<'_, '_, '_> {
             Space::Types,
             item(unit, ItemKind::Type, public, n, n, 0),
         );
+        if added && ast.capability_type(n) {
+            self.table.capabilities.insert(ast.text(t).to_string());
+        }
         // Every constructor's owner is this declaration (decision N-21).
         // A dropped type keeps its variants, so their uses do not cascade;
         // its record or newtype constructor goes with its name.

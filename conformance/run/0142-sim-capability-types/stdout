@@ -1,0 +1,9 @@
+copied a.txt, far denied
+copied b.txt, far denied
+copied c.txt, far denied
+a.txt exists, far denied
+read denied ../out/a.txt
+b.txt exists, far denied; timed out; c.txt exists, far denied
+100
+a.txt exists, far denied
+2

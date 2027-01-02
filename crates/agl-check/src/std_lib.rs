@@ -313,7 +313,22 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "ConsolePrint",
     "Log",
     "Group",
+    "TaskScope",
 ];
+
+/// The capabilities that hold what several others do, so that none is a
+/// part of a capability type (spec section 8).
+const WHOLE_SETS: &[&str] = &["Io", "Group", "TaskScope"];
+
+/// Whether prelude type `name` may be a capability type's part.
+pub(crate) fn may_be_part(name: &str) -> bool {
+    CAPABILITIES.contains(&name) && !WHOLE_SETS.contains(&name)
+}
+
+/// The owner, in a std listing, of the members of `Io`, `TaskScope` and
+/// every capability type, and the name of the type parameter that stands
+/// for the one the caller passes (spec section 11).
+pub(crate) const CALLER: &str = "C";
 
 /// The calls of spec section 8's "Narrowing" that give a narrower type:
 /// the wide capability, the call, and what it gives.
@@ -326,8 +341,12 @@ pub(crate) const NARROWER: &[(&str, &str, &str)] = &[
 ];
 
 /// The owner whose members `owner`'s run as: the wide capability of a
-/// narrower one, as `Fs.stat` for `FsRead.stat`, else `owner` itself.
+/// narrower one, as `Fs.stat` for `FsRead.stat`, `Io` for [`CALLER`],
+/// else `owner` itself.
 pub(crate) fn wide_owner(owner: &str) -> &str {
+    if owner == CALLER {
+        return "Io";
+    }
     NARROWER
         .iter()
         .find(|(_, _, narrow)| *narrow == owner)

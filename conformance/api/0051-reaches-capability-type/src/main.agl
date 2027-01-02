@@ -1,0 +1,19 @@
+module app
+
+import std.fs
+import std.stream
+
+/// What an import may touch.
+pub capability type ImportIo = { input: FsRead, more: FsRead, output: FsAdd, log: Log }
+
+capability type Hidden = { log: Log }
+
+pub fn import_all(io: ImportIo) -> Int { 1 }
+
+pub fn with_more(io: ImportIo, clock: Clock, r: stream.Reader<fs.File>) -> Int { 1 }
+
+pub fn tasks(io: TaskScope) -> Int { 1 }
+
+pub fn grouped(g: Group<ImportIo>, h: Group<Io>) -> Int { 1 }
+
+pub fn ImportIo.count(self) -> Int { 1 }

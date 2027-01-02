@@ -1,0 +1,7 @@
+module app
+
+import lib
+
+pub fn main(io: lib.Out, args: List<String>) -> Result<(), Cancelled> {
+  io.out.print("hi")
+}

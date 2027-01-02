@@ -251,6 +251,11 @@ impl WorldRef {
         self.0.as_ref().map(|s| s.0)
     }
 
+    /// Whether it is the same world as `other`.
+    pub(crate) fn is(&self, other: &WorldRef) -> bool {
+        self.id() == other.id()
+    }
+
     /// Whether it is the test's own world.
     pub(crate) fn is_test(&self) -> bool {
         self.0.is_none()

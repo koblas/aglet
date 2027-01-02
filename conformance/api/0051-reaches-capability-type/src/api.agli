@@ -1,0 +1,19 @@
+module app
+
+/// What an import may touch.
+pub capability type ImportIo = { input: FsRead, more: FsRead, output: FsAdd, log: Log }
+
+fn count(self) -> Int
+  reaches ImportIo(FsAdd, FsRead, Log)
+
+pub fn grouped(g: Group<ImportIo>, h: Group<Io>) -> Int
+  reaches ImportIo(FsAdd, FsRead, Log), Io
+
+pub fn import_all(io: ImportIo) -> Int
+  reaches ImportIo(FsAdd, FsRead, Log)
+
+pub fn tasks(io: TaskScope) -> Int
+  reaches TaskScope
+
+pub fn with_more(io: ImportIo, clock: Clock, r: stream.Reader<fs.File>) -> Int
+  reaches Clock, ImportIo(FsAdd, FsRead, Log), fs.File, stream.Reader

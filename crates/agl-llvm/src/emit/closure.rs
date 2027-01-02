@@ -175,6 +175,8 @@ impl Fn<'_, '_> {
         let Some(l) = self.m.prog.lambdas.get(lambda as usize) else {
             return no("a lambda that does not exist", None);
         };
+        // Where lowering made the lambda around a std function.
+        self.dynamic = Some("%site".into());
         let mut params = vec!["ptr %env".to_string(), "i32 %site".to_string()];
         let takes = !l.takes.is_empty();
         let env = self.env_lty(&l.captures, takes)?;
@@ -567,7 +569,13 @@ impl Fn<'_, '_> {
     }
 
     /// `callee(args)` through a function value, at `loc`.
-    pub(super) fn call_value(&mut self, callee: &Expr, args: &[Arg], loc: Loc) -> R<V> {
+    pub(super) fn call_value(
+        &mut self,
+        callee: &Expr,
+        args: &[Arg],
+        loc: Loc,
+        forward: bool,
+    ) -> R<V> {
         let f = self.expr(callee, None)?;
         if matches!(f.ty, ValTy::Never) {
             return Ok(f);
@@ -628,7 +636,13 @@ impl Fn<'_, '_> {
             .filter_map(|(h, _)| h.as_ref().map(|(p, _, _)| p.clone()))
             .collect();
         let at = self.site(loc);
+        // The frame this function was called in gives way to the callee's,
+        // and is there again for the caller to close.
+        let frame = forward.then(|| self.yield_frame());
         let r = self.apply_given(&f, &vals, &given, &written, &at, Some(loc))?;
+        if let Some(depth) = frame {
+            self.pop(&depth);
+        }
         let live = !matches!(r.ty, ValTy::Never);
         self.mark_places(&written, live);
         for (h, release) in held.into_iter().rev() {

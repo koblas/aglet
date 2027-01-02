@@ -88,6 +88,28 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Log"], "error_with", |i, _, a, _| {
         log(i, "error", a, true)
     }),
+    // The two operations lowering makes for capability types (design 1095),
+    // which no listing has: a part in another scope, with its limits, and
+    // the scope of a value's parts.
+    Entry(&["Io"], "in", |_, _, a, _| {
+        let scope = scope(a, 1)?;
+        let part = cap(a, 0)?.clone();
+        Ok(Value::Cap(Arc::new(Cap { scope, ..part })))
+    }),
+    Entry(&["Io"], "scope", |_, _, a, loc| {
+        let first = cap(a, 0)?;
+        for i in 1..a.len() {
+            if !cap(a, i)?.world.is(&first.world) {
+                return fail(
+                    Stop::Misuse(
+                        "a capability type's parts belong to one world: these come from two simulated worlds".into(),
+                    ),
+                    loc,
+                );
+            }
+        }
+        Ok(Cap::of_in(CapKind::Io, first.scope, first.world.clone()))
+    }),
     // Names are compared exactly, unlike hosts (NC-4).
     Entry(&["Proc"], "only", |_, _, a, _| {
         super::only(a, str::to_string)

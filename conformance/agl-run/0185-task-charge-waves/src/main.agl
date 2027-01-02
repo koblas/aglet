@@ -9,7 +9,7 @@ import std.stream
 
 // `n` spawned tasks alive at once, then joined: a task must be joined or
 // cancelled where it is bound, so each waits for the rest to spawn.
-fn joined(g: Group, n: Int) -> Int {
+fn joined(g: Group<Io>, n: Int) -> Int {
   if n == 0 {
     return 0
   }

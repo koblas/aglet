@@ -1,0 +1,25 @@
+module app
+
+capability type Out = { console: ConsolePrint }
+
+fn bump(n: Int) -> Int {
+  n + 1
+}
+
+fn last(io: Out, xs: List<Int>) -> Int {
+  match io.console.print("before") {
+    _ => {},
+  }
+  return bump(9223372036854775804 + xs.len())
+}
+
+// A trap in a body that a capability type runs: the trace names the
+// program's functions, as for an `Io`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = Out(console: io.console.print_only())
+  let n = out.group(fn(g) {
+    g.spawn(fn(t) { last(t, [1, 2, 3]) })
+      .join()
+  })
+  return io.console.print(f"{n}")
+}

@@ -2294,3 +2294,20 @@ The user asked for the access limits on 1 January 2027 (D-90 of the handoff note
 | NC-5 | `http.serve` on a `NetListen` that leaves `host` out | `Connect(Denied(host))`, where `net.listen` gives `Denied` | `run/0140-sim-serve-off-the-list`, `agl-run/0403-serve-off-the-list-real` |
 | NC-6 | Is a write through `read_only` refused at run time? | No, `FsRead` has no such method. Replaces the `read_only` parts of SM-9, SM-17, ST-13, SIM-13, SIM-33 and AR-28. Only `dir`, `add_only` and `only` make a view (amends SIM-33, BK-81 and AR-85). GN-6's list holds the five new types too | `check/1699-narrower-type-members`, `run/0141-sim-narrower-views-freed` |
 | NC-7 | `http.serve` given capabilities of two worlds | The server runs in the world of `io`, its first capability (SI-8); `net` gives only its host list | `test/0113-serve-in-the-world-of-io` |
+
+## Capability types (design 1095)
+
+The user asked for the access limits on 1 January 2027 (D-90 of the handoff notes; DOC-SPEC 8, "Capability types"). The rows are Claude's choices.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| CT-1 | Patterns and record update on a capability type | As on a record. Neither gives more than the holder had | `check/0198-capability-types`, `run/0145-capability-type-values` |
+| CT-2 | Which scope does a constructed value have? | That of its first part. All parts share it | `test/0114-capability-types` |
+| CT-3 | Parts of two simulated worlds | A misuse that ends the test, at the constructor or the update | `test/1091-parts-of-two-worlds` |
+| CT-4 | Is `TaskScope` on a `reaches` line? | Yes, as every capability is | `api/0051-reaches-capability-type` |
+| CT-5 | `Group` with no argument, or with one that is not `Io`, `TaskScope` or a capability type | `type-argument-count-mismatch`; `type-bound-not-satisfied`, a type parameter included | `check/1703-capability-type-misused` |
+| CT-6 | May a program declare methods on a capability type? | Yes, with other names than the built-in ones | `check/0198-capability-types`, `check/1701-capability-part-invalid` |
+| CT-7 | A capability type or `TaskScope` in a foreign signature | `foreign-signature-type-invalid` | unpinned until #1096 |
+| CT-8 | What a program over a capability type prints | What the same program over `Io` prints, traces included | `run/1009-capability-type-trap`, `run/1019-capability-type-requires`, `run/1030-main-capability-type-trap`, `run/1031-main-capability-type-err` |
+| CT-9 | `Group` on a `reaches` line | What it holds: `Group<Io>` is `Io`. Amends API-5 | `api/0051-reaches-capability-type`, `api/0003-reaches` |
+| CT-10 | May a capability type be `@deprecated`? | Yes: DOC-SPEC 5 allows it on a type. The grammar of section 2 left it out by mistake and now has it | `check/1710-deprecated-capability-type`, `parse/1199-capability-type-attribute` |

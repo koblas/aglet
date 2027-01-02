@@ -6,7 +6,6 @@
 //! expression and the guard are typed first, then the arm is classified
 //! as its body opens, so the name has its type before the body reads it.
 
-use super::capture::second_class;
 use super::{Expect, Frame, Walk};
 use crate::types::ty::{Def, Tri, Ty};
 use agl_syntax::{Keyword, Span, SyntaxKind, TokenKind, WalkEvent};
@@ -212,7 +211,7 @@ impl Walk<'_, '_> {
     /// purity of a guard and DOC-SPEC 12's of a contract: a second-class
     /// value (a capability or a task) or a resource.
     pub(super) fn impure_name(&self, t: &Ty) -> Option<&'static str> {
-        if second_class(t) {
+        if self.env.second_class(t) {
             return Some(match t {
                 Ty::Named(Def::Prelude("Task"), _) => "a task",
                 _ => "a capability",

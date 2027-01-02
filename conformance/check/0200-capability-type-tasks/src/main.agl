@@ -1,0 +1,84 @@
+module app
+
+import std.fs
+import std.http
+import std.stream
+import std.time
+
+capability type Work = { files: FsRead, clock: Clock }
+
+// A literal may use what it takes and joins, as one given to an `Io`.
+fn joined(io: Work) -> Int {
+  io.group(fn(g) {
+    let slow = g.spawn(fn(t) { nap(t) })
+    return match g.io.within(time.ms(1), fn(w) { nap(w) + slow.join() }) {
+      Finished(n) => n,
+      TimedOut => 0,
+    }
+  })
+}
+
+fn nap(io: Work) -> Int {
+  match io.clock.sleep(time.ms(5)) {
+    Ok(()) => 1,
+    Err(Cancelled) => 0,
+  }
+}
+
+fn taken(io: Work) -> Result<String, fs.Error | stream.Error | Cancelled> {
+  let file = io.files.open("a.txt")?
+  let text = io.group(fn(g) -> Result<String, stream.Error | Cancelled> {
+    let t = g.spawn(fn(_t) -> Result<String, stream.Error | Cancelled> {
+      let bytes = file.read_all(max: 10)?
+      return Ok(bytes.to_string().or(""))
+    })
+    return t.join()
+  })?
+  return Ok(text)
+}
+
+fn lines(io: Work) -> Result<Int, fs.Error | stream.Error | Cancelled> {
+  let file = io.files.open("a.txt")?
+  let count = io.group(fn(g) -> Result<Int, stream.Error | Cancelled> {
+    let rx = g.lines(take file)
+    var n = 0
+    while let Some(line) = rx.recv(g.io)? {
+      n = n + line?.len()
+    }
+    return Ok(n)
+  })?
+  return Ok(count)
+}
+
+fn chunks(g: Group<Work>, file: take stream.Reader<fs.File>)
+  -> Receiver<Result<Bytes, stream.Error>>
+{
+  g.chunks(take file, max: 16)
+}
+
+fn either(io: Work, a: Receiver<Int>; b: Receiver<Int>) -> Result<Int, Cancelled> {
+  select {
+    x = a.recv(io) => x.or(0),
+    y = b.recv(io.scope) => y.or(1),
+  }
+}
+
+fn stream_back(
+  io: Work,
+  req: http.Request,
+  body: stream.Reader<http.Body>,
+  out: take http.Responder,
+)
+{
+  let w = out.start(http.ResponseHead(status: 200, headers: []))
+  match w.write_string(f"{req.url} {nap(io)}") {
+    _ => {},
+  }
+  match w.finish() {
+    _ => {},
+  }
+}
+
+fn serve(io: Work, net: NetListen) -> Result<(), http.Error | Cancelled> {
+  http.serve_streams(io, net, host: "127.0.0.1", port: 80, handler: stream_back)
+}

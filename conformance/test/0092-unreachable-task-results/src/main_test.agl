@@ -2,7 +2,7 @@ module app
 
 // What the `Receiver` that `start` gives reads, in the group `start`
 // spawned in.
-fn read(io: Io, start: fn(Group) -> Receiver<Int>) -> Result<Option<Int>, Cancelled> {
+fn read(io: Io, start: fn(Group<Io>) -> Receiver<Int>) -> Result<Option<Int>, Cancelled> {
   io.group(fn(g) { start(g).recv(g.io) })
 }
 

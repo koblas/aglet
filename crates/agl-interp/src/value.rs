@@ -1258,6 +1258,10 @@ fn write_debug(prog: &Program, v: &Value, cap: usize, guard: usize, out: &mut St
                 push_pairs(&mut work, entries.iter().map(|(k, v)| (k, v)));
             }
             Value::Data(d) => {
+                if let Some(t) = prog.types.get(d.ty as usize).filter(|t| t.is_capability()) {
+                    let _ = write!(out, "<{}>", t.name);
+                    continue;
+                }
                 if slots == Some(d.ty)
                     && let Some(t) = Table::of(d)
                 {

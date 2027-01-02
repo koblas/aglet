@@ -368,9 +368,17 @@ fn lent(t: &Ty) -> bool {
     )
 }
 
-/// One of the capability types of spec section 8 (decision SI-12).
+/// One of the capabilities of spec section 8 (decision SI-12), a group of
+/// `Io` among them. `TaskScope` grants nothing outside the program, and a
+/// capability type is its parts.
 fn capability(t: &Ty) -> bool {
-    matches!(t, Ty::Named(Def::Prelude(n), args) if args.is_empty() && CAPABILITIES.contains(n))
+    match t {
+        Ty::Named(Def::Prelude("Group"), args) => {
+            matches!(args.as_slice(), [Ty::Named(Def::Prelude("Io"), _)])
+        }
+        Ty::Named(Def::Prelude(n), _) => *n != "TaskScope" && CAPABILITIES.contains(n),
+        _ => false,
+    }
 }
 
 const PARAM_TYPES: &str = "a foreign function takes an integer, a float, `Bool`, `c.Size`, \

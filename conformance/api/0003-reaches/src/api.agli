@@ -11,8 +11,8 @@ fn fetch(self, net: Net) -> Int
 
 impl Fetch for Page
 
-pub fn group(g: Group) -> Int
-  reaches Group
+pub fn group(g: Group<Io>) -> Int
+  reaches Io
 
 pub fn modes(con: mut Console; take_log: Log) -> Int
   reaches Console, Log

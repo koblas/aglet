@@ -1,0 +1,19 @@
+module app
+
+capability type Out = { console: ConsolePrint }
+
+fn picky(io: Out) -> Int
+  requires 1 > 2
+{
+  match io.console.print("unreachable") {
+    _ => {},
+  }
+  return 1
+}
+
+// A named body whose `requires` fails, as for an `Io`.
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let out = Out(console: io.console.print_only())
+  let n = out.group(fn(g) { g.spawn(picky).join() })
+  return io.console.print(f"{n}")
+}

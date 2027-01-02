@@ -1,0 +1,108 @@
+module app
+
+import std.fs
+import std.task
+import std.time
+
+capability type Files = { files: FsRead }
+
+capability type Work = { files: FsRead, more: FsAdd, clock: Clock }
+
+fn work(io: Io) -> Work {
+  Work(files: io.fs.dir("in").read_only(), more: io.fs.dir("out").add_only(), clock: io.clock)
+}
+
+fn seen(files: FsRead, name: String) -> String {
+  match files.read_string(name) {
+    Ok(s) => s,
+    Err(fs.Denied(p)) => f"denied {p}",
+    Err(_) => "not read",
+  }
+}
+
+// The one part of a type, in a `let` and in a `match`.
+fn first(io: Files) -> String {
+  let Files(f) = io
+  return seen(f, "a.txt")
+}
+
+fn named(io: Files) -> String {
+  match io {
+    Files(f) => seen(f, "../b.txt"),
+  }
+}
+
+// A group opened by a function that takes one.
+fn both(g: Group<Files>) -> String {
+  let a = g.spawn(first)
+  let b = g.spawn(named)
+  return f"{a.join()}, {b.join()}"
+}
+
+// A body made by a call, which belongs to this frame.
+fn inside(io: Files) -> Files {
+  Files(files: io.files)
+}
+
+// The value a group gives outlives the call that read it.
+fn given(g: Group<Files>) -> Files {
+  g.io
+}
+
+fn cells(io: Work) -> Result<Int, task.Closed | Cancelled> {
+  // A std function over `C`, used as a value.
+  let make: fn(Work, Int) -> task.Locked<Int> = task.locked
+  let cell = make(io, 1)
+  let bumped = task.each(
+    io,
+    [10, 20, 30],
+    fn(t, n) {
+      match t.clock.sleep(time.ms(n)) {
+        _ => {},
+      }
+      return cell.with(t, fn(mut v) { v = v + n })
+        .is_ok()
+    },
+    limit: 3,
+  )
+  return Ok(cell.read(io)? + bumped.len())
+}
+
+fn raises(io: Files, n: Int) -> Int {
+  match io.files.stat("a.txt") {
+    _ => n + 1,
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | task.Closed | Cancelled> {
+  io.fs.make_dir("in")?
+  io.fs.make_dir("out")?
+  io.fs.write_string("in/a.txt", content: "text")?
+  io.fs.write_string("out/a.txt", content: "other")?
+  io.fs.write_string("b.txt", content: "secret")?
+  let w = work(io)
+  let all = Files(files: w.files)
+  io.console.print(first(all))?
+  io.console.print(named(all))?
+  io.console.print(all.group(both))?
+  io.console.print(inside(all).group(both))?
+  io.console.print(all.group(fn(g) { given(g).group(both) }))?
+  // An update keeps the parts it does not name.
+  let moved = Work(files: io.fs.dir("out").read_only(), ..w)
+  let read = match moved.within(time.seconds(1), fn(t) { seen(t.files, "a.txt") }) {
+    Finished(s) => s,
+    TimedOut => "timed out",
+  }
+  io.console.print(read)?
+  match moved.more.write_string("a.txt", content: "lost") {
+    Err(fs.Exists(p)) => io.console.print(f"{p} exists")?,
+    _ => io.console.print("unexpected")?,
+  }
+  io.console.print(f"{cells(moved)?}")?
+  let big = 9223372036854775807 - args.len()
+  match all.isolate(fn(t) { raises(t, big) }) {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(t) => io.console.print(f"{t.message}, {t.trace.len()}")?,
+  }
+  return Ok(())
+}

@@ -1,0 +1,3 @@
+module lib
+
+pub capability type Out = { out: ConsolePrint }

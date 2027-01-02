@@ -17,7 +17,7 @@ fn produce(t: Io, tx: Sender<String>, name: String, n: Int) -> Result<(), Cancel
   return Ok(())
 }
 
-fn start(g: Group, tx: Sender<String>, name: String, n: Int) -> Task<Result<(), Cancelled>> {
+fn start(g: Group<Io>, tx: Sender<String>, name: String, n: Int) -> Task<Result<(), Cancelled>> {
   return g.spawn(fn(t) { produce(t, tx, name, n) })
 }
 
@@ -35,7 +35,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   return Ok(())
 }
 
-fn feed(g: Group, extra: Int) -> Receiver<String> {
+fn feed(g: Group<Io>, extra: Int) -> Receiver<String> {
   let (tx, rx) = task.channel<String>(g.io, capacity: 2)
   let a = start(g, tx, "a", 4 + extra)
   let b = start(g, tx, "b", 3)

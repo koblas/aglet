@@ -751,6 +751,11 @@ pub(crate) mod run {
             self.narrow
         }
 
+        /// The scope a view is a child of.
+        pub(crate) const fn parent(&self) -> *mut Scope {
+            self.parent
+        }
+
         fn is_cancelled(&self) -> bool {
             self.cancelled.load(Ordering::Relaxed)
         }

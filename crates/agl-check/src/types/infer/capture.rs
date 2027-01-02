@@ -5,7 +5,7 @@
 //! note 025.
 
 use super::{Expect, Walk, has_type_params};
-use crate::std_lib::{CAPABILITIES, holds_capability};
+use crate::std_lib::CAPABILITIES;
 use crate::types::env::{Env, Scope, Sig, TEST};
 use crate::types::ty::{Def, MAX_DEPTH, ParamId, Tri, Ty, any_sub, find_param, has_unknown, subst};
 use agl_syntax::diag::Related;
@@ -15,7 +15,7 @@ use std::collections::HashSet;
 /// Whether the values of prelude type `name` are second-class: a
 /// capability, or `Task` (spec section 8). `Test` is a capability too
 /// (spec section 12).
-pub(super) fn second_class_prelude(name: &str) -> bool {
+pub(crate) fn second_class_prelude(name: &str) -> bool {
     CAPABILITIES.contains(&name) || matches!(name, TEST | "Task")
 }
 
@@ -23,32 +23,6 @@ pub(super) fn second_class_prelude(name: &str) -> bool {
 /// or `shielded` literal may capture (decision TK-27).
 pub(super) fn is_task(t: &Ty) -> bool {
     matches!(t, Ty::Named(Def::Prelude("Task"), _))
-}
-
-/// Whether a value of `t` is itself second-class: a capability, `Task`,
-/// or a std type that holds a capability (`rand.Secure`).
-pub(crate) fn second_class(t: &Ty) -> bool {
-    match t {
-        Ty::Named(Def::Prelude(n), _) => second_class_prelude(n),
-        Ty::Named(Def::Std(m, n), _) => holds_capability(m, n).is_some(),
-        _ => false,
-    }
-}
-
-/// Whether `t` is or holds a second-class type anywhere.
-pub(crate) fn holds_second_class(t: &Ty, depth: usize) -> bool {
-    if depth > MAX_DEPTH {
-        return false;
-    }
-    if second_class(t) {
-        return true;
-    }
-    match t {
-        Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
-            a.iter().any(|x| holds_second_class(x, depth + 1))
-        }
-        _ => false,
-    }
 }
 
 /// Whether `t`, unresolved, has a type variable anywhere.
@@ -110,7 +84,7 @@ pub(super) fn stores_resource(env: &Env, t: &Ty, depth: usize) -> bool {
         Ty::Tuple(a) => a.iter().any(|x| stores_resource(env, x, depth + 1)),
         Ty::Named(_, a) => a
             .iter()
-            .any(|x| !holds_second_class(x, 0) && env.holds_resource(x) == Tri::Yes),
+            .any(|x| !env.holds_second_class(x) && env.holds_resource(x) == Tri::Yes),
         _ => false,
     }
 }
@@ -462,11 +436,23 @@ impl Walk<'_, '_> {
         // The type already reported E0422: its inner ones are the same
         // mistake.
         let mut stored_resource: Option<u32> = None;
+        // A capability type holds capabilities as its parts, and a wrong
+        // part has its own report.
+        let mut part: Option<u32> = None;
         for ev in self.ast.tree().preorder() {
             match ev {
                 WalkEvent::Enter(n) => {
                     let parent = open.last().copied();
                     open.push(n);
+                    if part.is_some() {
+                        continue;
+                    }
+                    if self.ast.kind(n) == Some(SyntaxKind::RecordDef)
+                        && parent.is_some_and(|d| self.ast.capability_type(d))
+                    {
+                        part = Some(n);
+                        continue;
+                    }
                     if self.ast.kind(n).is_some_and(has_type_params) {
                         // A method's owner names the type's parameters.
                         let names = (self.ast.owner(n).into_iter().chain([n]))
@@ -535,9 +521,19 @@ impl Walk<'_, '_> {
                             );
                         // A prelude capability by its name; a qualified std
                         // type (`rand.Secure`) by what it lowers to.
-                        let second = if !stored {
+                        // `Group<C>` names the capability that opened the
+                        // group, and stores none (spec section 8).
+                        let of_group = within == Some(SyntaxKind::TypeArgs)
+                            && open
+                                .len()
+                                .checked_sub(3)
+                                .and_then(|i| open.get(i))
+                                .is_some_and(|&g| self.names_group(g, &declared, &tparams));
+                        let own = (self.env.table(self.module))
+                            .is_some_and(|tb| tb.capabilities.contains(name));
+                        let second = if !stored || of_group {
                             None
-                        } else if self.ast.qualifier(n).is_none() {
+                        } else if self.ast.qualifier(n).is_none() && !own {
                             (second_class_prelude(name)
                                 && !e0800.contains(&self.ast.span(n))
                                 && !tparams.iter().any(|(_, ps)| ps.iter().any(|p| p == name))
@@ -554,7 +550,9 @@ impl Walk<'_, '_> {
                             let owner = tparams.last().map_or(n, |(o, _)| *o);
                             let sc = self.env.param_scope(self.unit, owner);
                             let t = self.env.lower(&sc, n);
-                            second_class(&t).then(|| (self.env.show_ty(self.unit, &t), what(&t)))
+                            self.env
+                                .second_class(&t)
+                                .then(|| (self.env.show_ty(self.unit, &t), what(&t)))
                         };
                         if let Some((name, kind)) = second {
                             let not = if newtype {
@@ -584,6 +582,9 @@ impl Walk<'_, '_> {
                 }
                 WalkEvent::Leave(n) => {
                     open.pop();
+                    if part == Some(n) {
+                        part = None;
+                    }
                     if stored_resource == Some(n) {
                         stored_resource = None;
                     }
@@ -595,6 +596,21 @@ impl Walk<'_, '_> {
             }
         }
         hit
+    }
+
+    /// Whether `PathType` `n` names the prelude's `Group`, and no type of
+    /// this file or type parameter of that name.
+    fn names_group(
+        &self,
+        n: u32,
+        declared: &HashSet<String>,
+        tparams: &[(u32, Vec<String>)],
+    ) -> bool {
+        self.ast.kind(n) == Some(SyntaxKind::PathType)
+            && self.ast.qualifier(n).is_none()
+            && self.ast.upper(n).map(|t| self.ast.text(t)) == Some("Group")
+            && !declared.contains("Group")
+            && !(tparams.iter()).any(|(_, ps)| ps.iter().any(|p| p == "Group"))
     }
 
     /// E0422 at constant `decl` whose declared type `t` is or holds a
@@ -636,7 +652,7 @@ impl Walk<'_, '_> {
             .lower(stmt)
             .map(|t| self.ast.token_span(t))
             .unwrap_or_else(|| self.ast.span(stmt));
-        if !second_class(&t) {
+        if !self.env.second_class(&t) {
             let tn = self.name_of(&t);
             if self.resource_value(&t) {
                 self.error(
@@ -675,7 +691,7 @@ impl Walk<'_, '_> {
     /// E0422 for one that holds a resource, E0421 for one that may.
     pub(super) fn iface_holds(&self, t: &Ty, made: &str, span: Span) -> Option<Diagnostic> {
         let tn = self.name_of(t);
-        let (code, message) = if second_class(t) {
+        let (code, message) = if self.env.second_class(t) {
             let kind = what(t);
             (
                 "capability-storage-forbidden",
@@ -708,7 +724,7 @@ impl Walk<'_, '_> {
     /// A bare `Io` is not storage and was never reported.
     pub(super) fn stores(&self, t: &Ty) -> bool {
         let t = self.tab.resolve(t);
-        !second_class(&t) && holds_second_class(&t, 0)
+        !self.env.second_class(&t) && self.env.holds_second_class(&t)
     }
 
     /// Whether expectation `e` is a written type that stores a
@@ -723,7 +739,7 @@ impl Walk<'_, '_> {
     /// written). One holding a second-class value is E0440's.
     fn resource_value(&self, t: &Ty) -> bool {
         !stores_resource(self.env, t, 0)
-            && !holds_second_class(t, 0)
+            && !self.env.holds_second_class(t)
             && self.env.holds_resource(t) == Tri::Yes
     }
 
@@ -772,7 +788,7 @@ impl Walk<'_, '_> {
         let (r, _) = self.as_resource(t)?;
         if env.holds_linear(&r) != Tri::Yes
             || stores_resource(env, &r, 0)
-            || holds_second_class(&r, 0)
+            || self.env.holds_second_class(&r)
         {
             return None;
         }
@@ -847,7 +863,7 @@ impl Walk<'_, '_> {
     fn field_resource(&mut self, ty: u32, decl: u32, sc: &Scope) -> bool {
         let t = self.env.lower(sc, ty);
         // A type argument holding one is reported at its type.
-        if holds_second_class(&t, 0)
+        if self.env.holds_second_class(&t)
             || self.env.holds_resource(&t) != Tri::Yes
             || stores_resource(self.env, &t, 0)
         {
@@ -902,7 +918,7 @@ impl Walk<'_, '_> {
                 _ => false,
             };
             if !wraps
-                || holds_second_class(&a, 0)
+                || self.env.holds_second_class(&a)
                 || self.env.holds_resource(&a) != Tri::Yes
                 || resource_collection(self.env, &a, 0)
             {
@@ -959,7 +975,8 @@ impl Walk<'_, '_> {
         {
             return false;
         }
-        let holds = |a: &Ty| !holds_second_class(a, 0) && self.env.holds_resource(a) == Tri::Yes;
+        let holds =
+            |a: &Ty| !self.env.holds_second_class(a) && self.env.holds_resource(a) == Tri::Yes;
         // A type parameter that may stand for a resource (SL-38).
         let maybe = if args.iter().any(holds) {
             None
@@ -1065,7 +1082,7 @@ impl Walk<'_, '_> {
                 );
                 return;
             }
-            if second_class(&t) {
+            if self.env.second_class(&t) {
                 let tn = self.name_of(&t);
                 self.stored_elements.insert(*e);
                 self.error(
@@ -1116,7 +1133,7 @@ impl Walk<'_, '_> {
                 s.name
             );
             (m, false)
-        } else if !holds_second_class(t, 0) && env.holds_resource(t) == Tri::Yes {
+        } else if !self.env.holds_second_class(t) && env.holds_resource(t) == Tri::Yes {
             let tn = self.name_of(t);
             let what = if matches!(t, Ty::Named(d, _) if resource_head(env, d)) {
                 "is a resource"
@@ -1207,7 +1224,7 @@ impl Walk<'_, '_> {
     pub(super) fn closure_results(&mut self) {
         for (lambda, t) in std::mem::take(&mut self.closures) {
             let t = self.tab.resolve(&t);
-            if !second_class(&t) {
+            if !self.env.second_class(&t) {
                 continue;
             }
             let at = self
@@ -1259,7 +1276,7 @@ impl Walk<'_, '_> {
             .std
             .get(&node)
             .is_some_and(|f| f.owner == "testing" && f.name == "handle" && !f.method)
-            && !second_class(t)
+            && !self.env.second_class(t)
     }
 
     fn type_arg_resource(
@@ -1270,7 +1287,7 @@ impl Walk<'_, '_> {
         param: &str,
         span: Span,
     ) -> bool {
-        if ["Some", "None", "Ok", "Err"].contains(&callee) || holds_second_class(t, 0) {
+        if ["Some", "None", "Ok", "Err"].contains(&callee) || self.env.holds_second_class(t) {
             return false;
         }
         // A type parameter that may stand for a resource (SL-38).
@@ -1408,7 +1425,7 @@ impl Walk<'_, '_> {
     /// Whether a closure may not hold a value of `t`: a capability, a task
     /// or a resource, or what holds or may hold one.
     fn one_owner(&self, t: &Ty) -> bool {
-        holds_second_class(t, 0) || self.holds_or_may(t, true)
+        self.env.holds_second_class(t) || self.holds_or_may(t, true)
     }
 
     /// The longest field path that starts at each name, by the name's
@@ -1533,7 +1550,7 @@ impl Walk<'_, '_> {
     /// Whether a value of `t` is captured as a resource, as one of a type
     /// parameter that may stand for a resource is (decision SL-38b).
     fn captured_as_resource(&self, t: &Ty) -> bool {
-        !holds_second_class(t, 0) && self.holds_or_may(t, true)
+        !self.env.holds_second_class(t) && self.holds_or_may(t, true)
     }
 
     fn report_capture(&mut self, n: u32, t: &Ty, id: usize, lambda: u32) {
@@ -1542,7 +1559,7 @@ impl Walk<'_, '_> {
             // A `Task` is captured as a resource by a `within` or
             // `shielded` literal (#746, decision TK-27).
             let task = is_task(&t);
-            if task || !second_class(&t) && self.captured_as_resource(&t) {
+            if task || !self.env.second_class(&t) && self.captured_as_resource(&t) {
                 // The body of an `update` captures the field path the name
                 // starts, which is typed after it.
                 if !task
@@ -1594,7 +1611,7 @@ impl Walk<'_, '_> {
             .next()
             .map(|k| self.ast.token_span(k))
             .unwrap_or_else(|| self.ast.span(lambda));
-        let d = if second_class(&t) {
+        let d = if self.env.second_class(&t) {
             let name = name();
             let tn = self.name_of(&t);
             Diagnostic::error(

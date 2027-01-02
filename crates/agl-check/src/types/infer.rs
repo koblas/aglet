@@ -12,6 +12,7 @@
 
 use super::env::{Ctor, Env, Param, Scope, Sig, prelude_ctor, result_type};
 use super::invariant::{Checks, clause_of};
+use super::std_sigs::is_caller;
 use super::ty::{
     Bound, Def, Lit, LitValue, MAX_DEPTH, Mode, Origin, ParamId, Prim, Table, Tri, Ty, subst,
 };
@@ -32,7 +33,7 @@ mod narrowing;
 pub(crate) use member::std_contract;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
-pub(super) use capture::{holds_second_class, second_class};
+pub(super) use capture::second_class_prelude;
 mod bound_types;
 pub(super) use bound_types::{Phase, type_bounds};
 mod chars;
@@ -453,6 +454,9 @@ pub(crate) struct Walk<'e, 'a> {
     /// `Sub` or `Mul`, which a refinement does not implement: found from
     /// a value, they settle at its base (DOC-SPEC 12, decision IV-14).
     arith_vars: HashSet<u32>,
+    /// The type variables that stand for a std listing's `C`, each with the
+    /// argument for it, once one whose type was not known is typed.
+    caller_vars: HashMap<u32, Option<u32>>,
     /// What each type variable met as an argument's whole type, before a
     /// refinement is read at its root; kept only when an operator `impl`
     /// was set aside, whose bounds it judges (decision OP-R2).
@@ -903,6 +907,7 @@ impl<'e, 'a> Walk<'e, 'a> {
             open_slots: HashSet::new(),
             rootless: false,
             arith_vars: HashSet::new(),
+            caller_vars: HashMap::new(),
             var_args: HashMap::new(),
             excused_calls: HashMap::new(),
             arith_log: Vec::new(),
@@ -2798,7 +2803,7 @@ impl Walk<'_, '_> {
         match expect {
             Expect::Discard => self.discard(n, kind, &ty),
             Expect::Ty(e) => {
-                if self.unknown_statement(n, &e, &ty) {
+                if self.unknown_statement(n, &e, &ty) || self.no_caller(n, &e, &ty) {
                     e
                 } else if self.fits(&ty, &e) {
                     // E0700 is not built: lowering checks the range of a
@@ -4032,12 +4037,20 @@ impl Walk<'_, '_> {
             built: built.cloned(),
             decl,
         });
-        self.bound_uses.extend(vars.iter().map(|(p, v)| BoundUse {
-            var: v.clone(),
-            param: p.clone(),
-            wrapped: wrapped(p),
-            of: Rc::clone(&of),
-        }));
+        for (p, v) in vars {
+            if is_caller(p) {
+                if let Ty::Var(x) = v {
+                    self.caller_vars.insert(*x, None);
+                }
+                continue;
+            }
+            self.bound_uses.push(BoundUse {
+                var: v.clone(),
+                param: p.clone(),
+                wrapped: wrapped(p),
+                of: Rc::clone(&of),
+            });
+        }
     }
 
     /// Records the variables of `vars` whose parameter is bounded by `Add`,
@@ -4093,6 +4106,7 @@ impl Walk<'_, '_> {
         let own: Vec<Ty> = vars
             .iter()
             .filter(|(p, _)| sig.tparams.last().is_some_and(|l| l.owner == p.owner))
+            .filter(|(p, _)| !is_caller(p))
             .map(|(_, v)| v.clone())
             .collect();
         let ty = Ty::Fn(
@@ -4156,7 +4170,10 @@ impl Walk<'_, '_> {
         let map = |p: &ParamId| vars.iter().find(|(q, _)| q == p).map(|(_, v)| v.clone());
         let owner = subst(&c.owner, &map, 0);
         let built = resource.then_some(&owner);
-        let labeled = c.fields.len() > 1;
+        // A capability type takes its parts by label, one or more (DOC-SPEC
+        // 8, "Capability types").
+        let capability = self.env.capability_type(&c.owner);
+        let labeled = c.fields.len() > 1 || capability;
         let decl = Declared::Ctor(Rc::clone(&c));
         self.record_bound_uses((n, name), &vars, &|_| resource, (None, built), decl);
         // `Box` of `Box.make(…)` names the type, not a value.
@@ -4244,6 +4261,16 @@ impl Walk<'_, '_> {
     /// not known at the use, so it gets the lambda in the message only.
     fn ctor_not_value(&mut self, n: u32, c: &Ctor) {
         let path = self.source(n);
+        if self.env.capability_type(&c.owner) {
+            self.error(
+                "name-constructor-value-forbidden",
+                self.ast.span(n),
+                format!(
+                    "the constructor `{path}` builds a capability, which no function value may return, so it is not a value: call it, as in `{path}(…)`"
+                ),
+            );
+            return;
+        }
         let labels: Vec<&str> = c.fields.iter().map(|(l, _)| l.as_str()).collect();
         let args: Vec<String> = labels.iter().map(|l| format!("{l}: {l}")).collect();
         let body = format!("{path}({})", args.join(", "));
@@ -5335,16 +5362,18 @@ impl Walk<'_, '_> {
         // every parameter or is E0200, as a written type's is (GN-7). The
         // call's open variables go quiet: the list is the root cause.
         if written.len() != tys.len() {
-            let takes = match written.len() {
-                0 => "takes no type arguments".to_string(),
-                1 => "takes 1 type argument".to_string(),
-                k => format!("takes {k} type arguments"),
-            };
-            self.error(
-                "call-type-argument-mismatch",
-                self.ast.span(n),
-                format!("`{name}` {takes}, and this gives {}", tys.len()),
-            );
+            if !self.caller_written(callee_node, written.len(), &tys) {
+                let takes = match written.len() {
+                    0 => "takes no type arguments".to_string(),
+                    1 => "takes 1 type argument".to_string(),
+                    k => format!("takes {k} type arguments"),
+                };
+                self.error(
+                    "call-type-argument-mismatch",
+                    self.ast.span(n),
+                    format!("`{name}` {takes}, and this gives {}", tys.len()),
+                );
+            }
             for v in written.iter().chain(std::iter::once(&result)) {
                 let r = self.tab.resolve(v);
                 self.tab.free_vars(&r, &mut self.quiet_vars);
@@ -5354,6 +5383,16 @@ impl Walk<'_, '_> {
         for (v, t) in written.iter().zip(&tys) {
             self.try_unify(t, v);
         }
+    }
+
+    /// Whether the list `tys` of a call of `callee`, which takes `taken`
+    /// type arguments, writes a std listing's `C` before them. The
+    /// capability there has its `capability-storage-forbidden`.
+    fn caller_written(&self, callee: u32, taken: usize, tys: &[Ty]) -> bool {
+        let first = self.facts.targs.get(&callee).and_then(|vs| vs.first());
+        tys.len() == taken + 1
+            && first.is_some_and(|(p, _)| is_caller(p))
+            && tys.first().is_some_and(|t| self.env.caller_type(t))
     }
 
     fn call_type(&mut self, f: &Frame) -> Ty {
@@ -5379,6 +5418,69 @@ impl Walk<'_, '_> {
                 c.result.clone()
             }
             None => Ty::Unknown,
+        }
+    }
+
+    /// `type-value-mismatch` at argument `n` of type `found` where a std
+    /// function takes any capability with a scope (spec section 11), and
+    /// `found` is none. Whether it was reported.
+    fn no_caller(&mut self, n: u32, expected: &Ty, found: &Ty) -> bool {
+        let Ty::Var(v) = *self.tab.walk(expected) else {
+            return false;
+        };
+        let Some(argument) = self.caller_vars.get_mut(&v) else {
+            return false;
+        };
+        let t = self.tab.resolve(found);
+        let open = match &t {
+            Ty::Unknown | Ty::Never => true,
+            Ty::Var(x) => !self.tab.is_literal(*x),
+            t => self.env.caller_type(t) || self.env.lost_param(t),
+        };
+        if open {
+            *argument = Some(n);
+            return false;
+        }
+        let name = match &t {
+            Ty::Var(x) if self.tab.origin(*x) == Some(Origin::FloatLit) => {
+                "a float literal".to_string()
+            }
+            Ty::Var(_) => "an integer literal".to_string(),
+            t => format!("`{}`", self.name_of(t)),
+        };
+        self.tab.free_vars(&t, &mut self.quiet_vars);
+        self.error(
+            "type-value-mismatch",
+            self.ast.span(n),
+            caller_wanted(&name),
+        );
+        self.tab.bind(v, Ty::Unknown);
+        true
+    }
+
+    /// [`Self::no_caller`]'s report for each of `sites` whose argument's
+    /// type was not known when it was typed: at the argument, or at the
+    /// function where it is a value.
+    fn late_callers(&mut self, sites: &[(Span, u32)]) {
+        for &(_, n) in sites {
+            let caller = self.facts.targs.get(&n).and_then(|vs| vs.first());
+            let Some((_, t)) = caller.filter(|(p, _)| is_caller(p)) else {
+                continue;
+            };
+            let argument = match t {
+                Ty::Var(v) => self.caller_vars.get(v).copied().flatten(),
+                _ => None,
+            };
+            let n = argument.unwrap_or(n);
+            let t = self.tab.settle(t);
+            if !super::ty::has_unknown(&t, 0) && !self.env.caller_type(&t) {
+                let name = format!("`{}`", self.name_of(&t));
+                self.error(
+                    "type-value-mismatch",
+                    self.ast.span(n),
+                    caller_wanted(&name),
+                );
+            }
         }
     }
 
@@ -5735,7 +5837,7 @@ impl Walk<'_, '_> {
             return;
         }
         let tn = self.name_of(t);
-        let why = if second_class(&int) {
+        let why = if self.env.second_class(&int) {
             format!("it is {}", capture::what(&int))
         } else {
             "it is or holds a function, a `Seq`, a resource or a handle".to_string()
@@ -5782,7 +5884,7 @@ impl Walk<'_, '_> {
             (_, Some(p)) => format!("`{p}` inside it is not: add the bound `{p}: Data`"),
             // A capability, a task or a value that holds a capability is
             // second-class (DOC-SPEC 8), not data.
-            _ if second_class(t) => format!(
+            _ if self.env.second_class(t) => format!(
                 "it is {}, which is second-class and has no equality",
                 capture::what(t)
             ),
@@ -6231,7 +6333,7 @@ impl Walk<'_, '_> {
             let built_ty = built.as_ref().map(|b| self.tab.resolve(b));
             // The capability is the one mistake, here or where it came
             // from: no bound is judged on it.
-            let done = if capture::second_class(&t) {
+            let done = if self.env.second_class(&t) {
                 if stored.contains(&(node, p.clone())) {
                     self.type_arg_second_class(&t, callee, p, span);
                 }
@@ -8326,6 +8428,11 @@ fn arg_params<'p>(ast: &Ast<'_>, params: &'p [Param], args: &[u32]) -> Vec<(u32,
             p.map(|p| (a, p))
         })
         .collect()
+}
+
+/// The message where a std function takes any capability with a scope.
+fn caller_wanted(found: &str) -> String {
+    format!("expected `Io`, `TaskScope` or a capability type, found {found}")
 }
 
 fn arg_label(ast: &Ast<'_>, a: u32) -> Option<String> {

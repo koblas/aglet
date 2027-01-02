@@ -242,8 +242,13 @@ impl Walk<'_, '_> {
                     // A capability's accessor (`io.fs`, decision SL-15) or a
                     // prelude record's field (`trap.kind`): read by name at
                     // run time (design 037).
-                    Ty::Named(Def::Prelude(_) | Def::Std(..), _) => {
+                    Ty::Named(Def::Prelude(_) | Def::Std(..), args) => {
                         self.facts.fields.insert(n);
+                        // `g.io` has the type the group was opened through.
+                        if let Some(c) = args.first().filter(|c| self.env.capability_type(c)) {
+                            let c = (super::super::std_sigs::caller_param(), c.clone());
+                            self.facts.targs.insert(n, vec![c]);
+                        }
                     }
                     _ => {}
                 }
@@ -514,14 +519,16 @@ impl Walk<'_, '_> {
                     .insert(n, (super::interval::Callee::Std(name), true));
             }
         }
-        if let Some(owner) = Owner::of(&self.env.root(&self.tab.resolve(bt))) {
+        let root = self.env.root(&self.tab.resolve(bt));
+        let listed = self.env.std_member(&root, member).map(|(o, _)| o);
+        if let Some(owner) = listed.or_else(|| Owner::of(&root)) {
             // A literal written as the argument of these may use a
             // surrounding resource (spec section 10, rule 7).
             match (owner, member) {
-                (Owner::Prelude("Io"), "group") => {
+                (Owner::CALLER, "group") => {
                     self.lin.scoped_callees.insert(n, false);
                 }
-                (Owner::Prelude("Io"), "within" | "shielded") => {
+                (Owner::CALLER, "within" | "shielded") => {
                     self.lin.scoped_callees.insert(n, false);
                     self.lin.task_callees.insert(n);
                 }
@@ -1437,6 +1444,11 @@ impl Walk<'_, '_> {
                 it
             }
             Found::Stray => return Ty::Unknown,
+            // What every capability type has from `C`'s listing.
+            Found::Std(sig) if self.env.caller_type(&t) && sig.receiver.is_some() => {
+                self.std_callee(n);
+                return self.std_method_path(n, t, Sig::clone(&sig), member, span);
+            }
             _ => {
                 // `of` of a generic refinement is not modelled yet: it
                 // stays untyped.
@@ -2105,7 +2117,11 @@ impl Walk<'_, '_> {
             PathKind::Std { ref t, ref sig } => {
                 let fix = self.positional_first(&pc.args).and_then(|(a, at)| {
                     let at = self.literal_type(self.env.root(&self.tab.resolve(&at)));
-                    let same = Owner::of(&at).is_some() && Owner::of(&at) == Owner::of(t);
+                    let same = match Owner::of(t) {
+                        Some(owner) => Owner::of(&at) == Some(owner),
+                        // A capability type: its std methods are `C`'s.
+                        None => at == *t,
+                    };
                     (same && self.call_checks(sig, Some(&at), &pc.args, pc.want.as_ref()))
                         .then(|| self.receiver_fix(call, pc.callee, a, &pc.member, &pc.args))
                         .flatten()
@@ -2316,7 +2332,7 @@ impl Walk<'_, '_> {
             let b = self.builtin_bound(&t, member)?;
             self.bound_sig(&t, member, &b)
         };
-        let listed = self.env.std.member(&t, member).map(|s| Sig::clone(s));
+        let listed = (self.env.std_member(&t, member)).map(|(_, s)| Sig::clone(s));
         let Some(sig) = listed.or_else(builtin) else {
             // A closed type's listing is all it has (SL-24, SB-1): E0199.
             if self.env.closed(&t) && !self.env.stray(&t, member) {
@@ -2340,6 +2356,12 @@ impl Walk<'_, '_> {
             self.static_site(n, &sig, None);
             return t;
         }
+        self.std_method_path(n, t, sig, member, span)
+    }
+
+    /// `T.member` for a type `t` whose std method `member` is, of signature
+    /// `sig`: a second spelling of a call, or a method as a value.
+    fn std_method_path(&mut self, n: u32, t: Ty, sig: Sig, member: &str, span: Span) -> Ty {
         if self.is_callee(n)
             && let Some(call) = self.frames.last().map(|f| f.node)
         {
@@ -2360,6 +2382,7 @@ impl Walk<'_, '_> {
             );
             return Ty::Unknown;
         }
+        let tn = self.head_name(&t);
         self.member_error(
             &t,
             member,

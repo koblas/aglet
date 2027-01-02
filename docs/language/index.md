@@ -188,7 +188,7 @@ compiler rejects.
 | [Contracts and refinements](contracts.md) | Refinement types, `requires`, `ensures`, on a function or a record type, and what the checker proves |
 | [Tests](tests.md) | `_test.agl` files, the `Test` value, `t.forall` and the simulated world |
 | [Modules and packages](modules.md) | `agl.toml`, `module`, `import` and `pub` |
-| [Keywords](keywords.md) | The 39 reserved words, the four contextual words and the three attributes, one section each |
+| [Keywords](keywords.md) | The 39 reserved words, the five contextual words and the three attributes, one section each |
 | [Grammar](grammar.md) | The lexical rules and every production, with accepted and rejected lines |
 
 What version 0.1 leaves out on purpose is listed in

@@ -1048,7 +1048,7 @@ impl<'p> Interp<'p> {
                     "console" => CapKind::Console,
                     "log" => CapKind::Log,
                     "net" => CapKind::Net,
-                    "io" => CapKind::Io,
+                    "io" | "scope" => CapKind::Io,
                     _ => return internal("an unknown capability accessor"),
                 };
                 Ok(Cap::of_in(kind, c.scope, c.world.clone()))
@@ -1461,7 +1461,12 @@ impl<'p> Interp<'p> {
                 stream: *stream,
             })),
             Expr::Closure(id) => self.make_closure(*id),
-            Expr::CallValue { callee, args, loc } => self.call_value_expr(callee, args, *loc),
+            Expr::CallValue {
+                callee,
+                args,
+                loc,
+                forward,
+            } => self.call_value_expr(callee, args, *loc, *forward),
             Expr::Format(parts) => {
                 let mut out = String::new();
                 for p in parts {
@@ -2217,6 +2222,10 @@ impl<'p> Interp<'p> {
             };
         }
         count(overflow, &mut self.overflow_checked);
+        let loc = match self.calls.last() {
+            Some(site) if loc == Loc::DYNAMIC => *site,
+            _ => loc,
+        };
         let mut values = Vec::with_capacity(args.len());
         let mut back = Vec::new();
         for (i, a) in args.iter().enumerate() {
@@ -2369,19 +2378,43 @@ impl<'p> Interp<'p> {
     }
 
     /// `callee(args)` through a function value; a `mut` argument gets the
-    /// callee's final value back. Kept out of `eval`, whose frame every
-    /// level of a deep recursion pays for.
+    /// callee's final value back. With `forward` the call takes the place of
+    /// the running frame on the call stack. Kept out of `eval`, whose frame
+    /// every level of a deep recursion pays for.
     #[inline(never)]
-    fn call_value_expr(&mut self, callee: &Expr, args: &[Arg], loc: Loc) -> Eval<Value> {
+    fn call_value_expr(
+        &mut self,
+        callee: &Expr,
+        args: &[Arg],
+        loc: Loc,
+        forward: bool,
+    ) -> Eval<Value> {
         let f = self.eval(callee)?;
         let (values, back) = self.call_args(args)?;
+        if forward && let Some(site) = self.calls.pop() {
+            let mut out = self.call_evaluated(&f, values, &back, site);
+            self.note_stack(&mut out);
+            self.calls.push(site);
+            return out;
+        }
+        self.call_evaluated(&f, values, &back, loc)
+    }
+
+    /// [`Interp::call_value_expr`] with everything evaluated.
+    fn call_evaluated(
+        &mut self,
+        f: &Value,
+        values: Vec<Value>,
+        back: &[(usize, &Place)],
+        loc: Loc,
+    ) -> Eval<Value> {
         self.here = loc;
         if back.is_empty() {
-            return self.call_value(&f, values, loc);
+            return self.call_value(f, values, loc);
         }
         let mut_at: Vec<usize> = back.iter().map(|&(i, _)| i).collect();
-        let (v, finals) = self.call_value_kept(&f, values, &mut_at, loc);
-        self.copy_out(v, &back, finals)
+        let (v, finals) = self.call_value_kept(f, values, &mut_at, loc);
+        self.copy_out(v, back, finals)
     }
 
     /// Calls function value `f`, whose last parameter alone is `mut`, with
@@ -2501,14 +2534,19 @@ impl<'p> Interp<'p> {
         self.frames.push(frame);
         self.calls.push(loc);
         let mut result = run(self);
-        if let Err(Flow::Fail(f)) = &mut result
+        self.note_stack(&mut result);
+        self.calls.pop();
+        (result, self.frames.pop().unwrap_or_default())
+    }
+
+    /// Records the call sites now open in a trap that has none yet.
+    fn note_stack<T>(&self, result: &mut Eval<T>) {
+        if let Err(Flow::Fail(f)) = result
             && matches!(f.stop, Stop::Trap(..))
             && f.stack.is_none()
         {
             f.stack = Some(self.calls.as_slice().into());
         }
-        self.calls.pop();
-        (result, self.frames.pop().unwrap_or_default())
     }
 
     fn closure_body(&mut self, l: &agl_ir::Lambda, args: Vec<Value>) -> Eval<Value> {
