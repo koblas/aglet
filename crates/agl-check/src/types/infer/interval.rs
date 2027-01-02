@@ -22,6 +22,7 @@ use agl_syntax::{Applicability, Span};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 
+mod ensures;
 mod invariant;
 mod why;
 
@@ -2784,12 +2785,16 @@ struct ParamInfo {
     bare: bool,
 }
 
-/// Reads one callee's `requires` clauses into [`Clause`]s, from its own
-/// syntax, so a callee in another file reads the same way.
+/// Reads the clauses of one callee, or of one function of this file, into
+/// [`Clause`]s, from its own syntax, so a callee in another file reads the
+/// same way.
 struct Reader<'r, 'e, 'a> {
     w: &'r Walk<'e, 'a>,
     ast: Ast<'a>,
     params: Vec<ParamInfo>,
+    /// For the `ensures` clauses of a function of this file, the entry of
+    /// `params` that stands for what it returns.
+    result: Option<usize>,
     depth: usize,
     /// The parameters the clause being read names.
     read: BTreeSet<usize>,
@@ -2916,7 +2921,12 @@ impl Reader<'_, '_, '_> {
                 } else {
                     ast.text(ast.lower(n)?)
                 };
-                let i = self.params.iter().position(|p| p.name == name)?;
+                let i = if self.result.is_some() && self.w.facts.clause_results.contains(&n) {
+                    self.result?
+                } else {
+                    (self.params.iter().enumerate())
+                        .position(|(i, p)| Some(i) != self.result && p.name == name)?
+                };
                 roots.add(self.params.get(i)?.prim?);
                 self.read.insert(i);
                 Some(Term::Param(i))
@@ -3139,7 +3149,7 @@ impl Walk<'_, '_> {
             })
             .collect();
         let name = ast.text(ast.lower(it.node)?).to_string();
-        Some(self.read_clauses(ast, name, params, &requires))
+        Some(self.read_clauses(ast, name, params, None, &requires))
     }
 
     /// The interval of a value of type `t`, when it is an integer type.
@@ -3150,16 +3160,20 @@ impl Walk<'_, '_> {
     }
 
     /// The clauses `clauses` of `name`, in the file of `ast`, over its
-    /// parameters `params`.
+    /// parameters `params`. With `result`, the type a function of this file
+    /// returns, they are its `ensures` clauses, and the last parameter of
+    /// the summary is what it returned.
     fn read_clauses(
         &self,
         ast: Ast<'_>,
         name: String,
         params: Vec<(String, &Ty)>,
+        result: Option<&Ty>,
         clauses: &[u32],
     ) -> Summary {
-        let params = params
-            .into_iter()
+        let returned = result.map(|_| params.len());
+        let params = (params.into_iter())
+            .chain(result.map(|t| ("result".to_string(), t)))
             .map(|(name, t)| {
                 let prim = match self.env.root(t) {
                     Ty::Prim(p) if p.is_int() => Some(p),
@@ -3177,6 +3191,7 @@ impl Walk<'_, '_> {
             w: self,
             ast,
             params,
+            result: returned,
             depth: 0,
             read: BTreeSet::new(),
         };

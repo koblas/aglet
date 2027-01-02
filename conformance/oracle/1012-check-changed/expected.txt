@@ -1,0 +1,18 @@
+src/main_test.agl:3:4 app.test_pages: test check removed
+  before: t.equal(pages(11), want: 2)
+src/main_test.agl:4:3 app.test_pages: test check changed
+  before: t.equal(pages(0), want: 0)
+  after:  t.equal(pages(0), want: 0 + 0)
+src/main_test.agl:6:3 app.test_pages: test check changed
+  before: expect_half(t, 10, want: 5)
+  after:  expect_half(t, 10, want: half(10))
+src/main_test.agl:7:3 app.test_pages: test check changed
+  before: assert fact(5) == 120, "fact"
+  after:  assert fact(5) > 0, "fact"
+src/main_test.agl:11:3 app.test_floor: test check changed
+  before: t.forall<(Int, Bool)>
+  after:  t.forall<(Bool, Bool)>
+src/main_test.agl:11:45 app.test_floor: test check changed
+  before: each.check(that: floor(n) >= n, reason: "floor lowers")
+  after:  each.check(that: b || !b, reason: "floor lowers")
+6 to approve: 6 loosened safeguards

@@ -1,0 +1,48 @@
+module app
+
+pub let limit: Int = 100
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law positive(a: Self) {
+    a.size() >= 0
+  }
+}
+
+pub type Box = { side: Bool }
+
+pub fn Box.size(self) -> Int
+  ensures result >= 0
+{
+  if self.side {
+    1
+  } else {
+    0
+  }
+}
+
+impl Sized for Box
+
+/// The pages that hold `n` items, ten to a page.
+///
+/// ```
+/// t.equal(pages(20), want: 2)
+/// ```
+pub fn pages(n: Int) -> Int
+  ensures result <= limit || n > 1000
+{
+  (n + 9) / 10
+}
+
+pub fn shown(n: Int) -> Int
+  ensures result == pages(n)
+{
+  pages(n)
+}
+
+pub fn total<T: Sized>(x: T) -> Int
+  ensures result == x.size()
+{
+  x.size()
+}

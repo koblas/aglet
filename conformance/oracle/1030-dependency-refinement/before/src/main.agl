@@ -1,0 +1,9 @@
+module app
+
+import lib
+
+pub fn half(n: lib.Pct; rest: List<lib.Pct>) -> Int {
+  n / 2 + rest.len()
+}
+
+pub fn least(n: lib.Same) -> Int { n }

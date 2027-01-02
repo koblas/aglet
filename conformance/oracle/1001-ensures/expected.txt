@@ -1,0 +1,6 @@
+src/main.agl:17:3 app.pages: ensures changed
+  before: ensures (result - 1) * 10 < n
+  after:  ensures result >= 0
+src/main.agl:22:8 app.half: ensures removed
+  before: ensures result * 2 <= n
+2 to approve: 2 loosened safeguards

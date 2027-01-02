@@ -1,0 +1,10 @@
+module app
+
+pub fn factorial(n: Items) -> Int
+  ensures result >= n || n > 20
+{
+  if n <= 1 || n > 20 {
+    return 1
+  }
+  return n * factorial(n - 1)
+}

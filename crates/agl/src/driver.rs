@@ -99,7 +99,7 @@ pub fn load_with_dependencies(
 /// `src/**/*.agl` files (design 62). `Ok(None)` when there is no
 /// `agl.toml` there, and for a git package, which is not read before step
 /// 3; `Err` names a file that exists but could not be read.
-fn read_dependency(
+pub fn read_dependency(
     root: &Path,
     source: &agl_check::build::Source,
 ) -> Result<Option<agl_check::build::Loaded>, String> {
@@ -197,7 +197,7 @@ pub fn enclosing_package(file: &Path) -> Option<(PathBuf, String)> {
 
 /// Whether a package reads its file at package-relative `rel`: a source
 /// path none of whose directories [`files_where`] skips.
-fn package_reads(rel: &str) -> bool {
+pub fn package_reads(rel: &str) -> bool {
     let mut dirs: Vec<&str> = rel.split('/').collect();
     dirs.pop();
     agl_check::is_source_path(rel) && !dirs.into_iter().any(skipped_dir)

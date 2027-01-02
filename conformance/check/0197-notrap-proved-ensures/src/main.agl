@@ -1,0 +1,19 @@
+module app
+
+// DOC-SPEC 5, "No-trap contract": every contract check proved away is
+// enough, and the interval rules prove this one (NT-3).
+@notrap
+pub fn floor(n: Int) -> Int
+  ensures result >= 0
+{
+  if n < 0 {
+    0
+  } else {
+    n
+  }
+}
+
+@notrap
+pub fn calls(n: Int) -> Int {
+  floor(n)
+}

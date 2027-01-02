@@ -1,0 +1,8 @@
+module app
+
+import app.a
+
+fn test_half(t: Test) {
+  t.equal(a.half(50), want: 25)
+  t.forall<a.Pct>(fn(each, n) { each.check(that: a.half(n) <= a.most, reason: "most") })
+}

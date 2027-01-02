@@ -1,0 +1,1 @@
+Sections 3 and 6: an `impl` that is gone takes its law tests with it, those of a prelude interface too. A law that is gone from the interface itself is listed once, there.

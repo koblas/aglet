@@ -1,0 +1,7 @@
+module app
+
+import app.x.util
+
+fn test_pages(t: Test) {
+  t.equal(util.pages(11), want: 2)
+}

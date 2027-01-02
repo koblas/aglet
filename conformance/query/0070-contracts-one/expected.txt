@@ -1,0 +1,2 @@
+src/main.agl:16:3 app.thrice: requires n < 1000 && n > -1000: 2 calls proved, 1 checked
+src/main.agl:17:3 app.thrice: ensures result == n + n + n: sampled

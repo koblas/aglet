@@ -1,0 +1,11 @@
+module app
+
+fn plain2(n: Int) -> Int {
+  helper2(n)
+}
+
+fn helper2(n: Int) -> Int { n }
+
+pub fn f(n: Int) -> Int
+  ensures result == plain2(n)
+{ n }

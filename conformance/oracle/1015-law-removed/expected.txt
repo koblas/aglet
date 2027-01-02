@@ -1,0 +1,2 @@
+main:src/shape/shape.agl:6:7 app.shape.Sized.never_negative: law removed
+1 to approve: 1 loosened safeguard

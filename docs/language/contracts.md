@@ -341,8 +341,15 @@ rules, with every argument at its interval.
 clauses of functions out ([What a release leaves
 out](../toolchain/build.md#what-a-release-leaves-out)).
 
-An `ensures` clause of a function is never proved. `agl test` checks it: for each pure
-function that has one, the test runner generates argument sets that satisfy
+The interval rules also judge each `ensures` clause of a function wherever it
+returns. One that is certainly true is not checked at run time. Comparisons of the
+result with constants can be proved this way; a relation between the result and a
+parameter cannot. [`agl query contracts`](../toolchain/query.md#agl-query-contracts)
+lists each clause as proved, tried on every input, sampled or unchecked, and
+[`agl oracle-diff`](../toolchain/oracle-diff.md) lists the clauses that a change
+loosened.
+
+`agl test` tests the function in every case: for each pure function that has an `ensures` clause, the test runner generates argument sets that satisfy
 `requires`, calls the function and checks the clause. It tries every argument
 set when the parameter types hold at most 1,000 between them, and 100 otherwise
 ([Generated values](tests.md#generated-values) says how they are chosen). The test is

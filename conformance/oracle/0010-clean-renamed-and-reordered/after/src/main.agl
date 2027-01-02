@@ -1,0 +1,21 @@
+module app
+
+pub fn weak2(n: Int) -> Int {
+  by_one2(n)
+}
+
+pub fn strict2(n: Int) -> Int {
+  by_two2(n)
+}
+
+fn by_two2(n: Int) -> Int {
+  n * 2
+}
+
+fn by_one2(n: Int) -> Int { n }
+
+pub fn f(n: Int) -> Int
+  ensures result == strict2(n)
+{
+  n * 2
+}

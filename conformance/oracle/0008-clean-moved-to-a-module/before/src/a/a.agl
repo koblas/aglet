@@ -1,0 +1,27 @@
+module app.a
+
+pub type Pct = Int in 0..=100
+
+pub let most: Int = 50
+
+pub fn half(n: Pct) -> Int
+  ensures result <= n
+  ensures result <= most
+{
+  if n > 90 {
+    even(n - 1)
+  } else {
+    n / 2
+  }
+}
+
+pub fn even(n: Int) -> Int {
+  if n > 100 {
+    match Pct.of(n) {
+      Some(p) => half(p),
+      None => 0,
+    }
+  } else {
+    0
+  }
+}

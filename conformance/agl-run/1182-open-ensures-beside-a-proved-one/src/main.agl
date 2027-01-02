@@ -1,0 +1,18 @@
+module app
+
+// Dropping the proved clause leaves the one after it checked, and its own
+// text in the trap (DOC-SPEC 12).
+fn wrong(n: Int) -> Int
+  ensures result >= 0
+  ensures result == n
+  ensures result <= 1
+{
+  let _ = n
+  return 1
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let _ = args
+  io.console.print(f"{wrong(1)}")?
+  return io.console.print(f"{wrong(2)}")
+}

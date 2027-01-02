@@ -1289,9 +1289,14 @@ pub(crate) fn member_text(ast: Ast<'_>, n: u32, end: u32) -> String {
     }
 }
 
-/// The start of the name a use node names: a `NameExpr`'s name, a
-/// `FieldExpr`'s member.
+/// The start of the name a use node names ([`named`]).
 fn name_at(ast: Ast<'_>, n: u32) -> Option<u32> {
+    named(ast, n).map(|(_, t)| ast.token_span(t).start)
+}
+
+/// The `NameExpr` or `FieldExpr` that use node `n` is or wraps, and the
+/// token that names the item: its name, or its member.
+pub(crate) fn named(ast: Ast<'_>, n: u32) -> Option<(u32, u32)> {
     let mut at = n;
     for _ in 0..8 {
         match ast.kind(at) {
@@ -1305,7 +1310,7 @@ fn name_at(ast: Ast<'_>, n: u32) -> Option<u32> {
                         )
                     })
                     .last()?;
-                return Some(ast.token_span(t).start);
+                return Some((at, t));
             }
             _ => at = ast.nodes(at).next()?,
         }

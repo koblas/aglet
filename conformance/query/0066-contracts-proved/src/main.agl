@@ -1,0 +1,62 @@
+module app
+
+// DOC-SPEC 12, "How a contract is backed": a clause is proved when the
+// interval rules show it true at every exit.
+pub type Pct = Int in 0..=100
+
+// The tail, through `if` and `match`.
+pub fn floor(n: Int) -> Int
+  ensures result >= 0
+{
+  if n < 0 {
+    0
+  } else {
+    n
+  }
+}
+
+pub fn grade(p: Pct) -> Int
+  ensures result >= 1 && result <= 3
+{
+  match p {
+    0..=49 => 1,
+    50..=79 => 2,
+    _ => 3,
+  }
+}
+
+// A `return` is an exit as the tail is.
+pub fn early(n: Int) -> Int
+  ensures result >= 1
+{
+  if n > 5 {
+    return n
+  }
+  return 1
+}
+
+// The declared range of the result holds at every exit.
+pub fn same(p: Pct) -> Pct
+  ensures result <= 100
+{ p }
+
+// A clause that reads no `result`.
+pub fn shown(p: Pct) -> String
+  ensures p >= 0
+{ f"{p}%" }
+
+// A `return` inside a closure is no exit of the function around it.
+pub fn closed(xs: List<Int>) -> Int
+  ensures result == 7
+{
+  let _ = xs.map(fn(x) { x })
+  return 7
+}
+
+// Proved for a generic function too, which has no contract test.
+pub fn count<T: Data>(x: T) -> Int
+  ensures result == 1
+{
+  let _ = x
+  return 1
+}

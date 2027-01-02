@@ -1,0 +1,11 @@
+module app
+
+pub type Pct = Int in 0..=101
+
+pub type Code = String matching "[a-z]*"
+
+pub type Few = List<Int> len 0..=5
+
+pub type Share = Float in 0.0..=1.0
+
+pub type Top = Int in 0..=10

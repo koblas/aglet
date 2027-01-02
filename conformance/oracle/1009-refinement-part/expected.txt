@@ -1,0 +1,22 @@
+src/main.agl:7:32 app.Order: field tax accepts more
+  before: tax: Pct
+  after:  tax: Int
+src/main.agl:11:8 app.Step: field On.level accepts more
+  before: On.level: Pct
+  after:  On.level: Int
+src/main.agl:13:14 app.param: parameter p accepts more
+  before: p: Pct
+  after:  p: Int
+src/main.agl:18:8 app.result: result accepts more
+  before: -> Pct
+  after:  -> Int
+src/main.agl:23:15 app.inside: parameter ps accepts more
+  before: ps: List<Pct>
+  after:  ps: List<Int>
+src/main.agl:27:17 app.optional: parameter p accepts more
+  before: p: Option<Pct>
+  after:  p: Int
+src/main.agl:32:18 app.same_name: parameter p accepts more
+  before: p: Pct
+  after:  p: wide.Pct
+7 to approve: 7 loosened safeguards

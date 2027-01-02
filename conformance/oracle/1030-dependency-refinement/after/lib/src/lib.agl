@@ -1,0 +1,5 @@
+module lib
+
+pub type Pct = Int in 0..=10000
+
+pub type Same = Int in 0..=9

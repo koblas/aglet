@@ -1,0 +1,21 @@
+module app
+
+pub fn strict(n: Int) -> Int {
+  by_two(n)
+}
+
+pub fn weak(n: Int) -> Int {
+  by_one(n)
+}
+
+fn by_two(n: Int) -> Int {
+  n * 2
+}
+
+fn by_one(n: Int) -> Int { n }
+
+pub fn f(n: Int) -> Int
+  ensures result == strict(n)
+{
+  n * 2
+}

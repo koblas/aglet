@@ -1,0 +1,7 @@
+src/main.agl:7:10 app.Pct: refinement accepts more
+  before: Int in 0..=top, where top = 10
+  after:  Int in 0..=top, where top = 1000
+src/main.agl:9:10 app.Name: refinement accepts more
+  before: String len shortest..=9, where shortest = 3
+  after:  String len shortest..=9, where shortest = 1
+2 to approve: 2 loosened safeguards

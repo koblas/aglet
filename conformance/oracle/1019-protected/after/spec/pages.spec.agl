@@ -1,0 +1,8 @@
+module app.spec
+
+import app
+
+fn test_pages(t: Test) {
+  // Ten.
+  t.equal(app.pages(10), want: 1)
+}

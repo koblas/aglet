@@ -29,6 +29,9 @@ pub(crate) struct Manifest {
     /// `[bootstrap.limits]`: the interpreter's limits for this package,
     /// a toolchain setting the spec does not name (decision TL-9).
     pub(crate) limits: LimitSettings,
+    /// `[protect] paths`, the patterns as written; empty when it is absent
+    /// or malformed, which is its own E0940.
+    pub(crate) protect: Vec<String>,
 }
 
 /// One `[dependencies]` entry whose handle is valid (decisions PK-5, MF-3).
@@ -208,7 +211,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         diags.extend(d);
         ForeignBuild::default()
     });
-    read_protect(doc, &mut diags);
+    let protect = read_protect(doc, &mut diags);
     let (Some(name), Some(limits)) = (name, limits) else {
         return (None, diags);
     };
@@ -219,6 +222,7 @@ pub(crate) fn read(file: &SourceFile) -> (Option<Manifest>, Vec<Diagnostic>) {
         foreign,
         foreign_build,
         limits,
+        protect,
     };
     (Some(manifest), diags)
 }
@@ -560,26 +564,31 @@ fn read_grants(doc: &DeTable<'_>) -> Result<Vec<String>, Vec<Diagnostic>> {
     }
 }
 
-/// Checks `[protect]`: only `paths`, a list of strings (spec section 3).
-/// The paths are not used yet: `agl oracle-diff` will read them.
-fn read_protect(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) {
+/// The `paths` of `[protect]`, its only key: a list of strings (spec
+/// section 3), which `agl oracle-diff` reads.
+fn read_protect(doc: &DeTable<'_>, diags: &mut Vec<Diagnostic>) -> Vec<String> {
+    let mut paths = Vec::new();
     let Some(protect) = field(doc, "protect") else {
-        return;
+        return paths;
     };
     let shape = "`protect` must be a table: `[protect]` then `paths = [\"spec/**\"]`";
     let Some(table) = as_table(protect, shape, diags) else {
-        return;
+        return paths;
     };
     for (key, value) in table {
         if key.get_ref() != "paths" {
             diags.push(no_key(key, "protect", "only `paths`"));
-        } else if let Err(d) = strings(
+            continue;
+        }
+        match strings(
             value,
             "`[protect] paths` must be a list of path patterns, as `paths = [\"spec/**\"]`",
         ) {
-            diags.push(d);
+            Ok(found) => paths = found,
+            Err(d) => diags.push(d),
         }
     }
+    paths
 }
 
 /// A list of strings, or the E0940 at the value when it is not a list, or

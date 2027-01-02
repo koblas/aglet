@@ -1,0 +1,48 @@
+module app
+
+pub let most: Int = 100
+
+pub interface Measured {
+  fn size(self) -> Int
+
+  law positive(a: Self) {
+    a.size() >= 0
+  }
+}
+
+pub type Crate = { side: Bool }
+
+pub fn Crate.size(self) -> Int
+  ensures result >= 0
+{
+  if !self.side {
+    0
+  } else {
+    1
+  }
+}
+
+impl Measured for Crate
+
+/// The pages that hold `n` items, ten to a page.
+///
+/// ```
+/// t.equal(page_count(20), want: 2)
+/// ```
+pub fn page_count(n: Int) -> Int
+  ensures result <= most || n > 1000
+{
+  (n + 9) / 10
+}
+
+pub fn shown(n: Int) -> Int
+  ensures result == page_count(n)
+{
+  page_count(n)
+}
+
+pub fn total<T: Measured>(x: T) -> Int
+  ensures result == x.size()
+{
+  x.size()
+}

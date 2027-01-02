@@ -1,0 +1,7 @@
+src/main.agl:5:13 app.half: parameter n accepts more
+  before: n: lib.Pct, where lib.Pct in 0..=100
+  after:  n: lib.Pct, where lib.Pct in 0..=10000
+src/main.agl:5:25 app.half: parameter rest accepts more
+  before: rest: List<lib.Pct>, where lib.Pct in 0..=100
+  after:  rest: List<lib.Pct>, where lib.Pct in 0..=10000
+2 to approve: 2 loosened safeguards

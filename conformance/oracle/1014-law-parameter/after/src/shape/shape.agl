@@ -1,0 +1,19 @@
+module app.shape
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law never_negative(a: Self, n: Side) {
+    a.size() >= 0 || n > n
+  }
+}
+
+pub type Box = { side: Side }
+
+pub type Side = Int in 0..=50
+
+pub fn Box.size(self) -> Int {
+  self.side * self.side
+}
+
+impl Sized for Box

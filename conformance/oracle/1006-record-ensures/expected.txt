@@ -1,0 +1,3 @@
+src/main.agl:7:10 app.Span: ensures removed
+  before: ensures low <= high
+1 to approve: 1 loosened safeguard

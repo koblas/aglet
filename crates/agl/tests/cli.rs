@@ -507,6 +507,251 @@ fn api_diff_in_a_package_below_the_repository_root() {
     );
 }
 
+fn oracle_diff(rev: &str, at: &Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(["oracle-diff", rev])
+        .current_dir(at)
+        // The scratch directory is inside this project's own repository.
+        .env("GIT_CEILING_DIRECTORIES", env!("CARGO_TARGET_TMPDIR"))
+        .output()
+        .expect("run agl")
+}
+
+/// `agl oracle-diff` in a package below the repository root names its files
+/// from the package, leaves the rest of the repository out, and reads a
+/// path dependency at the revision too: the clause is the same in both, and
+/// the constant of the dependency is not (design 1092).
+#[test]
+fn oracle_diff_in_a_package_below_the_repository_root() {
+    let repo = dir("oracle_nested");
+    let (d, lib) = (repo.join("pkgs/app"), repo.join("pkgs/lib"));
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::create_dir_all(lib.join("src")).unwrap();
+    std::fs::write(
+        d.join("agl.toml"),
+        "[package]\nname = \"app\"\n\n[dependencies]\nlib = { path = \"../lib\" }\n",
+    )
+    .unwrap();
+    std::fs::write(
+        d.join("src/main.agl"),
+        "module app\n\nimport lib\n\npub fn half(n: Int) -> Int\n  ensures result <= lib.limit || n > 9\n{\n  n / 2\n}\n",
+    )
+    .unwrap();
+    std::fs::write(lib.join("agl.toml"), "[package]\nname = \"lib\"\n").unwrap();
+    let limit = |n: u32| {
+        let text = format!("module lib\n\npub let limit: Int = {n}\n");
+        std::fs::write(lib.join("src/main.agl"), text).unwrap();
+    };
+    limit(5);
+    git(&repo, &["init", "-q"]);
+    git(&repo, &["add", "."]);
+    git(&repo, &["commit", "-q", "-m", "one"]);
+    let clean = oracle_diff("HEAD", &d);
+    assert_eq!(
+        (code(&clean), stdout(&clean).as_str()),
+        (0, ""),
+        "{clean:?}"
+    );
+
+    limit(50);
+    std::fs::write(repo.join("agl.toml"), "").unwrap();
+    std::fs::create_dir_all(d.join("spec")).unwrap();
+    std::fs::write(d.join("spec/é.txt"), "").unwrap();
+    let o = oracle_diff("HEAD", &d);
+    assert_eq!(code(&o), 1, "{o:?}");
+    assert_eq!(
+        stdout(&o),
+        "protected spec/é.txt: added\n\
+         src/main.agl:6:3 app.half: ensures changed\n\
+         \x20 before: ensures result <= lib.limit || n > 9, where limit = 5\n\
+         \x20 after:  ensures result <= lib.limit || n > 9, where limit = 50\n\
+         2 to approve: 1 protected path, 1 loosened safeguard\n"
+    );
+}
+
+/// Writes each file of `files`, by its path below `at`.
+fn write_all(at: &Path, files: &[(&str, &str)]) {
+    for (path, text) in files {
+        let path = at.join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+}
+
+fn commit_all(repo: &Path) {
+    git(repo, &["init", "-q"]);
+    git(repo, &["add", "-A"]);
+    git(repo, &["commit", "-q", "-m", "one"]);
+}
+
+/// A source, or a whole `spec/`, that is a symbolic link is read at the
+/// revision as it is in the working tree; a link that leaves the
+/// repository is a usage error that names it (design 1092).
+#[cfg(unix)]
+#[test]
+fn oracle_diff_follows_symbolic_links() {
+    use std::os::unix::fs::symlink;
+    let repo = dir("oracle_links");
+    let module = |bound: &str| {
+        format!(
+            "module app.x\n\npub fn f(n: Int) -> Int\n  ensures result >= {bound}\n{{\n  n\n}}\n"
+        )
+    };
+    let spec = "module app.spec\n\nfn test_a(t: Test) {\n  t.equal(1, want: 1)\n}\n";
+    write_all(
+        &repo,
+        &[
+            ("app/agl.toml", "[package]\nname = \"app\"\n"),
+            ("app/src/main.agl", "module app\n"),
+            ("shared/x.agl", &module("n")),
+            ("specs/a.spec.agl", spec),
+        ],
+    );
+    let app = repo.join("app");
+    std::fs::create_dir_all(app.join("src/x")).unwrap();
+    symlink("../../../shared/x.agl", app.join("src/x/x.agl")).unwrap();
+    symlink("../specs", app.join("spec")).unwrap();
+    commit_all(&repo);
+    let clean = oracle_diff("HEAD", &app);
+    assert_eq!(
+        (code(&clean), stdout(&clean).as_str()),
+        (0, ""),
+        "{clean:?}"
+    );
+
+    std::fs::write(repo.join("shared/x.agl"), module("n - 1")).unwrap();
+    std::fs::write(
+        repo.join("specs/a.spec.agl"),
+        spec.replace("t.equal(1, want: 1)", "let _ = t"),
+    )
+    .unwrap();
+    let o = oracle_diff("HEAD", &app);
+    assert_eq!(
+        stdout(&o),
+        "spec/a.spec.agl:3:4 app.spec.test_a: test check removed\n\
+         \x20 before: t.equal(1, want: 1)\n\
+         src/x/x.agl:4:3 app.x.f: ensures changed\n\
+         \x20 before: ensures result >= n\n\
+         \x20 after:  ensures result >= n - 1\n\
+         2 to approve: 2 loosened safeguards\n",
+        "{o:?}"
+    );
+
+    std::fs::remove_file(app.join("src/x/x.agl")).unwrap();
+    symlink("../../../../x.agl", app.join("src/x/x.agl")).unwrap();
+    git(&repo, &["commit", "-q", "-a", "-m", "two"]);
+    std::fs::remove_file(app.join("src/x/x.agl")).unwrap();
+    let o = oracle_diff("HEAD", &app);
+    assert_eq!((code(&o), stdout(&o).as_str()), (2, ""), "{o:?}");
+    assert!(
+        stderr(&o).starts_with("agl: cannot read `app/src/x/x.agl` at `HEAD`: "),
+        "{o:?}"
+    );
+}
+
+/// A path dependency that the revision does not hold cannot be compared,
+/// which is a usage error that names it; one outside the repository is read
+/// from the disk for both sides (design 1092).
+#[test]
+fn oracle_diff_of_a_dependency_that_is_not_in_the_revision() {
+    let at = dir("oracle_dependency");
+    let manifest = |lib: &str| {
+        format!("[package]\nname = \"app\"\n\n[dependencies]\nlib = {{ path = \"{lib}\" }}\n")
+    };
+    let main = "module app\n\nimport lib\n\npub fn f(n: Int) -> Int\n  ensures result <= lib.top || n > 9\n{\n  n\n}\n";
+    let lib = |top: u32| format!("module lib\n\npub let top: Int = {top}\n");
+    let named = "[package]\nname = \"lib\"\n";
+    let (ignored, outside) = (at.join("ignored"), at.join("outside/app"));
+    write_all(
+        &at,
+        &[
+            ("ignored/agl.toml", &manifest("vendor/lib")),
+            ("ignored/.gitignore", "vendor/\n"),
+            ("ignored/src/main.agl", main),
+            ("ignored/vendor/lib/agl.toml", named),
+            ("ignored/vendor/lib/src/main.agl", &lib(9)),
+            ("outside/app/agl.toml", &manifest("../lib")),
+            ("outside/app/src/main.agl", main),
+            ("outside/lib/agl.toml", named),
+            ("outside/lib/src/main.agl", &lib(9)),
+        ],
+    );
+    commit_all(&ignored);
+    let o = oracle_diff("HEAD", &ignored);
+    assert_eq!((code(&o), stdout(&o).as_str()), (2, ""), "{o:?}");
+    assert!(
+        stderr(&o).starts_with("agl: the dependency at `vendor/lib` has no files at `HEAD`"),
+        "{o:?}"
+    );
+
+    commit_all(&outside);
+    std::fs::write(at.join("outside/lib/src/main.agl"), lib(99)).unwrap();
+    let o = oracle_diff("HEAD", &outside);
+    assert_eq!((code(&o), stdout(&o).as_str()), (0, ""), "{o:?}");
+}
+
+/// A new file at a protected path is listed though git ignores it, and a
+/// pattern's `[` is itself (design 1092).
+#[test]
+fn oracle_diff_lists_a_protected_file_that_git_ignores() {
+    let d = dir("oracle_ignored");
+    write_all(
+        &d,
+        &[
+            (
+                "agl.toml",
+                "[package]\nname = \"app\"\n\n[protect]\npaths = [\"data/[a].txt\", \"../up\"]\n",
+            ),
+            (".gitignore", "*.txt\n*.agl\n"),
+        ],
+    );
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("src/main.agl"), "module app\n").unwrap();
+    git(&d, &["init", "-q"]);
+    git(&d, &["add", "-f", "agl.toml", ".gitignore", "src/main.agl"]);
+    git(&d, &["commit", "-q", "-m", "one"]);
+    write_all(
+        &d,
+        &[
+            ("data/[a].txt", ""),
+            ("data/a.txt", ""),
+            ("spec/in/b.txt", ""),
+        ],
+    );
+    let o = oracle_diff("HEAD", &d);
+    assert_eq!(
+        stdout(&o),
+        "protected data/[a].txt: added\n\
+         protected spec/in/b.txt: added\n\
+         2 to approve: 2 protected paths\n",
+        "{o:?}"
+    );
+}
+
+/// Without a repository there is no revision: a usage error, as is a
+/// revision that reads as an option.
+#[test]
+fn oracle_diff_needs_a_repository_and_a_revision() {
+    let d = dir("oracle_no_repository");
+    std::fs::create_dir_all(d.join("src")).unwrap();
+    std::fs::write(d.join("agl.toml"), "[package]\nname = \"app\"\n").unwrap();
+    std::fs::write(d.join("src/main.agl"), API_PKG).unwrap();
+    let o = oracle_diff("HEAD", &d);
+    assert_eq!((code(&o), stdout(&o).as_str()), (2, ""), "{o:?}");
+    assert!(stderr(&o).contains("not a git repository"), "{o:?}");
+
+    git(&d, &["init", "-q"]);
+    let o = oracle_diff("HEAD", &d);
+    assert_eq!(stderr(&o), "agl: unknown revision `HEAD`\n");
+    let o = Command::new(env!("CARGO_BIN_EXE_agl"))
+        .args(["oracle-diff", "--", "--all"])
+        .current_dir(&d)
+        .output()
+        .expect("run agl");
+    assert_eq!(code(&o), 2, "{o:?}");
+    assert_eq!(stderr(&o), "agl: unknown revision `--all`\n");
+}
+
 /// An orphaned `api.agli` that cannot be removed is reported, with exit
 /// status 2.
 #[cfg(unix)]

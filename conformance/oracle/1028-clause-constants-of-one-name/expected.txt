@@ -1,0 +1,4 @@
+src/main.agl:7:3 app.half: ensures changed
+  before: ensures result <= a.limit || result <= b.limit || n > 40, where app.a.limit = 10
+  after:  ensures result <= a.limit || result <= b.limit || n > 40, where app.a.limit = 1000
+1 to approve: 1 loosened safeguard

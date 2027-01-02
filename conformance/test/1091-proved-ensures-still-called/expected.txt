@@ -1,0 +1,6 @@
+FAIL  app.square.contract
+      seed 0: replay with `agl test --seed 0`
+      src/main.agl:8:3: trap Overflow: the result does not fit `Int`
+      src/main.agl:5:8: contract test: failed for -3037000500 after 45 shrinks
+
+1 test: 0 passed, 1 failed

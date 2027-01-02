@@ -1,0 +1,36 @@
+[
+  {
+    "code": "contract-trap-forbidden",
+    "docs": "agl explain contract-trap-forbidden",
+    "fixes": [],
+    "message": "this `ensures` clause can trap with `Contract`, and `same` is marked `@notrap`",
+    "related": [
+      {
+        "message": "`same` is marked `@notrap` here",
+        "span": {
+          "end": {
+            "col": 8,
+            "line": 5
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 1,
+            "line": 5
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 8
+      }
+    }
+  }
+]

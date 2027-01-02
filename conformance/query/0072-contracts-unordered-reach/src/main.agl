@@ -1,0 +1,70 @@
+module app
+
+// DOC-SPEC 12, "How a contract is backed", rule 3: every way in which a
+// function with few argument sets can reach a `Map` or a `Set`.
+pub type Small = Int in 0..=9
+
+let known: Set<Int> = Set.from([1, 2])
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+pub type Bag = { items: List<Int> }
+
+pub fn Bag.size(self) -> Int {
+  self.items.seq().to_set().len()
+}
+
+impl Sized for Bag
+
+fn measured<T: Sized>(x: T) -> Int {
+  x.size()
+}
+
+// A constant.
+pub fn constant(n: Small) -> Int
+  ensures result >= n - n
+{
+  known.len()
+}
+
+// A function literal.
+pub fn literal(n: Small) -> Int
+  ensures result >= n - n
+{
+  let count = fn(k: Int) { Map.from([(k, k)]).len() }
+  return count(n)
+}
+
+// A function taken as a value, and through it an implementation.
+pub fn value(n: Small) -> Int
+  ensures result >= n - n
+{
+  [Bag([n])].map(measured).len()
+}
+
+// Another function's clause.
+pub fn clause(n: Small) -> Int
+  ensures result >= n - n
+{
+  checked(n)
+}
+
+fn checked(n: Int) -> Int
+  ensures Set.from([n]).len() == 1
+{ n }
+
+// A clause of its own says nothing of its others.
+pub fn both(n: Small) -> Int
+  ensures result >= n - n
+  ensures Set.from([n, 1]).len() >= 1
+{ n }
+
+// None of them.
+pub fn plain(n: Small) -> Int
+  ensures result >= n - n
+{
+  [n].map(fn(k) { k * k })
+    .len()
+}

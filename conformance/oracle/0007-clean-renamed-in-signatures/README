@@ -1,0 +1,1 @@
+Section 3 rule 2: a refinement and a generic record renamed wherever a signature names them, a test helper that checks nothing removed, and the type of a `t.forall` written out.

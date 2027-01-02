@@ -1,0 +1,8 @@
+src/main.agl:9:3 app.twice: ensures result == n + n: every input
+src/main.agl:16:3 app.thrice: requires n < 1000 && n > -1000: 2 calls proved, 1 checked
+src/main.agl:17:3 app.thrice: ensures result == n + n + n: sampled
+src/main.agl:24:3 app.walked: ensures result >= n: sampled
+src/main.agl:36:3 app.walked_below: ensures result >= 0 - n: sampled
+src/main.agl:47:3 app.told: ensures result == n: unchecked
+src/main.agl:54:3 app.applied: ensures result == f(n): unchecked
+src/main.agl:60:3 app.first: ensures result == a: unchecked

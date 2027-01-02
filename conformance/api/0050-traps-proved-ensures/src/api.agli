@@ -1,0 +1,15 @@
+module app
+
+pub type Pct = Int in 0..=100
+
+pub fn calls_open() -> Int
+  traps Contract
+
+pub fn calls_proved() -> Int
+
+pub fn floor(n: Int) -> Int
+  ensures result >= 0
+
+pub fn same(p: Pct) -> Int
+  ensures result == p
+  traps Contract

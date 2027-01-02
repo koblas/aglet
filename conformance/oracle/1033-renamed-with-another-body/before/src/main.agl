@@ -1,0 +1,15 @@
+module app
+
+fn plain(n: Int) -> Int {
+  helper(n)
+}
+
+fn helper(n: Int) -> Int {
+  n * 2
+}
+
+pub fn f(n: Int) -> Int
+  ensures result == plain(n)
+{
+  n * 2
+}

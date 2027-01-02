@@ -1,0 +1,3 @@
+src/main.agl:22:8 app.half: requires removed
+  before: requires n >= 0
+1 to approve: 1 loosened safeguard

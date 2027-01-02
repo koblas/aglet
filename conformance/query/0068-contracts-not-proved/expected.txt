@@ -1,0 +1,8 @@
+src/main.agl:9:3 app.one_exit: ensures result >= 1: sampled
+src/main.agl:19:3 app.before: ensures old(n) == n || result >= 0: sampled
+src/main.agl:27:3 app.changed: ensures n >= 0: sampled
+src/main.agl:38:3 app.overflows: ensures result + 1 > result: sampled
+src/main.agl:43:3 app.later: ensures result == 5: every input
+src/main.agl:44:3 app.later: ensures p >= 0: every input
+src/main.agl:52:3 app.own: ensures result >= 0: sampled
+src/main.agl:63:3 app.bounded: ensures result <= n: every input

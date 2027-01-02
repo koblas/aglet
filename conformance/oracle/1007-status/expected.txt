@@ -1,0 +1,4 @@
+src/main.agl:46:3 app.floor: ensures backed by less
+  before: ensures result >= 0: proved
+  after:  ensures result >= 0: sampled
+1 to approve: 1 loosened safeguard

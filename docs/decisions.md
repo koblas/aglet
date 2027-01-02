@@ -1985,7 +1985,7 @@ DOC-SPEC rev 858 removed the poisoned state. The parts of earlier rows that name
 | --- | --- | --- | --- |
 | NT-1 | Local or a call graph | Local, as NA-1: a call of a marked function is accepted, and its body is checked where it is declared. A dependency's mark counts | `check/0166-notrap-body` (`called`, `imported`) |
 | NT-2 | Which library functions are marked (DOC-SPEC 16 open item; ruling #933, open) | None until ruled, so every library call in a marked body is reported. This departs from "Library functions that cannot trap are marked"; adding a mark only accepts more programs. `Trap.raise` raises any kind, so it can never be marked | `check/1563-notrap-calls` (`library`, `again`) |
-| NT-3 | A marked function's own `requires` and `ensures` | Each clause is reported. An `ensures` is never proved away (RQ-7). A `requires` is checked on entry, and an unmarked caller or a function value can make it false. Stricter than the text for a clause true for every value of its parameter types (`p: Pct requires p >= 0`), since nothing proves a clause at its declaration. So a call that proves its callee's `requires` decides nothing: a marked callee has none. Reversible: relaxing it only accepts more programs | `check/1562-notrap-traps` (`needs`, `certain`, `promises`, `proved`) |
+| NT-3 | A marked function's own `requires` and `ensures` | **Revised by #1092: an `ensures` the interval rules prove is no site.** Each clause is reported. An `ensures` is never proved away (RQ-7). A `requires` is checked on entry, and an unmarked caller or a function value can make it false. Stricter than the text for a clause true for every value of its parameter types (`p: Pct requires p >= 0`), since nothing proves a clause at its declaration. So a call that proves its callee's `requires` decides nothing: a marked callee has none. Reversible: relaxing it only accepts more programs | `check/1562-notrap-traps` (`needs`, `certain`, `promises`, `proved`) |
 | NT-4 | "Every refinement check proved away" | Nothing to report: a value not proved to fit is `contract-refinement-not-proved` in any function, and `.of` returns an `Option` | `check/1562-notrap-traps` (`entered`), `check/0166-notrap-body` (`forms`) |
 | NT-5 | An `assert` that proves a later operation | The `assert` is reported and the operation is not; its condition and message are not judged apart. An `if` guard proves the same with no trap | `check/1562-notrap-traps` (`asserted`), `check/0166-notrap-body` (`next`) |
 | NT-6 | Code that runs with no call written | "Anything it calls" includes the `impl` method an operator or an f-string placeholder runs, and the closures a `for` over a `Seq` pulls; one chosen through a bound or a union can trap | `check/1563-notrap-calls` (`operators`, `added`, `shown`, `label`, `walked`), `check/1565-notrap-indirect` (`either`) |
@@ -2280,3 +2280,26 @@ The user accepted the change on 1 January 2027 (D-91 of the handoff notes). The 
 | GI-7 | Steps of a `t.forall` | The budget is for each outermost run. One inside another shares its run's, and a thousandth of each run is charged to the test | `test/0110-forall-step-budget`, `test/1088-nested-forall-steps` |
 | GI-8 | A function too slow for a large value it accepts | A far set that runs out of a tenth of the budget is given up, and the rest are near. A stack overflow or a trap still fails: the clause admits the value. So a mistake beside a constant that is slow to reach can be missed, as it was before | `test/0110-forall-step-budget`, `test/1089-endless-for-every-value`, `test/1090-slow-shrink` |
 | GI-9 | May a `Set`, a `Map` or a `Char` be few? | No, as for a list | unit tests of `Few` |
+
+## How a contract is backed, and loosened safeguards (#1092)
+
+Design `1092-contract-status-and-oracle-diff.md`. Revises RQ-7, API-6, API-12 and IN-6: an `ensures` clause that
+the interval rules prove is neither checked nor counted as a `Contract` trap.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| OD-1 | What is a parameter worth where a function returns? | Its declared range, not what a guard proves there. So no clause that relates the result to a parameter is proved | `query/0066-contracts-proved`, `query/0068-contracts-not-proved` |
+| OD-2 | A function that never returns | No clause of it is proved | `query/0068-contracts-not-proved` (`later`) |
+| OD-3 | Status of a generic function's clauses | `unchecked` unless proved: it has no contract test (TG-1). DOC-SPEC 12 corrected at rev 1011 | `query/0067-contracts-statuses` (`first`) |
+| OD-4 | Which calls a `requires` line counts | Direct calls in shipped files | `query/0067-contracts-statuses` |
+| OD-5 | What is protected with no `[protect]`? | `agl.toml`, `agl.lock` and `spec/**`; the patterns of both manifests are added | `oracle/1019-protected`, `oracle/1021-unprotected` |
+| OD-6 | What is a check in a test? | A call of a `Test` method, a call given a `Test`, or `assert`. A value its arguments read, or a condition around it, can change unseen | `oracle/1012-check-changed` |
+| OD-7 | A revision this `agl` does not accept | Exit 2: a partial answer would read as a clean one | `oracle/1024-before-does-not-check` |
+| OD-8 | A parameter that goes away | Not listed | none |
+| OD-9 | What `query contracts` lists | Functions and methods of shipped files, not a record's `ensures` | `query/0067-contracts-statuses` |
+| OD-10 | A clause that calls a function whose body is weakened | Not listed. A constant with another value is, and so is a name that means another item | `oracle/1005-clause-constant`, `oracle/1027-other-item-same-words` |
+| OD-11 | A law | A test for each `impl`, so a removed `impl` lists its laws | `oracle/1029-impl-removed` |
+| OD-12 | Which clauses decide `every input` | The clause itself and `requires`, not the other `ensures` clauses | `query/0072-contracts-unordered-reach` |
+| OD-13 | An ignored file at a protected path | Listed as `added` | `tests/cli.rs` |
+| OD-14 | A proved clause's constants | The test generator no longer tries them | none |
+| OD-15 | A dependency's refinement that accepts more | Listed at each use, as a dependency has no rows of its own | `oracle/1030-dependency-refinement` |

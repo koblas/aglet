@@ -42,7 +42,7 @@ pub(crate) use infer::{
 pub(crate) use kinds::{main_entry, unusable};
 pub(crate) use serve::Served;
 pub(crate) use std_sigs::{StdShape, StdSigs};
-pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, plain, subst};
+pub(crate) use ty::{Bound, Def, Mode, ParamId, Ty, def_name, plain, subst, write_ty};
 pub(crate) use ty::{MAX_DEPTH, Prim, Tri, has_unknown};
 
 /// Whether `iface` is one the compiler implements, never an `impl`:

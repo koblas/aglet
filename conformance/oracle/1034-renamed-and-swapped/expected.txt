@@ -1,0 +1,4 @@
+src/main.agl:18:3 app.f: ensures changed
+  before: ensures result == strict(n)
+  after:  ensures result == weak2(n)
+1 to approve: 1 loosened safeguard

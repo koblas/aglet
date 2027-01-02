@@ -1,0 +1,2 @@
+main:src/main_test.agl:11:4 app.test_floor: test removed
+1 to approve: 1 loosened safeguard

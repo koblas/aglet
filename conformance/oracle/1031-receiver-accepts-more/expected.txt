@@ -1,0 +1,4 @@
+src/main.agl:7:12 app.Any.up: parameter self accepts more
+  before: self: Pct
+  after:  self: Any
+1 to approve: 1 loosened safeguard

@@ -1,0 +1,7 @@
+module app
+
+pub fn one() -> Int
+  ensures result == 1
+{
+  "x"
+}

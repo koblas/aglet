@@ -29,6 +29,7 @@ const COMMANDS: &[(&str, &[&str])] = &[
     ("guide", &[]),
     ("run", &["--"]),
     ("query", &["--in"]),
+    ("oracle-diff", &[]),
 ];
 
 /// Flags the guide may show before or after any command.

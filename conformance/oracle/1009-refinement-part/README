@@ -1,0 +1,1 @@
+A field, a variant field, a parameter, a result and a type argument move to a type that accepts more; so does `Option<Pct>` to `Int`, and one `Pct` to another.

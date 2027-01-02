@@ -1,0 +1,9 @@
+module app
+
+pub type Pct = Int in 0..=100
+
+pub type Any = Int in ..
+
+pub fn Any.up(self) -> Int {
+  self / 2
+}

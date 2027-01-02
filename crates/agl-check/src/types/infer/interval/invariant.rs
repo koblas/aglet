@@ -155,7 +155,7 @@ impl Walk<'_, '_> {
         let name = ast.text(ast.upper(inv.decl)?).to_string();
         debug_assert_eq!(ast.kind(inv.clause), Some(SyntaxKind::Clause));
         let params = fields.iter().map(|(n, t)| (n.clone(), t)).collect();
-        let mut summary = self.read_clauses(ast, name, params, &[inv.clause]);
+        let mut summary = self.read_clauses(ast, name, params, None, &[inv.clause]);
         summary.declared = (fields.iter())
             .map(|(_, t)| (self.declared_range(t), t.clone()))
             .collect();

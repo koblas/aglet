@@ -108,7 +108,7 @@ pay = { path = "../billing" }
 | `[package]` | `name`, `version` and `edition` |
 | `[dependencies]` | One line per dependency: `handle = { path = "…" }`, or `{ git = "…", rev = "…" }` |
 | `[grants]` | `foreign`, the handles of the packages allowed to declare foreign functions |
-| `[protect]` | `paths`, the files whose changes a review must see |
+| `[protect]` | `paths`, patterns of files whose changes [`agl oracle-diff`](../toolchain/oracle-diff.md) lists for a person to approve |
 
 A table the specification does not define is `package-manifest-invalid`, and
 the message names the closest known table.
@@ -434,8 +434,6 @@ import with braces, such as `import std.time.{ms, minutes}`, is
 - A `git` dependency is not fetched. The manifest accepts the entry, and
   `agl check` does not check the uses of a module imported through it.
 - `agl lock`, the `agl.lock` file and its diagnostics are not built yet.
-- `agl oracle-diff`, which reports changes to the `[protect]` paths, is not
-  built yet.
 
 ## Look it up
 
