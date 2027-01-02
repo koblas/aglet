@@ -58,7 +58,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
       let r2 = over(take Twice(1))
       return match r2.read_line() {
         Ok(Some(line)) => line,
-        _ => "none",
+        Ok(_) => "none",
+        Err(e) => f"none: {e}",
       }
     })
     return t.join()
@@ -73,7 +74,8 @@ fn first(make: fn(take stream.Memory, Positive) -> stream.Reader<stream.Memory>,
   let r = make(take stream.memory(text.to_bytes()), 2)
   return match r.read_line() {
     Ok(Some(line)) => line,
-    _ => "none",
+    Ok(_) => "none",
+    Err(e) => f"none: {e}",
   }
 }
 

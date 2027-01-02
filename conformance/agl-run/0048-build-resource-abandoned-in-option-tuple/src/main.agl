@@ -23,7 +23,7 @@ fn kept(k: Int) -> Int {
   let r = leased(k)
   let n = match r {
     Ok(l) => l.held.len(),
-    Err(_) => 0,
+    Err(Refused(_)) => 0,
   }
   return n + k
 }

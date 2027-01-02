@@ -1,11 +1,7 @@
 module app
 
-fn run(io: Io) -> Result<(), Cancelled> {
-  Ok(())
-}
+fn run(io: Io) -> Result<(), Cancelled> { todo }
 
-fn log(io: Io, msg: String) -> Result<(), Cancelled> {
-  Ok(())
-}
+fn log(io: Io, msg: String) -> Result<(), Cancelled> { todo }
 
 fn other(n: Int) -> Int { n }

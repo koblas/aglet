@@ -32,24 +32,26 @@ fn made(n: Int) -> collections.Lru<String, String> {
   return c
 }
 
+// What `r` trapped with.
+fn message<T>(r: Result<T, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(t) => t.message,
+  }
+}
+
 // The receiver is a value of its own, which the trap must free.
 fn unnamed(io: Io, n: Int) -> String {
   let a = io.isolate(fn(inner) { made(n).has(stop(n)) })
   let b = io.isolate(fn(inner) { made(n).peek(stop(n)).is_some() })
-  return match (a, b) {
-    (Err(x), Err(y)) => f"{x.message}, {y.message}",
-    _ => "no trap",
-  }
+  return f"{message(a)}, {message(b)}"
 }
 
 fn missing(io: Io, n: Int) -> String {
   let a = io.isolate(fn(inner) { sized(n).len() })
   let b = io.isolate(fn(inner) { keyed(n) })
   let c = io.isolate(fn(inner) { read(n) })
-  return match (a, b, c) {
-    (Err(x), Err(y), Err(z)) => f"{x.message}, {y.message}, {z.message}",
-    _ => "no trap",
-  }
+  return f"{message(a)}, {message(b)}, {message(c)}"
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

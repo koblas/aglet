@@ -12,7 +12,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -21,7 +21,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
 // Releases `c` when it returns (RS-11).
 fn discard(c: take net.Conn) {}
 
-fn serve(l: take net.Listener) -> Result<String, stream.Error | net.Error | Cancelled> {
+fn serve(l: take net.Listener) -> Result<String, net.Error | Cancelled> {
   let first = l.accept()?
   discard(take first)
   let second = l.accept()?
@@ -47,9 +47,7 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
 
 // A connection queued in a listener's backlog, never accepted, when the
 // listener is released.
-fn backlog(io: Io, l: take net.Listener, port: net.Port)
-  -> Result<(), stream.Error | net.Error | Cancelled>
-{
+fn backlog(io: Io, l: take net.Listener, port: net.Port) -> Result<(), net.Error | Cancelled> {
   let c = io.net.connect(host: "127.0.0.1", port: port)?
   close(take l)
   io.console.print(f"backlog: {all_of(take c.reader())}")?

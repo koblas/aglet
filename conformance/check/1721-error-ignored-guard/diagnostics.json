@@ -1,0 +1,116 @@
+[
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 6
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 6
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops an error of type `E`, which each caller chooses, so no pattern here names it: return the error, or pass it on",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 31,
+        "line": 70
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 70
+      }
+    }
+  }
+]

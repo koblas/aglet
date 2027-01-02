@@ -90,9 +90,10 @@ for `empty`, which no assignment reaches.
 - **A parameter is a `let`.** A function assigns to a parameter only when it
   is declared `mut`, and then the caller writes `mut` too, as
   [Functions](functions.md) describes.
-- **`let _ =` does not discard everything.** A `Result`, a resource or a task
-  cannot be dropped this way (`call-discard-forbidden`).
-  [Errors and traps](errors.md) covers what to do with a `Result`.
+- **`let _ =` does not discard everything.** A `Result`, its error, a resource
+  or a task cannot be dropped this way (`call-discard-forbidden`).
+  [Errors and traps](errors.md) covers what to do with a `Result`
+  and how an error is dropped.
 
 A `var` that is never assigned is accepted: `agl check` does not ask for
 `let` there.

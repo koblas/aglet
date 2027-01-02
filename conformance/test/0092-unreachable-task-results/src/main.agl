@@ -26,7 +26,8 @@ pub fn abandoned_ended(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   match g.io.clock.sleep(time.ms(1)) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   look(t)
   return rx
@@ -52,7 +53,9 @@ pub fn cancelled_ended(g: Group<Io>) -> Result<Option<Int>, Cancelled> {
 fn handed(g: Group<Io>, hand: Sender<Sender<Int>>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   match hand.send(g.io, tx) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(task.Closed) => {},
   }
   return rx
 }
@@ -136,7 +139,7 @@ pub fn runs_on(g: Group<Io>) -> Receiver<Int> {
   let t = g.spawn(fn(s) {
     match s.clock.sleep(time.ms(5)) {
       Ok(_) => tx.send(s, 7).is_ok(),
-      Err(_) => false,
+      Err(Cancelled) => false,
     }
   })
   peek(t)

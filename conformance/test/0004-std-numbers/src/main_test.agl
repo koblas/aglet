@@ -170,6 +170,7 @@ fn test_nan_in_a_range_when_decoded_and_at_float32(t: Test) {
   let load = json.decode<Load>("{\"w\":\"NaN\"}")
   t.check(
     that: load.map(fn(x) { x.w.is_nan() })
+      .ok()
       .or(false),
     reason: "NaN is a Weight",
   )

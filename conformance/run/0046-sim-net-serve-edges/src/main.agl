@@ -14,7 +14,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -68,7 +68,7 @@ fn ask(n: Net, text: String) -> String {
     },
     Err(net.Refused) => "refused",
     Err(net.Unreachable) => "unreachable",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 

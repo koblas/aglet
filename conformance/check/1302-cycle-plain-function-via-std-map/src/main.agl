@@ -13,7 +13,7 @@ type Box = { c: Capped }
 fn d(h: Option<Box>) -> Int {
   match json.decode<Box>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

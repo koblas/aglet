@@ -1,0 +1,11 @@
+module app
+
+pub type Bad = { n: Int }
+
+pub fn half(n: Int) -> Result<Int, Bad> {
+  if n % 2 == 0 {
+    Ok(n / 2)
+  } else {
+    Err(Bad(n))
+  }
+}

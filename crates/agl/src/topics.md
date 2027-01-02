@@ -289,6 +289,8 @@ fn length_or_problem(text: String) -> Int {
   it. A union is written `A | B`, and one of its types is matched with `Err(e is A)`.
 - `guard let Ok(v) = e else err { … }` binds the value, or names the error and leaves.
 - `let _ = f()` cannot drop a `Result` (`call-discard-forbidden`): use `?` or `match`.
+- `or` is for an `Option`. A `Result` is matched, and an error that is dropped is named:
+  `Err(fs.NotFound(_)) => 0`. `Err(_)` passes only where the arm gives another `Err`.
 
 <!--
 ```agl reject=call-discard-forbidden
@@ -1114,7 +1116,7 @@ fn test_here(t: Test) {
 | `impl T { fn f(self) … }` | `fn T.f(self) …` | `syntax-impl-block-forbidden` |
 | `c ? a : b` | `if c { a } else { b }` | `foreign-ternary-operator` |
 | `async`, `await` | A plain call that passes `Io` | `foreign-async-await` |
-| `.unwrap()`, `.expect("…")` | `match`, `?` or `.or(fallback)` | `foreign-unwrap-call` |
+| `.unwrap()`, `.expect("…")` | `match` or `?`; `.or(fallback)` on an `Option` only | `foreign-unwrap-call` |
 | `print(…)`, `println!`, `console.log` | `io.console.print(…)` | `foreign-print-call` |
 | `from x import y`, `use x::*` | `import x`, then `x.name` | `foreign-from-import` |
 | `;` after a statement | Nothing | `foreign-statement-semicolon` |

@@ -1,8 +1,6 @@
 module app
 
-fn parse(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn parse(s: String) -> Result<Int, String> { todo }
 
 // A `Result`: E0161 with no fix, since `let _ =` is E0331 (FX-5).
 pub fn result() -> Int {

@@ -65,7 +65,7 @@ fn encode(m: collections.SortedMap<Int, Int>) -> String {
 fn decode(text: String) -> collections.SortedSet<Int> {
   match json.decode<collections.SortedSet<Int>>(text) {
     Ok(s) => s,
-    Err(_) => collections.SortedSet.empty(),
+    Err(json.Error(message: _, ..)) => collections.SortedSet.empty(),
   }
 }
 

@@ -31,7 +31,7 @@ fn nested(io: Io, name: String) -> Result<String, Cancelled> {
 fn note(io: Io, line: String) -> Int {
   match io.console.print(line) {
     Ok(()) => 1,
-    Err(_) => 0,
+    Err(Cancelled) => 0,
   }
 }
 

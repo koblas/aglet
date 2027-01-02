@@ -25,8 +25,8 @@ pub fn chunks(r: take stream.Reader<net.Incoming>) -> List<String> {
         seen.push("cancelled")
         more = false
       },
-      Err(_) => {
-        seen.push("other")
+      Err(e) => {
+        seen.push(f"other: {e}")
         more = false
       },
     }
@@ -41,7 +41,8 @@ pub fn outcome(r: Result<(), stream.Error | Cancelled>) -> String {
     Ok(()) => "ok",
     Err(stream.Net(net.Reset)) => "reset",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(stream.Failed(_)) => "other",
+    Err(e) => f"error: {e}",
   }
 }
 
@@ -56,7 +57,8 @@ pub fn dial(n: Net, host: String, port: net.Port) -> String {
     Err(net.Unreachable) => "unreachable",
     Err(net.Denied(h)) => f"denied {h}",
     Err(net.Failed(r)) => f"failed {r}",
-    Err(_) => "other",
+    Err(Cancelled) => "other",
+    Err(net.Reset) => "other",
   }
 }
 
@@ -66,7 +68,7 @@ pub fn open(n: Net, host: String, port: net.Port) -> String {
     Ok(_) => "listening",
     Err(net.Denied(h)) => f"denied {h}",
     Err(net.Failed(r)) => f"failed {r}",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -103,7 +105,9 @@ pub fn trap_holding(c: take net.Conn) -> Int {
 pub fn connect_and_trap(n: Net) -> Int {
   match n.connect(host: "svc.test", port: 7000) {
     Ok(c) => trap_holding(take c),
-    Err(_) => 0,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 
@@ -128,7 +132,9 @@ pub fn loop_exits(n: Net) -> Int {
         }
         break tries
       },
-      Err(_) => {},
+      Err(e) => {
+        assert false, f"{e}"
+      },
     }
   }
   return made
@@ -140,7 +146,9 @@ pub fn returns_early(n: Net) -> Int {
     Ok(c) => {
       return peek(c)
     },
-    Err(_) => 0,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 
@@ -180,9 +188,10 @@ pub fn accept_and_log(io: Io) {
   match io.net.listen(host: "svc.test", port: 7000) {
     Ok(l) => match l.accept() {
       Ok(c) => io.log.info(string.join(chunks(take c.reader()), separator: ",")),
-      Err(_) => io.log.info("accept cancelled"),
+      Err(Cancelled) => io.log.info("accept cancelled"),
+      Err(e) => io.log.info(f"accept failed: {e}"),
     },
-    Err(_) => io.log.info("listen failed"),
+    Err(e) => io.log.info(f"listen failed: {e}"),
   }
 }
 
@@ -190,14 +199,14 @@ pub fn accept_and_log(io: Io) {
 pub fn connect_later_and_trap(io: Io) -> Int {
   match io.clock.sleep(time.seconds(1)) {
     Ok(()) => connect_and_trap(io.net),
-    Err(_) => 0,
+    Err(Cancelled) => 0,
   }
 }
 
 pub fn trapped<T>(r: Result<T, Trap>) -> Bool {
   match r {
     Ok(_) => false,
-    Err(_) => true,
+    Err(Trap(kind: _, ..)) => true,
   }
 }
 
@@ -210,7 +219,9 @@ pub fn maybe_conn(n: Net; go: Bool) -> Option<net.Conn> {
   }
   return match n.connect(host: "svc.test", port: 7000) {
     Ok(c) => Some(c),
-    Err(_) => None,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 

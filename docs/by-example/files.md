@@ -42,7 +42,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   // A path that leaves the narrowed directory is refused.
   match notes.read_string("../agl.toml") {
     Err(fs.Denied(path)) => io.console.print(f"{path} is out of reach")?,
-    _ => io.console.print("read it")?,
+    Err(e) => return Err(e),
+    Ok(_) => io.console.print("read it")?,
   }
   return Ok(())
 }

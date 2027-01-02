@@ -1,2 +1,2 @@
 stream theirs
-other
+other: Failed("mine")

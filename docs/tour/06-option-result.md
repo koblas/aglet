@@ -57,7 +57,7 @@ Rust, and run `agl check`:
 <!-- agl: replace src/main.agl:11 `quantity(text)?` with `quantity(text).unwrap()` -->
 <!-- agl: exit 1 -->
 ```text title="agl check"
-src/main.agl:11:31-11:37: error[foreign-unwrap-call] there is no `.unwrap()`: use `match`, `?` or `.or(…)`
+src/main.agl:11:31-11:37: error[foreign-unwrap-call] there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`
   docs: agl explain foreign-unwrap-call
 ```
 

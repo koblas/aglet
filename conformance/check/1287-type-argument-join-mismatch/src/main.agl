@@ -20,13 +20,9 @@ fn wrap<T>(x: T) -> List<T> {
   [x]
 }
 
-fn r1() -> Result<Int, Lost> {
-  Ok(1)
-}
+fn r1() -> Result<Int, Lost> { todo }
 
-fn r3() -> Result<String, Lost> {
-  Ok("x")
-}
+fn r3() -> Result<String, Lost> { todo }
 
 // Two values not built at the join that differ inside a type argument:
 // no type is covariant, so the later one is E0200, in either order
@@ -104,9 +100,7 @@ fn ok_slot_swapped(; c: Bool) -> Int {
   return 0
 }
 
-fn rs() -> Result<Int, String> {
-  Ok(1)
-}
+fn rs() -> Result<Int, String> { todo }
 
 // A literal's error type is a member of the union (decision RC-8d), in a
 // list and an `if` alike: `Int | String` is not `String`.

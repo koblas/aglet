@@ -1,0 +1,78 @@
+[
+  {
+    "code": "call-result-ok-forbidden",
+    "docs": "agl explain call-result-ok-forbidden",
+    "fixes": [],
+    "message": "`ok` turns every error into `None`, so only a test file may call it: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "call-result-ok-forbidden",
+    "docs": "agl explain call-result-ok-forbidden",
+    "fixes": [],
+    "message": "`ok` turns every error into `None`, so only a test file may call it: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "call-result-ok-forbidden",
+    "docs": "agl explain call-result-ok-forbidden",
+    "fixes": [],
+    "message": "`ok` turns every error into `None`, so only a test file may call it: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "call-result-ok-forbidden",
+    "docs": "agl explain call-result-ok-forbidden",
+    "fixes": [],
+    "message": "`ok` turns every error into `None`, so only a test file may call it: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 26
+      }
+    }
+  }
+]

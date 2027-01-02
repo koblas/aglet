@@ -30,7 +30,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   }
   match r.read_line() {
     Err(stream.Failed(reason)) => io.console.print(f"failed: {reason}")?,
-    _ => io.console.print("other")?,
+    Ok(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   let line = r.read_line()?
   io.console.print(f"not reached {line.is_some()}")?

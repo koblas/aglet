@@ -1,6 +1,7 @@
 module app
 
 import std.stream
+import std.string
 
 // An unqualified constructor pattern names this module's variant
 // (DOC-SPEC 3), so on `stream.Error | Mine` it matches only the `Mine`
@@ -21,7 +22,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(Failed(w)) => f"local {w}",
-      Err(_) => "other",
+      Err(e) => f"other: {string.debug(e)}",
     }
     io.console.print(s)?
   }

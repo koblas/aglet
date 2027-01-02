@@ -13,7 +13,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
     let text = match got {
       Ok(w) => w,
-      Err(_) => "cancelled",
+      Err(Cancelled) => "cancelled",
     }
     inner.log.info(f"select gave {text}")
     return text

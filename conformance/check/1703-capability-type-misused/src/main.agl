@@ -76,10 +76,12 @@ fn Out.note(self) {
 
 fn by_path(io: Io, o: Out) -> fn(Out) -> Result<(), Cancelled> {
   match Io.checkpoint(io) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   match Out.checkpoint(o) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   Out.note(o)
   return Out.checkpoint

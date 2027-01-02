@@ -1,0 +1,353 @@
+module app
+
+pub type Problem =
+  | Missing
+  | Broken(text: String)
+
+pub type Lost = { why: String }
+
+fn Problem.size(self) -> Int {
+  match self {
+    Missing => 0,
+    Broken(text) => text.len(),
+  }
+}
+
+fn named(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(Missing) => 0,
+    Err(Broken(_)) => 1,
+  }
+}
+
+fn used(log: Log, r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      log.warn("no value")
+      return e.size()
+    },
+  }
+}
+
+// An error for an error keeps the failure.
+fn replaced(r: Result<Int, Problem>; deep: Bool) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      if deep {
+        Err(Lost("deep"))
+      } else {
+        Err(Lost("flat"))
+      }
+    },
+  }
+}
+
+fn returned(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  let n = match r {
+    Ok(n) => n,
+    Err(_) => return Err(Lost("read")),
+  }
+  return Ok(n + 1)
+}
+
+fn first_named(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(Missing) => Ok(0),
+    Err(_) => Err(Lost("broken")),
+  }
+}
+
+fn whole(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    _ => Err(Lost("whole")),
+  }
+}
+
+// Every error is named above the `_`, so it drops none.
+fn rest(r: Result<Int, Problem>) -> Int {
+  match r {
+    Err(Missing) => 0,
+    Err(Broken(_)) => 1,
+    _ => 2,
+  }
+}
+
+fn guarded(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  guard let Ok(n) = r else _ {
+    return Err(Lost("guard"))
+  }
+  return Ok(n)
+}
+
+fn asked(r: Result<Int, Problem>) -> Bool {
+  r.is_err()
+}
+
+// A `return` in a closure does not leave the arm.
+fn inner(r: Result<Int, Problem>, xs: List<Int>) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      let ys = xs.map(fn(x) {
+        if x > 3 {
+          return x
+        }
+        return x + 1
+      })
+      return Err(Lost(f"{ys.len()}"))
+    },
+  }
+}
+
+fn on_loop(rs: List<Result<Int, Problem>>) -> Result<Int, Lost> {
+  var sum = 0
+  for r in rs {
+    match r {
+      Ok(n) => {
+        sum = sum + n
+      },
+      Err(_) => {
+        for x in [1, 2] {
+          if x == 2 {
+            break
+          }
+        }
+        return Err(Lost("loop"))
+      },
+    }
+  }
+  return Ok(sum)
+}
+
+fn option(o: Option<Int>) -> Int {
+  o.or(3)
+}
+
+fn trapped(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => {
+      assert false, "the caller checked"
+    },
+  }
+}
+
+fn asks_first(r: Result<Int, Problem>; s: Result<Int, Lost>) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      let n = s?
+      return Err(Lost(f"{n}"))
+    },
+  }
+}
+
+// A `String` has no name to write.
+fn text(r: Result<Int, String>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+}
+
+type Event =
+  | Started
+  | Ended(r: Result<Int, Problem>)
+
+// Nobody opens the result here.
+fn ended(e: Event) -> Bool {
+  match e {
+    Ended(_) => true,
+    Started => false,
+  }
+}
+
+// The matched value is read again, so its error is still there.
+fn given_back(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(4) => Ok(3),
+    _ => r,
+  }
+}
+
+fn returned_again(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Err(Missing) => return Ok(0),
+    _ => return r,
+  }
+}
+
+fn read_later(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Err(Missing) => return Ok(0),
+    _ => {},
+  }
+  return r
+}
+
+fn read_after_loop(r: Result<Int, Problem>, xs: List<Int>) -> Result<Int, Problem> {
+  run: for x in xs {
+    match r {
+      Ok(0) => return Ok(x),
+      _ => break run,
+    }
+  }
+  return r
+}
+
+fn read_in_guard(r: Result<Int, Problem>, log: Log) -> Result<Int, Problem> {
+  guard let Ok(n) = r else _ {
+    log.warn("no number")
+    return r
+  }
+  return Ok(n + 1)
+}
+
+fn one_of_two(r: Result<Int, Problem>, k: Result<Int, Lost>) -> Result<Int, Problem> {
+  match (r, k) {
+    (Ok(a), Ok(b)) => Ok(a + b),
+    (_, Err(Lost(_))) => Ok(0),
+    _ => r,
+  }
+}
+
+fn event_back(e: Event) -> Event {
+  match e {
+    Ended(Ok(n)) => Ended(Ok(n + 1)),
+    _ => e,
+  }
+}
+
+// One error is named, so the pattern does not hide that it failed.
+fn beside(r: Result<Int, Problem>, k: Result<Int, Lost>) -> Int {
+  match (r, k) {
+    (Ok(a), Ok(b)) => a + b,
+    (Err(e), _) => e.size(),
+    (_, Err(Lost(why))) => why.len(),
+  }
+}
+
+// The patterns that the message on `_ => 0` lists.
+fn listed(r: Result<Int, Problem>, k: Result<Int, Lost>) -> Int {
+  match (r, k) {
+    (Ok(a), Ok(b)) => a + b,
+    (Err(Missing), _) => 0,
+    (Err(Broken(_)), _) => 0,
+    (_, Err(Lost(_))) => 0,
+  }
+}
+
+type Done = { id: Int, out: Result<Int, Problem>, again: Result<Int, Problem> }
+
+fn skipped_field(d: Done) -> Int {
+  match d {
+    Done(out: Ok(n), again: _, ..) => n,
+    Done(out: Err(Missing), ..) => 0,
+    Done(out: Err(Broken(text)), ..) => text.len(),
+  }
+}
+
+// An `Err(…)` inside the value is still an error.
+fn in_variant(r: Result<Int, Problem>) -> Option<Result<Int, Lost>> {
+  match r {
+    Ok(0) => None,
+    Ok(n) => Some(Ok(n)),
+    Err(_) => Some(Err(Lost("read"))),
+  }
+}
+
+fn in_tuple(state: Int, r: Result<Int, Problem>) -> (Int, Result<Int, Lost>) {
+  match r {
+    Ok(n) => (state + n, Ok(n)),
+    Err(_) => (state, Err(Lost("read"))),
+  }
+}
+
+type Step = { at: Int, out: Result<Int, Lost> }
+
+fn in_record(r: Result<Int, Problem>) -> Step {
+  match r {
+    Ok(n) => Step(at: 1, out: Ok(n)),
+    Err(_) => return Step(at: 2, out: Err(Lost("read"))),
+  }
+}
+
+fn assigned(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  match r {
+    Ok(n) => {
+      out = Ok(n)
+    },
+    Err(_) => {
+      out = Err(Lost("read"))
+    },
+  }
+  return out
+}
+
+// The assignment keeps the error, whatever the arm does next.
+fn assigned_first(r: Result<Int, Problem>, log: Log) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  match r {
+    Ok(n) => {
+      out = Ok(n)
+    },
+    Err(_) => {
+      out = Err(Lost("read"))
+      log.warn("failed")
+    },
+  }
+  return out
+}
+
+fn assigned_then_left(rs: List<Result<Int, Problem>>) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  run: for r in rs {
+    match r {
+      Ok(n) => {
+        out = Ok(n)
+      },
+      Err(_) => {
+        out = Err(Lost("read"))
+        break run
+      },
+    }
+  }
+  return out
+}
+
+fn assigned_in_guard(rs: List<Result<Int, Problem>>) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  for r in rs {
+    guard let Ok(n) = r else _ {
+      out = Err(Lost("read"))
+      break
+    }
+    out = Ok(n)
+  }
+  return out
+}
+
+// Each turn has its own `r`, so the read after the `match` sees its error.
+fn own_turn(rs: List<Result<Int, Problem>>, log: Log) -> Result<Int, Problem> {
+  var sum = 0
+  for first in rs {
+    var r = first
+    if sum > 9 {
+      r = Ok(0)
+    }
+    match r {
+      Ok(n) => {
+        sum = sum + n
+      },
+      Err(_) => log.warn("failed"),
+    }
+    sum = sum + r?
+  }
+  return Ok(sum)
+}

@@ -397,11 +397,11 @@ fn a_program_with_no_task_neither_counts_the_cores_nor_makes_a_thread() {
 import std.task
 import std.time
 
-pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   let (tx, rx) = task.channel<Int>(io, capacity: 1)
   for i in 0..<20 {
     io.clock.sleep(time.ms(1))?
-    let _ = tx.send(io, i).is_ok()
+    tx.send(io, i)?
     let _ = rx.recv(io)?
   }
   let one = [300000].par_map(fn(n) { Seq.range(from: 0, to: n).fold(0, fn(a, b) { a + b % 7 }) })
@@ -514,20 +514,32 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {{
   let got = match r.read_all(max: 1000) {{
     Ok(b) => f\"read {{b.len()}}\",
     Err(stream.Net(net.Reset)) => \"reset\",
-    Err(_) => \"stopped\",
+    Err(Cancelled) => \"stopped\",
+    Err(e) => f\"failed: {{e}}\",
   }}
   r.close()
   return got
 }}
 
+fn ignore(r: Result<(), stream.Error | Cancelled>) {{
+  match r {{
+    Ok(()) => {{}},
+    Err(Cancelled) => {{}},
+    Err(stream.File(_)) => {{}},
+    Err(stream.Net(_)) => {{}},
+    Err(stream.Ended) => {{}},
+    Err(stream.Failed(_)) => {{}},
+  }}
+}}
+
 fn sends(c: take net.Conn) -> stream.Reader<net.Incoming> {{
   let (r, w) = c.split()
-  let _ = w.write_string(\"x\").is_ok()
-  let _ = w.finish().is_ok()
+  ignore(w.write_string(\"x\"))
+  ignore(w.finish())
   return r
 }}
 
-fn stop() -> Result<(), stream.Error | Cancelled> {{
+fn stop() -> Result<(), Cancelled> {{
   Err(Cancelled)
 }}
 
@@ -537,7 +549,7 @@ fn leaves(w: take stream.Writer<net.Outgoing>) -> Result<(), stream.Error | Canc
 }}
 
 fn gives_up(w: take stream.Writer<net.Outgoing>) {{
-  let _ = leaves(take w).is_ok()
+  ignore(leaves(take w))
 }}
 
 pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {{
@@ -562,7 +574,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {{
         let rest = sends(take there)
         g.io.log.info(\"now\")
         let _ = reader.join()
-        let _ = here.finish().is_ok()
+        ignore(here.finish())
         rest.close()
       }},
       _ => {{
@@ -570,7 +582,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {{
         g.io.log.info(\"now\")
         g.io.clock.sleep(time.ms(500))?
         g.io.console.print(\"later\")?
-        let _ = here.finish().is_ok()
+        ignore(here.finish())
       }},
     }}
     line.cancel()
@@ -663,8 +675,9 @@ fn climb(io: Io, refused: task.Locked<Int>) -> Int {
   })
   return match above {
     Ok(n) => n,
-    Err(_) => match refused.with(io, fn(mut n) { n = n + 1 }) {
-      _ => 0,
+    Err(Trap(kind: _, ..)) => match refused.with(io, fn(mut n) { n = n + 1 }) {
+      Ok(()) => 0,
+      Err(Cancelled) => 0,
     },
   }
 }

@@ -13,7 +13,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -32,7 +32,7 @@ fn ask(n: Net, text: String) -> String {
         "failed"
       }
     },
-    Err(_) => "connect-err",
+    Err(e) => f"connect-err: {e}",
   }
 }
 
@@ -40,7 +40,7 @@ fn describe(r: Result<net.Conn, net.Error | Cancelled>) -> String {
   match r {
     Ok(_) => "ok",
     Err(Cancelled) => "cancelled",
-    Err(_) => "net error",
+    Err(e) => f"net error: {e}",
   }
 }
 
@@ -50,12 +50,12 @@ fn after_cancel(t: Io, c: take net.Conn, l: net.Listener) {
   let wrote = match w.write_string("abc") {
     Ok(_) => "wrote",
     Err(Cancelled) => "write cancelled",
-    Err(_) => "write other",
+    Err(e) => f"write other: {e}",
   }
   let fin = match w.finish() {
     Ok(_) => "finished",
     Err(Cancelled) => "finish cancelled",
-    Err(_) => "finish other",
+    Err(e) => f"finish other: {e}",
   }
   let rd = all_of(take r)
   let conn = describe(t.net.connect(host: "svc.test", port: 7000))
@@ -63,7 +63,7 @@ fn after_cancel(t: Io, c: take net.Conn, l: net.Listener) {
   let lis = match t.net.listen(host: "other.test", port: 1) {
     Ok(_) => "listen ok",
     Err(Cancelled) => "listen cancelled",
-    Err(_) => "listen other",
+    Err(e) => f"listen other: {e}",
   }
   t.log.info(f"{slept.is_err()} {wrote} {fin} {rd} {conn} {acc} {lis} port {l.port()}")
 }

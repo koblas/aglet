@@ -8,7 +8,10 @@ import std.time
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
     let t = g.spawn(fn(x) -> Int {
-      let _ = x.clock.sleep(time.ms(1)).is_ok()
+      match x.clock.sleep(time.ms(1)) {
+        Ok(_) => {},
+        Err(Cancelled) => {},
+      }
       return 7
     })
     match g.io.within(time.seconds(5), fn(w) { t.join() }) {

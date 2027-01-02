@@ -20,7 +20,7 @@ fn spin(io: Io, name: String) -> String {
 fn nap(io: Io) -> String {
   match io.clock.sleep(time.seconds(5)) {
     Ok(_) => "slept",
-    Err(_) => {
+    Err(Cancelled) => {
       io.log.info("waiter cancelled")
       return "woken"
     },

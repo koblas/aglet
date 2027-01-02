@@ -12,7 +12,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
   let pair = (l.accept(), 1)
   match pair {
     (Ok(_), n) => io.console.print(f"{n} {cr.read_all(max: 10).is_err()}")?,
-    (Err(_), _) => io.console.print("no")?,
+    (Err(e), _) => io.console.print(f"no: {e}")?,
   }
   cr.close()
   io.console.print(f"fin {cw.finish().is_err()}")?

@@ -1357,7 +1357,7 @@ fn run_json_prints_check_diagnostics_as_json() {
 fn run_times_out_a_busy_within_body_on_the_wall_clock() {
     let d = run_package(
         "run_within_busy",
-        "module app\n\nimport std.time\n\nfn spin(io: Io) -> Int {\n  var n = 0\n  var going = true\n  while going {\n    match io.checkpoint() {\n      Ok(()) => {\n        n = n + 1\n      },\n      Err(_) => {\n        going = false\n      },\n    }\n  }\n  return n\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.within(time.ms(30), spin) {\n    Finished(_) => io.console.print(\"finished\")?,\n    TimedOut => io.console.print(\"timed out\")?,\n  }\n  return Ok(())\n}\n",
+        "module app\n\nimport std.time\n\nfn spin(io: Io) -> Int {\n  var n = 0\n  var going = true\n  while going {\n    match io.checkpoint() {\n      Ok(()) => {\n        n = n + 1\n      },\n      Err(Cancelled) => {\n        going = false\n      },\n    }\n  }\n  return n\n}\n\npub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {\n  match io.within(time.ms(30), spin) {\n    Finished(_) => io.console.print(\"finished\")?,\n    TimedOut => io.console.print(\"timed out\")?,\n  }\n  return Ok(())\n}\n",
     );
     let o = agl_run(&d, &[]).output().expect("run agl");
     assert_eq!(String::from_utf8_lossy(&o.stderr), "");

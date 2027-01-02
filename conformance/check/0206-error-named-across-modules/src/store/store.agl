@@ -1,0 +1,31 @@
+module app.store
+
+pub type Problem =
+  | Missing
+  | Broken(text: String)
+
+pub opaque type Sealed = { code: Int }
+
+pub fn load(n: Int) -> Result<Int, Problem> {
+  if n == 0 {
+    Err(Missing)
+  } else {
+    Ok(n)
+  }
+}
+
+pub fn sealed(n: Int) -> Result<Int, Sealed> {
+  if n == 0 {
+    Err(Sealed(n))
+  } else {
+    Ok(n)
+  }
+}
+
+pub fn either(n: Int) -> Result<Int, Problem | Sealed> {
+  if n == 1 {
+    Err(Missing)
+  } else {
+    Ok(sealed(n)?)
+  }
+}

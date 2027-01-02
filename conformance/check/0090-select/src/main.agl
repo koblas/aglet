@@ -63,7 +63,7 @@ fn offer(io: Io, out: Sender<String>, words: Receiver<String>) -> Result<Int, Ca
       let r: Result<(), task.Closed> = sent
       match r {
         Ok(()) => 1,
-        Err(_) => 0,
+        Err(task.Closed) => 0,
       }
     },
     w = words.recv(io) => w.map(fn(s) { s.len() })

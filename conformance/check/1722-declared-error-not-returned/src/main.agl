@@ -1,0 +1,55 @@
+module app
+
+pub type A = { a: Int }
+
+pub type B = | One | Two
+
+pub type Box = { n: Int }
+
+fn none(n: Int) -> Result<Int, A> {
+  Ok(n)
+}
+
+fn one_of_two(n: Int) -> Result<Int, A | B> {
+  if n > 1 {
+    Err(One)
+  } else {
+    Ok(n)
+  }
+}
+
+fn two(n: Int) -> Result<Int, A | B> {
+  Ok(n)
+}
+
+// Only `One` comes back, and the type is still returned.
+fn one_error(n: Int) -> Result<Int, B> {
+  if n > 1 {
+    Err(One)
+  } else {
+    Ok(n)
+  }
+}
+
+// Calling itself is no evidence.
+fn count(n: Int) -> Result<Int, A> {
+  if n == 0 {
+    Ok(0)
+  } else {
+    count(n - 1)
+  }
+}
+
+// The `?` is the closure's.
+fn inside(ns: List<Int>) -> Result<Int, B> {
+  let rs = ns.map(fn(n) { Ok(one_error(n)? + 1) })
+  return Ok(rs.len())
+}
+
+fn cancelled(n: Int) -> Result<Int, Cancelled> {
+  Ok(n)
+}
+
+pub fn Box.get(self) -> Result<Int, A> {
+  Ok(self.n)
+}

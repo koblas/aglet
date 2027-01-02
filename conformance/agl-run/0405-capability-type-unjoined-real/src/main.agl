@@ -15,7 +15,7 @@ fn seen(io: Work, name: String) -> String {
     Ok(s) => s,
     Err(fs.Denied(p)) => f"denied {p}",
     Err(Cancelled) => "cancelled",
-    Err(_) => "not read",
+    Err(e) => f"not read: {e}",
   }
 }
 
@@ -24,10 +24,12 @@ fn seen(io: Work, name: String) -> String {
 fn after(io: Work, name: String; wait: Int) {
   let said = io.shielded(time.seconds(1), fn(s) {
     match s.clock.sleep(time.ms(wait)) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
     }
     match s.out.print(f"{name}: {seen(s, name)}") {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
     }
   })
   match said {
@@ -49,7 +51,8 @@ fn unjoined(io: Work) -> Int {
 
 fn pick(io: Work) -> fn(Work, String) -> String {
   match io.out.print("picked") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   return seen
 }

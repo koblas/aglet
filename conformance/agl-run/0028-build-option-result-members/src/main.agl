@@ -17,6 +17,13 @@ fn checked(n: Int) -> Result<Int, String> {
   return Ok(n * 10)
 }
 
+fn either(r: Result<Int, String>, fallback: Int) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => fallback,
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let z = args.len()
   let a = Some(z + 8)
@@ -31,10 +38,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(f"ok_or {string.debug(a.ok_or(missing))} {string.debug(none.ok_or(missing))}")?
   let good = checked(z + 4)
   let bad = checked(z - 4)
-  io.console
-    .print(
-      f"result {good.is_ok()} {bad.is_err()} {good.or(0)} {bad.or(-1)} {string.debug(good.ok())} {string.debug(bad.ok())}",
-    )?
+  io.console.print(f"result {good.is_ok()} {bad.is_err()} {either(good, 0)} {either(bad, -1)}")?
   let up = bad.map_err(fn(e) { e.upper() })
   let plus = good.map(fn(x) { x + 1 })
     .and_then(checked)

@@ -12,7 +12,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(_) => "read the end",
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -48,7 +48,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
     w.write_string("ping")?
     match g.io.within(time.ms(0), fn(inner) { finished(take w) }) {
       Finished(Ok(())) => g.io.console.print("finish: ok")?,
-      Finished(Err(_)) => g.io.console.print("finish: failed")?,
+      Finished(Err(e)) => g.io.console.print(f"finish: failed: {e}")?,
       TimedOut => g.io.console.print("finish: timed out")?,
     }
     server.join()?

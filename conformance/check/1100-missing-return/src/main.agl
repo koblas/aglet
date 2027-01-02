@@ -95,6 +95,9 @@ fn trimmed_typed(s: String) -> String {
 // A `Result` tail.
 fn ok(n: Int) -> Result<Int, String> {
   let m = n + 1
+  if m > 9 {
+    return Err("big")
+  }
   Ok(m)
 }
 

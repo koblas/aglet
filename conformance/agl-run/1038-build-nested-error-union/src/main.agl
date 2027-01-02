@@ -23,6 +23,9 @@ pub fn B.show(self) -> String {
 impl Show for B
 
 fn c(n: Int) -> Result<Int, A | B> {
+  if n > 99 {
+    return Err(Low(n))
+  }
   if n > 2 {
     return Err(High(n))
   }

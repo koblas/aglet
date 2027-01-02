@@ -41,7 +41,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
   io.console.print(f"more jobs: {more.is_some()}")?
   match tx.send(io, 4) {
     Ok(_) => io.console.print("sent job 4")?,
-    Err(_) => io.console.print("job 4 refused")?,
+    Err(task.Closed) => io.console.print("job 4 refused")?,
+    Err(Cancelled) => return Err(Cancelled),
   }
   return Ok(())
 }

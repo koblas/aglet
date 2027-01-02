@@ -29,8 +29,8 @@ fn test_a_second_world_has_its_own_files(t: Test) -> Result<(), fs.Error | Cance
 fn test_a_writer_publishes_to_its_world(t: Test) -> Result<(), fs.Error | Cancelled> {
   let other = t.simulated(seed: 1)
   let w = other.fs.create("out")?
-  w.write("data".to_bytes()).or(())
-  w.finish().or(())
+  w.write("data".to_bytes()).ok().or(())
+  w.finish().ok().or(())
   t.equal(other.fs.read_string("out")?, want: "data")
   t.equal(t.io.fs.read_string("out"), want: Err(fs.NotFound("out")))
   return Ok(())
@@ -48,7 +48,7 @@ fn test_its_rand_follows_its_own_seed(t: Test) {
 
 fn test_it_shares_the_clock(t: Test) {
   let other = t.simulated(seed: 2)
-  other.clock.sleep(time.seconds(2)).or(())
+  other.clock.sleep(time.seconds(2)).ok().or(())
   t.equal(t.io.elapsed(), want: time.seconds(2))
   t.equal(other.now(), want: t.io.now())
 }
@@ -58,8 +58,8 @@ fn test_its_console_env_and_log_are_its_own(t: Test) {
   testing.env(other, "MODE", value: "other")
   t.equal(other.env.get("MODE"), want: Some("other"))
   t.equal(t.io.env.get("MODE"), want: None)
-  other.console.print("to other").or(())
-  t.io.console.print("to test").or(())
+  other.console.print("to other").ok().or(())
+  t.io.console.print("to test").ok().or(())
   t.equal(testing.printed(other), want: ["to other"])
   t.equal(testing.printed(t.io), want: ["to test"])
   other.log.info("logged")

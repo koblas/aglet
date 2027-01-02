@@ -15,7 +15,8 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
     Err(http.Connect(net.Unreachable)) => "unreachable",
     Err(http.Connect(_)) => "connect",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(http.BadUrl(_)) => "other",
+    Err(http.Protocol(_)) => "other",
   }
 }
 
@@ -29,7 +30,7 @@ fn slow(io: Io, req: http.Request) -> http.Response {
 fn relay(io: Io, req: http.Request) -> http.Response {
   match http.get(io.net.connect_only(), "http://inner.test/") {
     Ok(r) => http.Response(status: r.status, headers: [], body: r.body),
-    Err(_) => http.text(502, "bad gateway"),
+    Err(e) => http.text(502, f"bad gateway: {e}"),
   }
 }
 

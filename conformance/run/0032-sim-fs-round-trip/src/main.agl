@@ -8,7 +8,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   io.console.print(io.fs.read_string("data.txt")?)?
   match io.fs.read_string("missing.txt") {
     Ok(_) => io.console.print("found")?,
-    Err(_) => io.console.print("missing is an error")?,
+    Err(e) => io.console.print(f"missing is an error: {e}")?,
   }
   return Ok(())
 }

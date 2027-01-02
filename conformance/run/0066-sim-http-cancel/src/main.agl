@@ -32,7 +32,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     c.log.info(answer(http.get(c.net.connect_only(), "http://api.test/")))
     let s = match http.serve(c, c.net.listen_only(), host: "api.test", port: 80, handler: ten) {
       Err(Cancelled) => "cancelled",
-      Err(_) => "other",
+      Err(e) => f"other: {e}",
       Ok(()) => "ok",
     }
     c.log.info(f"serve {s}")
@@ -48,7 +48,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let r = match g.io.net.listen(host: "WEB.test", port: 443) {
       Ok(_) => "ok",
       Err(net.Failed(why)) => why,
-      Err(_) => "other",
+      Err(e) => f"other: {e}",
     }
     server.cancel()
     return Ok(r)
@@ -63,7 +63,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let client = g.spawn(fn(c) {
       match c.clock.sleep(time.ms(1)) {
         Ok(()) => answer(http.get(c.net.connect_only(), "http://api.test/")),
-        Err(_) => "cancelled early",
+        Err(Cancelled) => "cancelled early",
       }
     })
     g.io.clock.sleep(time.ms(10))?
@@ -90,20 +90,21 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
     Err(http.Connect(net.Reset)) => "reset",
     Err(http.Connect(_)) => "connect",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(http.BadUrl(_)) => "other",
+    Err(http.Protocol(_)) => "other",
   }
 }
 
 fn ten(io: Io, req: http.Request) -> http.Response {
   match io.clock.sleep(time.ms(10)) {
     Ok(()) => http.text(200, "ten"),
-    Err(_) => http.text(503, "cancelled"),
+    Err(Cancelled) => http.text(503, "cancelled"),
   }
 }
 
 fn slow(io: Io, req: http.Request) -> http.Response {
   match io.clock.sleep(time.seconds(1)) {
     Ok(()) => http.text(200, "slow"),
-    Err(_) => http.text(503, "cancelled"),
+    Err(Cancelled) => http.text(503, "cancelled"),
   }
 }

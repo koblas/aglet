@@ -16,7 +16,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let (ctx, crx) = task.channel<Int>(g.io, capacity: 1)
     match ctx.send(g.io, 1) {
       Ok(_) => g.io.console.print("body filled c")?,
-      Err(_) => g.io.console.print("c closed")?,
+      Err(Cancelled) => g.io.console.print("c closed")?,
+      Err(task.Closed) => g.io.console.print("c closed")?,
     }
     let reader = g.spawn(fn(t) -> Result<(), Cancelled> {
       match arx.recv(t)? {
@@ -29,7 +30,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       for i in 0..<3 {
         match btx.send(t, f"m{i}") {
           Ok(_) => t.console.print(f"writer sent {i}")?,
-          Err(_) => t.console.print("writer closed")?,
+          Err(Cancelled) => t.console.print("writer closed")?,
+          Err(task.Closed) => t.console.print("writer closed")?,
         }
       }
       return Ok(())

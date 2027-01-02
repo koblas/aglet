@@ -71,7 +71,7 @@ fn copied(files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 // A deferred call may carry a scoped literal.
 fn shielded(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
   let w = files.create("x")?
-  defer io.shielded(time.seconds(1), fn(i) { w.finish().ok() })
+  defer io.shielded(time.seconds(1), fn(i) { w.finish().is_ok() })
   return Ok(())
 }
 
@@ -144,7 +144,9 @@ fn outer_break(files: Fs, names: List<String>) -> Result<(), fs.Error | stream.E
 fn close(w: take stream.Writer<fs.File>) -> Int {
   match w.finish() {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 

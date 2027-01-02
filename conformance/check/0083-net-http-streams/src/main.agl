@@ -34,7 +34,7 @@ fn take_one(io: Io) -> Result<(), net.Error | stream.Error | Cancelled> {
 fn handle(io: Io, conn: take net.Conn) {
   match echo_once(take conn) {
     Ok(_) => io.log.info("echoed"),
-    Err(_) => io.log.warn("failed"),
+    Err(e) => io.log.warn(f"failed: {e}"),
   }
 }
 
@@ -62,11 +62,11 @@ fn reply(io: Io, request: http.Request, body: stream.Reader<http.Body>, out: tak
   let w = out.start(head_of(request))
   match body.copy_to(w) {
     Ok(_) => io.log.info("copied"),
-    Err(_) => io.log.warn("failed"),
+    Err(e) => io.log.warn(f"failed: {e}"),
   }
   match w.finish() {
     Ok(_) => (),
-    Err(_) => io.log.warn("unfinished"),
+    Err(e) => io.log.warn(f"unfinished: {e}"),
   }
 }
 

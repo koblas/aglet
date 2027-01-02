@@ -20,12 +20,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   let r = io.within(time.ms(200), fn(inner) -> Result<(), fs.Error | stream.Error | Cancelled> {
     let w = inner.fs.create("o/out")?
     w.write_string("data")?
-    inner.clock.sleep(time.ms(500)).or(())
+    match inner.clock.sleep(time.ms(500)) {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     let done = w.finish()
     let said = match done {
       Ok(_) => "finish ok",
       Err(Cancelled) => "finish cancelled",
-      Err(_) => "finish failed",
+      Err(e) => f"finish failed: {e}",
     }
     match inner.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
       Finished(p) => p?,

@@ -9,9 +9,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   match io.fs.create("new.txt") {
     Ok(w) => match w.finish() {
       Ok(_) => io.console.print("created")?,
-      Err(_) => io.console.print("not finished")?,
+      Err(e) => io.console.print(f"not finished: {e}")?,
     },
-    Err(_) => io.console.print("not created")?,
+    Err(e) => io.console.print(f"not created: {e}")?,
   }
   return Ok(())
 }

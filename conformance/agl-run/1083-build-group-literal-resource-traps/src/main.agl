@@ -18,7 +18,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let a = Upload(name: f"taken {args.len()}", parts: ["a"])
   let b = Upload(name: f"lent {args.len()}", parts: ["b", "c"])
   let n = io.group(fn(g) -> Int {
-    let _ = g.io.console.print(f"lent {b.name}").is_ok()
+    match g.io.console.print(f"lent {b.name}") {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     let big = grow(4611686018427387904 + b.parts.len())
     return big + a.finish()
   })

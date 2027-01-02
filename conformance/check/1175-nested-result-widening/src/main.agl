@@ -8,7 +8,13 @@ pub type Bag<T> = { items: List<T> }
 
 /// A `Result` widens its error set where it is itself the type compared
 /// (DOC-SPEC 4, rule 3).
-pub fn top(x: Result<Int, A>) -> Result<Int, A | B> { x }
+pub fn top(x: Result<Int, A>) -> Result<Int, A | B> {
+  if x.is_ok() {
+    x
+  } else {
+    Err(B(1))
+  }
+}
 
 /// The same `Result` as a type argument does not widen: subtyping holds
 /// in three places and nowhere else (decision DI-1).

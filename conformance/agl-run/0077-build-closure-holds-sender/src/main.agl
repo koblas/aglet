@@ -24,7 +24,8 @@ fn arm(g: Group<Io>, n: Int) -> fn(Io, Int) -> Bool {
   return fn(io: Io, k: Int) -> Bool {
     return match tx.send(io, k) {
       Ok(_) => true,
-      Err(_) => false,
+      Err(Cancelled) => false,
+      Err(task.Closed) => false,
     }
   }
 }

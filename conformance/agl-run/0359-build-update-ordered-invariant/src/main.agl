@@ -46,7 +46,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       })
       let why = match r {
         Ok(_) => "ok",
-        Err(_) => "trap",
+        Err(Trap(kind: _, ..)) => "trap",
       }
       let c = cell.read(io)?
       io.console

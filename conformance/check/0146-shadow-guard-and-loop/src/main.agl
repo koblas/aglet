@@ -9,9 +9,7 @@ fn parse(s: String) -> Result<Int, String> {
   return Ok(n + problem.len())
 }
 
-fn to_int(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn to_int(s: String) -> Result<Int, String> { todo }
 
 // A loop pattern hides a local inside the body; the local is back after.
 fn sum(xs: List<Int>) -> Int {

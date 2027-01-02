@@ -71,7 +71,7 @@
     "code": "contract-allocation-forbidden",
     "docs": "agl explain contract-allocation-forbidden",
     "fixes": [],
-    "message": "this calls `Result.ok`, which is not marked `@noalloc`",
+    "message": "this calls `Option.ok_or`, which is not marked `@noalloc`",
     "related": [
       {
         "message": "`converts` is marked `@noalloc` here",
@@ -91,7 +91,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 7,
+        "col": 10,
         "line": 21
       },
       "file": "src/main.agl",

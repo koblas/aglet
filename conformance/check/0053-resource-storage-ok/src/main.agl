@@ -34,13 +34,9 @@ fn maybe(h: take Handle) -> Option<Handle> {
   Some(h)
 }
 
-fn either(h: take Handle) -> Result<Handle, String> {
-  Ok(h)
-}
+fn either(h: take Handle) -> Result<Handle, String> { todo }
 
-fn nested(h: take Handle) -> Result<Option<Handle>, String> {
-  Ok(Some(h))
-}
+fn nested(h: take Handle) -> Result<Option<Handle>, String> { todo }
 
 type Box<T> = { item: T }
 

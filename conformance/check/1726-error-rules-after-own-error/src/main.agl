@@ -1,0 +1,46 @@
+module app
+
+pub type Problem = | Missing | Late
+
+// The arm has an error of its own, so what it leaves with is not known.
+fn arm(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => nothing(),
+  }
+}
+
+fn arm_block(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => {
+      let n: Int = "three"
+      return n
+    },
+  }
+}
+
+fn guard_block(r: Result<Int, Problem>) -> Int {
+  guard let Ok(n) = r else _ {
+    return absent
+  }
+  return n
+}
+
+// The value may be what returns `Problem`.
+fn body(n: Int) -> Result<Int, Problem> {
+  let m = unknown(n)
+  return Ok(m)
+}
+
+fn wrong_value(n: Int) -> Result<Int, Problem> {
+  return "three"
+}
+
+// An error in one function does not hide one in the next.
+fn sound(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => Ok(0),
+  }
+}

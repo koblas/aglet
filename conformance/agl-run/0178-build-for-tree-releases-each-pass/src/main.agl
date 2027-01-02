@@ -30,7 +30,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     for (_, tx) in mk(g) {
       match tx.send(g.io, 7) {
         Ok(_) => {},
-        Err(_) => g.io.console.print("send failed")?,
+        Err(Cancelled) => g.io.console.print("send failed")?,
+        Err(task.Closed) => g.io.console.print("send failed")?,
       }
       for _ in 0..<6 {
         g.io.checkpoint()?

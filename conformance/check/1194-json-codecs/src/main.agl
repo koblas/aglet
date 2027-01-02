@@ -13,9 +13,7 @@ pub type NotFound = | NotFound
 
 pub type Denied = | Denied
 
-fn fetch() -> Result<Int, NotFound | Denied> {
-  Ok(1)
-}
+fn fetch() -> Result<Int, NotFound | Denied> { todo }
 
 fn save<T: Json>(x: T) -> String {
   json.encode(x)
@@ -34,7 +32,10 @@ impl Json for Plain
 pub fn demo() {
   let c = money.make(1)
   let _ = json.encode(c)
-  let _ = json.decode<money.Cents>("{}").is_ok()
+  match json.decode<money.Cents>("{}") {
+    Ok(_) => {},
+    Err(json.Error(message: _, ..)) => {},
+  }
   let _ = save(c)
   let _ = save(fetch())
   let _ = json.encode(fetch())

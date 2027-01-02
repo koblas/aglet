@@ -13,7 +13,8 @@ fn feed(g: Group<Io>, n: Int) -> Receiver<Int> {
     let ping = fn(io: Io, k: Int) -> Bool {
       match tx.send(io, k) {
         Ok(_) => true,
-        Err(_) => false,
+        Err(Cancelled) => false,
+        Err(task.Closed) => false,
       }
     }
     t.console.print(f"sent {ping(t, n)}")?

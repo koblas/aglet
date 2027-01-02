@@ -1,0 +1,156 @@
+[
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `nothing`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Int`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `absent`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "name-value-unknown",
+    "docs": "agl explain name-value-unknown",
+    "fixes": [],
+    "message": "unknown name `unknown`: not a local, a parameter, an item of this module, or a module imported in this file",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 32
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 32
+      }
+    }
+  },
+  {
+    "code": "format-return-redundant",
+    "docs": "agl explain format-return-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": " \"three\" ",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 38
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 49,
+                "line": 36
+              }
+            }
+          }
+        ],
+        "title": "remove `return`"
+      }
+    ],
+    "message": "a body that is only `return e` is written `{ e }`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Result<Int, Problem>`, found `String`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem` without naming it: name what may be dropped, as in `Err(Missing)`, `Err(Late)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 44
+      }
+    }
+  }
+]

@@ -11,11 +11,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   io.console.print(io.fs.read_string("box/in.txt")?)?
   match boxed.add_only().write_string("in.txt", content: "no") {
     Err(fs.Exists(p)) => io.console.print(f"add-only: Exists({p})")?,
-    _ => io.console.print("add-only: unexpected")?,
+    Ok(_) => io.console.print("add-only: unexpected")?,
+    Err(e) => io.console.print(f"add-only: unexpected: {e}")?,
   }
   match boxed.read_string("../escape.txt") {
     Err(fs.Denied(p)) => io.console.print(f"above the view: Denied({p})")?,
-    _ => io.console.print("above the view: unexpected")?,
+    Ok(_) => io.console.print("above the view: unexpected")?,
+    Err(e) => io.console.print(f"above the view: unexpected: {e}")?,
   }
   return Ok(())
 }

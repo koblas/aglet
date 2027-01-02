@@ -55,7 +55,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       let t = g.spawn(fn(t) {
         match t.isolate(fn(inner) -> Int { dies(n) }) {
           Ok(v) => v,
-          Err(_) => 0,
+          Err(Trap(kind: _, ..)) => 0,
         }
       })
       return t.join()
@@ -82,6 +82,6 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
 fn narrows(io: Io, n: Int) -> Int {
   match io.fs.dir(f"d{n}").dir(".").read_string("nope") {
     Ok(s) => s.len(),
-    Err(_) => 0,
+    Err(e) => f"{e}".len() * 0,
   }
 }

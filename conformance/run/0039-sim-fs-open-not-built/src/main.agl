@@ -9,7 +9,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   io.fs.write_string("a.txt", content: "one\ntwo\n")?
   match io.fs.open("a.txt") {
     Ok(_) => io.console.print("opened")?,
-    Err(_) => io.console.print("not opened")?,
+    Err(e) => io.console.print(f"not opened: {e}")?,
   }
   return Ok(())
 }

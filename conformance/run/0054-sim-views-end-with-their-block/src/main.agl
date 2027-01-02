@@ -57,7 +57,7 @@ fn writer(f: Fs) -> Result<stream.Writer<fs.File>, fs.Error | Cancelled> {
 }
 
 // `?` leaves with the error of the second read.
-fn both(f: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
+fn both(f: Fs) -> Result<String, fs.Error | Cancelled> {
   let a = f.dir("a").read_string("f.txt")?
   let b = f.dir("none").read_string("f.txt")?
   return Ok(f"{a}{b}")
@@ -65,7 +65,12 @@ fn both(f: Fs) -> Result<String, fs.Error | stream.Error | Cancelled> {
 
 fn note(f: Fs, text: String) {
   match f.write_string("note.txt", content: text) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(fs.NotFound(_)) => {},
+    Err(fs.Denied(_)) => {},
+    Err(fs.Exists(_)) => {},
+    Err(fs.Failed(_)) => {},
   }
 }
 
@@ -88,12 +93,12 @@ fn boom(io: Io, i: Int) -> Int {
   let d = io.fs.dir("a")
   let r = match d.read_string("f.txt") {
     Ok(s) => s.len(),
-    Err(_) => 0,
+    Err(e) => f"{e}".len(),
   }
   return 9223372036854775807 + r + i
 }
 
-fn loops(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn loops(io: Io) -> Result<(), fs.Error | Cancelled> {
   var read = 0
   for i in 0..<200 {
     let d = io.fs.dir(if i % 2 == 0 { "a" } else { "b" })
@@ -116,14 +121,14 @@ fn port(n: Net) -> String {
   match n.only(hosts: ["Svc.test", "svc.test"]).connect(host: "SVC.test", port: 7000) {
     Ok(_) => "connected",
     Err(net.Denied(h)) => f"denied {h}",
-    Err(_) => "not connected",
+    Err(e) => f"not connected: {e}",
   }
 }
 
 fn nets(io: Io) -> Result<(), Cancelled> {
   // The listener outlives the view it was opened through.
   match io.net.only(hosts: ["svc.test"]).listen(host: "svc.test", port: 7000) {
-    Err(_) => io.console.print("no listener")?,
+    Err(e) => io.console.print(f"no listener: {e}")?,
     Ok(l) => {
       for i in 0..<3 {
         let n = io.net.only(hosts: ["svc.test", f"h{i}.test"])
@@ -131,7 +136,7 @@ fn nets(io: Io) -> Result<(), Cancelled> {
         io.console.print(f"{port(n)}, then {nested}")?
         match l.accept() {
           Ok(_) => {},
-          Err(_) => io.console.print("not accepted")?,
+          Err(e) => io.console.print(f"not accepted: {e}")?,
         }
       }
     },
@@ -182,7 +187,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
     let d = io.fs.dir("b")
     match io.isolate(fn(w) { boom(w, i) }) {
       Ok(_) => io.console.print("no trap")?,
-      Err(_) => {},
+      Err(Trap(kind: _, ..)) => {},
     }
     if i == 19 {
       io.console.print(d.read_string("f.txt")?)?

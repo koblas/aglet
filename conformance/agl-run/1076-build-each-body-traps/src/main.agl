@@ -16,7 +16,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
     match t.clock.sleep(time.ms(50)) {
       Ok(_) => t.log.info("sibling slept"),
-      Err(_) => t.log.info("sibling cancelled"),
+      Err(Cancelled) => t.log.info("sibling cancelled"),
     }
     return i
   }, limit: 2)

@@ -11,8 +11,12 @@ pub type Node = { value: Int, kids: List<Node> }
 pub fn id<T>(x: T) -> T { x }
 
 @noalloc
-pub fn ok<T>(x: T) -> Result<T, Int> {
-  Ok(x)
+pub fn ok<T>(x: T, n: Int) -> Result<T, Int> {
+  if n > 0 {
+    Err(n)
+  } else {
+    Ok(x)
+  }
 }
 
 @noalloc
@@ -22,7 +26,7 @@ pub fn wrap<T>(x: T) -> Option<T> {
 
 @noalloc
 pub fn chained(c: Chain) -> Bool {
-  id(c).value > 0 && ok(c).is_ok()
+  id(c).value > 0 && ok(c, 0).is_ok()
 }
 
 @noalloc

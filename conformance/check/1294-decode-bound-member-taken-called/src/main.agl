@@ -20,7 +20,7 @@ type Plain = { n: Int }
 fn Plain.make() -> Int {
   match json.decode<Box>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

@@ -63,7 +63,11 @@ fn sites(x: Int; g: Gauge) -> Int {
   let l = Fixed(x)
   let o: Option<Pct> = Some(x)
   let k: Result<Pct, String> = Ok(x)
-  return a + b + c + d + e + v + r.level + count(l) + o.or(0) + k.or(0)
+  let q = match k {
+    Ok(p) => p,
+    Err(_) => 0,
+  }
+  return a + b + c + d + e + v + r.level + count(l) + o.or(0) + q
 }
 
 fn count(l: Level) -> Int {

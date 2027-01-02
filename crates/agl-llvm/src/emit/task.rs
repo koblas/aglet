@@ -179,7 +179,7 @@ fn member_cost(owner: &str, name: &str) -> Cost {
         | ("Io", "elapsed")
         | ("Ordering", "reverse")
         | ("Option", "is_some" | "is_none" | "or" | "ok_or")
-        | ("Result", "is_ok" | "is_err" | "or" | "ok")
+        | ("Result", "is_ok" | "is_err" | "ok")
         | ("List", "len" | "is_empty" | "get" | "first" | "last" | "push" | "pop" | "replace")
         | ("String", "is_empty" | "to_bytes")
         | ("Bytes", "len" | "get" | "slice" | "empty")

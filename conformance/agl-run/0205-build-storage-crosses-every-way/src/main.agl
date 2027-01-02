@@ -101,7 +101,8 @@ fn sent(io: Io, n: Int) -> Result<(), Cancelled> {
     let xs = sent_made(n)
     match tx.send(g.io, xs) {
       Ok(_) => {},
-      Err(_) => g.io.console.print("not sent")?,
+      Err(Cancelled) => g.io.console.print("not sent")?,
+      Err(task.Closed) => g.io.console.print("not sent")?,
     }
     let here = sent_here(g.io, xs)?
     return Ok((here, t.join()?))
@@ -176,7 +177,8 @@ fn nested(io: Io, n: Int) -> Result<(), Cancelled> {
     let row = [f"d{n}", f"e{n}"]
     match tx.send(g.io, [row]) {
       Ok(_) => {},
-      Err(_) => g.io.console.print("not sent")?,
+      Err(Cancelled) => g.io.console.print("not sent")?,
+      Err(task.Closed) => g.io.console.print("not sent")?,
     }
     let here = nested_here(g.io, row)?
     return Ok((here, t.join()?))
@@ -451,7 +453,8 @@ fn grown(io: Io, n: Int) -> Result<(), Cancelled> {
     for i in 0..<5 {
       match tx.send(g.io, [n, i, i * 2]) {
         Ok(_) => {},
-        Err(_) => g.io.console.print("not sent")?,
+        Err(Cancelled) => g.io.console.print("not sent")?,
+        Err(task.Closed) => g.io.console.print("not sent")?,
       }
     }
     return t.join()
@@ -713,7 +716,8 @@ fn text(io: Io, n: Int) -> Result<(), Cancelled> {
     })
     match tx.send(g.io, text_made(n)) {
       Ok(_) => {},
-      Err(_) => g.io.console.print("not sent")?,
+      Err(Cancelled) => g.io.console.print("not sent")?,
+      Err(task.Closed) => g.io.console.print("not sent")?,
     }
     return t.join()
   })?

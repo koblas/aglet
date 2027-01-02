@@ -21,13 +21,13 @@ fn listening(r: Result<net.Listener, net.Error | Cancelled>) -> Result<(), net.E
   }
 }
 
-fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), net.Error | Cancelled> {
+fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), Cancelled> {
   let c = io.within(time.ms(0), fn(inner) -> Result<(), net.Error | Cancelled> {
     return connected(inner.net.connect(host: "127.0.0.1", port: port))
   })
   match c {
     Finished(Ok(())) => io.console.print("connect: made")?,
-    Finished(Err(_)) => io.console.print("connect: failed")?,
+    Finished(Err(e)) => io.console.print(f"connect: failed: {e}")?,
     TimedOut => io.console.print("connect: timed out")?,
   }
   // The port is in use, which a listen that ran would report.
@@ -36,7 +36,7 @@ fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), net.Error | 
   })
   match m {
     Finished(Ok(())) => io.console.print("listen: made")?,
-    Finished(Err(_)) => io.console.print("listen: failed")?,
+    Finished(Err(e)) => io.console.print(f"listen: failed: {e}")?,
     TimedOut => {
       io.console.print("listen: timed out")?
       return Err(Cancelled)

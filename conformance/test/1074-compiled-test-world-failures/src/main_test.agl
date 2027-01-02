@@ -45,7 +45,7 @@ fn test_an_isolated_negative_advance(t: Test) {
 }
 
 fn test_a_wrong_print(t: Test) {
-  t.io.console.print("hello").or(())
+  t.io.console.print("hello").ok().or(())
   t.equal(testing.printed(t.io), want: ["goodbye"])
 }
 

@@ -11,7 +11,7 @@ import std.time
 fn note<T>(io: Io, what: String, r: Result<T, fs.Error | Cancelled>) {
   match r {
     Err(Cancelled) => io.log.info(f"{what}: cancelled"),
-    Err(_) => io.log.info(f"{what}: fs error"),
+    Err(e) => io.log.info(f"{what}: fs error: {e}"),
     Ok(_) => io.log.info(f"{what}: ok"),
   }
 }
@@ -20,19 +20,19 @@ fn save(files: Fs, path: String) -> Result<(), fs.Error | Cancelled> {
   files.write_string(path, content: "x")
 }
 
-fn attempt(io: Io) -> Result<(), fs.Error | Cancelled> {
+fn attempt(io: Io) {
   let slept = io.clock.sleep(time.ms(50))
   if slept.is_err() {
     io.log.info("deadline passed")
   }
   match io.fs.read_string("missing.txt") {
     Err(Cancelled) => io.log.info("read: cancelled"),
-    Err(_) => io.log.info("read: fs error"),
+    Err(e) => io.log.info(f"read: fs error: {e}"),
     Ok(_) => io.log.info("read: ok"),
   }
   match io.fs.write_string("late.txt", content: "late") {
     Err(Cancelled) => io.log.info("write: cancelled"),
-    Err(_) => io.log.info("write: fs error"),
+    Err(e) => io.log.info(f"write: fs error: {e}"),
     Ok(_) => io.log.info("write: ok"),
   }
   note(io, "read_bytes", io.fs.read_bytes("missing.txt"))
@@ -45,10 +45,9 @@ fn attempt(io: Io) -> Result<(), fs.Error | Cancelled> {
   note(io, "save through an Fs value", save(io.fs, "saved.txt"))
   match io.console.read_line() {
     Err(Cancelled) => io.log.info("read_line: cancelled"),
-    Err(_) => io.log.info("read_line: failed"),
+    Err(e) => io.log.info(f"read_line: failed: {e}"),
     Ok(_) => io.log.info("read_line: ok"),
   }
-  return Ok(())
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
@@ -59,7 +58,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   }
   match io.fs.read_string("late.txt") {
     Ok(_) => io.console.print("late.txt was written")?,
-    Err(_) => io.console.print("late.txt was not written")?,
+    Err(e) => io.console.print(f"late.txt was not written: {e}")?,
   }
   for e in io.fs.list("")? {
     io.console.print(e.name)?

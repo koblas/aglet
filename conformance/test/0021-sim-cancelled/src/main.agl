@@ -16,7 +16,7 @@ pub fn fs_outcome<T>(r: Result<T, fs.Error | Cancelled>) -> String {
   match r {
     Ok(_) => "ok",
     Err(e is Cancelled) => f"{e}",
-    Err(_) => "fs error",
+    Err(e) => f"fs error: {e}",
   }
 }
 
@@ -24,7 +24,7 @@ pub fn read_outcome<T>(r: Result<T, stream.Error | Cancelled>) -> String {
   match r {
     Ok(_) => "ok",
     Err(e is Cancelled) => f"{e}",
-    Err(_) => "stream error",
+    Err(e) => f"stream error: {e}",
   }
 }
 
@@ -32,7 +32,8 @@ pub fn proc_outcome(r: Result<proc.Output, proc.Error | Cancelled>) -> String {
   match r {
     Ok(_) => "ok",
     Err(e is Cancelled) => f"{e}",
-    Err(_) => "proc error",
+    Err(proc.NotFound(_)) => "proc error",
+    Err(e) => f"other proc error: {e}",
   }
 }
 

@@ -1,6 +1,7 @@
 module app
 
 import std.stream
+import std.string
 
 // A qualified constructor pattern names the imported variant, so on
 // `stream.Error | Mine` it matches only the `stream.Error` member: a
@@ -21,7 +22,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(stream.Failed(w)) => f"stream {w}",
-      Err(_) => "other",
+      Err(e) => f"other: {string.debug(e)}",
     }
     io.console.print(s)?
   }

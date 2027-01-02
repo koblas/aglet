@@ -218,7 +218,7 @@ mod tests {
         // By distance alone `is_ok` is nearer `is_none` than `is_err` is.
         assert_eq!(d("is_none", "is_ok"), 3);
         assert_eq!(d("is_none", "is_err"), 4);
-        let result = ["and_then", "is_err", "is_ok", "map", "ok", "or"];
+        let result = ["and_then", "is_err", "is_ok", "map", "ok"];
         assert_eq!(closest("is_none", result), ["is_err", "is_ok"]);
         assert_eq!(closest("is_some", result), ["is_ok", "is_err"]);
         let option = ["and_then", "is_none", "is_some", "map", "ok_or", "or"];

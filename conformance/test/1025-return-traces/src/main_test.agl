@@ -129,6 +129,7 @@ fn test_a_some_guard_in_an_err_arm(t: Test) -> Result<(), Error> {
 // that returns it starts one, here `or` (decision TR-4).
 fn test_an_untraced_err_starts_at_the_member_that_returns_it(t: Test) -> Result<(), String> {
   let decoded: List<Result<Int, String>> = json.decode("[{\"tag\":\"Err\",\"error\":\"inner\"}]")
+    .ok()
     .or([])
   let r = decoded.get(0).or(Ok(0))
   let n = r?

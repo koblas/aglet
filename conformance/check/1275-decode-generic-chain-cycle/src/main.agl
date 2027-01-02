@@ -171,6 +171,6 @@ fn g38<T: Json>() -> Int {
 fn g39<T: Json>() -> Int {
   match json.decode<T>("{\"c\":1}") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }

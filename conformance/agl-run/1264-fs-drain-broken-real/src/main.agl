@@ -35,7 +35,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   let w = io.fs.create("o/b")?
   w.write_string("y")?
   let _ = io.within(time.ms(20), fn(inner) {
-    inner.clock.sleep(time.ms(500)).or(())
+    match inner.clock.sleep(time.ms(500)) {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     return w.flush().is_ok()
   })
   say(io, "write after", w.write_string("z"))?

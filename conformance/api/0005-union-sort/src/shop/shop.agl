@@ -4,5 +4,9 @@ import app.billing as bill
 import app.shop.billing
 
 pub fn refund(amount: Int) -> Result<Int, bill.Error | billing.Fee> {
-  Ok(amount)
+  match amount {
+    0 => Err(bill.Declined),
+    1 => Err(billing.Rush),
+    _ => Ok(amount),
+  }
 }

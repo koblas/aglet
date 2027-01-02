@@ -1,0 +1,36 @@
+module app
+
+import app.relay
+import app.store
+
+pub fn public_type(n: Int) -> Int {
+  match store.load(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+// The opaque type has no name here, and `Problem` has.
+pub fn part(n: Int) -> Int {
+  match store.either(n) {
+    Ok(v) => v,
+    Err(store.Missing) => 0,
+    Err(_) => 2,
+  }
+}
+
+// This file does not import the module that declares `Late`.
+pub fn not_imported(n: Int) -> Int {
+  match relay.pass(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+// The one report is in `store`, where a `pub` function shows a private type.
+pub fn private_type(n: Int) -> Int {
+  match store.hidden(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}

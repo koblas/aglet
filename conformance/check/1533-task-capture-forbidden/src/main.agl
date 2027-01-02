@@ -81,7 +81,7 @@ fn in_isolate(io: Io) -> Int {
     let t = g.spawn(fn(x) { 1 })
     return match g.io.isolate(fn(w) -> Int { t.join() }) {
       Ok(n) => n,
-      Err(_) => 0,
+      Err(Trap(kind: _, ..)) => 0,
     }
   })
 }

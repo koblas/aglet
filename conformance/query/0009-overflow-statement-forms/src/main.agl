@@ -53,6 +53,6 @@ fn forms(k: Int, xs: List<Int>, log: Log, io: Io) -> Result<Int, String> {
   let z = select {
     n = rx.recv(io) => n.or(k + 15),
   }
-  log.info(f"{g} {m} {c} {b.n} {p} {q} {l.len()} {s} {z.or(0)}")
+  log.info(f"{g} {m} {c} {b.n} {p} {q} {l.len()} {s} {z.is_ok()}")
   return Ok(v)
 }

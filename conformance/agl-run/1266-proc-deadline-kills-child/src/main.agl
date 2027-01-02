@@ -10,9 +10,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.within(time.ms(50), fn(inner) -> Result<String, Cancelled> {
     match inner.proc.run("sh", args: ["-c", "while :; do :; done"], stdin: Bytes.empty()) {
       Err(Cancelled) => return Err(Cancelled),
-      Err(_) => {
+      Err(e) => {
         assert args.len() > 99, "not cancelled"
-        return Ok("other error")
+        return Ok(f"other error: {e}")
       },
       Ok(_) => {
         assert args.len() > 99, "ran"

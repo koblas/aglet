@@ -1,0 +1,19 @@
+module app
+
+pub type Problem = | Missing | Late
+
+pub type Lost = { why: String }
+
+fn error(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(e) => Err(Lost("read")),
+  }
+}
+
+fn value(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => 0,
+  }
+}

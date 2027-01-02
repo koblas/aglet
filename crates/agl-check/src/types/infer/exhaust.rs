@@ -9,6 +9,8 @@
 //! constructor that does not resolve) marks the match unknown: it gets no
 //! E0107, and an arm is still judged unreachable only by what is known.
 
+mod leftover;
+
 use super::Walk;
 use crate::std_lib::PRELUDE_CTORS;
 use crate::types::env::{Ctor, prelude_ctor};
@@ -17,6 +19,8 @@ use crate::types::{Prim, StdShape};
 use agl_syntax::diag::{Edit, Related};
 use agl_syntax::{Applicability, Diagnostic, Keyword, Punct, Span, SyntaxKind, TokenKind};
 use std::rc::Rc;
+
+pub(super) use leftover::{Leftover, SHOWN};
 
 /// How many steps one match may take before the check gives up, silently.
 const BUDGET: usize = 50_000;
@@ -108,6 +112,17 @@ struct Ex {
     gave_up: bool,
     /// More uncovered cases than an arm-per-case fix should add.
     many: bool,
+    /// The part to read as `Opaque`, to find its place in a row.
+    mark: Option<Mark>,
+}
+
+/// A part of a pattern that matches anything.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Mark {
+    /// The pattern node.
+    Node(u32),
+    /// The field at this place that the `..` of a `CtorPat` skips.
+    Skipped(u32, usize),
 }
 
 impl Default for Ex {
@@ -120,6 +135,7 @@ impl Default for Ex {
             unknown: false,
             gave_up: false,
             many: false,
+            mark: None,
         }
     }
 }
@@ -175,6 +191,10 @@ impl Walk<'_, '_> {
         if ex.unknown {
             return;
         }
+        if self.errors_kept() {
+            let covered = self.covered_errors(m, &arms, &rows, &scrut);
+            self.dropped.extend(covered);
+        }
         // Exhaustive when a wildcard arm added last would be unreachable;
         // only then are the uncovered cases listed, which costs more.
         let covered = !self.useful(&mut ex, &rows, &[Pat::Wild], &tys);
@@ -182,7 +202,7 @@ impl Walk<'_, '_> {
             return;
         }
         if ex.gave_up {
-            self.too_complex(m);
+            self.too_complex(self.ast.span(m));
             return;
         }
         if covered {
@@ -197,7 +217,7 @@ impl Walk<'_, '_> {
             return;
         }
         if ex.gave_up {
-            self.too_complex(m);
+            self.too_complex(self.ast.span(m));
             return;
         }
         if missing.is_empty() {
@@ -219,6 +239,9 @@ impl Walk<'_, '_> {
     fn space(&self, p: u32, ex: &mut Ex, depth: usize) -> Pat {
         if depth > MAX_DEPTH {
             ex.unknown = true;
+            return Pat::Opaque;
+        }
+        if ex.mark == Some(Mark::Node(p)) {
             return Pat::Opaque;
         }
         match self.ast.kind(p) {
@@ -292,7 +315,8 @@ impl Walk<'_, '_> {
             _ => c
                 .fields
                 .iter()
-                .map(|(f, _)| {
+                .enumerate()
+                .map(|(i, (f, _))| {
                     let named = subs.iter().find(|&&s| {
                         matches!(
                             self.ast.kind(s),
@@ -301,6 +325,7 @@ impl Walk<'_, '_> {
                     });
                     match named.and_then(|&s| inner(s)) {
                         Some(s) => self.space(s, ex, depth + 1),
+                        None if ex.mark == Some(Mark::Skipped(p, i)) => Pat::Opaque,
                         None => Pat::Wild,
                     }
                 })
@@ -818,10 +843,11 @@ impl Walk<'_, '_> {
     /// E0107 when the check ran out of depth or steps before it could
     /// show the arms cover every value: the match is rejected, not
     /// assumed exhaustive (decision FL-10).
-    fn too_complex(&mut self, m: u32) {
+    /// `match-coverage-uncheckable` at the `match` at `span`.
+    pub(super) fn too_complex(&mut self, span: Span) {
         self.error(
             "match-coverage-uncheckable",
-            self.ast.span(m),
+            span,
             "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`".to_string(),
         );
     }
@@ -944,14 +970,16 @@ impl Walk<'_, '_> {
                     [a] => format!("{name}({})", sub(a)?),
                     _ => {
                         // Field patterns in declaration order; `..` skips
-                        // the fields left `_` (PM-7, PM-8).
+                        // the fields left `_` (PM-7, PM-8), but for one
+                        // that is a `Result`, whose `_` is judged.
                         let fields = self.variant_fields(def, v);
+                        let results = self.result_fields(def, v);
                         let mut parts = Vec::new();
                         let mut skipped = false;
                         for (i, a) in args.iter().enumerate() {
                             let label = fields.get(i).cloned().unwrap_or_default();
                             match a {
-                                Witness::Wild => skipped = true,
+                                Witness::Wild if !results.contains(&i) => skipped = true,
                                 _ => parts.push(format!("{label}: {}", sub(a)?)),
                             }
                         }
@@ -1009,13 +1037,26 @@ impl Walk<'_, '_> {
 
     /// The field names of variant `v` of the type at `def`.
     fn variant_fields(&self, def: &Def, v: &str) -> Vec<String> {
-        let c = match def {
+        self.declared_ctor(def, v)
+            .map(|c| c.fields.into_iter().map(|(f, _)| f).collect())
+            .unwrap_or_default()
+    }
+
+    /// The places of the fields of variant `v` that are a `Result`.
+    fn result_fields(&self, def: &Def, v: &str) -> Vec<usize> {
+        let fields = self.declared_ctor(def, v).map(|c| c.fields);
+        (fields.into_iter().flatten().enumerate())
+            .filter(|(_, (_, t))| matches!(t, Ty::Named(Def::Prelude("Result"), _)))
+            .map(|(i, _)| i)
+            .collect()
+    }
+
+    fn declared_ctor(&self, def: &Def, v: &str) -> Option<Ctor> {
+        match def {
             Def::Pkg { module, .. } => self.env.pkg_ctor(*module, v),
             Def::Std(m, _) => self.env.std_ctor(m, v),
             _ => prelude_ctor(v),
-        };
-        c.map(|c| c.fields.into_iter().map(|(f, _)| f).collect())
-            .unwrap_or_default()
+        }
     }
 
     /// Where variant `v` of type `ty` is declared, when in this file.

@@ -7,7 +7,7 @@ import std.stream
 // both builds (design 782): `open` and `create` check at once; `finish`
 // re-checks where it publishes. Each error is a value.
 fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>)
-  -> Result<(), fs.Error | stream.Error | Cancelled>
+  -> Result<(), stream.Error | Cancelled>
 {
   match r {
     Ok(w) => {

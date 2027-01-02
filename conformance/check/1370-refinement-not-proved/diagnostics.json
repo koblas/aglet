@@ -1052,12 +1052,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 76
+            "line": 80
           },
           "file": "src/main.agl",
           "start": {
             "col": 10,
-            "line": 76
+            "line": 80
           }
         }
       }
@@ -1073,12 +1073,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 77
+                "line": 81
               },
               "file": "src/main.agl",
               "start": {
                 "col": 9,
-                "line": 77
+                "line": 81
               }
             }
           }
@@ -1093,12 +1093,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 77
+                "line": 81
               },
               "file": "src/main.agl",
               "start": {
                 "col": 9,
-                "line": 77
+                "line": 81
               }
             }
           }
@@ -1122,12 +1122,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 77
+        "line": 81
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 77
+        "line": 81
       }
     }
   },
@@ -1138,12 +1138,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 82
+            "line": 86
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 82
+            "line": 86
           }
         }
       }
@@ -1159,12 +1159,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 83
+                "line": 87
               },
               "file": "src/main.agl",
               "start": {
                 "col": 8,
-                "line": 83
+                "line": 87
               }
             }
           }
@@ -1179,12 +1179,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 83
+                "line": 87
               },
               "file": "src/main.agl",
               "start": {
                 "col": 8,
-                "line": 83
+                "line": 87
               }
             }
           }
@@ -1208,12 +1208,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 83
+        "line": 87
       },
       "file": "src/main.agl",
       "start": {
         "col": 8,
-        "line": 83
+        "line": 87
       }
     }
   },
@@ -1224,12 +1224,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 86
+            "line": 90
           },
           "file": "src/main.agl",
           "start": {
             "col": 8,
-            "line": 86
+            "line": 90
           }
         }
       }
@@ -1245,12 +1245,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 88
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 88
+                "line": 92
               }
             }
           }
@@ -1265,12 +1265,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 88
+                "line": 92
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 88
+                "line": 92
               }
             }
           }
@@ -1294,12 +1294,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 88
+        "line": 92
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 88
+        "line": 92
       }
     }
   },
@@ -1310,12 +1310,12 @@
         "span": {
           "end": {
             "col": 20,
-            "line": 94
+            "line": 98
           },
           "file": "src/main.agl",
           "start": {
             "col": 14,
-            "line": 94
+            "line": 98
           }
         }
       }
@@ -1331,12 +1331,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 97
+                "line": 101
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 97
+                "line": 101
               }
             }
           }
@@ -1351,12 +1351,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 97
+                "line": 101
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 97
+                "line": 101
               }
             }
           }
@@ -1380,12 +1380,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 97
+        "line": 101
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 97
+        "line": 101
       }
     }
   },
@@ -1396,12 +1396,12 @@
         "span": {
           "end": {
             "col": 7,
-            "line": 102
+            "line": 106
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 102
+            "line": 106
           }
         }
       }
@@ -1417,12 +1417,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 102
+                "line": 106
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 102
+                "line": 106
               }
             }
           }
@@ -1437,12 +1437,12 @@
             "span": {
               "end": {
                 "col": 12,
-                "line": 102
+                "line": 106
               },
               "file": "src/main.agl",
               "start": {
                 "col": 11,
-                "line": 102
+                "line": 106
               }
             }
           }
@@ -1466,12 +1466,12 @@
     "span": {
       "end": {
         "col": 12,
-        "line": 102
+        "line": 106
       },
       "file": "src/main.agl",
       "start": {
         "col": 11,
-        "line": 102
+        "line": 106
       }
     }
   },
@@ -1482,12 +1482,12 @@
         "span": {
           "end": {
             "col": 24,
-            "line": 105
+            "line": 109
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 105
+            "line": 109
           }
         }
       }
@@ -1503,12 +1503,12 @@
             "span": {
               "end": {
                 "col": 24,
-                "line": 105
+                "line": 109
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 105
+                "line": 109
               }
             }
           }
@@ -1523,12 +1523,12 @@
             "span": {
               "end": {
                 "col": 24,
-                "line": 105
+                "line": 109
               },
               "file": "src/main.agl",
               "start": {
                 "col": 16,
-                "line": 105
+                "line": 109
               }
             }
           }
@@ -1552,12 +1552,12 @@
     "span": {
       "end": {
         "col": 24,
-        "line": 105
+        "line": 109
       },
       "file": "src/main.agl",
       "start": {
         "col": 16,
-        "line": 105
+        "line": 109
       }
     }
   },
@@ -1568,12 +1568,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 108
+            "line": 112
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 108
+            "line": 112
           }
         }
       }
@@ -1589,12 +1589,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 111
+                "line": 115
               },
               "file": "src/main.agl",
               "start": {
                 "col": 7,
-                "line": 111
+                "line": 115
               }
             }
           }
@@ -1609,12 +1609,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 111
+                "line": 115
               },
               "file": "src/main.agl",
               "start": {
                 "col": 7,
-                "line": 111
+                "line": 115
               }
             }
           }
@@ -1638,28 +1638,28 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 111
+        "line": 115
       },
       "file": "src/main.agl",
       "start": {
         "col": 7,
-        "line": 111
+        "line": 115
       }
     }
   },
   {
     "because": [
       {
-        "message": "passing `q` as `mut Int` on line 127 may write back any `Int`",
+        "message": "passing `q` as `mut Int` on line 131 may write back any `Int`",
         "span": {
           "end": {
             "col": 14,
-            "line": 127
+            "line": 131
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 127
+            "line": 131
           }
         }
       }
@@ -1683,28 +1683,28 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 127
+        "line": 131
       },
       "file": "src/main.agl",
       "start": {
         "col": 13,
-        "line": 127
+        "line": 131
       }
     }
   },
   {
     "because": [
       {
-        "message": "passing `q` as `mut Int` on line 129 may write back any `Int`",
+        "message": "passing `q` as `mut Int` on line 133 may write back any `Int`",
         "span": {
           "end": {
             "col": 10,
-            "line": 129
+            "line": 133
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 129
+            "line": 133
           }
         }
       }
@@ -1728,12 +1728,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 129
+        "line": 133
       },
       "file": "src/main.agl",
       "start": {
         "col": 9,
-        "line": 129
+        "line": 133
       }
     }
   },
@@ -1747,12 +1747,12 @@
     "span": {
       "end": {
         "col": 5,
-        "line": 135
+        "line": 139
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 135
+        "line": 139
       }
     }
   },
@@ -1763,12 +1763,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 141
+            "line": 145
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 141
+            "line": 145
           }
         }
       },
@@ -1777,12 +1777,12 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 140
+            "line": 144
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 140
+            "line": 144
           }
         }
       }
@@ -1798,12 +1798,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 141
+                "line": 145
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 141
+                "line": 145
               }
             }
           }
@@ -1818,12 +1818,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 141
+                "line": 145
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 141
+                "line": 145
               }
             }
           }
@@ -1847,12 +1847,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 141
+        "line": 145
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 141
+        "line": 145
       }
     }
   },
@@ -1863,12 +1863,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 145
+            "line": 149
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 145
+            "line": 149
           }
         }
       },
@@ -1877,12 +1877,12 @@
         "span": {
           "end": {
             "col": 27,
-            "line": 144
+            "line": 148
           },
           "file": "src/main.agl",
           "start": {
             "col": 21,
-            "line": 144
+            "line": 148
           }
         }
       }
@@ -1898,12 +1898,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 145
+                "line": 149
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 145
+                "line": 149
               }
             }
           }
@@ -1918,12 +1918,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 145
+                "line": 149
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 145
+                "line": 149
               }
             }
           }
@@ -1947,12 +1947,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 145
+        "line": 149
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 145
+        "line": 149
       }
     }
   },
@@ -1963,12 +1963,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 149
+            "line": 153
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 149
+            "line": 153
           }
         }
       },
@@ -1977,12 +1977,12 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 148
+            "line": 152
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 148
+            "line": 152
           }
         }
       }
@@ -1998,12 +1998,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 149
+                "line": 153
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 149
+                "line": 153
               }
             }
           }
@@ -2018,12 +2018,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 149
+                "line": 153
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 149
+                "line": 153
               }
             }
           }
@@ -2047,12 +2047,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 149
+        "line": 153
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 149
+        "line": 153
       }
     }
   },
@@ -2063,12 +2063,12 @@
         "span": {
           "end": {
             "col": 11,
-            "line": 153
+            "line": 157
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 153
+            "line": 157
           }
         }
       },
@@ -2077,12 +2077,12 @@
         "span": {
           "end": {
             "col": 23,
-            "line": 152
+            "line": 156
           },
           "file": "src/main.agl",
           "start": {
             "col": 17,
-            "line": 152
+            "line": 156
           }
         }
       }
@@ -2098,12 +2098,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 153
+                "line": 157
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 153
+                "line": 157
               }
             }
           }
@@ -2118,12 +2118,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 153
+                "line": 157
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 153
+                "line": 157
               }
             }
           }
@@ -2147,12 +2147,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 153
+        "line": 157
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 153
+        "line": 157
       }
     }
   },
@@ -2163,12 +2163,12 @@
         "span": {
           "end": {
             "col": 14,
-            "line": 157
+            "line": 161
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 157
+            "line": 161
           }
         }
       },
@@ -2177,12 +2177,12 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 156
+            "line": 160
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 156
+            "line": 160
           }
         }
       }
@@ -2198,12 +2198,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 157
+                "line": 161
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 157
+                "line": 161
               }
             }
           }
@@ -2218,12 +2218,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 157
+                "line": 161
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 157
+                "line": 161
               }
             }
           }
@@ -2247,12 +2247,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 157
+        "line": 161
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 157
+        "line": 161
       }
     }
   },
@@ -2263,12 +2263,12 @@
         "span": {
           "end": {
             "col": 28,
-            "line": 161
+            "line": 165
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 161
+            "line": 165
           }
         }
       },
@@ -2277,12 +2277,12 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 160
+            "line": 164
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 160
+            "line": 164
           }
         }
       }
@@ -2298,12 +2298,12 @@
             "span": {
               "end": {
                 "col": 28,
-                "line": 161
+                "line": 165
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 161
+                "line": 165
               }
             }
           }
@@ -2318,12 +2318,12 @@
             "span": {
               "end": {
                 "col": 28,
-                "line": 161
+                "line": 165
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 161
+                "line": 165
               }
             }
           }
@@ -2347,12 +2347,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 161
+        "line": 165
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 161
+        "line": 165
       }
     }
   },
@@ -2363,12 +2363,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 165
+            "line": 169
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 165
+            "line": 169
           }
         }
       },
@@ -2377,12 +2377,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 164
+            "line": 168
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 164
+            "line": 168
           }
         }
       }
@@ -2398,12 +2398,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 165
+                "line": 169
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 165
+                "line": 169
               }
             }
           }
@@ -2418,12 +2418,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 165
+                "line": 169
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 165
+                "line": 169
               }
             }
           }
@@ -2447,12 +2447,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 165
+        "line": 169
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 165
+        "line": 169
       }
     }
   },
@@ -2463,26 +2463,26 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 168
+            "line": 172
           },
           "file": "src/main.agl",
           "start": {
             "col": 12,
-            "line": 168
+            "line": 172
           }
         }
       },
       {
-        "message": "the `else` of the guard on line 169 proved 101 or more",
+        "message": "the `else` of the guard on line 173 proved 101 or more",
         "span": {
           "end": {
             "col": 16,
-            "line": 169
+            "line": 173
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 169
+            "line": 173
           }
         }
       }
@@ -2498,12 +2498,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 172
+                "line": 176
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 172
+                "line": 176
               }
             }
           }
@@ -2518,12 +2518,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 172
+                "line": 176
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 172
+                "line": 176
               }
             }
           }
@@ -2547,12 +2547,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 172
+        "line": 176
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 172
+        "line": 176
       }
     }
   },
@@ -2563,26 +2563,26 @@
         "span": {
           "end": {
             "col": 26,
-            "line": 176
+            "line": 180
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 176
+            "line": 180
           }
         }
       },
       {
-        "message": "the `else` of the guard on line 177 proved 101 or more",
+        "message": "the `else` of the guard on line 181 proved 101 or more",
         "span": {
           "end": {
             "col": 14,
-            "line": 177
+            "line": 181
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 177
+            "line": 181
           }
         }
       }
@@ -2598,12 +2598,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 180
+                "line": 184
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 180
+                "line": 184
               }
             }
           }
@@ -2618,12 +2618,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 180
+                "line": 184
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 180
+                "line": 184
               }
             }
           }
@@ -2647,12 +2647,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 180
+        "line": 184
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 180
+        "line": 184
       }
     }
   },
@@ -2663,12 +2663,12 @@
         "span": {
           "end": {
             "col": 20,
-            "line": 184
+            "line": 188
           },
           "file": "src/main.agl",
           "start": {
             "col": 14,
-            "line": 184
+            "line": 188
           }
         }
       }
@@ -2684,12 +2684,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 191
+                "line": 195
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 191
+                "line": 195
               }
             }
           }
@@ -2704,12 +2704,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 191
+                "line": 195
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 191
+                "line": 195
               }
             }
           }
@@ -2733,12 +2733,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 191
+        "line": 195
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 191
+        "line": 195
       }
     }
   },
@@ -2749,12 +2749,12 @@
         "span": {
           "end": {
             "col": 25,
-            "line": 194
+            "line": 198
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 194
+            "line": 198
           }
         }
       }
@@ -2770,12 +2770,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 197
+                "line": 201
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 197
+                "line": 201
               }
             }
           }
@@ -2790,12 +2790,12 @@
             "span": {
               "end": {
                 "col": 11,
-                "line": 197
+                "line": 201
               },
               "file": "src/main.agl",
               "start": {
                 "col": 10,
-                "line": 197
+                "line": 201
               }
             }
           }
@@ -2819,12 +2819,12 @@
     "span": {
       "end": {
         "col": 11,
-        "line": 197
+        "line": 201
       },
       "file": "src/main.agl",
       "start": {
         "col": 10,
-        "line": 197
+        "line": 201
       }
     }
   },
@@ -2835,12 +2835,12 @@
         "span": {
           "end": {
             "col": 22,
-            "line": 201
+            "line": 205
           },
           "file": "src/main.agl",
           "start": {
             "col": 16,
-            "line": 201
+            "line": 205
           }
         }
       }
@@ -2856,12 +2856,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 203
+                "line": 207
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 203
+                "line": 207
               }
             }
           }
@@ -2876,12 +2876,12 @@
             "span": {
               "end": {
                 "col": 6,
-                "line": 203
+                "line": 207
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 203
+                "line": 207
               }
             }
           }
@@ -2905,12 +2905,12 @@
     "span": {
       "end": {
         "col": 6,
-        "line": 203
+        "line": 207
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 203
+        "line": 207
       }
     }
   },
@@ -2921,26 +2921,26 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 210
+            "line": 214
           },
           "file": "src/main.agl",
           "start": {
             "col": 7,
-            "line": 210
+            "line": 214
           }
         }
       },
       {
-        "message": "the guard on line 211 proved at most 49",
+        "message": "the guard on line 215 proved at most 49",
         "span": {
           "end": {
             "col": 12,
-            "line": 211
+            "line": 215
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 211
+            "line": 215
           }
         }
       }
@@ -2956,12 +2956,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 212
+                "line": 216
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 212
+                "line": 216
               }
             }
           }
@@ -2976,12 +2976,12 @@
             "span": {
               "end": {
                 "col": 13,
-                "line": 212
+                "line": 216
               },
               "file": "src/main.agl",
               "start": {
                 "col": 12,
-                "line": 212
+                "line": 216
               }
             }
           }
@@ -3005,12 +3005,12 @@
     "span": {
       "end": {
         "col": 13,
-        "line": 212
+        "line": 216
       },
       "file": "src/main.agl",
       "start": {
         "col": 12,
-        "line": 212
+        "line": 216
       }
     }
   },
@@ -3021,12 +3021,12 @@
         "span": {
           "end": {
             "col": 10,
-            "line": 219
+            "line": 223
           },
           "file": "src/main.agl",
           "start": {
             "col": 5,
-            "line": 219
+            "line": 223
           }
         }
       },
@@ -3035,26 +3035,26 @@
         "span": {
           "end": {
             "col": 27,
-            "line": 217
+            "line": 221
           },
           "file": "src/main.agl",
           "start": {
             "col": 21,
-            "line": 217
+            "line": 221
           }
         }
       },
       {
-        "message": "the guard on line 218 proved -9223372036854775807 to 9",
+        "message": "the guard on line 222 proved -9223372036854775807 to 9",
         "span": {
           "end": {
             "col": 30,
-            "line": 218
+            "line": 222
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 218
+            "line": 222
           }
         }
       },
@@ -3063,26 +3063,26 @@
         "span": {
           "end": {
             "col": 19,
-            "line": 217
+            "line": 221
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 217
+            "line": 221
           }
         }
       },
       {
-        "message": "the guard on line 218 proved 1 to 9223372036854775806",
+        "message": "the guard on line 222 proved 1 to 9223372036854775806",
         "span": {
           "end": {
             "col": 30,
-            "line": 218
+            "line": 222
           },
           "file": "src/main.agl",
           "start": {
             "col": 6,
-            "line": 218
+            "line": 222
           }
         }
       }
@@ -3098,12 +3098,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 219
+                "line": 223
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 219
+                "line": 223
               }
             }
           }
@@ -3118,12 +3118,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 219
+                "line": 223
               },
               "file": "src/main.agl",
               "start": {
                 "col": 5,
-                "line": 219
+                "line": 223
               }
             }
           }
@@ -3147,12 +3147,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 219
+        "line": 223
       },
       "file": "src/main.agl",
       "start": {
         "col": 5,
-        "line": 219
+        "line": 223
       }
     }
   },
@@ -3163,12 +3163,12 @@
         "span": {
           "end": {
             "col": 10,
-            "line": 226
+            "line": 230
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 226
+            "line": 230
           }
         }
       }
@@ -3184,12 +3184,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 226
+                "line": 230
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 226
+                "line": 230
               }
             }
           }
@@ -3204,12 +3204,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 226
+                "line": 230
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 226
+                "line": 230
               }
             }
           }
@@ -3233,12 +3233,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 226
+        "line": 230
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 226
+        "line": 230
       }
     }
   },
@@ -3249,12 +3249,12 @@
         "span": {
           "end": {
             "col": 41,
-            "line": 231
+            "line": 235
           },
           "file": "src/main.agl",
           "start": {
             "col": 33,
-            "line": 231
+            "line": 235
           }
         }
       }
@@ -3270,12 +3270,12 @@
             "span": {
               "end": {
                 "col": 41,
-                "line": 231
+                "line": 235
               },
               "file": "src/main.agl",
               "start": {
                 "col": 33,
-                "line": 231
+                "line": 235
               }
             }
           }
@@ -3290,12 +3290,12 @@
             "span": {
               "end": {
                 "col": 41,
-                "line": 231
+                "line": 235
               },
               "file": "src/main.agl",
               "start": {
                 "col": 33,
-                "line": 231
+                "line": 235
               }
             }
           }
@@ -3319,12 +3319,12 @@
     "span": {
       "end": {
         "col": 41,
-        "line": 231
+        "line": 235
       },
       "file": "src/main.agl",
       "start": {
         "col": 33,
-        "line": 231
+        "line": 235
       }
     }
   },
@@ -3335,12 +3335,12 @@
         "span": {
           "end": {
             "col": 26,
-            "line": 234
+            "line": 238
           },
           "file": "src/main.agl",
           "start": {
             "col": 23,
-            "line": 234
+            "line": 238
           }
         }
       }
@@ -3356,12 +3356,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 234
+                "line": 238
               },
               "file": "src/main.agl",
               "start": {
                 "col": 23,
-                "line": 234
+                "line": 238
               }
             }
           }
@@ -3376,12 +3376,12 @@
             "span": {
               "end": {
                 "col": 26,
-                "line": 234
+                "line": 238
               },
               "file": "src/main.agl",
               "start": {
                 "col": 23,
-                "line": 234
+                "line": 238
               }
             }
           }
@@ -3405,12 +3405,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 234
+        "line": 238
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 234
+        "line": 238
       }
     }
   },
@@ -3426,12 +3426,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 236
+                "line": 240
               },
               "file": "src/main.agl",
               "start": {
                 "col": 31,
-                "line": 236
+                "line": 240
               }
             }
           }
@@ -3445,12 +3445,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 236
+        "line": 240
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 236
+        "line": 240
       }
     }
   },
@@ -3466,12 +3466,12 @@
             "span": {
               "end": {
                 "col": 34,
-                "line": 238
+                "line": 242
               },
               "file": "src/main.agl",
               "start": {
                 "col": 31,
-                "line": 238
+                "line": 242
               }
             }
           }
@@ -3485,12 +3485,12 @@
     "span": {
       "end": {
         "col": 34,
-        "line": 238
+        "line": 242
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 238
+        "line": 242
       }
     }
   },
@@ -3506,12 +3506,12 @@
             "span": {
               "end": {
                 "col": 31,
-                "line": 240
+                "line": 244
               },
               "file": "src/main.agl",
               "start": {
                 "col": 30,
-                "line": 240
+                "line": 244
               }
             }
           }
@@ -3525,12 +3525,12 @@
     "span": {
       "end": {
         "col": 31,
-        "line": 240
+        "line": 244
       },
       "file": "src/main.agl",
       "start": {
         "col": 30,
-        "line": 240
+        "line": 244
       }
     }
   },
@@ -3546,12 +3546,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 242
+                "line": 246
               },
               "file": "src/main.agl",
               "start": {
                 "col": 26,
-                "line": 242
+                "line": 246
               }
             }
           }
@@ -3565,12 +3565,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 242
+        "line": 246
       },
       "file": "src/main.agl",
       "start": {
         "col": 26,
-        "line": 242
+        "line": 246
       }
     }
   },
@@ -3586,12 +3586,12 @@
             "span": {
               "end": {
                 "col": 38,
-                "line": 244
+                "line": 248
               },
               "file": "src/main.agl",
               "start": {
                 "col": 36,
-                "line": 244
+                "line": 248
               }
             }
           }
@@ -3605,12 +3605,12 @@
     "span": {
       "end": {
         "col": 38,
-        "line": 244
+        "line": 248
       },
       "file": "src/main.agl",
       "start": {
         "col": 36,
-        "line": 244
+        "line": 248
       }
     }
   },
@@ -3626,12 +3626,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 246
+                "line": 250
               },
               "file": "src/main.agl",
               "start": {
                 "col": 19,
-                "line": 246
+                "line": 250
               }
             }
           }
@@ -3645,12 +3645,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 246
+        "line": 250
       },
       "file": "src/main.agl",
       "start": {
         "col": 19,
-        "line": 246
+        "line": 250
       }
     }
   },
@@ -3664,12 +3664,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 248
+        "line": 252
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 248
+        "line": 252
       }
     }
   },
@@ -3680,12 +3680,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 257
+            "line": 261
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 257
+            "line": 261
           }
         }
       }
@@ -3701,12 +3701,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 257
+                "line": 261
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 257
+                "line": 261
               }
             }
           }
@@ -3721,12 +3721,12 @@
             "span": {
               "end": {
                 "col": 17,
-                "line": 257
+                "line": 261
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 257
+                "line": 261
               }
             }
           }
@@ -3750,12 +3750,12 @@
     "span": {
       "end": {
         "col": 17,
-        "line": 257
+        "line": 261
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 257
+        "line": 261
       }
     }
   },
@@ -3766,12 +3766,12 @@
         "span": {
           "end": {
             "col": 16,
-            "line": 261
+            "line": 265
           },
           "file": "src/main.agl",
           "start": {
             "col": 10,
-            "line": 261
+            "line": 265
           }
         }
       }
@@ -3787,12 +3787,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 262
+                "line": 266
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 262
+                "line": 266
               }
             }
           }
@@ -3807,12 +3807,12 @@
             "span": {
               "end": {
                 "col": 22,
-                "line": 262
+                "line": 266
               },
               "file": "src/main.agl",
               "start": {
                 "col": 21,
-                "line": 262
+                "line": 266
               }
             }
           }
@@ -3836,12 +3836,12 @@
     "span": {
       "end": {
         "col": 22,
-        "line": 262
+        "line": 266
       },
       "file": "src/main.agl",
       "start": {
         "col": 21,
-        "line": 262
+        "line": 266
       }
     }
   },
@@ -3852,12 +3852,12 @@
         "span": {
           "end": {
             "col": 15,
-            "line": 267
+            "line": 271
           },
           "file": "src/main.agl",
           "start": {
             "col": 9,
-            "line": 267
+            "line": 271
           }
         }
       }
@@ -3873,12 +3873,12 @@
             "span": {
               "end": {
                 "col": 32,
-                "line": 267
+                "line": 271
               },
               "file": "src/main.agl",
               "start": {
                 "col": 31,
-                "line": 267
+                "line": 271
               }
             }
           }
@@ -3902,12 +3902,12 @@
     "span": {
       "end": {
         "col": 32,
-        "line": 267
+        "line": 271
       },
       "file": "src/main.agl",
       "start": {
         "col": 31,
-        "line": 267
+        "line": 271
       }
     }
   },
@@ -3921,12 +3921,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 288
+        "line": 292
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 288
+        "line": 292
       }
     }
   },
@@ -3940,12 +3940,12 @@
     "span": {
       "end": {
         "col": 33,
-        "line": 300
+        "line": 304
       },
       "file": "src/main.agl",
       "start": {
         "col": 32,
-        "line": 300
+        "line": 304
       }
     }
   },
@@ -3959,12 +3959,12 @@
     "span": {
       "end": {
         "col": 26,
-        "line": 308
+        "line": 312
       },
       "file": "src/main.agl",
       "start": {
         "col": 23,
-        "line": 308
+        "line": 312
       }
     }
   },
@@ -3978,12 +3978,12 @@
     "span": {
       "end": {
         "col": 28,
-        "line": 312
+        "line": 316
       },
       "file": "src/main.agl",
       "start": {
         "col": 25,
-        "line": 312
+        "line": 316
       }
     }
   },
@@ -3994,12 +3994,12 @@
         "span": {
           "end": {
             "col": 10,
-            "line": 316
+            "line": 320
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 316
+            "line": 320
           }
         }
       }
@@ -4015,12 +4015,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 316
+                "line": 320
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 316
+                "line": 320
               }
             }
           }
@@ -4035,12 +4035,12 @@
             "span": {
               "end": {
                 "col": 10,
-                "line": 316
+                "line": 320
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 316
+                "line": 320
               }
             }
           }
@@ -4064,12 +4064,12 @@
     "span": {
       "end": {
         "col": 10,
-        "line": 316
+        "line": 320
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 316
+        "line": 320
       }
     }
   },
@@ -4080,12 +4080,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 321
+            "line": 325
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 321
+            "line": 325
           }
         }
       },
@@ -4094,12 +4094,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 320
+            "line": 324
           },
           "file": "src/main.agl",
           "start": {
             "col": 10,
-            "line": 320
+            "line": 324
           }
         }
       },
@@ -4108,12 +4108,12 @@
         "span": {
           "end": {
             "col": 28,
-            "line": 320
+            "line": 324
           },
           "file": "src/main.agl",
           "start": {
             "col": 20,
-            "line": 320
+            "line": 324
           }
         }
       }
@@ -4129,12 +4129,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 321
+                "line": 325
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 321
+                "line": 325
               }
             }
           }
@@ -4149,12 +4149,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 321
+                "line": 325
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 321
+                "line": 325
               }
             }
           }
@@ -4178,12 +4178,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 321
+        "line": 325
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 321
+        "line": 325
       }
     }
   },
@@ -4194,12 +4194,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 325
+            "line": 329
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 325
+            "line": 329
           }
         }
       },
@@ -4208,12 +4208,12 @@
         "span": {
           "end": {
             "col": 18,
-            "line": 324
+            "line": 328
           },
           "file": "src/main.agl",
           "start": {
             "col": 10,
-            "line": 324
+            "line": 328
           }
         }
       },
@@ -4222,12 +4222,12 @@
         "span": {
           "end": {
             "col": 28,
-            "line": 324
+            "line": 328
           },
           "file": "src/main.agl",
           "start": {
             "col": 20,
-            "line": 324
+            "line": 328
           }
         }
       }
@@ -4243,12 +4243,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 325
+                "line": 329
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 325
+                "line": 329
               }
             }
           }
@@ -4263,12 +4263,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 325
+                "line": 329
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 325
+                "line": 329
               }
             }
           }
@@ -4292,12 +4292,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 325
+        "line": 329
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 325
+        "line": 329
       }
     }
   },
@@ -4308,12 +4308,12 @@
         "span": {
           "end": {
             "col": 5,
-            "line": 329
+            "line": 333
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 329
+            "line": 333
           }
         }
       },
@@ -4322,12 +4322,12 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 328
+            "line": 332
           },
           "file": "src/main.agl",
           "start": {
             "col": 13,
-            "line": 328
+            "line": 332
           }
         }
       }
@@ -4343,12 +4343,12 @@
             "span": {
               "end": {
                 "col": 5,
-                "line": 329
+                "line": 333
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 329
+                "line": 333
               }
             }
           }
@@ -4363,12 +4363,12 @@
             "span": {
               "end": {
                 "col": 5,
-                "line": 329
+                "line": 333
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 329
+                "line": 333
               }
             }
           }
@@ -4392,12 +4392,12 @@
     "span": {
       "end": {
         "col": 5,
-        "line": 329
+        "line": 333
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 329
+        "line": 333
       }
     }
   },
@@ -4408,12 +4408,12 @@
         "span": {
           "end": {
             "col": 8,
-            "line": 333
+            "line": 337
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 333
+            "line": 337
           }
         }
       },
@@ -4422,12 +4422,12 @@
         "span": {
           "end": {
             "col": 17,
-            "line": 332
+            "line": 336
           },
           "file": "src/main.agl",
           "start": {
             "col": 11,
-            "line": 332
+            "line": 336
           }
         }
       }
@@ -4443,12 +4443,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 333
+                "line": 337
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 333
+                "line": 337
               }
             }
           }
@@ -4463,12 +4463,12 @@
             "span": {
               "end": {
                 "col": 8,
-                "line": 333
+                "line": 337
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 333
+                "line": 337
               }
             }
           }
@@ -4492,12 +4492,12 @@
     "span": {
       "end": {
         "col": 8,
-        "line": 333
+        "line": 337
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 333
+        "line": 337
       }
     }
   },
@@ -4508,12 +4508,12 @@
         "span": {
           "end": {
             "col": 9,
-            "line": 338
+            "line": 342
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 338
+            "line": 342
           }
         }
       },
@@ -4522,12 +4522,12 @@
         "span": {
           "end": {
             "col": 21,
-            "line": 337
+            "line": 341
           },
           "file": "src/main.agl",
           "start": {
             "col": 15,
-            "line": 337
+            "line": 341
           }
         }
       }
@@ -4543,12 +4543,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 338
+                "line": 342
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 338
+                "line": 342
               }
             }
           }
@@ -4563,12 +4563,12 @@
             "span": {
               "end": {
                 "col": 9,
-                "line": 338
+                "line": 342
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 338
+                "line": 342
               }
             }
           }
@@ -4592,12 +4592,12 @@
     "span": {
       "end": {
         "col": 9,
-        "line": 338
+        "line": 342
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 338
+        "line": 342
       }
     }
   },
@@ -4608,26 +4608,26 @@
         "span": {
           "end": {
             "col": 23,
-            "line": 347
+            "line": 351
           },
           "file": "src/main.agl",
           "start": {
             "col": 17,
-            "line": 347
+            "line": 351
           }
         }
       },
       {
-        "message": "the guard on line 348 proved 1 or more",
+        "message": "the guard on line 352 proved 1 or more",
         "span": {
           "end": {
             "col": 8,
-            "line": 348
+            "line": 352
           },
           "file": "src/main.agl",
           "start": {
             "col": 3,
-            "line": 348
+            "line": 352
           }
         }
       }
@@ -4643,12 +4643,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 348
+                "line": 352
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 348
+                "line": 352
               }
             }
           }
@@ -4663,12 +4663,12 @@
             "span": {
               "end": {
                 "col": 25,
-                "line": 348
+                "line": 352
               },
               "file": "src/main.agl",
               "start": {
                 "col": 24,
-                "line": 348
+                "line": 352
               }
             }
           }
@@ -4692,12 +4692,12 @@
     "span": {
       "end": {
         "col": 25,
-        "line": 348
+        "line": 352
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 348
+        "line": 352
       }
     }
   },
@@ -4713,12 +4713,12 @@
             "span": {
               "end": {
                 "col": 14,
-                "line": 365
+                "line": 369
               },
               "file": "src/main.agl",
               "start": {
                 "col": 3,
-                "line": 364
+                "line": 368
               }
             }
           }
@@ -4732,12 +4732,12 @@
     "span": {
       "end": {
         "col": 14,
-        "line": 365
+        "line": 369
       },
       "file": "src/main.agl",
       "start": {
         "col": 3,
-        "line": 364
+        "line": 368
       }
     }
   }

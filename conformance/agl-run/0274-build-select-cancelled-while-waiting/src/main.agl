@@ -10,7 +10,9 @@ import std.time
 // parked whatever order the tasks run in.
 fn wait(io: Io, a: Receiver<Int>, near: Sender<Bool>; b: Receiver<Int>) {
   match near.send(io, true) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(task.Closed) => {},
   }
   let got = select {
     m = a.recv(io) => f"a {string.debug(m)}",

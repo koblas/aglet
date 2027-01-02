@@ -47,7 +47,7 @@ pub fn Relay.finish(take self) -> Result<(), stream.Error | Cancelled> {
 
 impl stream.Sink for Relay
 
-fn fails(why: String) -> Result<(), stream.Error | Cancelled> {
+fn fails(why: String) -> Result<(), stream.Error> {
   return Err(stream.Failed(why))
 }
 
@@ -55,7 +55,7 @@ fn text(r: Result<(), stream.Error | Cancelled>) -> String {
   match r {
     Ok(()) => "ok",
     Err(stream.Failed(s)) => s,
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 

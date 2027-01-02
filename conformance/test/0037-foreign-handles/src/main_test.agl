@@ -165,7 +165,7 @@ fn test_every_exit_releases(t: Test) {
   testing.stand_in(t.io, open_a, with: opens)
   t.equal(kind_of(t.io.isolate(fn(io) { in_a_loop(io) })), want: Err(Todo))
   t.equal(
-    kind_of(t.io.isolate(fn(io) { propagates(take make_a(io), fail: true).or(0) })),
+    kind_of(t.io.isolate(fn(io) { propagates(take make_a(io), fail: true).ok().or(0) })),
     want: Err(Todo),
   )
 }

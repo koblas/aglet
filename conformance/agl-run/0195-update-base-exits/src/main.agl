@@ -34,7 +34,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       host: f"h{path}",
       ..match load(path) {
         Ok(c) => c,
-        Err(_) => continue run,
+        Err(LoadError(_)) => continue run,
       },
     )
     io.console.print(f"{c.host} {c.tags.len()}")?

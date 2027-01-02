@@ -151,12 +151,12 @@
         "message": "`w` is still held when this path leaves",
         "span": {
           "end": {
-            "col": 57,
+            "col": 60,
             "line": 54
           },
           "file": "src/main.agl",
           "start": {
-            "col": 56,
+            "col": 59,
             "line": 54
           }
         }
@@ -394,12 +394,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 16,
+        "col": 14,
         "line": 115
       },
       "file": "src/main.agl",
       "start": {
-        "col": 15,
+        "col": 13,
         "line": 115
       }
     }

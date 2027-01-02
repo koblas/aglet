@@ -40,9 +40,9 @@ fn test_a_scripted_failure_is_read_in_its_place(t: Test) {
 
 // Lines that look like the harness's protocol are only printed text.
 fn test_prints_stay_in_the_world(t: Test) {
-  t.io.console.print("end ok").or(())
-  t.io.console.print("check").or(())
-  t.io.console.print("end fail").or(())
+  t.io.console.print("end ok").ok().or(())
+  t.io.console.print("check").ok().or(())
+  t.io.console.print("end fail").ok().or(())
   t.equal(testing.printed(t.io), want: ["end ok", "check", "end fail"])
 }
 
@@ -86,10 +86,10 @@ fn test_advance_wakes_a_sleeper_at_the_next_decision(t: Test) {
   t.io
     .group(fn(g) {
       let job = g.spawn(fn(io) {
-        io.clock.sleep(time.seconds(1)).or(())
+        io.clock.sleep(time.seconds(1)).ok().or(())
         io.log.info("woke")
       })
-      g.io.clock.sleep(time.ns(0)).or(())
+      g.io.clock.sleep(time.ns(0)).ok().or(())
       testing.advance(g.io, time.seconds(2))
       g.io.log.info("advanced")
       job.join()

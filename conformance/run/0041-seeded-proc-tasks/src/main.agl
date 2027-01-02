@@ -15,14 +15,13 @@ fn chatter(io: Io, name: String, args: List<String>) -> Result<(), Cancelled> {
   return Ok(())
 }
 
-fn late(io: Io) -> Result<(), Cancelled> {
+fn late(io: Io) {
   let slept = io.clock.sleep(time.ms(5000))
   match io.proc.run("late", args: ["now"], stdin: Bytes.empty()) {
     Err(Cancelled) => io.log.info(f"cancelled {slept.is_err()}"),
-    Err(_) => io.log.info("ran"),
+    Err(e) => io.log.info(f"ran: {e}"),
     Ok(_) => io.log.info("ok"),
   }
-  return Ok(())
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -33,7 +32,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     a.join()?
     b.join()?
     if args.len() > 100 {
-      sleeper.join()?
+      sleeper.join()
     }
     return Ok(())
   })?

@@ -97,7 +97,9 @@ fn book_anywhere(hall: mut Hall, name: String; size: Int) -> Option<(Int, Int)> 
           Ok(_) => {
             return Some((row, first))
           },
-          Err(_) => {},
+          Err(NoSuchRow(_)) => {},
+          Err(BadRange(first: _, ..)) => {},
+          Err(SeatTaken(seat: _, ..)) => {},
         }
       },
       None => {},

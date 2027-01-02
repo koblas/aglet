@@ -13,16 +13,14 @@ fn show(io: Io, req: http.Request) -> http.Response {
   http.text(200, "never")
 }
 
-fn talk(io: Io, l: take net.Listener, port: net.Port)
-  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
-{
+fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), http.Error | Cancelled> {
   match http.serve(io, io.net.listen_only(), host: "127.0.0.1", port: port, handler: show) {
     Ok(()) => io.console.print("served")?,
     Err(http.Connect(net.Failed(why))) => {
       let lead = "address in use"
       io.console.print(f"failed: {why.starts_with(lead)}")?
     },
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   // The reason holds the port, which varies from run to run: `main`
   // returns it without.

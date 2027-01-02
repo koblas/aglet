@@ -1,14 +1,14 @@
-src/main.agl:20:9 push copies `out` each time the loop at 12:3 reaches it
+src/main.agl:21:9 push copies `out` each time the loop at 12:3 reaches it
   also held by: `xs`, the parameter at 9:28
-src/main.agl:34:5 push copies `state` each time the loop at 33:3 reaches it
-  also held by: `history`, bound at 32:7
-src/main.agl:51:5 push copies `state` each time the loop at 50:3 reaches it
-  also held by: `tree`, bound at 49:7
-src/main.agl:62:13 pop copies `fewer` each time the loop at 60:3 reaches it
-  also held by: `m`, the parameter at 58:11
-src/main.agl:64:13 pop copies `less` each time the loop at 60:3 reaches it
-  also held by: `s`, the parameter at 58:29
-src/main.agl:74:5 update_all copies `ones` each time the loop at 72:3 reaches it
-  also held by: `xs`, the parameter at 70:16
-src/main.agl:76:5 update_all copies `keys` each time the loop at 72:3 reaches it
-  also held by: `m`, the parameter at 70:31
+src/main.agl:35:5 push copies `state` each time the loop at 34:3 reaches it
+  also held by: `history`, bound at 33:7
+src/main.agl:53:5 push copies `state` each time the loop at 52:3 reaches it
+  also held by: `tree`, bound at 51:7
+src/main.agl:64:13 pop copies `fewer` each time the loop at 62:3 reaches it
+  also held by: `m`, the parameter at 60:11
+src/main.agl:66:13 pop copies `less` each time the loop at 62:3 reaches it
+  also held by: `s`, the parameter at 60:29
+src/main.agl:76:5 update_all copies `ones` each time the loop at 74:3 reaches it
+  also held by: `xs`, the parameter at 72:16
+src/main.agl:78:5 update_all copies `keys` each time the loop at 74:3 reaches it
+  also held by: `m`, the parameter at 72:31

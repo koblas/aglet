@@ -44,6 +44,9 @@ fn sum(m: Map<Int, Int>) -> Result<Int, Cancelled> {
   for (k, v) in m {
     t = t + k * v
   }
+  if t < 0 {
+    return Err(Cancelled)
+  }
   return Ok(t)
 }
 

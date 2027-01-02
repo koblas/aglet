@@ -33,7 +33,7 @@ fn served(r: Result<(), http.Error | Cancelled>) -> String {
     Ok(()) => "ok",
     Err(Cancelled) => "cancelled",
     Err(http.Connect(net.Failed(why))) => f"failed {why}",
-    Err(_) => "error",
+    Err(e) => f"error: {e}",
   }
 }
 
@@ -45,7 +45,7 @@ fn dial(n: Net, host: String, port: net.Port) -> String {
     },
     Err(net.Refused) => "refused",
     Err(net.Unreachable) => "unreachable",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -56,7 +56,7 @@ fn slow(io: Io, req: http.Request) -> http.Response {
       io.log.info("slept")
       http.text(200, "slow")
     },
-    Err(_) => {
+    Err(Cancelled) => {
       io.log.info("slow cancelled")
       http.text(503, "cancelled")
     },

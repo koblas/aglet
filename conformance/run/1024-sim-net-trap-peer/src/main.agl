@@ -16,11 +16,11 @@ fn read_and_log(io: Io, l: take net.Listener) {
         Ok(_) => io.log.info("read"),
         Err(Cancelled) => io.log.info("read cancelled"),
         Err(stream.Net(net.Reset)) => io.log.info("read reset"),
-        Err(_) => io.log.info("read failed"),
+        Err(e) => io.log.info(f"read failed: {e}"),
       }
       r.close()
     },
-    Err(_) => io.log.info("accept failed"),
+    Err(e) => io.log.info(f"accept failed: {e}"),
   }
 }
 

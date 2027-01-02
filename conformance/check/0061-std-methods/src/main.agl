@@ -45,7 +45,11 @@ fn collections(xs: List<Int>, m: Map<String, Int>, s: Set<Int>) -> Int {
   if has && pairs.is_empty() && parsed.is_empty() && named.is_empty() && keys.is_empty() {
     return union.len()
   }
-  return total + mapped.or(0)
+  let value = match mapped {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+  return total + value
 }
 
 fn sequences(xs: List<Int>) -> List<Int> {

@@ -9,16 +9,14 @@ import std.stream
 // Releases `l` when it returns (RS-11).
 fn close(l: take net.Listener) {}
 
-fn talk(io: Io, l: take net.Listener, port: net.Port)
-  -> Result<(), stream.Error | net.Error | Cancelled>
-{
+fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), net.Error | Cancelled> {
   match io.net.listen(host: "127.0.0.1", port: port) {
     Ok(_) => io.console.print("listened twice")?,
     Err(net.Failed(why)) => {
       let lead = "address in use: 127.0.0.1:"
       io.console.print(f"failed: {why.starts_with(lead)}")?
     },
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   // The reason holds the port, which varies from run to run: `main`
   // returns it without.

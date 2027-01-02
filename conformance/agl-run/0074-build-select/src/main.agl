@@ -35,10 +35,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (otx, orx) = task.channel<String>(io, capacity: 1)
   for i in 0..<3 {
     match atx.send(io, f"a{i}") {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     match btx.send(io, f"b{i}") {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
   }
   for n in 0..<6 {
@@ -64,11 +68,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     })
     g.io.console.print("body sends")?
     match dtx.send(g.io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     g.io.checkpoint()?
     match ctx.send(g.io, 2) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     g.io.checkpoint()?
     g.io.console.print("body ends")?

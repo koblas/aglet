@@ -27,7 +27,9 @@ fn open(g: Group<Io>, name: String, n: Int; news: Sender<String>) -> Sender<Int>
 
 fn tell(io: Io, news: Sender<String>, s: String) {
   match news.send(io, s) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(task.Closed) => {},
   }
 }
 
@@ -44,7 +46,8 @@ fn swap(io: Io, tx: mut Sender<Int>; other: Sender<Int>, heard: Receiver<String>
   io.console.print("swap after assignment")?
   match tx.send(io, 3) {
     Ok(_) => {},
-    Err(_) => io.console.print("send failed")?,
+    Err(Cancelled) => io.console.print("send failed")?,
+    Err(task.Closed) => io.console.print("send failed")?,
   }
   return Ok(())
 }
@@ -58,7 +61,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     var tx = open(g, "a", n, news: news)
     match tx.send(g.io, 1 + n) {
       Ok(_) => {},
-      Err(_) => g.io.console.print("send failed")?,
+      Err(Cancelled) => g.io.console.print("send failed")?,
+      Err(task.Closed) => g.io.console.print("send failed")?,
     }
     hear(g.io, heard)?
     tx = open(g, "b", n, news: news)

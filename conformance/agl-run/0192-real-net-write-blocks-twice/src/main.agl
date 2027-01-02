@@ -9,13 +9,13 @@ import std.stream
 fn count(r: take stream.Reader<net.Incoming>) -> Int {
   let n = match r.read_all(max: 100000000) {
     Ok(b) => b.len(),
-    Err(_) => -1,
+    Err(e) => -f"{e}".len(),
   }
   r.close()
   return n
 }
 
-fn drain(l: take net.Listener) -> Result<Int, stream.Error | net.Error | Cancelled> {
+fn drain(l: take net.Listener) -> Result<Int, net.Error | Cancelled> {
   let c = l.accept()?
   let r = c.reader()
   return Ok(count(take r))

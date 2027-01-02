@@ -1,0 +1,301 @@
+module app
+
+pub type Problem =
+  | Missing
+  | Broken(text: String)
+  | Late
+  | Denied
+
+pub type Lost = { why: String }
+
+fn value(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+}
+
+fn nothing(r: Result<Int, Lost | Problem>) {
+  match r {
+    Ok(_) => {},
+    Err(_) => {},
+  }
+}
+
+fn success(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(Missing) => Err(Missing),
+    Err(_) => Ok(0),
+  }
+}
+
+fn whole(r: Result<Int, Problem>) -> Option<Int> {
+  match r {
+    Ok(n) => Some(n),
+    _ => None,
+  }
+}
+
+// A second try loses the first error when it succeeds.
+fn again(r: Result<Int, Problem>; s: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => s,
+  }
+}
+
+// One way out of two is a success.
+fn partly(r: Result<Int, Problem>; soft: Bool) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => if soft { Ok(0) } else { Err(Lost("hard")) },
+  }
+}
+
+fn leaves(r: Result<Int, Problem>; soft: Bool) -> Result<Int, Lost> {
+  match r {
+    Ok(n) => Ok(n),
+    Err(_) => {
+      if soft {
+        return Ok(0)
+      }
+      Err(Lost("hard"))
+    },
+  }
+}
+
+fn skipped(rs: List<Result<Int, Problem>>) -> Int {
+  var sum = 0
+  run: for r in rs {
+    match r {
+      Ok(n) => {
+        sum = sum + n
+      },
+      Err(_) => continue run,
+    }
+  }
+  return sum
+}
+
+fn nested(r: Option<Result<Int, Problem>>) -> Int {
+  match r {
+    Some(Ok(n)) => n,
+    Some(Err(_)) => 0,
+    None => 1,
+  }
+}
+
+fn pair(a: Result<Int, Problem>; b: Result<Int, Lost>) -> Int {
+  match (a, b) {
+    (Ok(x), Ok(y)) => x + y,
+    _ => 0,
+  }
+}
+
+type Event =
+  | Started
+  | Ended(r: Result<Int, Problem>)
+
+fn ended(e: Event) -> Int {
+  match e {
+    Ended(Ok(n)) => n,
+    _ => 0,
+  }
+}
+
+fn left_over(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(Missing) => 0,
+    Err(_) => 2,
+  }
+}
+
+fn in_closure(rs: List<Result<Int, Problem>>) -> List<Int> {
+  rs.map(fn(r) {
+    match r {
+      Ok(n) => n,
+      Err(_) => 0,
+    }
+  })
+}
+
+// Nobody opens the `Result`, but it is the value matched.
+fn unopened(r: Result<Int, Problem>) {
+  match r {
+    _ => {},
+  }
+}
+
+// It would drop every caller's error.
+fn is_good<E>(r: Result<Int, E>) -> Bool {
+  match r {
+    Ok(_) => true,
+    Err(_) => false,
+  }
+}
+
+type Done = { id: Int, out: Result<Int, Problem>, again: Result<Int, Lost> }
+
+fn skipped_field(d: Done) -> Int {
+  match d {
+    Done(id: _, out: Ok(n), again: Ok(_)) => n,
+    Done(id, ..) => id,
+  }
+}
+
+fn two_fields(d: Done) -> Int {
+  match d {
+    Done(out: Ok(n), ..) => n,
+    _ => 0,
+  }
+}
+
+// Only another arm reads `r` again.
+fn other_arm(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(_) => r,
+    _ => Ok(0),
+  }
+}
+
+// The arm leaves before the later read.
+fn leaves_first(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  match r {
+    Ok(1) => {},
+    _ => return Ok(0),
+  }
+  return r
+}
+
+fn replaced(first: Result<Int, Problem>) -> Result<Int, Problem> {
+  var r = first
+  match r {
+    Ok(1) => return Ok(2),
+    _ => {},
+  }
+  r = Ok(0)
+  return r
+}
+
+fn other_branch(r: Result<Int, Problem>; soft: Bool) -> Result<Int, Problem> {
+  if soft {
+    match r {
+      Ok(1) => return Ok(2),
+      _ => {},
+    }
+  } else {
+    return r
+  }
+  return Ok(0)
+}
+
+fn assigned(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  match r {
+    Ok(n) => {
+      out = Ok(n)
+    },
+    Err(_) => {
+      out = Ok(1)
+    },
+  }
+  return out
+}
+
+fn in_variant(r: Result<Int, Problem>) -> Option<Result<Int, Lost>> {
+  match r {
+    Ok(n) => Some(Ok(n)),
+    Err(_) => Some(Ok(0)),
+  }
+}
+
+fn fetch(n: Int) -> Result<Int, Problem> {
+  if n > 3 {
+    Err(Late)
+  } else {
+    Ok(n)
+  }
+}
+
+// The next turn replaces `r`, so the read after the loop sees only the last.
+fn next_turn(xs: List<Int>) -> Result<Int, Problem> {
+  var sum = 0
+  var r = fetch(0)
+  for x in xs {
+    r = fetch(x)
+    match r {
+      Ok(n) => {
+        sum = sum + n
+      },
+      Err(_) => {},
+    }
+  }
+  return match r {
+    Ok(n) => Ok(sum + n),
+    Err(e) => Err(e),
+  }
+}
+
+// The success replaces the error that the arm assigned.
+fn assigned_over(r: Result<Int, Problem>, log: Log; soft: Bool) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  match r {
+    Ok(n) => {
+      out = Ok(n)
+    },
+    Err(_) => {
+      out = Err(Lost("read"))
+      if soft {
+        out = Ok(1)
+      }
+      log.warn("failed")
+    },
+  }
+  return out
+}
+
+fn assigned_inside(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => {
+      var out: Result<Int, Lost> = Ok(0)
+      out = Err(Lost("read"))
+      if out.is_ok() {
+        1
+      } else {
+        0
+      }
+    },
+  }
+}
+
+fn left_before(rs: List<Result<Int, Problem>>; soft: Bool) -> Result<Int, Lost> {
+  var out: Result<Int, Lost> = Ok(0)
+  run: for r in rs {
+    match r {
+      Ok(n) => {
+        out = Ok(n)
+      },
+      Err(_) => {
+        if soft {
+          break run
+        }
+        out = Err(Lost("read"))
+      },
+    }
+  }
+  return out
+}
+
+type Wrapped = { e: Result<Int, Problem> }
+
+// `Err(Wrapped(_))` would be refused as well, so the message leaves it out.
+fn inner_opened(r: Result<Int, Wrapped>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(Wrapped(Ok(n))) => n,
+    Err(_) => 0,
+  }
+}

@@ -2,6 +2,7 @@ module app
 
 // A constructor pattern on a union matches only its own member when the union is the scrutinee itself, a tuple column, or an `Option` payload (UN-19, #750).
 import std.stream
+import std.string
 
 type Mine =
   | Failed(why: String)
@@ -27,7 +28,8 @@ fn direct(n: Int) -> String {
 fn tup(n: Int) -> String {
   match (pick(n), 1) {
     (Err(Failed(w)), _) => f"tuple local {w}",
-    _ => "tuple other",
+    (Ok(_), _) => "tuple ok",
+    (Err(e), _) => f"tuple other {string.debug(e)}",
   }
 }
 

@@ -16,7 +16,10 @@ fn narrow(io: Io, n: Int) -> Int {
   let there = d.stat("f").is_ok()
   match only.connect(host: "a.test", port: 1) {
     Ok(c) => c.reader().close(),
-    Err(_) => {},
+    Err(net.Unreachable) => {},
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
   assert there, "narrow"
   return n
@@ -54,7 +57,8 @@ fn requests(io: Io) -> Result<String, Cancelled> {
     g.io.clock.sleep(time.ms(1))?
     let got = match http.get(g.io.net.connect_only(), "http://api.test/x") {
       Err(http.Connect(net.Reset)) => "reset",
-      _ => "other",
+      Ok(_) => "other",
+      Err(e) => f"other: {e}",
     }
     server.cancel()
     return Ok(got)

@@ -144,12 +144,12 @@ const METHOD_IDIOMS: &[(&str, &str, &str)] = &[
     (
         "unwrap",
         "foreign-unwrap-call",
-        "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+        "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     ),
     (
         "expect",
         "foreign-unwrap-call",
-        "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+        "there is no `.expect(…)`: use `match` or `?`, or `.or(…)` on an `Option`",
     ),
     (
         "iter",
@@ -1068,6 +1068,10 @@ impl Walk<'_, '_> {
             // With its arguments: whether an impl applies depends on them.
             let tn = self.name_of(lit.as_ref().unwrap_or(bt));
             let mut cands = Vec::new();
+            if self.result_or(&base, &tn, member, span) {
+                self.tab.free_vars(bt, &mut self.quiet_vars);
+                return;
+            }
             let msg = if matches!(bt, Ty::Unit) {
                 format!("`()` has no field or method `{member}`")
             } else if matches!(bt, Ty::Tuple(_)) {
@@ -1090,6 +1094,22 @@ impl Walk<'_, '_> {
             self.unknown_member(bt, member, span, msg, &cands);
             self.tab.free_vars(bt, &mut self.quiet_vars);
         }
+    }
+
+    /// `name-member-unknown` for `or` on a `Result` type `t`, shown as `tn`:
+    /// whether `member` is that. Each site drops an error of its own.
+    fn result_or(&mut self, t: &Ty, tn: &str, member: &str, span: Span) -> bool {
+        let found = member == "or" && matches!(t, Ty::Named(Def::Prelude("Result"), _));
+        if found {
+            self.error(
+                "name-member-unknown",
+                span,
+                format!(
+                    "type `{tn}` has no field or method `or`, which would drop the error: handle the `Result` with `match`, or pass the error on with `?`"
+                ),
+            );
+        }
+        found
     }
 
     /// The type of a method `it` reached through a value: its instance
@@ -2335,8 +2355,10 @@ impl Walk<'_, '_> {
         let listed = (self.env.std_member(&t, member)).map(|(_, s)| Sig::clone(s));
         let Some(sig) = listed.or_else(builtin) else {
             // A closed type's listing is all it has (SL-24, SB-1): E0199.
-            if self.env.closed(&t) && !self.env.stray(&t, member) {
-                let tn = self.head_name(&t);
+            let tn = self.head_name(&t);
+            if self.result_or(&t, &tn, member, span) {
+                // Reported.
+            } else if self.env.closed(&t) && !self.env.stray(&t, member) {
                 let msg = format!("type `{tn}` has no associated function or constant `{member}`");
                 let wanted = Wanted::path(self.is_callee(n));
                 let cands = self.env.member_names(&t, wanted, self.module);
@@ -2346,6 +2368,10 @@ impl Walk<'_, '_> {
             }
             return Ty::Unknown;
         };
+        // Its call on the receiver is no better.
+        if self.result_ok(n, owner.name(), member) {
+            return Ty::Unknown;
+        }
         let tn = self.head_name(&t);
         self.std_callee(n);
         if sig.receiver.is_none() {

@@ -22,7 +22,8 @@ fn isolated(io: Work, seats: task.Locked<Int>) -> Result<Int, Trap> {
       Err(Cancelled) => 0,
     }
     match seats.with(t, fn(mut n) { n = left - 1 }) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
     }
     return left
   })

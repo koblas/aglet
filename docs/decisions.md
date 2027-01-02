@@ -2349,3 +2349,25 @@ The user asked for the access limits on 1 January 2027 (D-90 of the handoff note
 | CF-6 | What a mismatch says where `Foreign` is expected and an `Io` is given | The plain `type-value-mismatch`, with no fix: `.native` is no narrowing call | `check/1714-foreign-call-needs-capability` |
 | CF-7 | The accessor's name | `io.native`. DOC-SPEC 8 first wrote `io.foreign`, which does not parse, since `foreign` is a keyword | `run/0147-foreign-part` |
 | CF-8 | A parameter that wraps an authority or an unknown type, `Option<Stream>`, `(Int, Foreign)`, `Option<Missing>` | The signature error alone. Once the wrapping goes, the authority is there | `check/1711-foreign-capability-missing` |
+
+## Dropping an error (#1097)
+
+The user asked on 1 January 2027 for the language to be updated with the recommended changes, and has not ruled on this one by name. The rows are Claude's choices. They amend N-15: `Err(_)` and `else _` discard an error only where ER-1, ER-2, ER-4, ER-8 or ER-15 lets them.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| ER-1 | Do the three rules hold in test files? | No | `check/0204-dropped-error-in-test` |
+| ER-2 | Is a trap in the arm "another error"? | Yes. The program stops and says why | `check/0202-error-named` |
+| ER-3 | `Err(_) => backup(io)`, a second try that is a `Result` | Refused: when it succeeds, the first error is gone | `check/1720-error-ignored` |
+| ER-4 | `Err(_) => None`, or a count of failures | Refused. A value written with an `Err(...)` in it passes, and so does the assignment of one | `check/1720-error-ignored`, `check/0202-error-named` |
+| ER-5 | A function that cannot fail, passed where a `Result` is asked for | It is wrapped: `fn(x) { Ok(f(x)) }`. Function types do not widen their error set | `check/1722-declared-error-not-returned` |
+| ER-6 | How finely is a declared sum error judged? | By type. A case that is never returned is not reported | `check/1722-declared-error-not-returned` |
+| ER-7 | `is_ok`, `is_err` | They stay, since the answer is used. `let _ =` of one is refused | `check/1723-error-dropped-by-name` |
+| ER-8 | An error with no name to write, such as a `String` | `_` passes. For a type parameter it does not, since a two-line helper would then drop every error | `check/0202-error-named`, `check/1720-error-ignored` |
+| ER-9 | A whole part of an error set, `Err(e is stream.Error) => {}` | Refused as an unused binding. Write its cases, or use `e` | `check/1723-error-dropped-by-name` |
+| ER-10 | `(_, k) => k`, `Ended(_) => 1`, `let _ = e.show()` | Accepted: a value is dropped that nobody opened, or the error was used | `check/0202-error-named` |
+| ER-11 | An interface of another package, implemented there for this package's type | The method is judged as any other. The type's package cannot see the `impl` | unpinned |
+| ER-12 | Ways round that stay | `r.map_err(fn(e) { Blank })` and then `Err(Blank) => 0`. It is written out, and the new type is the name | unpinned |
+| ER-13 | Documentation examples | Exempt, as test files are: `agl test` runs them | unpinned |
+| ER-14 | A match so large that what is left over cannot be worked out | `match-coverage-uncheckable`, when the arm also drops an error | `check/1724-error-ignored-large-match` |
+| ER-15 | A matched binding that is read again, `_ => return r` | It is not dropped, so the arm passes. Any read counts, `r.is_ok()` included | `check/0202-error-named` |

@@ -3,6 +3,7 @@ module app
 import std.fs
 import std.http
 import std.net
+import std.stream
 import std.task
 import std.time
 
@@ -49,7 +50,7 @@ fn scopes(io: Waiting) -> Result<Int, Cancelled> {
   }
   let i = match io.isolate(fn(t) { nap(t) }) {
     Ok(n) => n,
-    Err(_) => 0,
+    Err(Trap(kind: _, ..)) => 0,
   }
   return Ok(sum + w + s + i)
 }
@@ -99,7 +100,8 @@ fn relays(io: Io, w: Waiting) -> Result<Int, task.Closed | Cancelled> {
 
 fn echo(io: Waiting, req: http.Request) -> http.Response {
   match io.clock.sleep(time.ms(1)) {
-    _ => http.text(200, req.url),
+    Ok(_) => http.text(200, req.url),
+    Err(Cancelled) => http.text(200, req.url),
   }
 }
 
@@ -110,7 +112,12 @@ fn serve(io: Waiting, port: NetListen) -> Result<(), http.Error | Cancelled> {
 fn close(io: TaskScope, conn: take net.Conn) {
   let (_, out) = conn.split()
   match out.finish() {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -130,7 +137,9 @@ fn parts(io: ImportIo, other: Log) -> Int {
 fn ImportIo.count(self) -> Int {
   match self.input.list(".") {
     Ok(entries) => entries.len(),
-    Err(_) => 0,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 

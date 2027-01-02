@@ -109,9 +109,7 @@ fn pick(n: Int)
       | M32
       | M33,
   >
-{
-  Err(B0)
-}
+{ todo }
 
 fn show(n: Int) -> Int {
   match pick(n) {

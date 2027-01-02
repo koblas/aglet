@@ -38,7 +38,7 @@ FAIL  app.test_a_shielded_deadline_fails_a_check
           got:  TimedOut
           want: Finished(Ok(()))
 FAIL  app.test_deep_tasks_count_with_the_heap
-      src/main.agl:20:14: trap OutOfMemory: the heap passed its limit of 512 MiB
+      src/main.agl:23:14: trap OutOfMemory: the heap passed its limit of 512 MiB
 FAIL  app.test_the_body_trap_wins
       src/main_test.agl:161:7: trap Assertion: the body's own
 FAIL  app.test_a_group_value_check

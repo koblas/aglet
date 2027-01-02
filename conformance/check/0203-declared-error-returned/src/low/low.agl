@@ -1,0 +1,9 @@
+module app.low
+
+pub type Gone = { n: Int }
+
+pub type Cell = { n: Int }
+
+pub fn Cell.read(self) -> Result<Int, Gone> {
+  Ok(self.n)
+}

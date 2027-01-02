@@ -5,9 +5,7 @@ import std.string
 // #629: a binding may shadow a name of an enclosing scope.
 fn helper() -> Int { 1 }
 
-fn to_int(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn to_int(s: String) -> Result<Int, String> { todo }
 
 // A parameter is the enclosing scope: the top block may rebind it.
 fn param(x: Int) -> Int {

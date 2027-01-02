@@ -15,7 +15,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
       let text = b.to_string().or("?")
       f"{text}, then the end"
     },
-    Err(_) => "failed",
+    Err(e) => f"failed: {e}",
   }
   r.close()
   return got

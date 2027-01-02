@@ -24,7 +24,9 @@ fn churn(io: Io, done: task.Locked<Int>) -> Result<(), Cancelled> {
     }
     done.with(io, fn(mut n) { n = n + 1 })?
     match tx.send(io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     let _ = rx.recv(io)?
   }

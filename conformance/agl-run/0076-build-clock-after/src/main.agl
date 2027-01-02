@@ -19,7 +19,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<String>(io, capacity: 1)
   match tx.send(io, f"ready{args.len()}") {
     Ok(_) => {},
-    Err(_) => io.console.print("closed")?,
+    Err(Cancelled) => io.console.print("closed")?,
+    Err(task.Closed) => io.console.print("closed")?,
   }
   for _ in 0..<2 {
     let got = select {

@@ -3,7 +3,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -22,7 +22,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -41,7 +41,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.expect(…)`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -60,7 +60,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -117,7 +117,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -155,7 +155,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -193,7 +193,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -212,7 +212,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -231,7 +231,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {
@@ -250,7 +250,7 @@
     "code": "foreign-unwrap-call",
     "docs": "agl explain foreign-unwrap-call",
     "fixes": [],
-    "message": "there is no `.unwrap()`: use `match`, `?` or `.or(…)`",
+    "message": "there is no `.unwrap()`: use `match` or `?`, or `.or(…)` on an `Option`",
     "related": [],
     "severity": "error",
     "span": {

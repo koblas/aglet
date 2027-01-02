@@ -11,11 +11,14 @@ fn left_behind(io: Io) -> Receiver<Int> {
   let (otx, orx) = task.channel<Sender<Int>>(io, capacity: 2)
   for _ in 0..<2 {
     match otx.send(io, tx) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
   }
   match orx.recv(io) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   return rx
 }

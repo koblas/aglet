@@ -74,7 +74,7 @@ Write the form on the right. Each form on the left is an error with the diagnost
 | --- | --- | --- |
 | `null`, `nil`, `undefined` | `Option`: `Some(x)`, `None` | `foreign-null-value` |
 | `try`/`catch`, `throw` | Return a `Result`, pass it on with `?` | `foreign-try-catch` |
-| `.unwrap()`, `.expect("…")` | `match`, `?` or `.or(fallback)` | `foreign-unwrap-call` |
+| `.unwrap()`, `.expect("…")` | `match` or `?`; `.or(fallback)` on an `Option` only | `foreign-unwrap-call` |
 | `let mut x` | `var x` | `foreign-let-mut` |
 | `x += 1`, `x++` | `x = x + 1` | `foreign-compound-assignment` |
 | `for (i = 0; …)`, `range(n)` | `for i in 0..<n` | `foreign-c-for-loop` |
@@ -119,7 +119,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 
 1. Ending a body that has statements with a bare expression. Write `return total`. Only a body that is one expression returns it. (`call-return-missing`)
 2. Writing `main` any other way than `pub fn main(io: Io, args: List<String>) -> Result<(), E>`, or with a `pub capability type` of the package in place of `Io`. (`type-main-signature-invalid`)
-3. Dropping a `Result`. `io.console.print(…)` returns one: follow it with `?` or return it. (`call-value-unused`, `call-discard-forbidden`)
+3. Dropping a `Result` or its error. `io.console.print(…)` returns one: follow it with `?` or return it. `Err(_) => fallback` is rejected: name what may be dropped, `Err(fs.NotFound(_)) => fallback`, and pass the rest on with `Err(e) => return Err(e)`. `Result` has no `or`, and `ok` is for test files. (`call-value-unused`, `call-discard-forbidden`, `match-error-ignored`)
 4. Leaving a `match` short of every value. Add the missing arm; `agl fix` adds `_ => todo` for you to fill in. (`match-arms-not-exhaustive`)
 5. Using a private type in a `pub` signature. Mark the type `pub` too. (`name-private-type-exposed`)
 6. Naming a type or variant after a prelude name such as `Natural`, `Some`, `Add` or `Less`. Choose another name. (`name-prelude-redefinition-forbidden`)

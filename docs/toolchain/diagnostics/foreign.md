@@ -106,7 +106,7 @@ There is no `.unwrap()` and no `.expect(…)`: a value that may be absent or an 
 
 **Example.** `let port = parse(text).unwrap()`.
 
-**Fix.** `match` on it, propagate it with `?`, or give a default with `.or(…)`.
+**Fix.** `match` on it, propagate it with `?`, or give an `Option` a default with `.or(…)`.
 
 **Look it up.** `agl explain foreign-unwrap-call`
 

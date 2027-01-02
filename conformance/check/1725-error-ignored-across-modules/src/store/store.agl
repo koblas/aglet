@@ -1,0 +1,47 @@
+module app.store
+
+pub type Problem =
+  | Missing
+  | Broken(text: String)
+
+pub opaque type Sealed = { code: Int }
+
+type Hidden = { code: Int }
+
+pub fn load(n: Int) -> Result<Int, Problem> {
+  if n == 0 {
+    Err(Missing)
+  } else {
+    Ok(n)
+  }
+}
+
+pub fn either(n: Int) -> Result<Int, Problem | Sealed> {
+  if n == 1 {
+    Err(Sealed(n))
+  } else {
+    Ok(load(n)?)
+  }
+}
+
+pub fn hidden(n: Int) -> Result<Int, Hidden> {
+  if n == 0 {
+    Err(Hidden(n))
+  } else {
+    Ok(n)
+  }
+}
+
+// Its own module may write the constructor.
+fn own(n: Int) -> Int {
+  match either(n) {
+    Ok(v) => v,
+    Err(Missing) => 0,
+    Err(Broken(_)) => 1,
+    Err(_) => 2,
+  }
+}
+
+pub fn use_own(n: Int) -> Int {
+  own(n)
+}

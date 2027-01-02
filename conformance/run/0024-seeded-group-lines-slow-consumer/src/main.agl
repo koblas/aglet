@@ -26,6 +26,13 @@ pub fn Parts.fill(mut self, buffer: mut Bytes; max: Positive)
 
 impl stream.Source for Parts
 
+fn text(r: Result<String, stream.Error>) -> String {
+  match r {
+    Ok(line) => line,
+    Err(e) => f"error {e}",
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let first = io.group(fn(g) -> Result<String, Cancelled> {
     let reader = stream.Reader.over(take Parts(parts: ["a\n", "b\n", "c\n", "d\n"], at: 0, most: 3))
@@ -33,7 +40,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     g.io.console.print("started")?
     let item = inbox.recv(g.io)?
     g.io.console.print("took one")?
-    return Ok(item.map(fn(r) { r.or("error") }).or("none"))
+    return Ok(item.map(text).or("none"))
   })?
   io.console.print(f"first {first}")?
   return Ok(())

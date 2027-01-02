@@ -43,6 +43,6 @@ pub fn fetching(io: Io, req: http.Request) -> http.Response {
       body.close()
       http.text(head.status, "fetched")
     },
-    Err(_) => http.text(502, "no"),
+    Err(e) => http.text(502, f"no: {e}"),
   }
 }

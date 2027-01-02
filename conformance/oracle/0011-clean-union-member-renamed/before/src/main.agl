@@ -14,5 +14,8 @@ pub fn f(n: Int) -> Result<Int, B<Pct> | C<Pct>> {
   if n > 5 {
     return Err(B(v: 1, w: 2))
   }
+  if n < 0 {
+    return Err(C(v: 1, x: 2, w: 3))
+  }
   return Ok(n)
 }

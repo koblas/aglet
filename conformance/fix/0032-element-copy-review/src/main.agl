@@ -76,7 +76,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let run = hook.run
   io.console.print(f"{tried} {string.debug(hook.items)} {run(1)}")?
 
-  let hit = ok_or(mut rows, 0).or(0)
+  let hit = match ok_or(mut rows, 0) {
+    Ok(n) => n,
+    Err(NoRow(_)) => 0,
+  }
   let miss = ok_or(mut rows, 5).is_err()
   let seen = guarded(mut rows, 10)
   matched(mut rows, 10)

@@ -17,7 +17,7 @@ type Holder<T> = { item: Option<T> }
 fn Holder<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -81,7 +81,7 @@ interface Maker {
 fn Holder<T: Json>.make() -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

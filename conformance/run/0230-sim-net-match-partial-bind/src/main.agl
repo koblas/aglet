@@ -15,7 +15,7 @@ fn read_how(r: Result<Bytes, stream.Error | Cancelled>) -> String {
     },
     Err(stream.Net(net.Reset)) => "read reset",
     Err(Cancelled) => "read cancelled",
-    Err(_) => "read other",
+    Err(e) => f"read other: {e}",
   }
 }
 
@@ -28,13 +28,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
       io.console.print(read_how(cr.read_all(max: 10)))?
       io.console.print(f"{tag} {k}")?
     },
-    (Err(_), _, _) => io.console.print("no")?,
+    (Err(e), _, _) => io.console.print(f"no: {e}")?,
   }
   io.console.print(read_how(cr.read_all(max: 10)))?
   cr.close()
   match cw.finish() {
     Ok(()) => io.console.print("fin ok")?,
-    Err(_) => io.console.print("fin err")?,
+    Err(e) => io.console.print(f"fin err: {e}")?,
   }
   return Ok(())
 }

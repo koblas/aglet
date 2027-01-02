@@ -30,7 +30,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       console.print(f"{e.arg}")?
       console.print(e.message)?
     },
-    Err(_) => console.print("too big")?,
+    Err(TooBig) => console.print("too big")?,
   }
   return Ok(())
 }

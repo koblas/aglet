@@ -36,9 +36,7 @@ fn tup<T>(h: fn((W<T>, Int)) -> Int, x: T) -> Int { 0 }
 
 type Oops = | Oops
 
-fn errs<T>(x: T) -> Result<Int, Held<W<T>> | Oops> {
-  Ok(0)
-}
+fn errs<T>(x: T) -> Result<Int, Held<W<T>> | Oops> { todo }
 
 fn routes(a0: Int) -> Int {
   let a1 = wrap(a0)
@@ -194,7 +192,9 @@ fn routes(a0: Int) -> Int {
   let c = tup(fn((p, q)) { p + q }, a127)
   let e = match errs(a127) {
     Ok(x) => x,
-    Err(_) => 0,
+    Err(_) => {
+      assert false, "`errs` returned an error"
+    },
   }
   var s = 0
   for (_, One(w)) in [(0, one(a127))] {

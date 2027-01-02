@@ -1,6 +1,6 @@
 //! The operations a generated program is a list of.
 
-use crate::render::{ERRORS, Frame, Render, Sig};
+use crate::render::{ERRORS, Frame, Render, STOPS, Sig};
 use crate::rng::Rng;
 use crate::table::{self, Call};
 use crate::tasks;
@@ -244,7 +244,7 @@ fn function<'p>(r: &mut Render<'p>, op: &'p Op) {
         })
         .collect();
     r.out.push_str(&format!(
-        "\nfn {name}(io: Io, n: Int; {}) -> Result<{}, {ERRORS}> {{\n{text}}}\n",
+        "\nfn {name}(io: Io, n: Int; {}) -> Result<{}, {ERRORS}> {{\n{STOPS}{text}}}\n",
         labeled.join(", "),
         ret.text()
     ));

@@ -5,9 +5,7 @@ import std.stream
 
 type Missing = | Missing
 
-fn load() -> Result<Int, Missing> {
-  Ok(1)
-}
+fn load() -> Result<Int, Missing> { todo }
 
 fn open(files: Fs) -> Result<stream.Reader<fs.File>, fs.Error | Cancelled> {
   files.open("a.txt")

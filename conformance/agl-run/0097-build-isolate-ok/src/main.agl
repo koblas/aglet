@@ -8,7 +8,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.isolate(fn(inner) { 1 + args.len() })
   match r {
     Ok(v) => io.console.print(f"ok {v}")?,
-    Err(_) => io.console.print("trapped")?,
+    Err(Trap(kind: _, ..)) => io.console.print("trapped")?,
   }
   let none: List<Int> = []
   let e = task.each(io, none, fn(t, i) -> Int { i }, limit: 1)

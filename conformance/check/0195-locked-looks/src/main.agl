@@ -114,13 +114,14 @@ pub fn finish_all(io: Io, open: task.Locked<Set<Int>>) -> Result<(), Cancelled> 
 
 // The exit is for `Cancelled`, not for what was read.
 pub fn by_hand(io: Io, total: task.Locked<Int>) {
-  guard let Ok(n) = total.read(io) else _ {
+  guard let Ok(n) = total.read(io) else e {
+    io.log.info(f"{e}")
     return
   }
   io.log.info(f"{n}")
   match total.with(io, fn(mut sum) { sum = sum + 1 }) {
     Ok(_) => {},
-    Err(_) => {},
+    Err(Cancelled) => {},
   }
 }
 
@@ -303,7 +304,7 @@ pub fn own_inside(io: Io) -> Result<Int, Cancelled> {
   }
   return match tried {
     Ok(n) => n,
-    Err(_) => cell.read(io),
+    Err(Trap(kind: _, ..)) => cell.read(io),
   }
 }
 

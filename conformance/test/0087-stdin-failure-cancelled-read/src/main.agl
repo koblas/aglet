@@ -9,7 +9,7 @@ pub fn log_read(io: Io) {
     Ok(_) => "ok",
     Err(e is Cancelled) => f"{e}",
     Err(stream.Failed(r)) => f"failed {r}",
-    Err(_) => "other error",
+    Err(e) => f"other error: {e}",
   }
   io.log.info(what)
 }

@@ -16,7 +16,7 @@ type Holder<T> = { item: Option<T>, extra: Option<HoldCapped> }
 fn Holder<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -27,7 +27,7 @@ type Other<T> = { item: Option<T> }
 fn Other<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -89,7 +89,7 @@ type Few<T> = List<T> len 0..=9
 fn Few<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

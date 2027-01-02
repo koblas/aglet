@@ -22,7 +22,7 @@ fn text(r: Result<(), stream.Error | Cancelled>) -> String {
   match r {
     Ok(()) => "ok",
     Err(stream.Failed(s)) => s,
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 

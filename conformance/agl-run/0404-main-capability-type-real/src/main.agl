@@ -30,11 +30,12 @@ pub fn main(io: AppIo, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   }
   match io.files.write_string("a.txt", content: "again") {
     Err(fs.Exists(p)) => io.out.print(f"{p} exists")?,
-    _ => io.out.print("unexpected")?,
+    Ok(_) => io.out.print("unexpected")?,
+    Err(e) => io.out.print(f"unexpected: {e}")?,
   }
   match io.run.run("true", args: [], stdin: Bytes.empty()) {
     Ok(o) => io.out.print(f"status {o.status}")?,
-    Err(_) => io.out.print("not run")?,
+    Err(e) => io.out.print(f"not run: {e}")?,
   }
   return Ok(())
 }

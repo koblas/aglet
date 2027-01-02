@@ -41,7 +41,11 @@ pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
     return 0
   }
   if o.is_some() && r.is_ok() {
-    return o.or(1) + r.or(2)
+    return o.or(1) +
+      match r {
+        Ok(n) => n,
+        Err(_) => 2,
+      }
   }
   return 0
 }

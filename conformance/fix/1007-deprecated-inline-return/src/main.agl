@@ -35,11 +35,11 @@ pub fn tail_zero() -> Int32 {
 }
 
 @deprecated
-pub fn ok(n: Int) -> Result<Int, String> {
-  Ok(n)
+pub fn bad(s: String) -> Result<Int, String> {
+  Err(s)
 }
 
-pub fn checked(y: Int) -> Bool {
-  let r: Result<Int, String> = ok(y)
+pub fn checked(y: String) -> Bool {
+  let r: Result<Int, String> = bad(y)
   return r.is_ok()
 }

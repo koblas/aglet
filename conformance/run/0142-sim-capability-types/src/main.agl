@@ -20,19 +20,21 @@ fn copy(io: Work, name: String) -> String {
   let text = match io.input.read_string(name) {
     Ok(s) => s,
     Err(fs.Denied(p)) => return f"read denied {p}",
-    Err(_) => return "not read",
+    Err(e) => return f"not read: {e}",
   }
   match io.clock.sleep(time.ms(1)) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   let far = match io.net.connect(host: "far.test", port: 80) {
     Err(net.Denied(_)) => "far denied",
-    _ => "far reached",
+    Ok(_) => "far reached",
+    Err(e) => f"far failed: {e}",
   }
   return match io.output.write_string(name, content: text) {
     Ok(()) => f"copied {name}, {far}",
     Err(fs.Exists(p)) => f"{p} exists, {far}",
-    Err(_) => "not written",
+    Err(e) => f"not written: {e}",
   }
 }
 
@@ -87,7 +89,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | task.Closed | C
   out.print(f"{passes(w)}")?
   match w.isolate(fn(t) { copy(t, "a.txt") }) {
     Ok(s) => out.print(s)?,
-    Err(_) => out.print("trapped")?,
+    Err(Trap(kind: _, ..)) => out.print("trapped")?,
   }
   let cell = task.locked(w, 1)
   cell.with(w, fn(mut v) { v = v + 1 })?

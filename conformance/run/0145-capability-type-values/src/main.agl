@@ -16,7 +16,7 @@ fn seen(files: FsRead, name: String) -> String {
   match files.read_string(name) {
     Ok(s) => s,
     Err(fs.Denied(p)) => f"denied {p}",
-    Err(_) => "not read",
+    Err(e) => f"not read: {e}",
   }
 }
 
@@ -49,7 +49,7 @@ fn given(g: Group<Files>) -> Files {
   g.io
 }
 
-fn cells(io: Work) -> Result<Int, task.Closed | Cancelled> {
+fn cells(io: Work) -> Result<Int, Cancelled> {
   // A std function over `C`, used as a value.
   let make: fn(Work, Int) -> task.Locked<Int> = task.locked
   let cell = make(io, 1)
@@ -58,7 +58,8 @@ fn cells(io: Work) -> Result<Int, task.Closed | Cancelled> {
     [10, 20, 30],
     fn(t, n) {
       match t.clock.sleep(time.ms(n)) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
       }
       return cell.with(t, fn(mut v) { v = v + n })
         .is_ok()
@@ -70,7 +71,12 @@ fn cells(io: Work) -> Result<Int, task.Closed | Cancelled> {
 
 fn raises(io: Files, n: Int) -> Int {
   match io.files.stat("a.txt") {
-    _ => n + 1,
+    Ok(_) => n + 1,
+    Err(Cancelled) => n + 1,
+    Err(fs.NotFound(_)) => n + 1,
+    Err(fs.Denied(_)) => n + 1,
+    Err(fs.Exists(_)) => n + 1,
+    Err(fs.Failed(_)) => n + 1,
   }
 }
 
@@ -96,7 +102,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | task.Closed | C
   io.console.print(read)?
   match moved.more.write_string("a.txt", content: "lost") {
     Err(fs.Exists(p)) => io.console.print(f"{p} exists")?,
-    _ => io.console.print("unexpected")?,
+    Ok(_) => io.console.print("unexpected")?,
+    Err(e) => io.console.print(f"unexpected: {e}")?,
   }
   io.console.print(f"{cells(moved)?}")?
   let big = 9223372036854775807 - args.len()

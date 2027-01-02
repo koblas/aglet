@@ -53,7 +53,7 @@ fn test_results(t: Test) {
   let ok: Result<Int, String> = Ok(4)
   let err: Result<Int, String> = Err("no")
   t.equal(ok.is_ok(), want: true)
-  t.equal(err.or(0), want: 0)
+  t.equal(err.ok().or(0), want: 0)
   t.equal(ok.ok(), want: Some(4))
   t.equal(err.ok(), want: None)
   t.equal(ok.map(double), want: Ok(8))

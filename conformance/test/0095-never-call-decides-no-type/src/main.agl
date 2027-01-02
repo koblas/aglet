@@ -12,7 +12,7 @@ pub fn err_first(io: Io, n: Int) -> Int {
   })
   return match r {
     Ok(v) => v,
-    Err(_) => 0,
+    Err(Trap(kind: _, ..)) => 0,
   }
 }
 

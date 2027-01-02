@@ -14,17 +14,11 @@ fn wrap<T>(x: T) -> List<T> {
   [x]
 }
 
-fn r1() -> Result<Int, Lost> {
-  Ok(1)
-}
+fn r1() -> Result<Int, Lost> { todo }
 
-fn r2() -> Result<Int, Lost | Late> {
-  Ok(2)
-}
+fn r2() -> Result<Int, Lost | Late> { todo }
 
-fn r4() -> Result<Int, Late> {
-  Ok(4)
-}
+fn r4() -> Result<Int, Late> { todo }
 
 fn ints(xss: List<List<Int>>) -> Int {
   xss.len()
@@ -57,14 +51,15 @@ fn nested(xs: List<Option<Result<Int, Lost | Late>>>) -> Int {
 fn lost(r: Result<Int, Lost>) -> Int {
   match r {
     Ok(n) => n,
-    Err(_) => 0,
+    Err(Lost) => 0,
   }
 }
 
 fn either(r: Result<Int, Lost | Late>) -> Int {
   match r {
     Ok(n) => n,
-    Err(_) => 0,
+    Err(Late) => 0,
+    Err(Lost) => 0,
   }
 }
 

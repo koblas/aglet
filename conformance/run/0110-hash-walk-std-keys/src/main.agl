@@ -78,7 +78,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   out.print(string.debug(other.minus(start).to_list()))?
   out.print(string.debug([5, 6, 7, 8].seq().to_set().to_list()))?
   let read: Result<Set<Int>, json.Error> = json.decode("[1,2,3,4,5,6]")
-  let s = read.or(none)
+  let s = match read {
+    Ok(s) => s,
+    Err(e) => return out.print(f"{e}"),
+  }
   out.print(string.debug(s.to_list()))?
   // A change that changes nothing leaves the order alone.
   var copy = start

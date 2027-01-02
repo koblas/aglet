@@ -23,7 +23,7 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Result"], "is_err", |_, _, a, _| {
         Ok(Value::Bool(variant(a)?.0 != 0))
     }),
-    Entry(&["Option", "Result"], "or", |_, _, a, _| {
+    Entry(&["Option"], "or", |_, _, a, _| {
         let (v, inner) = variant(a)?;
         if v == 0 {
             Ok(inner)

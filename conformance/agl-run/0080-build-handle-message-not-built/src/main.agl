@@ -11,7 +11,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (otx, orx) = task.channel<Sender<Int>>(io, capacity: 1)
   match otx.send(io, rtx) {
     Ok(_) => {},
-    Err(_) => io.console.print("closed")?,
+    Err(Cancelled) => io.console.print("closed")?,
+    Err(task.Closed) => io.console.print("closed")?,
   }
   match orx.recv(io)? {
     Some(s) => io.console.print(f"sent {s.send(io, 4).is_ok()}")?,

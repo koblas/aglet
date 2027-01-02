@@ -8,7 +8,10 @@ pub fn grow(n: Int) -> Int {
 
 // Sleeps `span`, whatever comes of it.
 pub fn nap(io: Io, span: time.Duration) {
-  let _ = io.clock.sleep(span).is_ok()
+  match io.clock.sleep(span) {
+    Ok(_) => {},
+    Err(Cancelled) => {},
+  }
 }
 
 // Recurses `n` deep, then naps: the task holds that much host stack.

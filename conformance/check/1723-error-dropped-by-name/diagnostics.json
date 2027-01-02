@@ -1,0 +1,536 @@
+[
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`e` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`e` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`e` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` drops the error `e`: name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` discards the answer of `is_ok`, and the error with it: handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 40
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 40
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` discards the answer of `is_err`, and the error with it: handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "match-arm-unreachable",
+    "docs": "agl explain match-arm-unreachable",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 1,
+                "line": 51
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 1,
+                "line": 50
+              }
+            }
+          }
+        ],
+        "title": "remove the arm"
+      }
+    ],
+    "message": "this arm is never reached: the arms above it match every value it matches",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 50
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`b` is never used; handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
+    "fixes": [],
+    "message": "the value of this `Bool` expression is never used; handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 57
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 57
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`x` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 64
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 64
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
+    "fixes": [],
+    "message": "the value of this `Problem` expression is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 65
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 65
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`x` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 6,
+        "line": 73
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 5,
+        "line": 73
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 79
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 7,
+                "line": 79
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`b` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 79
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 79
+      }
+    }
+  },
+  {
+    "code": "call-value-unused",
+    "docs": "agl explain call-value-unused",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "let _ = ",
+            "span": {
+              "end": {
+                "col": 3,
+                "line": 80
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 80
+              }
+            }
+          }
+        ],
+        "title": "discard it with `let _ =`"
+      }
+    ],
+    "message": "the value of this `Bool` expression is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 80
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 80
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`e` is never used; name the error in the pattern, or use it",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 87
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 87
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "_",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 96
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 10,
+                "line": 96
+              }
+            }
+          }
+        ],
+        "title": "replace with `_`"
+      }
+    ],
+    "message": "`e` is never used",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 96
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 96
+      }
+    }
+  },
+  {
+    "code": "name-binding-unused",
+    "docs": "agl explain name-binding-unused",
+    "fixes": [],
+    "message": "`failed` is never used; handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 17,
+                "line": 103
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 103
+              }
+            }
+          },
+          {
+            "replace": "is_err",
+            "span": {
+              "end": {
+                "col": 24,
+                "line": 103
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 19,
+                "line": 103
+              }
+            }
+          }
+        ],
+        "title": "write `is_err()`"
+      }
+    ],
+    "message": "`!` over `is_ok()` is written `is_err()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 103
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 103
+      }
+    }
+  },
+  {
+    "code": "call-discard-forbidden",
+    "docs": "agl explain call-discard-forbidden",
+    "fixes": [],
+    "message": "`let _ =` discards the answer of `is_ok`, and the error with it: handle the `Result` with `?` or `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 104
+      }
+    }
+  },
+  {
+    "code": "format-negated-test-redundant",
+    "docs": "agl explain format-negated-test-redundant",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 12,
+                "line": 104
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 11,
+                "line": 104
+              }
+            }
+          },
+          {
+            "replace": "is_err",
+            "span": {
+              "end": {
+                "col": 19,
+                "line": 104
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 104
+              }
+            }
+          }
+        ],
+        "title": "write `is_err()`"
+      }
+    ],
+    "message": "`!` over `is_ok()` is written `is_err()`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 104
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 104
+      }
+    }
+  }
+]

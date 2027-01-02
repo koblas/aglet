@@ -52,7 +52,9 @@ fn advice(code: &str) -> &'static str {
              and at the call"
         }
         "foreign-if-let" => "there is no `if let`: use `guard let … else { … }`, or `match`",
-        "foreign-unwrap-call" => "there is no `.expect(…)`: use `match`, `?` or `.or(…)`",
+        "foreign-unwrap-call" => {
+            "there is no `.expect(…)`: use `match` or `?`, or `.or(…)` on an `Option`"
+        }
         "foreign-iterator-method" => "there is no `.take(n)`: use `.limit(n)`",
         "foreign-interpolation-syntax" => {
             "there is no `format!`: embed values with an `f` literal, `f\"total: {n}\"`"

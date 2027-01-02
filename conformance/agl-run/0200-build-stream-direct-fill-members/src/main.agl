@@ -79,7 +79,7 @@ fn finished(r: Result<(), stream.Error | Cancelled>) -> String {
   match r {
     Ok(()) => "ok",
     Err(stream.Failed(s)) => s,
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -118,9 +118,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
     }
     let chunks = g.chunks(take nested(8, size: 7), max: 3)
     while let Some(item) = chunks.recv(g.io)? {
-      let n = item.map(fn(b) { Int(b.len()) })
-        .or(-1)
-      seen = f"{seen} {n}"
+      let text = match item.map(fn(b) { Int(b.len()) }) {
+        Ok(n) => f"{n}",
+        Err(e) => f"error {e}",
+      }
+      seen = f"{seen} {text}"
     }
     return Ok(seen)
   })?

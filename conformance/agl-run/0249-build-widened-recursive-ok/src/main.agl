@@ -17,7 +17,11 @@ fn low(k: Int) -> Result<Leaf, Low> {
 }
 
 fn high(k: Int) -> Result<Leaf, Low | Other> {
-  low(k)
+  if k > 99 {
+    Err(Other(o: k, p: 0))
+  } else {
+    low(k)
+  }
 }
 
 // The `Ok` of a recursive type is a box, which a wider error type keeps: one

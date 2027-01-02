@@ -3,7 +3,7 @@
     "code": "name-binding-unused",
     "docs": "agl explain name-binding-unused",
     "fixes": [],
-    "message": "`c` is never used",
+    "message": "`c` is never used; name the error in the pattern, or use it",
     "related": [],
     "severity": "error",
     "span": {

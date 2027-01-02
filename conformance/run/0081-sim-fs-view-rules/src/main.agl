@@ -22,7 +22,7 @@ fn text(io: Io, what: String, r: Result<String, fs.Error | Cancelled>) -> Result
 }
 
 fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>)
-  -> Result<(), fs.Error | stream.Error | Cancelled>
+  -> Result<(), stream.Error | Cancelled>
 {
   match r {
     Ok(w) => {

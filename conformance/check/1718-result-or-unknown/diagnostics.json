@@ -1,0 +1,40 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Result<Int, Bad>` has no field or method `or`, which would drop the error: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Result` has no field or method `or`, which would drop the error: handle the `Result` with `match`, or pass the error on with `?`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 22
+      }
+    }
+  }
+]

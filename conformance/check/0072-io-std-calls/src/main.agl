@@ -169,7 +169,7 @@ fn serve_net(io: Io, listener: take net.Listener) -> Result<(), net.Error | Canc
     input.close()
     match output.finish() {
       Ok(_) => (),
-      Err(_) => inner.log.warn("unfinished"),
+      Err(e) => inner.log.warn(f"unfinished: {e}"),
     }
   })
 }

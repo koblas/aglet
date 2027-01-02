@@ -243,10 +243,10 @@
         "applicability": "review",
         "edits": [
           {
-            "replace": "Ok(x)",
+            "replace": "Err(x)",
             "span": {
               "end": {
-                "col": 16,
+                "col": 17,
                 "line": 112
               },
               "file": "src/main.agl",
@@ -257,15 +257,15 @@
             }
           }
         ],
-        "title": "replace the call with the body of `ok`"
+        "title": "replace the call with the body of `bad`"
       }
     ],
-    "message": "`ok` is deprecated",
+    "message": "`bad` is deprecated",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 13,
+        "col": 14,
         "line": 112
       },
       "file": "src/main.agl",

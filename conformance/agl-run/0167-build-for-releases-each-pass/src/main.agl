@@ -36,7 +36,8 @@ fn drain_before(io: Io, label: String, inboxes: List<Receiver<Int>>, n: Int) -> 
 fn send(io: Io, s: Sender<Int>, x: Int) -> Result<(), Cancelled> {
   match s.send(io, x) {
     Ok(_) => {},
-    Err(_) => io.console.print("send failed")?,
+    Err(Cancelled) => io.console.print("send failed")?,
+    Err(task.Closed) => io.console.print("send failed")?,
   }
   return Ok(())
 }

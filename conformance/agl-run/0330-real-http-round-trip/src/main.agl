@@ -88,7 +88,7 @@ fn request(method: http.Method, url: String; headers: List<(String, String)>, bo
   http.Request(method: method, url: url, headers: headers, body: body.to_bytes())
 }
 
-fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+fn talk(io: Io, port: net.Port) -> Result<(), Cancelled> {
   let base = f"http://127.0.0.1:{port}"
   let seen = io.group(fn(g) -> Result<List<String>, Cancelled> {
     let server = g.spawn(fn(t) {

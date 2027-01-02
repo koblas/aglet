@@ -32,6 +32,7 @@ fn mapped(io: Io; rxs: mut List<Receiver<Int>>) -> Map<Int, (Sender<Int>, String
 fn closed(io: Io, rx: Receiver<Int>) -> Bool {
   match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
     Finished(Ok(None)) => true,
+    Finished(Err(Cancelled)) => false,
     _ => false,
   }
 }
@@ -173,7 +174,10 @@ fn left(
       if drops && name == "i1" {
         other = []
       }
-      let _ = say(io, f"{string.debug(way)} {name}", rxs).is_ok()
+      match say(io, f"{string.debug(way)} {name}", rxs) {
+        Ok(_) => {},
+        Err(Cancelled) => {},
+      }
       if name == "i1" {
         match way {
           Break => break run,
@@ -211,7 +215,10 @@ fn trapping(io: Io, rxs: List<Receiver<Int>>, other: List<(Sender<Int>, String)>
   var n = 9223372036854775806
   for (_, name) in kept {
     kept = []
-    let _ = say(io, f"trap {name}", rxs).is_ok()
+    match say(io, f"trap {name}", rxs) {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     n = n + 1
   }
   return n

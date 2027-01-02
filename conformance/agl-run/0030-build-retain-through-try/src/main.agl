@@ -17,8 +17,15 @@ fn from_option(o: Option<List<Int>>) -> Result<Int, String> {
   return Ok(y.len())
 }
 
+fn kept(r: Result<List<Int>, String>) -> Option<List<Int>> {
+  match r {
+    Ok(xs) => Some(xs),
+    Err(_) => None,
+  }
+}
+
 fn from_ok(r: Result<List<Int>, String>) -> Option<Int> {
-  var z = r.ok()?
+  var z = kept(r)?
   z.push(7)
   return Some(z.len())
 }

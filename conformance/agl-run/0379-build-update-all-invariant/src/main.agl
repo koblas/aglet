@@ -47,7 +47,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     raise(mut e, to: one)
     return n + e.by.get(2).or(0)
   })
-  io.console.print(f"{good.or(-1)}")?
+  match good {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(t) => t.raise(),
+  }
   let odd = io.isolate(fn(inner) {
     var e = Even(rows: [[], [], [0, 0]], by: start.by)
     return grow(mut e, times: one)

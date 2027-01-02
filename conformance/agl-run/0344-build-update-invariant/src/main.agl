@@ -44,7 +44,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     raise(mut p, to: two)
     return n + p.by.get(1).or(0)
   })
-  io.console.print(f"{good.or(-1)}")?
+  match good {
+    Ok(n) => io.console.print(f"{n}")?,
+    Err(t) => t.raise(),
+  }
   let odd = io.isolate(fn(inner) {
     var p = start
     return grow(mut p, times: two + 1)

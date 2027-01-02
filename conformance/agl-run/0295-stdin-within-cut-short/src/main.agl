@@ -9,7 +9,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.within(time.ms(300), fn(inner) -> Int {
     match inner.console.read_line() {
       Ok(_) => 1,
-      Err(_) => 2,
+      Err(e) => f"{e}".len(),
     }
   })
   match r {

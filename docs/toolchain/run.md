@@ -158,7 +158,7 @@ fn reach(n: NetConnect) -> Int {
       body.close()
       1
     },
-    Err(_) => -1,
+    Err(e) => -f"{e}".len(),
   }
 }
 
