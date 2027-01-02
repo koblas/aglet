@@ -457,8 +457,8 @@ plain values copy. A Go `defer` runs on every exit, a panic included. An AGL
   [`resource` diagnostics](../toolchain/diagnostics/resource.md) lists them
   all. A closure that uses a surrounding resource is
   `closure-resource-capture-forbidden`: see [Closures and iteration](closures.md).
-- The specification,
-  section 10, defines memory, the table of copies, the eight resource rules
+- [The specification,
+  section 10](../spec/10-values-memory-and-resources.md), defines memory, the table of copies, the eight resource rules
   and `defer`.
 - [Errors and traps](errors.md) covers `?` and traps. [Concurrency](concurrency.md)
   covers a resource that a spawned task takes.

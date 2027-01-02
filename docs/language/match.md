@@ -395,8 +395,8 @@ borrowed forms.
   [`match-loop-pattern-invalid`](../toolchain/diagnostics/match.md#match-loop-pattern-invalid), [`match-loop-pattern-refutable`](../toolchain/diagnostics/match.md#match-loop-pattern-refutable),
   [`match-guard-pattern-invalid`](../toolchain/diagnostics/match.md#match-guard-pattern-invalid), [`match-guard-pattern-refutable`](../toolchain/diagnostics/match.md#match-guard-pattern-refutable) and
   [`match-guard-not-diverging`](../toolchain/diagnostics/match.md#match-guard-not-diverging).
-- The specification,
-  section 7, defines patterns, `match`, `guard let` and `while let`.
+- [The specification,
+  section 7](../spec/07-statements-and-expressions.md), defines patterns, `match`, `guard let` and `while let`.
 - [Types](types.md) covers sum types and records, [Ranges](ranges.md) covers
   range patterns, and [Errors and traps](errors.md) covers error unions.
 - Tour lesson: [Sum types](../tour/05-sum-types.md).

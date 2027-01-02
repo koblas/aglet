@@ -454,8 +454,8 @@ import with braces, such as `import std.time.{ms, minutes}`, is
   [`import` diagnostics](../toolchain/diagnostics/import.md),
   [`package` diagnostics](../toolchain/diagnostics/package.md) and
   [`name` diagnostics](../toolchain/diagnostics/name.md) list each area.
-- The specification,
-  section 3, defines module paths, imports, handles, visibility, the prelude
+- [The specification,
+  section 3](../spec/03-modules-and-packages.md), defines module paths, imports, handles, visibility, the prelude
   and the interface file format.
 - [Tests](tests.md) covers `_test.agl` files and the modules under `spec/`.
   [Types](types.md) covers `opaque` and newtypes.

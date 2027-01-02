@@ -493,8 +493,8 @@ diagnostic names the `f` literal. The other borrowed forms are listed in
 - For blocks: [`lex-closing-delimiter-misplaced`](../toolchain/diagnostics/lex.md#lex-closing-delimiter-misplaced),
   [`lex-opening-delimiter-misplaced`](../toolchain/diagnostics/lex.md#lex-opening-delimiter-misplaced), [`lex-block-not-multiline`](../toolchain/diagnostics/lex.md#lex-block-not-multiline) and
   [`lex-block-not-closed`](../toolchain/diagnostics/lex.md#lex-block-not-closed).
-- The specification,
-  section 1, defines the literal forms, and section 13 lists the methods of
+- [The specification,
+  section 1](../spec/01-lexical-structure.md), defines the literal forms, and section 13 lists the methods of
   `String` and `std.string`.
 - [Interfaces and generics](interfaces.md) covers `Show`, which a placeholder needs.
 - [Grammar](grammar.md) gives the lexical rules.

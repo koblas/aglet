@@ -3,7 +3,7 @@
 aglet is a spike. Its goal is gate G1: the Phase 1 conformance suite passes,
 with enough of the language running to measure whether the design works for
 agent-authored code. It is built in the order that
-the specification, section 15, gives, one reviewed slice at a time.
+[the specification, section 15](spec/15-implementation-notes.md), gives, one reviewed slice at a time.
 
 ## Phase 1 build order
 

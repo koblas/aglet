@@ -248,4 +248,4 @@ A tool that applies fixes itself reads `fixes[].edits` from
 - [`agl check`](check.md) prints the fixes without applying them.
 - [`agl fmt`](fmt.md) changes layout only.
 - [Diagnostics](diagnostics.md): each area page says which names carry a fix.
-- The specification, section 14.
+- [The specification, section 14](../spec/14-toolchain.md).

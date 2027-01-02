@@ -79,7 +79,8 @@ Model page: `docs/language/ranges.md`.
 
 - Link text is the target page's title or what the reader gets there, never "here" or "this
   page".
-- The specification is cited as "the specification, section 7", in plain text. The site is
-  standalone: no page links to a Claude artifact or doc (claude.ai). No invariant,
+- The specification is cited as "the specification, section 7", linked to the site's own copy
+  of that section under `docs/spec/`. The site is standalone: no page links to a Claude
+  artifact or doc (claude.ai). No invariant,
   pitfall or decision ids (`INV-`, `IMP-`, `L-`, `D-`) and no design-note numbers on a
   published page.

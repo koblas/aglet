@@ -848,8 +848,8 @@ is no `async` and no `await`.
   `task-locked-read-split`.
   [`select` diagnostics](../toolchain/diagnostics/select.md) and
   [`task` diagnostics](../toolchain/diagnostics/task.md) list each area.
-- The specification,
-  section 11, defines groups, scopes, channels, the eight rules of `select`
+- [The specification,
+  section 11](../spec/11-concurrency.md), defines groups, scopes, channels, the eight rules of `select`
   and the scheduler. Section 9 defines what a trap does to a group.
 - [Capabilities](capabilities.md) explains why a channel operation takes an
   `Io`. [Tests](tests.md) covers seeds and the simulated world.

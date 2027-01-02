@@ -338,8 +338,8 @@ others.
   [`closure-capture-immutable`](../toolchain/diagnostics/closure.md#closure-capture-immutable), [`closure-parameter-type-missing`](../toolchain/diagnostics/closure.md#closure-parameter-type-missing),
   [`closure-capability-capture-forbidden`](../toolchain/diagnostics/closure.md#closure-capability-capture-forbidden), [`closure-resource-capture-forbidden`](../toolchain/diagnostics/closure.md#closure-resource-capture-forbidden),
   [`type-value-not-iterable`](../toolchain/diagnostics/type.md#type-value-not-iterable) and [`call-value-not-callable`](../toolchain/diagnostics/call.md#call-value-not-callable).
-- The specification,
-  section 5, defines closures and capture. Section 7 defines iteration and the
+- [The specification,
+  section 5](../spec/05-functions.md), defines closures and capture. Section 7 defines iteration and the
   six rules a `Seq` obeys, and section 13 lists every `Seq` function with the
   order in which adapters pull.
 - [Functions](functions.md) covers named functions and how a body returns.

@@ -151,6 +151,7 @@ Limits:
 ## Look it up
 
 - [Status](status.md): what is built.
+- [Language specification](spec/index.md): the normative text of the language.
 - [Compared with Go and Rust](language/compare/index.md): the same programs
   in three languages, with what AGL gives up.
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md):

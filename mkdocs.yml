@@ -188,6 +188,25 @@ nav:
           - Errors: language/compare/errors.md
           - Concurrency: language/compare/concurrency.md
           - Data and matching: language/compare/data.md
+  - Specification:
+      - spec/index.md
+      - "0. Status and scope": spec/00-status-and-scope.md
+      - "1. Lexical structure": spec/01-lexical-structure.md
+      - "2. Grammar": spec/02-grammar.md
+      - "3. Modules and packages": spec/03-modules-and-packages.md
+      - "4. Types": spec/04-types.md
+      - "5. Functions": spec/05-functions.md
+      - "6. Interfaces, generics and operators": spec/06-interfaces-generics-and-operators.md
+      - "7. Statements and expressions": spec/07-statements-and-expressions.md
+      - "8. Capabilities and purity": spec/08-capabilities-and-purity.md
+      - "9. Errors and traps": spec/09-errors-and-traps.md
+      - "10. Values, memory and resources": spec/10-values-memory-and-resources.md
+      - "11. Concurrency": spec/11-concurrency.md
+      - "12. Contracts, refinements and tests": spec/12-contracts-refinements-and-tests.md
+      - "13. Standard library": spec/13-standard-library.md
+      - "14. Toolchain": spec/14-toolchain.md
+      - "15. Implementation notes": spec/15-implementation-notes.md
+      - "16. Open items": spec/16-open-items.md
   - Toolchain:
       - toolchain/index.md
       - Commands:

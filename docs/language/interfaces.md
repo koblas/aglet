@@ -570,8 +570,8 @@ forms.
   [`call-type-argument-mismatch`](../toolchain/diagnostics/call.md#call-type-argument-mismatch) and [`call-method-ambiguous`](../toolchain/diagnostics/call.md#call-method-ambiguous).
 - `agl query impls` lists the types that implement an interface, or the
   interfaces a type implements.
-- The specification,
-  section 6, defines interfaces, laws, generics, `Data` and the operator
+- [The specification,
+  section 6](../spec/06-interfaces-generics-and-operators.md), defines interfaces, laws, generics, `Data` and the operator
   table.
 - [Functions](functions.md) covers methods, associated functions and constants of a type.
   [Types](types.md) covers records, sum types and newtypes, and

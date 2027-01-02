@@ -203,5 +203,5 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 ## Source
 
 - [Repository](https://github.com/koblas/aglet)
-- Language specification: normative; where a page and the specification differ, the specification is right about the language and `agl` is right about what is built
+- [Language specification](https://koblas.github.io/aglet/spec/): draft 0.1 in seventeen sections, one page each; normative; where a page and the specification differ, the specification is right about the language and `agl` is right about what is built
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): choices made where the specification is silent, each pinned by a conformance case

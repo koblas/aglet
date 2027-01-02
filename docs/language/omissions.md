@@ -8,7 +8,7 @@ which is normative.
 
 ## Foreign idioms
 
-The specification, section 14. Models write what they have seen most. The parser and the checker
+[The specification, section 14](../spec/14-toolchain.md). Models write what they have seen most. The parser and the checker
 recognize common constructs from other languages and answer with a
 diagnostic that names the local form. This is the starter catalog, meant to
 grow from what models actually write.
@@ -45,7 +45,7 @@ Each state in the last column was observed by writing the foreign form in a
 package and running `agl check`. `${x}` is `foreign-interpolation-syntax` in
 an `f` literal; in a plain literal, `"${x}"` with `x` in scope is
 [`name-plain-placeholder-forbidden`](../toolchain/diagnostics/name.md#name-plain-placeholder-forbidden).
-Block comments, `/* ... */`, which the specification, section 1, rules out,
+Block comments, `/* ... */`, which [the specification, section 1](../spec/01-lexical-structure.md), rules out,
 are [`foreign-block-comment`](../toolchain/diagnostics/foreign.md#foreign-block-comment),
 a provisional name, and built.
 
@@ -69,5 +69,5 @@ These have no diagnostic of their own: the construct does not exist.
 
 ## Not in version 0.1
 
-The specification, section 0, lists what 0.1 leaves for later: macros, reflection,
+[The specification, section 0](../spec/00-status-and-scope.md), lists what 0.1 leaves for later: macros, reflection,
 type aliases, default arguments, a package registry and a proof tier.

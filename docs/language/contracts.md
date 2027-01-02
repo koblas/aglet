@@ -696,8 +696,8 @@ not a run-time panic here, it is `contract-divisor-zero`.
 - `agl query interval <path:line:col>` prints what the checker knows about an
   expression. `agl query overflow <function>` lists each integer operation
   that keeps its overflow check.
-- The specification,
-  section 12, defines the refinement forms, the interval rules and the
+- [The specification,
+  section 12](../spec/12-contracts-refinements-and-tests.md), defines the refinement forms, the interval rules and the
   contract clauses.
 - [Numbers](numbers.md) covers the integer types and overflow.
   [Tests](tests.md) covers `agl test`, seeds and generated values.

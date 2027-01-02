@@ -158,8 +158,8 @@ borrowed forms are listed in [Deliberate omissions](omissions.md).
 
 - `agl explain syntax-range-end-ambiguous`, `syntax-range-bound-missing` and
   `syntax-range-value-forbidden` print each rule with an example and its fix.
-- The specification,
-  section 7, defines the bound types and the order of evaluation.
+- [The specification,
+  section 7](../spec/07-statements-and-expressions.md), defines the bound types and the order of evaluation.
 - [Diagnostics](../toolchain/diagnostics.md) explains how diagnostic names are
   built.
 - Tour lesson: [Loops](../tour/07-loops.md).
