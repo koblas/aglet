@@ -2,8 +2,8 @@
 
 Every diagnostic is identified by a name of three or four words: its area, its
 subject and its problem, such as `match-arms-not-exhaustive`. Names are stable
-once released (the specification, section
-14). The compiler prints
+once released ([the specification, section
+14](../spec/14-toolchain.md)). The compiler prints
 no numeric codes. Readers of older output can map a code such as `E0240` to
 its name or names in
 [diagnostic-names.md](https://github.com/koblas/aglet/blob/main/docs/diagnostic-names.md).

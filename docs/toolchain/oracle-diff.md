@@ -193,5 +193,5 @@ No file in the package records an approval, since an agent could write it.
   status.
 - [`agl api --diff`](api.md) labels a change to what a module exports.
 - [Contracts and refinements](../language/contracts.md) covers the clauses.
-- The specification, section 3,
+- [The specification, section 3](../spec/03-modules-and-packages.md),
   "Loosened safeguards".

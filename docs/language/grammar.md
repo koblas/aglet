@@ -1,7 +1,7 @@
 # Grammar
 
 This page gives the lexical rules and the grammar of AGL as
-the specification, sections 1 and 2,
+the specification, sections [1](../spec/01-lexical-structure.md) and [2](../spec/02-grammar.md),
 states them, with lines that `agl` accepts and rejects. It is a reference: the
 reason for each form is on the feature page that the section links.
 
@@ -728,7 +728,7 @@ Constraints:
 
 ## Look it up
 
-- The specification, section 1:
+- [The specification, section 1](../spec/01-lexical-structure.md):
   lexical structure. Section 2: the grammar.
 - `agl parse <file>` prints the syntax tree of one file, and `agl lex <file>`
   its tokens: [`agl lex` and `agl parse`](../toolchain/lex-parse.md).

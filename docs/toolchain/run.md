@@ -182,4 +182,4 @@ streaming calls are not built there either.
 - [`agl build`](build.md) compiles a package to a program.
 - [Errors and traps](../language/errors.md): `Result`, `?` and the trap kinds.
 - [Capabilities](../language/capabilities.md): `Io` and what it holds.
-- The specification, sections 3 and 14.
+- The specification, sections [3](../spec/03-modules-and-packages.md) and [14](../spec/14-toolchain.md).

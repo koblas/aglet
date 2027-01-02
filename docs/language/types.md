@@ -424,8 +424,8 @@ of a class, and there is no inheritance.
   [`type-annotation-missing`](../toolchain/diagnostics/type.md#type-annotation-missing) and [`name-prelude-redefinition-forbidden`](../toolchain/diagnostics/name.md#name-prelude-redefinition-forbidden).
 - `agl query members <Type>` lists the fields, methods and interfaces of a
   type.
-- The specification,
-  section 4, defines every type, the four user forms, subtyping and
+- [The specification,
+  section 4](../spec/04-types.md), defines every type, the four user forms, subtyping and
   equality.
 - [Match and patterns](match.md) reads a sum type. [Interfaces and generics](interfaces.md) covers
   `impl`, methods and generic types. [Contracts and refinements](contracts.md) covers

@@ -211,5 +211,5 @@ above:
   modules are laid out.
 - [`package` diagnostics](diagnostics/package.md).
 - [`agl query`](query.md) answers questions about the same interface.
-- The specification, sections 3 and 14,
+- The specification, sections [3](../spec/03-modules-and-packages.md) and [14](../spec/14-toolchain.md),
   "Interface files".

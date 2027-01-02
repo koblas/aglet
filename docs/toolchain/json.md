@@ -52,7 +52,7 @@ agl check --json
 Printed by `agl check`, `agl fix`, `agl api --check`, `agl fmt`, `agl lex`,
 `agl parse`, and by `agl test`, `agl run`, `agl api` and `agl query` for a
 package that does not check. The specification defines this shape
-(the specification, section 14).
+([the specification, section 14](../spec/14-toolchain.md)).
 
 ```rust title="AGL, rejected"
 module app

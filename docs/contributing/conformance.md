@@ -1,7 +1,7 @@
 # Conformance suite
 
 The suite is the contract between implementations of AGL
-(the specification, section 15). It is
+([the specification, section 15](../spec/15-implementation-notes.md)). It is
 written with the specification, not after it: every numbered rule and every
 error code has at least one accepting case and one rejecting case.
 
@@ -24,7 +24,7 @@ aglet has eleven suites: `lex`, `parse`, `fmt`, `check`, `fix`, `test`,
 
 A case is named `XNNN-name`: four digits, then a dash and a short name. The
 first digit `X` is the case's kind, and the other three number it within that
-kind, so each kind has room for 1000 cases. The specification, section 15,
+kind, so each kind has room for 1000 cases. [The specification, section 15](../spec/15-implementation-notes.md),
 writes `NNN-name`; aglet widens it because three digits left room for only 99
 rejecting cases.
 

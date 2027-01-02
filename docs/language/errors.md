@@ -633,8 +633,8 @@ and `null` and `nil` are `foreign-null-value`.
   [`match-guard-not-diverging`](../toolchain/diagnostics/match.md#match-guard-not-diverging), [`type-union-misplaced`](../toolchain/diagnostics/type.md#type-union-misplaced),
   [`type-union-member-invalid`](../toolchain/diagnostics/type.md#type-union-member-invalid), [`type-union-member-duplicate`](../toolchain/diagnostics/type.md#type-union-member-duplicate) and
   [`type-union-member-ambiguous`](../toolchain/diagnostics/type.md#type-union-member-ambiguous).
-- The specification,
-  section 9, defines error values, `find_cause`, return traces and traps.
+- [The specification,
+  section 9](../spec/09-errors-and-traps.md), defines error values, `find_cause`, return traces and traps.
   Section 7 defines `?` and `guard let`.
 - [Contracts and refinements](contracts.md) covers `requires`, `ensures` and `assert`.
   [Numbers](numbers.md) covers overflow and the checked and wrapping forms that

@@ -247,4 +247,4 @@ agl: `agl test` takes no --all or --copies yet in the bootstrap compiler
   `agl test` runs.
 - [`agl run`](run.md) runs `main` with the real `Io`.
 - [`test` diagnostics](diagnostics/test.md).
-- The specification, sections 12 and 14.
+- The specification, sections [12](../spec/12-contracts-refinements-and-tests.md) and [14](../spec/14-toolchain.md).

@@ -23,7 +23,7 @@ hide:
 [Why AGL](#why){ .md-button }
 [What has been measured](measurements.md){ .md-button }
 
-<p class="landing-strip">MIT · specification draft 0.1 · checker, interpreter and a native backend in progress · <a href="#install">build from source</a></p>
+<p class="landing-strip">MIT · <a href="spec/">specification</a> draft 0.1 · checker, interpreter and a native backend in progress · <a href="#install">build from source</a></p>
 
 </div>
 
@@ -382,13 +382,13 @@ flowchart LR
 | | |
 | --- | --- |
 | Compiler | aglet, a spike written in Rust 1.100.1 |
-| Language | AGL, specification draft 0.1 |
+| Language | AGL, [specification](spec/index.md) draft 0.1 |
 | Built | Lexer, parser, formatter, checker, interpreter; `agl check`, `agl fix`, `agl test`, `agl run`, `agl oracle-diff` |
 | Built in part | The LLVM backend (`agl build`) |
 | Not built yet | The test cache, the streaming `http` calls |
 | Stage | An experiment. Its gates decide whether it goes on: [What has been measured](measurements.md) |
 
-<p class="landing-note">AGL is a working name. The specification is normative; where this site and it disagree, the specification wins.</p>
+<p class="landing-note">AGL is a working name. The <a href="spec/">specification</a> is normative; where this site and it disagree, the specification wins.</p>
 
 </div>
 
@@ -416,6 +416,7 @@ agl run                     # in a package directory: checks, then runs main
 - [AGL by Example](by-example/index.md): short, complete programs with their output, one idea each, in the manner of Go by Example.
 - [The language in brief](language/index.md): types, functions, effects and tests, with a link to the page for each feature.
 - [Diagnostics](toolchain/diagnostics.md): every diagnostic by name, with its rule and its fix.
+- [Language specification](spec/index.md): draft 0.1 in seventeen sections, the normative text.
 - [Implementation decisions](https://github.com/koblas/aglet/blob/main/docs/decisions.md): where the specification was silent, what aglet chose, and the case that pins it.
 - [Design notes](https://github.com/koblas/aglet/tree/main/docs/design): one per slice of the compiler.
 - [Conformance suite](contributing/conformance.md): the contract between implementations.

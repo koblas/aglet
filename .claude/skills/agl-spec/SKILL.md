@@ -30,6 +30,8 @@ Spec = Claude Docs doc **"A language for agent-authored code: design brief"**,
 - `read` body node with `payload = {"kind":"search","text":"E0310"}`.
 - Partial prose `read` convertible with `.claude/scripts/spec-md.py`. Prefer export for anything bigger than one section: hand-converting XML is where content gets lost.
 
+**Site copy.** `docs/spec/` = tab copied for site readers, one page per section. Never edit by hand. After doc changes and a slice lands that relies on new text: export, `spec-export.py`, then `python3 .claude/scripts/spec-site.py ~/.cache/agl-spec/language-specification@rev<N>.md`, paste printed `nav` lines into `mkdocs.yml` if section list changed, commit as `docs(spec): …`.
+
 Doc ids, decision ids, section numbers stable. Cite as `DOC-SPEC 7`, `IMP-12`, `INV-5`.
 In code, module doc may name spec section it implements ("spec section 1"). Other ids
 (`IMP-*`, `D-*`, `L-*`) belong in design notes, decisions, conformance case names, commit

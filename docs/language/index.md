@@ -2,7 +2,7 @@
 
 AGL is designed for code that a model writes and a person reviews. This page
 is an orientation, not a definition: the
-language specification
+[language specification](../spec/index.md)
 (draft 0.1) is normative. Each section below names the section of the
 specification that it summarizes and ends with the pages that cover it in
 full. [A tour of AGL](../tour/index.md) teaches the same ground one program
@@ -29,7 +29,7 @@ at a time.
 
 ## Source text
 
-The specification, section 1. Source is UTF-8 with LF line endings and no tabs. Identifiers have
+[The specification, section 1](../spec/01-lexical-structure.md). Source is UTF-8 with LF line endings and no tabs. Identifiers have
 two shapes: `lower_snake` for values, functions and modules, and `UpperCamel`
 for types and variants. Any other shape is an error. Comments are `//` and
 `///` (a doc comment, whose fenced examples run as tests); there are no block
@@ -63,7 +63,7 @@ In full: [Strings](strings.md) and [Grammar](grammar.md).
 
 ## Types
 
-The specification, section 4. Every value has one static type. There is no
+[The specification, section 4](../spec/04-types.md). Every value has one static type. There is no
 `null`, no `any` and no cast, and no implicit numeric conversion. `Int` is a
 64-bit signed integer and `Float` is a 64-bit float. The sized types are
 `Int8`, `Int16`, `Int32`, `UInt8` to `UInt64` and `Float32`. An integer
@@ -87,7 +87,7 @@ In full: [Types](types.md), [Numbers](numbers.md),
 
 ## Functions
 
-The specification, section 5. Every signature is fully annotated; types are
+[The specification, section 5](../spec/05-functions.md). Every signature is fully annotated; types are
 inferred only inside a body. Parameters before `;` are positional and those
 after it are labelled at
 every call. A parameter is read by default, `mut` when the callee may change
@@ -106,7 +106,7 @@ In full: [Functions](functions.md), [Bindings](bindings.md),
 
 ## Capabilities and purity
 
-The specification, section 8. There are no globals and no ambient I/O. `main` receives an `Io`,
+[The specification, section 8](../spec/08-capabilities-and-purity.md). There are no globals and no ambient I/O. `main` receives an `Io`,
 which narrows into `Clock`, `Fs`, `Net`, `Console`, `Log` and others.
 Capabilities are second-class: they can be passed and bound, but never stored
 in a field, a collection or a closure, so authority cannot leak into data.
@@ -116,7 +116,7 @@ In full: [Capabilities](capabilities.md) and
 
 ## Concurrency
 
-The specification, section 11. There is no `async` and no `await`: a call
+[The specification, section 11](../spec/11-concurrency.md). There is no `async` and no `await`: a call
 that waits is a plain call that takes an `Io` or a capability narrowed from
 it, so the signature says whether a function can block. A task is started
 inside a group with `g.spawn` and cannot outlive it. Channels are bounded,
@@ -128,7 +128,7 @@ In full: [Concurrency](concurrency.md).
 
 ## Contracts, refinements and tests
 
-The specification, section 12. The checker proves what interval arithmetic can prove, and the
+[The specification, section 12](../spec/12-contracts-refinements-and-tests.md). The checker proves what interval arithmetic can prove, and the
 test runner checks the rest; no solver runs in the loop. `requires` and
 `ensures` clauses that are not proved statically are checked at run time.
 
@@ -194,7 +194,7 @@ compiler rejects.
 What version 0.1 leaves out on purpose is listed in
 [Deliberate omissions](omissions.md), and the same programs in Go, Rust and
 AGL are in [Compared with Go and Rust](compare/index.md). The standard
-library is in the specification, section 13.
+library is in [the specification, section 13](../spec/13-standard-library.md).
 
 What aglet builds today, and each part that is not built yet, is in
 [Status](../status.md).

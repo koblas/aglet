@@ -173,5 +173,5 @@ object for a file it rewrote.
 - [`agl check`](check.md) reports a file that `agl fmt` would change.
 - [`agl fix`](fix.md) applies the rewrites that change the code.
 - [`format` diagnostics](diagnostics/format.md).
-- The specification, section 14,
+- [The specification, section 14](../spec/14-toolchain.md),
   "Formatter" and "Layout and rewrites".
