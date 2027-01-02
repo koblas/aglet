@@ -1,0 +1,29 @@
+module app
+
+// An `Err(..)` in the `else` of a `guard let Ok(..)` continues the trace of the
+// error the guard met, whether the `else` names that error or not.
+fn half(n: Int) -> Result<Int, String> {
+  if n % 2 == 1 {
+    return Err(f"{n} is odd")
+  }
+  return Ok(n / 2)
+}
+
+fn unnamed(n: Int) -> Result<Int, String> {
+  guard let Ok(h) = half(n) else _ {
+    return Err("no half")
+  }
+  return Ok(h)
+}
+
+fn named(n: Int) -> Result<Int, String> {
+  guard let Ok(h) = unnamed(n) else e {
+    return Err(f"asked for {n}: {e}")
+  }
+  return Ok(h)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), String> {
+  let sum = named(4)? + named(5)?
+  return Err(f"no error: {sum}")
+}

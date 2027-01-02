@@ -1,0 +1,6 @@
+error: asked for 5: no half
+  return trace:
+    src/main.agl:7:12   Err(…)
+    src/main.agl:14:12  Err(…)
+    src/main.agl:21:12  Err(…)
+    src/main.agl:27:33  ?
