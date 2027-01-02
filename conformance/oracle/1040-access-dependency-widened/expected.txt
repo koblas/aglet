@@ -1,0 +1,10 @@
+src/main.agl:5:11 app.direct: access widened
+  before: low.Small, where low.Small = { files: FsRead, log: Log }
+  after:  low.Small, where low.Small = { files: Fs, log: Log }
+src/main.agl:7:22 app.grouped: access widened
+  before: Log, Group<low.Small>, where low.Small = { files: FsRead, log: Log }
+  after:  Log, Group<low.Small>, where low.Small = { files: Fs, log: Log }
+src/main.agl:9:12 app.by_part: access widened
+  before: low.Two, where low.Two = { input: FsRead, output: Fs }
+  after:  low.Two, where low.Two = { input: Fs, output: Fs }
+3 to approve: 3 loosened safeguards

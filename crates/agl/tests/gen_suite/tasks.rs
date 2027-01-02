@@ -87,16 +87,16 @@ pub fn within<'p>(r: &mut Render<'p>, op: &'p Op) {
     });
 }
 
-/// A send that waits until its deadline: its message comes back.
+/// A send that waits until its deadline: its message comes back. The channel
+/// is full before the deadline starts, so that the receive after it finds a
+/// message however soon the deadline passes.
 pub fn waits<'p>(r: &mut Render<'p>, _: &'p Op) {
     let ty = message(r);
     let (tx, rx) = channel(r, &ty, 1);
     let value = r.expr(&ty);
     let value = r.bind(&ty, &value, false);
-    limited(r, "waits", |r| {
-        send(r, &tx, &value);
-        send(r, &tx, &value);
-    });
+    send(r, &tx, &value);
+    limited(r, "waits", |r| send(r, &tx, &value));
     let io = r.my_io();
     let maybe = Ty::new("Option", vec![ty]);
     r.bind(&maybe, &format!("{rx}.recv({io})?"), false);

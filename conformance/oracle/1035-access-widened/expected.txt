@@ -1,0 +1,40 @@
+src/main.agl:8:21 app.Store.size: access widened
+  before: FsRead
+  after:  Fs
+src/main.agl:12:10 app.files: access widened
+  before: FsRead
+  after:  Fs
+src/main.agl:14:9 app.adds: access widened
+  before: FsAdd
+  after:  Fs
+src/main.agl:16:8 app.net: access widened
+  before: NetConnect
+  after:  Net
+src/main.agl:18:8 app.out: access widened
+  before: ConsolePrint
+  after:  Console
+src/main.agl:20:12 app.nothing: access widened
+  before: none
+  after:  Rand
+src/main.agl:22:12 app.swapped: access widened
+  before: NetConnect
+  after:  FsRead
+src/main.agl:24:12 app.grouped: access widened
+  before: Group<TaskScope>
+  after:  Group<Io>
+src/main.agl:26:36 app.second: access widened
+  before: Log, FsRead
+  after:  Log, FsRead, Env
+src/main.agl:30:9 app.roll: access widened
+  before: none
+  after:  rand.Secure
+src/main.agl:32:11 app.by_dep: access widened
+  before: low.Small, where low.Small = { files: FsRead, log: Log }
+  after:  low.Large, where low.Large = { files: Fs, log: Log }
+src/main.agl:34:13 app.main: access widened
+  before: Start
+  after:  Io
+src/main.agl:40:12 app.renamed: access widened
+  before: Early, where Early = { files: FsRead, log: Log }
+  after:  Late, where Late = { files: Fs, log: Log }
+13 to approve: 13 loosened safeguards

@@ -1,0 +1,9 @@
+src/main.agl:3:17 app.Job: gains access
+  before: { files: FsRead }
+  after:  { files: Fs }
+  taken by: app.Job.size, app.a, app.b, app.c, app.d, app.e, app.f, app.g, app.h, app.i and 2 more
+src/main.agl:5:17 app.Unused: gains access
+  before: { files: FsRead, log: Log }
+  after:  { files: Fs, log: Log }
+  taken by: none
+2 to approve: 2 loosened safeguards

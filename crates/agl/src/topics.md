@@ -1648,7 +1648,7 @@ fn f() -> Int {
 | `agl explain <name>` | Prints a diagnostic's rule, example and fix, or a topic |
 | `agl guide` | Prints the core of the language |
 | `agl query <kind> ...` | Answers from the checked code, not its text |
-| `agl oracle-diff <rev>` | Lists contracts, refinements and tests made weaker since a git revision, for a person to approve |
+| `agl oracle-diff <rev>` | Lists contracts, refinements and tests made weaker, and access widened, since a git revision, for a person to approve |
 
 Kinds of `agl query`: `members <type>` lists fields, methods and interfaces; `find <shape>` lists
 functions by signature (order and labels ignored, `T` stands for any type, `...` for any result,

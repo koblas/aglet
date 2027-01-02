@@ -1,0 +1,13 @@
+module app
+
+capability type Job = { files: FsRead }
+
+fn a(io: Job) -> Int { 1 }
+
+fn load(files: FsRead) -> Int { 1 }
+
+fn call(io: Io) -> Int {
+  load(io.fs.dir("data").read_only())
+}
+
+foreign fn old(native: Foreign, n: Int) -> Int = "old"

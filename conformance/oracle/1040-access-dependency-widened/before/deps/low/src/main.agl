@@ -1,0 +1,5 @@
+module low
+
+pub capability type Small = { files: FsRead, log: Log }
+
+pub capability type Two = { input: FsRead, output: Fs }

@@ -1,0 +1,5 @@
+module low
+
+pub capability type Small = { files: Fs, log: Log }
+
+pub capability type Two = { input: Fs, output: Fs }

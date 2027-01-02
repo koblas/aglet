@@ -1,0 +1,44 @@
+module app
+
+capability type Job = { files: Fs, log: Log }
+
+fn load(files: Fs, path: String) -> Int {
+  path.len()
+}
+
+fn whole(io: Io) -> Int { 1 }
+
+fn same(io: Io) -> Int { 2 }
+
+fn work(io: Job) -> Int {
+  load(io.files, "a")
+}
+
+fn quiet(path: String) -> Int {
+  path.len()
+}
+
+capability type Kept = { files: Fs, log: Log }
+
+fn kept(io: Kept) -> Int { 1 }
+
+// It takes the narrowed type, which grants what it had.
+fn to_kept(files: FsRead) -> Int { 1 }
+
+capability type Parts = { input: FsRead, output: Fs }
+
+fn parts(io: Parts) -> Int { 1 }
+
+fn joined(connect: NetConnect, listen: NetListen) -> Int { 1 }
+
+capability type Every = {
+  net: Net,
+  files: Fs,
+  rand: Rand,
+  env: Env,
+  proc: Proc,
+  console: Console,
+  native: Foreign,
+}
+
+fn back(io: Every) -> Int { 1 }

@@ -1,0 +1,1 @@
+A narrowing call of a function that is gone is not listed when a new function has it.

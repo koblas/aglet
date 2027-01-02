@@ -31,6 +31,7 @@ pub(super) fn status(pair: &Pair<'_>, out: &mut Vec<Change>) {
                     side: Side::New,
                     before: Some(format!("{}: {}", was.said.text, a.as_str())),
                     after: Some(format!("{}: {}", now.said.text, b.as_str())),
+                    taken_by: None,
                 });
             }
         }
@@ -94,6 +95,7 @@ fn compare(
             side,
             before,
             after,
+            taken_by: None,
         });
     };
     for (a, b) in found.changed {

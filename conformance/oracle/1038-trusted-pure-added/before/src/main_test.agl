@@ -1,0 +1,6 @@
+module app
+
+foreign fn helper(native: Foreign, n: Int) -> Int = "helper"
+
+@trusted_pure
+foreign fn kept(n: Int) -> Int = "kept"

@@ -2,7 +2,8 @@
 
 `agl oracle-diff <REV>` compares the package with a git revision and lists each
 change that makes a check weaker: a contract, a refinement or a test that lets
-through what it stopped before, and any change to a protected file. A listed
+through what it stopped before, a function that can reach more of the outside
+world, and any change to a protected file. A listed
 change needs a person's approval. It writes nothing and blocks nothing.
 
 An agent that cannot pass a check can weaken the check, and then every test
@@ -83,19 +84,65 @@ at its old place, with the revision in front: `main:src/main_test.agl:3:4`.
 | Status of an `ensures` clause | It is backed by less, as from `proved` to `sampled` ([`agl query contracts`](query.md#agl-query-contracts)) |
 | Refinement | The type accepts a value it refused, or a parameter, a field or a result moves to a type that accepts more |
 | Tests | A test, a law or a documentation example is removed, an `impl` whose laws were tested is removed, or a check inside a test is removed or has other arguments |
+| Access of a function | Its parameters, the receiver included, allow something they did not allow before, as when an `FsRead` becomes an `Fs` |
+| Capability type | It gains a part, or one of its parts allows something that part did not allow before. It is listed once, with the functions that take it |
+| Narrowing | A call such as `fs.read_only()`, `fs.dir("data")` or `net.only(hosts: […])` is removed, or has other arguments |
+| Trust in C | A `foreign fn` gains `@trusted_pure`, or is added with it, in a test file too |
 
 1. The command does not judge whether a changed clause is weaker: it lists every
-   change to one. A new `ensures` clause, test or function is not listed.
+   change to one. A new `ensures` clause, test or function is not listed, except a
+   `foreign fn` with `@trusted_pure`.
 2. An item that only moved or was renamed is not listed. One that is removed is
    listed with its clauses.
 3. Comments, layout and the body of a function do not count, unless the new body
-   lowers the status of a clause.
+   lowers the status of a clause or loses a narrowing call.
 
 A file is protected when it is `agl.toml`, `agl.lock`, under `spec/`, or matches
 a pattern of [`[protect] paths`](../language/modules.md#the-manifest) in the manifest of either side. A
 pattern dropped from the manifest therefore still counts in the change that drops
 it. In a pattern `**` stands for any number of directories, and `*` and `?` stay
 inside one name.
+
+### Access
+
+The rows of access compare what the types allow, not their names. An `Io` allows
+everything that the others do, and an `Fs` allows what an `FsRead` and an `FsAdd`
+do, and replacing, renaming and removing files too.
+
+1. A new parameter that is a `Clock`, a `Log` or a `TaskScope` is not listed, and
+   neither is a move to a narrower type.
+2. A new function is not listed. A function that had to take more in order to call
+   it is.
+3. A parameter of a function type is not counted: the caller supplies the
+   capability.
+4. A capability type of the package that gains access has one line, and the
+   functions that take it have none. One of a dependency is listed at each function
+   that takes it.
+5. Each part of a capability type is compared alone. With
+   `{ input: FsRead, output: Fs }`, making `input` an `Fs` is listed, although
+   `output` is one already. A new part is listed whatever it allows, a `Clock` or a
+   `Log` included.
+6. A narrowing call that moved from one function to another is listed as removed,
+   since the new place may not guard the same value. When the first function is
+   gone, its call is not listed if another function has gained an equal one.
+7. Test files take no part in these rows, except for trust in C.
+
+With `capability type Job = { files: FsRead, log: Log }` on `main`, a change that
+makes the part an `Fs` and drops a narrowing call from `load` prints:
+
+<!-- agl: skip needs a git repository holding the package with a commit to compare with; the page's package is not one -->
+```text title="agl oracle-diff main"
+src/main.agl:3:17 app.Job: gains access
+  before: { files: FsRead, log: Log }
+  after:  { files: Fs, log: Log }
+  taken by: app.copy, app.load
+src/main.agl:9:4 app.load: narrowing removed
+  before: dir("data")
+2 to approve: 2 loosened safeguards
+```
+
+The `taken by:` line names ten functions at most, and then says how many more
+there are.
 
 ## What it does not see
 
@@ -108,6 +155,11 @@ make one mean less:
 - A file hidden from git with `git update-index --assume-unchanged`. A
   comparison in a fresh checkout sees it.
 - A dependency outside the repository: both sides read the files on disk.
+- The parameters of an interface method. Each `impl` of it is compared.
+- Two narrow parameters that become the wide one, as when `NetConnect` and
+  `NetListen` become a `Net`. Together they allowed the same.
+- A local `let` with another value, in a narrowing call that names it, such as
+  `fs.dir(root)`. A package constant is followed.
 
 ## Arguments and flags
 
@@ -134,11 +186,6 @@ No file in the package records an approval, since an agent could write it.
 {"after":"ensures result >= 0","before":"ensures (result - 1) * 10 < items","change":"ensures changed","col":3,"item":"app.pages","line":7,"path":"src/main.agl","revision":null,"row":"ensures"}
 {"after":"t.equal(pages(20), want: 3)","before":"t.equal(pages(20), want: 2)","change":"test check changed","col":3,"item":"app.test_pages_rounds_up","line":5,"path":"src/main_test.agl","revision":null,"row":"tests"}
 ```
-
-## Not built yet
-
-- The specification also lists a change that widens what a function can reach,
-  such as a parameter that moves from `FsRead` to `Fs`.
 
 ## See also
 

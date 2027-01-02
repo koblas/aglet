@@ -1,0 +1,40 @@
+module app
+
+import std.rand
+import low
+
+type Store = { root: String }
+
+fn Store.size(self, files: Fs) -> Int {
+  self.root.len()
+}
+
+fn files(files: Fs) -> Int { 1 }
+
+fn adds(files: Fs) -> Int { 1 }
+
+fn net(net: Net) -> Int { 1 }
+
+fn out(console: Console) -> Int { 1 }
+
+fn nothing(rand: Rand, n: Int) -> Int { n }
+
+fn swapped(files: FsRead) -> Int { 1 }
+
+fn grouped(g: Group<Io>) -> Int { 1 }
+
+fn second(log: Log, files: FsRead, env: Env) -> Int { 1 }
+
+fn body(f: fn(Fs) -> Int) -> Int { 1 }
+
+fn roll(r: rand.Secure, n: Int) -> Int { n }
+
+fn by_dep(io: low.Large) -> Int { 1 }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}
+
+capability type Late = { files: Fs, log: Log }
+
+fn renamed(io: Late) -> Int { 1 }

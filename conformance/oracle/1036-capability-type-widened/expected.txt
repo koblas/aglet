@@ -1,0 +1,28 @@
+src/main.agl:3:17 app.Job: gains access
+  before: { files: FsRead, log: Log }
+  after:  { files: Fs, log: Log }
+  taken by: app.a, app.b, app.d
+src/main.agl:5:17 app.More: gains access
+  before: { log: Log }
+  after:  { log: Log, proc: Proc }
+  taken by: app.c
+src/main.agl:16:15 app.d: access widened
+  before: Job
+  after:  Job, Env
+src/main.agl:19:17 app.Copy: gains access
+  before: { input: FsRead, output: Fs }
+  after:  { input: Fs, output: Fs }
+  taken by: app.e
+src/main.agl:21:17 app.Vault: gains access
+  before: { files: Fs }
+  after:  { files: Fs, secrets: FsRead }
+  taken by: none
+src/main.agl:23:17 app.Clocked: gains access
+  before: { files: FsRead }
+  after:  { files: FsRead, clock: Clock }
+  taken by: none
+src/main.agl:25:17 app.Logged: gains access
+  before: { files: FsRead }
+  after:  { files: FsRead, log: Log }
+  taken by: none
+7 to approve: 7 loosened safeguards

@@ -317,6 +317,71 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "TaskScope",
 ];
 
+/// One kind of act that a capability allows, as `agl oracle-diff` compares
+/// what two revisions of a package reach (design 1101).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Grant {
+    Connect,
+    Listen,
+    ReadFiles,
+    AddFiles,
+    /// Replacing, renaming and removing files: what only `Fs` allows.
+    ChangeFiles,
+    Rand,
+    Env,
+    Proc,
+    Print,
+    /// Reading standard input: what only `Console` allows.
+    ReadInput,
+    CallC,
+}
+
+/// What each of [`CAPABILITIES`] allows. `Clock`, `Log` and `TaskScope`
+/// allow nothing that a widened access lists (spec section 3), and a
+/// `Group` allows what its type argument does.
+const GRANTS: &[(&str, &[Grant])] = &[
+    (
+        "Io",
+        &[
+            Grant::Connect,
+            Grant::Listen,
+            Grant::ReadFiles,
+            Grant::AddFiles,
+            Grant::ChangeFiles,
+            Grant::Rand,
+            Grant::Env,
+            Grant::Proc,
+            Grant::Print,
+            Grant::ReadInput,
+            Grant::CallC,
+        ],
+    ),
+    ("Clock", &[]),
+    ("Net", &[Grant::Connect, Grant::Listen]),
+    ("NetConnect", &[Grant::Connect]),
+    ("NetListen", &[Grant::Listen]),
+    (
+        "Fs",
+        &[Grant::ReadFiles, Grant::AddFiles, Grant::ChangeFiles],
+    ),
+    ("FsRead", &[Grant::ReadFiles]),
+    ("FsAdd", &[Grant::AddFiles]),
+    ("Rand", &[Grant::Rand]),
+    ("Env", &[Grant::Env]),
+    ("Proc", &[Grant::Proc]),
+    ("Console", &[Grant::Print, Grant::ReadInput]),
+    ("ConsolePrint", &[Grant::Print]),
+    ("Log", &[]),
+    ("Foreign", &[Grant::CallC]),
+    ("Group", &[]),
+    ("TaskScope", &[]),
+];
+
+/// What prelude capability `name` allows; `None` for any other type.
+pub(crate) fn grants(name: &str) -> Option<&'static [Grant]> {
+    GRANTS.iter().find(|(c, _)| *c == name).map(|(_, g)| *g)
+}
+
 /// The capabilities that hold what several others do, so that none is a
 /// part of a capability type (spec section 8).
 const WHOLE_SETS: &[&str] = &["Io", "Group", "TaskScope"];
@@ -340,6 +405,19 @@ pub(crate) const NARROWER: &[(&str, &str, &str)] = &[
     ("Net", "listen_only", "NetListen"),
     ("Console", "print_only", "ConsolePrint"),
 ];
+
+/// The calls of that table that limit the values and keep the type, by
+/// the wide capability.
+pub(crate) const LIMITING: &[(&str, &str)] = &[("Fs", "dir"), ("Net", "only"), ("Proc", "only")];
+
+/// The call of spec section 8's "Narrowing" that std member `owner.name`
+/// is, by the wide capability: `("Fs", "dir")` for `FsRead.dir` too.
+pub(crate) fn narrowing(owner: &str, name: &str) -> Option<(&'static str, &'static str)> {
+    let wide = wide_owner(owner);
+    (NARROWER.iter().map(|(w, call, _)| (*w, *call)))
+        .chain(LIMITING.iter().copied())
+        .find(|(w, call)| *w == wide && *call == name)
+}
 
 /// The owner whose members `owner`'s run as: the wide capability of a
 /// narrower one, as `Fs.stat` for `FsRead.stat`, `Io` for [`CALLER`],
@@ -542,6 +620,32 @@ mod tests {
                 "{sum}.{first}"
             );
         }
+    }
+
+    #[test]
+    fn grants_follow_the_capability_table() {
+        let of = |name: &str| grants(name).expect("listed");
+        assert!(GRANTS.iter().map(|(c, _)| c).eq(CAPABILITIES));
+        for (c, held) in GRANTS {
+            assert!(held.iter().all(|g| of("Io").contains(g)), "{c}");
+        }
+        for g in of("Io") {
+            let parts = GRANTS.iter().filter(|(c, _)| may_be_part(c));
+            assert!(parts.into_iter().any(|(_, held)| held.contains(g)), "{g:?}");
+        }
+        for (wide, _, narrow) in NARROWER {
+            assert!(of(narrow).iter().all(|g| of(wide).contains(g)), "{narrow}");
+            assert!(of(narrow).len() < of(wide).len(), "{narrow}");
+        }
+    }
+
+    #[test]
+    fn a_narrowing_call_goes_by_its_wide_capability() {
+        assert_eq!(narrowing("FsRead", "dir"), Some(("Fs", "dir")));
+        assert_eq!(narrowing("NetListen", "only"), Some(("Net", "only")));
+        assert_eq!(narrowing("Fs", "read_only"), Some(("Fs", "read_only")));
+        assert_eq!(narrowing("Fs", "stat"), None);
+        assert_eq!(narrowing("Console", "only"), None);
     }
 
     #[test]

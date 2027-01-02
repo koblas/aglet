@@ -1,0 +1,41 @@
+module app
+
+import low
+
+type Store = { root: String }
+
+fn Store.size(self, files: FsRead) -> Int {
+  self.root.len()
+}
+
+fn files(files: FsRead) -> Int { 1 }
+
+fn adds(files: FsAdd) -> Int { 1 }
+
+fn net(net: NetConnect) -> Int { 1 }
+
+fn out(console: ConsolePrint) -> Int { 1 }
+
+fn nothing(n: Int) -> Int { n }
+
+fn swapped(net: NetConnect) -> Int { 1 }
+
+fn grouped(g: Group<TaskScope>) -> Int { 1 }
+
+fn second(log: Log, files: FsRead) -> Int { 1 }
+
+fn body(f: fn(FsRead) -> Int) -> Int { 1 }
+
+fn roll(n: Int) -> Int { n }
+
+fn by_dep(io: low.Small) -> Int { 1 }
+
+pub capability type Start = { files: FsRead, log: Log }
+
+pub fn main(io: Start, args: List<String>) -> Result<(), Cancelled> {
+  Ok(())
+}
+
+capability type Early = { files: FsRead, log: Log }
+
+fn renamed(io: Early) -> Int { 1 }
