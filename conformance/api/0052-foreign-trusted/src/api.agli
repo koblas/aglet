@@ -1,0 +1,22 @@
+module app
+
+pub capability type Codec = { native: Foreign, log: Log }
+
+@trusted_pure
+pub foreign fn bound(size: Int) -> Int = "bound"
+  foreign
+
+pub fn later(native: Foreign) -> Int
+  reaches Foreign
+  foreign
+
+pub foreign fn now(native: Foreign) -> Int = "now"
+  reaches Foreign
+  foreign
+
+pub fn open(io: Codec) -> Int
+  reaches Codec(Foreign, Log)
+  foreign
+
+pub fn room(size: Int) -> Int
+  foreign

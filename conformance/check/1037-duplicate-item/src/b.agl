@@ -24,7 +24,7 @@ interface Dot {
   fn x(self) -> Int
 }
 
-foreign fn origin() -> Int = "origin"
+foreign fn origin(native: Foreign) -> Int = "origin"
 
 type Crate = { depth: Int }
 

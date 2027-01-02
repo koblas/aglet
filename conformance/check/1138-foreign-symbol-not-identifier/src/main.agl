@@ -5,12 +5,12 @@ pub foreign resource type Stream = ""
 
 pub foreign resource type Frame = "free frame"
 
-pub foreign fn empty() -> Int = ""
+pub foreign fn empty(native: Foreign) -> Int = ""
 
-pub foreign fn spaced() -> Int = "ZSTD compressBound"
+pub foreign fn spaced(native: Foreign) -> Int = "ZSTD compressBound"
 
-pub foreign fn digit() -> Int = "2fast"
+pub foreign fn digit(native: Foreign) -> Int = "2fast"
 
-pub foreign fn dashed() -> Int = "free-it"
+pub foreign fn dashed(native: Foreign) -> Int = "free-it"
 
-pub foreign fn dotted() -> Int = "lib.call"
+pub foreign fn dotted(native: Foreign) -> Int = "lib.call"

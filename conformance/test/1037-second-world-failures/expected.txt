@@ -13,6 +13,6 @@ FAIL  app.test_a_wrong_draw
 FAIL  app.test_net_serve_in_a_second_world
       src/main_test.agl:45:10: no task runs in a second simulated world: `net.serve` needs the test's `Io`
 FAIL  app.test_a_stand_in_only_in_the_second_world
-      src/main.agl:19:3: no stand-in for foreign function `app.version`: register one with `testing.stand_in`
+      src/main.agl:20:3: no stand-in for foreign function `app.version`: register one with `testing.stand_in`
 
 7 tests: 0 passed, 7 failed

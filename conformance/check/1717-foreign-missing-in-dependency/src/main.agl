@@ -1,0 +1,10 @@
+module app
+
+import ledger
+
+// The root grants `ledger` by its handle, which does not excuse its
+// foreign function from naming its authority.
+
+pub fn total() -> Int {
+  ledger.one()
+}

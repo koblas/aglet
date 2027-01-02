@@ -7,6 +7,7 @@ import billing
 // dependency member named by path still counts, whichever argument comes
 // first (decisions TL-11m, TL-11n, TL-11o).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn mk() -> missing.Client {

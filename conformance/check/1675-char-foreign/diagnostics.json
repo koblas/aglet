@@ -3,17 +3,17 @@
     "code": "foreign-signature-type-invalid",
     "docs": "agl explain foreign-signature-type-invalid",
     "fixes": [],
-    "message": "parameter `c: Char` of foreign function `put` cannot cross to C: a foreign function takes an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, a foreign resource type (lent or `take`), or a capability",
+    "message": "parameter `c: Char` of foreign function `put` cannot cross to C: a foreign function takes `Foreign`, an integer, a float, `Bool`, `c.Size`, `Bytes`, `String`, `c.Str`, `mut Bytes`, or a foreign resource type (lent or `take`)",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
+        "col": 44,
         "line": 4
       },
       "file": "src/main.agl",
       "start": {
-        "col": 23,
+        "col": 40,
         "line": 4
       }
     }
@@ -27,12 +27,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 29,
+        "col": 44,
         "line": 6
       },
       "file": "src/main.agl",
       "start": {
-        "col": 25,
+        "col": 40,
         "line": 6
       }
     }

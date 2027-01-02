@@ -1,1 +1,1 @@
-src/main.agl:9:23: not built yet in the bootstrap interpreter: foreign fn `app.bound` outside a test (decision AR-15)
+src/main.agl:10:23: not built yet in the bootstrap interpreter: foreign fn `app.bound` outside a test (decision AR-15)

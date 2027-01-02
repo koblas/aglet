@@ -1,0 +1,32 @@
+module app
+
+pub foreign resource type Handle = "handle_free"
+
+foreign fn free(h: take Handle) = "handle_free"
+
+foreign fn open(native: Foreign; name: String) -> Option<Handle> = "handle_open"
+
+foreign fn size(h: Handle) -> Int = "handle_size"
+
+foreign fn ticks(native: Foreign) -> Int = "ticks"
+
+@trusted_pure
+foreign fn twice(n: Int) -> Int = "twice"
+
+pub capability type Native = { c: Foreign, log: Log }
+
+pub fn measure(io: Native, name: String) -> Int {
+  match open(io.c, name: name) {
+    Some(h) => size(h),
+    None => 0,
+  }
+}
+
+pub fn count(io: Native) -> Int {
+  io.group(fn(g) {
+    let a = g.spawn(fn(t) { ticks(t.c) })
+    return a.join() + ticks(g.io.c)
+  })
+}
+
+pub fn doubled(n: Int) -> Int { twice(n) }

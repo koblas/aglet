@@ -312,6 +312,7 @@ pub(crate) const CAPABILITIES: &[&str] = &[
     "Console",
     "ConsolePrint",
     "Log",
+    "Foreign",
     "Group",
     "TaskScope",
 ];

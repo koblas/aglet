@@ -610,7 +610,7 @@ fn count(a: UInt8, b: Int32) -> Int {
 ## files
 
 `Io` reaches the world through its fields: `io.console` (`Console`), `io.fs` (`Fs`), `io.clock`
-(`Clock`), `io.log` (`Log`), `io.net` and others. Pass a function the narrowest one it needs:
+(`Clock`), `io.log` (`Log`), `io.net`, `io.native` (`Foreign`, to call a C function) and others. Pass a function the narrowest one it needs:
 `fs.read_only()` gives an `FsRead`, `fs.add_only()` an `FsAdd` (never replaces a file),
 `net.connect_only()` a `NetConnect` (for `http.get`), `net.listen_only()` a `NetListen` (for
 `http.serve`), `console.print_only()` a `ConsolePrint`. `fs.dir(path)`, `net.only(hosts:)` and

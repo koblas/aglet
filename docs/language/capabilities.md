@@ -72,6 +72,7 @@ each field is a capability of its own.
 | `Env` | `io.env` | Environment variables and the platform |
 | `Rand` | `io.rand` | Secure random bytes |
 | `Proc` | `io.proc` | Running other programs |
+| `Foreign` | `io.native` | Calling C: see [Foreign functions](#foreign-functions) |
 | `Group<Io>` | `io.group` | Spawning tasks into one group |
 | `TaskScope` | `io.scope` | Waiting for the program's own tasks: groups, deadlines, channels and locks |
 
@@ -395,6 +396,7 @@ foreign items only when the root `agl.toml` lists it under
 ```rust title="AGL, rejected"
 module app
 
+@trusted_pure
 foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
 
 pub fn bound(size: Int) -> Int {
@@ -403,7 +405,7 @@ pub fn bound(size: Int) -> Int {
 ```
 
 ```text title="agl check"
-src/main.agl:3:12-3:26: error[foreign-grant-missing] foreign function `compress_bound` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it
+src/main.agl:4:12-4:26: error[foreign-grant-missing] foreign function `compress_bound` is declared in package `app`, which `[grants] foreign` in agl.toml does not list: foreign code is off until a human grants it
   docs: agl explain foreign-grant-missing
 ```
 
@@ -424,13 +426,104 @@ foreign = ["app"]
 
 With the grant, `agl check` accepts the program.
 
+### A foreign function names its authority
+
+C can do anything the process can, and the checker cannot look inside it. A
+foreign function states in its declaration what lets a caller run it, in one
+of three forms:
+
+| Form | For |
+| --- | --- |
+| A parameter of type `Foreign`, passed as `io.native` | A function that acts, or that makes a resource |
+| A parameter of a foreign resource type, lent or with `take` | A function that acts on that one thing: the handle is the authority |
+| `@trusted_pure` on the line above | A function that only computes a result from its arguments |
+
+<!-- agl: new -->
+<!-- agl: file agl.toml
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["app"]
+-->
+
+```rust title="AGL"
+module app
+
+foreign resource type Stream = "ZSTD_freeCStream"
+
+foreign fn stream_new(native: Foreign) -> Option<Stream> = "ZSTD_createCStream"
+
+foreign fn stream_size(s: Stream) -> Int = "ZSTD_sizeof_CStream"
+
+@trusted_pure
+foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
+
+pub fn new_size(native: Foreign) -> Int {
+  match stream_new(native) {
+    Some(s) => stream_size(s),
+    None => 0,
+  }
+}
+
+pub fn room(size: Int) -> Int {
+  compress_bound(size)
+}
+```
+
+<!-- agl: run check -->
+
+`Foreign` is not passed to C. It has no methods and no narrower type, and it
+may be a part of a [capability type](#capability-types): a function whose
+capability type has no `Foreign` part cannot make a foreign call that needs
+one.
+
+`@trusted_pure` is the word of the function's author, and nothing checks it.
+A call of such a function is pure, so a contract may make one. A wrong mark
+hides an effect from every caller. The mark on a function whose signature has
+a `Foreign` or a foreign resource type is
+[`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden).
+
+A function in none of the three forms is refused:
+
+<!-- agl: new -->
+<!-- agl: file agl.toml
+[package]
+name = "app"
+version = "0.1.0"
+edition = "2027"
+
+[grants]
+foreign = ["app"]
+-->
+
+```rust title="AGL, rejected"
+module app
+
+foreign fn now_ms() -> Int = "now_ms"
+```
+
+```text title="agl check"
+src/main.agl:3:12-3:18: error[foreign-capability-missing] foreign function `now_ms` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`, or mark it `@trusted_pure` if it only computes a result from its arguments
+  fix (review): take `native: Foreign` first
+    3:19-3:19 -> "native: Foreign"
+  docs: agl explain foreign-capability-missing
+```
+
+The fix adds the parameter, and each caller then passes `io.native`. The rule
+holds in a dependency as well, whatever the grants say.
+
+### Rules for a foreign declaration
+
 | Rule | Detail |
 | --- | --- |
 | The symbol | A C identifier. Anything else is [`foreign-symbol-invalid`](../toolchain/diagnostics/foreign.md#foreign-symbol-invalid) |
 | What crosses | Integers, floats and `Bool` by value, `Bytes` and `String` lent for the call, and foreign resource types. A record, a sum type, a collection or a `Char` is [`foreign-signature-type-invalid`](../toolchain/diagnostics/foreign.md#foreign-signature-type-invalid). A character crosses as its code point, `Int(c)` |
 | No receiver | A foreign function is not a method: `self` is [`foreign-receiver-forbidden`](../toolchain/diagnostics/foreign.md#foreign-receiver-forbidden) |
-| Capabilities | A capability parameter is not passed to C. It records the authority the caller must hold |
-| Purity | A foreign function with no capability parameter is trusted to be pure. The checker cannot look inside it |
+| Capabilities | `Foreign` is the one capability a signature may hold. `Io`, `Fs`, a capability type or any other is [`foreign-signature-type-invalid`](../toolchain/diagnostics/foreign.md#foreign-signature-type-invalid), since nothing holds C to less than everything |
+| Purity | A call of a `@trusted_pure` function is pure. A call that passes a `Foreign` or a resource is not |
 
 ## What the compiler rejects
 
@@ -558,6 +651,9 @@ of plain data and functions that take the capability beside it.
 - `agl explain capability-storage-forbidden`, `capability-part-invalid` and
   `closure-capability-capture-forbidden` print each rule with an example and
   its fix. [`capability` diagnostics](../toolchain/diagnostics/capability.md)
+  lists the area.
+- `agl explain foreign-capability-missing` prints the rule for foreign
+  functions. [`foreign` diagnostics](../toolchain/diagnostics/foreign.md)
   lists the area.
 - `test-simulation-forbidden` and `test-system-io-forbidden` keep the
   simulated and the real `Io` apart: see [Tests](tests.md).

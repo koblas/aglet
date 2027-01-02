@@ -2,7 +2,7 @@
 
 # `foreign` diagnostics
 
-The `foreign` area covers foreign idioms ([catalog](../../language/omissions.md#foreign-idioms)) and foreign code. It has 30 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `foreign` area covers foreign idioms ([catalog](../../language/omissions.md#foreign-idioms)) and foreign code. It has 31 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `foreign-try-catch` { #foreign-try-catch }
 
@@ -318,7 +318,7 @@ Foreign code sits outside every guarantee of the language, so it is off unless a
 
 A dependency that declares foreign items is reported in the root's `agl.toml`, at the `[dependencies]` entry through which the package is reached. It is granted by listing the root's handle for it: the dependency's own package name grants nothing, and neither do its own `[grants]`. A package reached only through another dependency is granted by declaring it directly under the root's `[dependencies]`, at the same location, and listing that handle.
 
-**Example.** package `app` declares `foreign fn tick() -> Int = "tick"`, and its `agl.toml` has no `[grants]` table.
+**Example.** package `app` declares `foreign fn tick(native: Foreign) -> Int = "tick"`, and its `agl.toml` has no `[grants]` table.
 
 **Fix.** if the foreign code is meant, add `[grants]` then `foreign = ["app"]` to `agl.toml`, or list the dependency's handle there; otherwise remove the foreign items.
 
@@ -332,19 +332,31 @@ A foreign function is not a method: it has no `self`. Its parameters map to C ty
 
 **Example.** `foreign fn len(self) -> Int = "len"`.
 
-**Fix.** take the value as a named parameter, as in `foreign fn len(b: Bytes) -> Int = "len"`.
+**Fix.** take the value as a named parameter, as in `foreign fn len(native: Foreign, b: Bytes) -> Int = "len"`.
 
 **Look it up.** `agl explain foreign-receiver-forbidden`
+
+## `foreign-capability-missing` { #foreign-capability-missing }
+
+foreign function names no authority
+
+C can do anything the process can, so a `foreign fn` names the authority its caller must hold. It takes a `Foreign`, got from `io.native` and not passed to C; or it takes a foreign resource type, lent or with `take`, which is already the authority to act on that one thing; or it is marked `@trusted_pure`, its author's word that it only computes a result from its arguments. Making a resource is an act, so a function that only returns one takes a `Foreign`. The rule holds in every package, whether or not the manifest grants foreign code.
+
+**Example.** `foreign fn now_ms() -> Int = "now_ms"`.
+
+**Fix.** take the capability, `foreign fn now_ms(native: Foreign) -> Int = "now_ms"`, and pass `io.native` at each call (`agl fix --review` adds the parameter). Write `@trusted_pure` above the function only when it reads nothing but its arguments and changes nothing but its `mut` ones.
+
+**Look it up.** `agl explain foreign-capability-missing`
 
 ## `foreign-signature-type-invalid` { #foreign-signature-type-invalid }
 
 parameter or result type that cannot cross to C
 
-A foreign function's parameters and result map to C types, so only these may appear. A parameter is an integer type (`Int8` to `Int`, `UInt8` to `UInt64`, `c.Size`), `Float32`, `Float` or `Bool` by value; `Bytes`, `String` or `c.Str`, lent for the call; `mut Bytes`, which C fills; a foreign resource type of the package, lent or given away with `take`; or a capability (`Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, or a narrower form such as `FsRead`), which is not passed to C. The result is none, a by-value type, a foreign resource type, or `Option` of one, `None` when C returns `NULL`. Records, sums, collections, tuples, function values, other newtypes and refinements do not cross.
+A foreign function's parameters and result map to C types, so only these may appear. A parameter is an integer type (`Int8` to `Int`, `UInt8` to `UInt64`, `c.Size`), `Float32`, `Float` or `Bool` by value; `Bytes`, `String` or `c.Str`, lent for the call; `mut Bytes`, which C fills; a foreign resource type of the package, lent or given away with `take`; or `Foreign`, which is not passed to C. No other capability may appear, `Io`, `TaskScope` and a capability type included, because nothing holds C to less than everything. The result is none, a by-value type, a foreign resource type, or `Option` of one, `None` when C returns `NULL`. Records, sums, collections, tuples, function values, other newtypes and refinements do not cross.
 
 **Example.** `foreign fn sum(xs: List<Int>) -> Int = "sum"`, or `foreign fn name() -> String = "name"`.
 
-**Fix.** pass what C can read, such as `Bytes` and a count, or write a small C shim that takes the plain values and builds the structure.
+**Fix.** pass what C can read, such as `Bytes` and a count, take `Foreign` in place of any other capability, or write a small C shim that takes the plain values and builds the structure.
 
 **Look it up.** `agl explain foreign-signature-type-invalid`
 

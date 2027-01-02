@@ -1,6 +1,8 @@
 module app
 
-pub foreign fn tick() -> Int = "tick"
+pub foreign fn tick(native: Foreign) -> Int = "tick"
+  reaches Foreign
   foreign
 
-pub fn ticks() -> Int
+pub fn ticks(native: Foreign) -> Int
+  reaches Foreign

@@ -1,13 +1,13 @@
 module ledger
 
-pub foreign fn tick() -> Int = "tick"
+pub foreign fn tick(native: Foreign) -> Int = "tick"
 
-foreign fn tock() -> Int = "tock"
+foreign fn tock(native: Foreign) -> Int = "tock"
 
-pub fn ticked() -> Int {
-  tick() + 1
+pub fn ticked(native: Foreign) -> Int {
+  tick(native) + 1
 }
 
-pub fn tocked() -> Int {
-  tock() + 1
+pub fn tocked(native: Foreign) -> Int {
+  tock(native) + 1
 }

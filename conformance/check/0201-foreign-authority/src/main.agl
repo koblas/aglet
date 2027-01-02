@@ -1,0 +1,52 @@
+module app
+
+// A foreign function names its authority: `Foreign`, a resource that it
+// acts on, or the author's word that it only computes (DOC-SPEC 8).
+foreign resource type Stream = "ZSTD_freeCStream"
+
+foreign fn stream_new(native: Foreign) -> Option<Stream> = "ZSTD_createCStream"
+
+foreign fn stream_free(s: take Stream) = "ZSTD_freeCStream"
+
+foreign fn stream_size(s: Stream) -> Int = "ZSTD_sizeof_CStream"
+
+foreign fn stream_wait(native: Foreign, s: Stream) -> Int = "agl_zstd_wait"
+
+@trusted_pure
+foreign fn compress_bound(size: Int) -> Int = "agl_zstd_bound"
+
+@trusted_pure
+foreign fn compress_into(out: mut Bytes; input: Bytes, level: Int32) -> Int = "agl_zstd_compress"
+
+capability type Codec = { native: Foreign, log: Log }
+
+fn opened(io: Codec) -> Int {
+  match stream_new(io.native) {
+    Some(s) => {
+      let n = stream_wait(io.native, s)
+      stream_free(take s)
+      return n
+    },
+    None => 0,
+  }
+}
+
+fn start(io: Io) -> Int {
+  let native = io.native
+  let n = match stream_new(native) {
+    Some(s) => stream_size(s),
+    None => 0,
+  }
+  return n + opened(Codec(native: io.native, log: io.log))
+}
+
+// Only a trusted function is pure, so a contract may call it.
+fn room(size: Int) -> Int
+  ensures compress_bound(size) == result
+{
+  compress_bound(size)
+}
+
+fn in_task(io: Codec) -> Int {
+  io.group(fn(g) { g.spawn(opened).join() })
+}

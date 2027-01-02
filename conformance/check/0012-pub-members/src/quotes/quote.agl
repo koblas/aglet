@@ -16,4 +16,5 @@ pub fn quote(cents: Int) -> Quote {
   Priced(cents)
 }
 
+@trusted_pure
 pub foreign fn checksum(text: String) -> Int = "quote_checksum"

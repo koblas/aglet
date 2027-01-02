@@ -280,7 +280,7 @@ list that it breaks over lines.
                 | <a href="#g-ConstDecl">ConstDecl</a> | <a href="#g-ForeignDecl">ForeignDecl</a> | <a href="#g-CapabilityDecl">CapabilityDecl</a> )
               | <a href="#g-BenchDecl">BenchDecl</a> .
 <span id="g-ConstDecl">ConstDecl</span>     = [ "pub" ] "let" [ <a href="#g-Upper">Upper</a> "." ] <a href="#g-lower">lower</a> ":" <a href="#g-Type">Type</a> "=" <a href="#g-Expr">Expr</a> .
-<span id="g-ForeignDecl">ForeignDecl</span>   = [ "pub" ] "foreign" "fn" <a href="#g-lower">lower</a> "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ] "=" <a href="#g-StringLit">StringLit</a>
+<span id="g-ForeignDecl">ForeignDecl</span>   = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } [ "pub" ] "foreign" "fn" <a href="#g-lower">lower</a> "(" [ <a href="#g-Params">Params</a> ] ")" [ "-&gt;" <a href="#g-Type">Type</a> ] "=" <a href="#g-StringLit">StringLit</a>
               | [ "pub" ] "foreign" "resource" "type" <a href="#g-Upper">Upper</a> "=" <a href="#g-StringLit">StringLit</a> .
 <span id="g-BenchDecl">BenchDecl</span>     = { <a href="#g-Attribute">Attribute</a> <a href="#g-NL">NL</a> } "bench" <a href="#g-StringLit">StringLit</a> <a href="#g-Block">Block</a> .
 <span id="g-Attribute">Attribute</span>     = "@" <a href="#g-lower">lower</a> [ "(" <a href="#g-AttrArg">AttrArg</a> { "," <a href="#g-AttrArg">AttrArg</a> } [ "," ] ")" ] .
@@ -306,7 +306,8 @@ let limit: Int = 10                                  // ok
 pub let limit: Int = 10                              // ok
 let Point.origin: Point = Point(x: 0, y: 0)          // ok
 let limit = 10                                       // rejected: syntax-token-unexpected
-foreign fn c_abs(n: Int32) -> Int32 = "abs"          // ok
+foreign fn c_abs(native: Foreign, n: Int32) -> Int32 = "abs"   // ok
+@trusted_pure foreign fn c_abs(n: Int32) -> Int32 = "abs"   // ok
 foreign resource type Handle = "FILE"                // ok
 foreign fn c_abs(n: Int32) -> Int32 = f"abs{n}"      // rejected: syntax-literal-not-plain
 @budget(allocs: 0) bench "double" { }                // ok
@@ -319,6 +320,7 @@ bench "double" budget(allocs: 0) { }                 // rejected: syntax-attribu
 @deprecated("use Money") type Cents = { amount: Int }   // ok
 @inline fn double(n: Int) -> Int { n * 2 }           // rejected: name-attribute-unknown
 @noalloc type Cents = { amount: Int }                // rejected: syntax-attribute-forbidden
+@trusted_pure fn half(n: Int) -> Int { n / 2 }       // rejected: syntax-attribute-forbidden
 @deprecated let limit: Int = 10                      // rejected: syntax-attribute-forbidden
 @deprecated() fn double(n: Int) -> Int { n * 2 }     // rejected: call-attribute-arguments-mismatch
 ```
@@ -333,15 +335,16 @@ Constraints:
   unlike a `let` statement.
 - A `ModPath` segment is a `lower` name, so a module is never named in
   `Upper` form.
-- The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget` and
-  `@notrap`. Any other name is
+- The attributes are a closed list: `@deprecated`, `@noalloc`, `@budget`,
+  `@notrap` and `@trusted_pure`. Any other name is
   [`name-attribute-unknown`](../toolchain/diagnostics/name.md#name-attribute-unknown).
 - `@deprecated` sits on a function, a method or a type, `@noalloc` and
-  `@notrap` on a function or a method, and `@budget` on a bench. Anywhere
+  `@notrap` on a function or a method, `@budget` on a bench, and
+  `@trusted_pure` on a `foreign fn`. Anywhere
   else, or twice on one declaration, an attribute is
   [`syntax-attribute-forbidden`](../toolchain/diagnostics/syntax.md#syntax-attribute-forbidden).
-- `@deprecated` takes no arguments or one plain string literal. `@noalloc`
-  and `@notrap` take none. `@budget` takes one or more of `time:`, `allocs:`, `bytes:` and
+- `@deprecated` takes no arguments or one plain string literal. `@noalloc`,
+  `@notrap` and `@trusted_pure` take none. `@budget` takes one or more of `time:`, `allocs:`, `bytes:` and
   `copied:`, and a bench must have one. Empty parentheses, a wrong argument
   and a bench with no `@budget` are
   [`call-attribute-arguments-mismatch`](../toolchain/diagnostics/call.md#call-attribute-arguments-mismatch).

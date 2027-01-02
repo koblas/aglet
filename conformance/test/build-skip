@@ -57,7 +57,7 @@
 1084-constants-and-range #895 `t.forall`
 1086-few-values-none-holds #895 `t.forall`
 1088-nested-forall-steps #895 `t.forall`
-1065-dependency-private-foreign-no-stand-in #435 foreign code
+1065-dependency-private-foreign-no-stand-in #896 a value of type `a value lowering does not type`
 1066-dependency-resource-root-binding-not-used #896 a value of type `a value lowering does not type`
 
 # #899: `testing.host` and `testing.program`, AGL handlers the runtime would call.
@@ -72,7 +72,8 @@
 
 # #900: `testing.stand_in`, `testing.handle` and foreign resource types.
 0037-foreign-handles #900 the type `A`
-0077-dependency-foreign-stand-in #900 `testing.stand_in`
+0077-dependency-foreign-stand-in #896 a value of type `a value lowering does not type`
+0115-foreign-capability-stand-in #896 a value of type `a value lowering does not type`
 0104-hash-order-in-worlds #895 `t.simulated`
 0113-serve-in-the-world-of-io #895 `t.simulated`
 1011-foreign-handle-failures #900 `testing.handle`

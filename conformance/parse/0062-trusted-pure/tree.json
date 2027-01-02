@@ -1,0 +1,52 @@
+["File",
+  ["ModuleDecl",
+    "keyword module",
+    ["ModPath", "lower m"]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ForeignDecl",
+    "doc_comment /// The bound.",
+    "newline \n",
+    ["Attribute", "punct @", "lower trusted_pure"],
+    "newline \n",
+    "keyword pub",
+    "keyword foreign",
+    "keyword fn",
+    "lower compress_bound",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower size",
+        "punct :",
+        ["PathType", "upper Int"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    "punct =",
+    ["StringLit", "string_start \"", "string_part ZSTD_compressBound", "string_end \""]
+  ],
+  "newline \n",
+  "newline \n",
+  ["ForeignDecl",
+    "keyword foreign",
+    "keyword fn",
+    "lower now",
+    ["ParamList",
+      "punct (",
+      ["Param",
+        "lower native",
+        "punct :",
+        ["PathType", "upper Foreign"]
+      ],
+      "punct )"
+    ],
+    "punct ->",
+    ["PathType", "upper Int"],
+    "punct =",
+    ["StringLit", "string_start \"", "string_part now", "string_end \""]
+  ],
+  "newline \n"
+]

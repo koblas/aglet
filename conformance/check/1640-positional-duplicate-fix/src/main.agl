@@ -24,6 +24,7 @@ fn window(from: Int, to: Int; step: Int) -> Int {
 fn pick<T>(left: T, right: T) -> T { left }
 
 // Fixed: a foreign function.
+@trusted_pure
 foreign fn c_max(a: Int, b: Int) -> Int = "max"
 
 type Blend = { level: Int }

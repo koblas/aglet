@@ -7,6 +7,7 @@ import billing
 // static pass follows a package value call only into a function that makes a
 // dependency value call itself (decision TL-11p). No E0263.
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn compress(x: Int) -> Int {

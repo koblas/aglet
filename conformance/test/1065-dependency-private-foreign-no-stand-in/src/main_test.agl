@@ -1,5 +1,5 @@
 module app
 
 fn test_private_foreign(t: Test) {
-  t.equal(total(), want: 8)
+  t.equal(total(t.io), want: 8)
 }

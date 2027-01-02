@@ -6,6 +6,7 @@ import billing
 // as a value; `compress` calls foreign code but is only called, never
 // taken, so no constant reaches it (decisions TL-11l, TL-11o).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn compress(x: Int) -> Int {

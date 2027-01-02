@@ -1,4 +1,4 @@
 module app
 
 // `foreign` is not a list: E0940 in the manifest, and no E0900 here.
-pub foreign fn tick() -> Int = "tick"
+pub foreign fn tick(native: Foreign) -> Int = "tick"

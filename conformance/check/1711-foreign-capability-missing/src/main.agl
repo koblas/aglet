@@ -1,0 +1,34 @@
+module app
+
+foreign resource type Stream = "stream_free"
+
+foreign fn now_ms() -> Int = "now_ms"
+
+pub foreign fn put(text: String; times: Int32) = "put"
+
+// Making a resource is an act of its own.
+foreign fn open() -> Option<Stream> = "stream_open"
+
+// Two causes: a type that cannot cross, and no authority.
+foreign fn names(all: List<String>) -> Int = "names"
+
+// The unknown type could be the authority.
+foreign fn lost(x: Missing) -> Int = "lost"
+
+// The fix's name is taken, so there is no fix.
+foreign fn taken(native: Int) -> Int = "taken"
+
+// An authority inside another type is misplaced, not missing.
+foreign fn peek(s: Option<Stream>) -> Int = "peek"
+
+foreign fn pair(x: (Int, Foreign)) -> Int = "pair"
+
+foreign fn maybe(x: Option<Foreign>) -> Int = "maybe"
+
+// A type that is unknown in part could be one too.
+foreign fn part(s: Option<Missing>) -> Int = "part"
+
+foreign fn own(x: Option<Self>) -> Int = "own"
+
+// Two causes, and no advice to mark what `@trusted_pure` refuses.
+foreign fn back() -> Foreign = "back"

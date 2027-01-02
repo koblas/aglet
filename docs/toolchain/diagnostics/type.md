@@ -492,7 +492,7 @@ constant initializer calls foreign code
 
 A constant's initializer is evaluated at compile time, where no foreign code runs, so it must not reach a `foreign fn`, directly or through the bodies of the functions it calls. The check is static: a call on a branch evaluation would not take counts, and so does a call through an interface bound. A call through a function value is reported when evaluation meets it.
 
-**Example.** `let limit: Int = bound(3)`, where `foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"`.
+**Example.** `let limit: Int = bound(3)`, where `@trusted_pure` sits above `foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"`.
 
 **Fix.** compute the value in a function and call it at run time, or write the constant's value out.
 

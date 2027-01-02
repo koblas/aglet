@@ -3,18 +3,18 @@
     "code": "type-constant-foreign-forbidden",
     "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
-    "message": "the constant `applied` is evaluated at compile time, where no foreign code runs: evaluating its initializer calls the foreign function `app.bound` through a function value, at src/main.agl:6:3",
+    "message": "the constant `applied` is evaluated at compile time, where no foreign code runs: evaluating its initializer calls the foreign function `app.bound` through a function value, at src/main.agl:7:3",
     "related": [],
     "severity": "error",
     "span": {
       "end": {
         "col": 36,
-        "line": 11
+        "line": 12
       },
       "file": "src/main.agl",
       "start": {
         "col": 24,
-        "line": 11
+        "line": 12
       }
     }
   }

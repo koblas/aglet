@@ -1,5 +1,5 @@
 module ledger
 
-foreign fn tick() -> Int = "tick"
+foreign fn tick(native: Foreign) -> Int = "tick"
 
 pub fn one() -> Int { 1 }

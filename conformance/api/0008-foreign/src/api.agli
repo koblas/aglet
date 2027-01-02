@@ -7,6 +7,7 @@ pub foreign resource type Stream = "ZSTD_freeCStream"
 pub fn bound_of(size: Int) -> Int
   foreign
 
+@trusted_pure
 pub foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
   foreign
 

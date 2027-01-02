@@ -1,0 +1,403 @@
+[
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `io: Io` of foreign function `a` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `clock: Clock` of foreign function `b` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 7
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `net: Net` of foreign function `c` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `files: Fs` of foreign function `c` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 31,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `files: FsRead` of foreign function `d` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `g: Group<Io>` of foreign function `e` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `s: TaskScope` of foreign function `f` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `s: Small` of foreign function `g` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `log: Log` of foreign function `h` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `native: take Foreign` of foreign function `i` cannot cross to C: `take` is allowed only on a foreign resource type, which C then owns",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "foreign-capability-missing",
+    "docs": "agl explain foreign-capability-missing",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "native: Foreign",
+            "span": {
+              "end": {
+                "col": 14,
+                "line": 23
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 14,
+                "line": 23
+              }
+            }
+          }
+        ],
+        "title": "take `native: Foreign` first"
+      }
+    ],
+    "message": "foreign function `j` names no authority to run C: take a `native: Foreign` parameter, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "foreign function `j` returns `Foreign`, which cannot cross from C: a C function cannot give a capability; it returns nothing, an integer, a float, `Bool`, `c.Size`, a foreign resource type, or `Option` of a foreign resource type",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `a: NetConnect` of foreign function `k` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `b: NetListen` of foreign function `k` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `c: FsAdd` of foreign function `k` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 51,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 46,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `a: Rand` of foreign function `l` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `b: Env` of foreign function `l` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `c: Proc` of foreign function `l` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 38,
+        "line": 27
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 34,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `a: Console` of foreign function `m` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 29
+      }
+    }
+  },
+  {
+    "code": "foreign-signature-type-invalid",
+    "docs": "agl explain foreign-signature-type-invalid",
+    "fixes": [],
+    "message": "parameter `b: ConsolePrint` of foreign function `m` cannot cross to C: `Foreign` is the one capability a foreign function takes, since nothing holds C to less than everything: take `Foreign`, which a caller passes as `io.native`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 41,
+        "line": 29
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 29
+      }
+    }
+  }
+]

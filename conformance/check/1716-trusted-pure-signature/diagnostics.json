@@ -1,0 +1,78 @@
+[
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@trusted_pure` cannot sit on `waits`, whose signature has `Foreign`: the mark is for a function that only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 5
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@trusted_pure` cannot sit on `size`, whose signature has a foreign resource type: the mark is for a function that only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@trusted_pure` cannot sit on `make`, whose signature has a foreign resource type: the mark is for a function that only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "syntax-attribute-forbidden",
+    "docs": "agl explain syntax-attribute-forbidden",
+    "fixes": [],
+    "message": "`@trusted_pure` cannot sit on `open`, whose signature has a foreign resource type: the mark is for a function that only computes a result from its arguments",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 1,
+        "line": 15
+      }
+    }
+  }
+]

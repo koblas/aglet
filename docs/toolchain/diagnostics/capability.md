@@ -20,7 +20,7 @@ Capabilities (`Io`, `Clock`, `Fs`, …, `Test`) and tasks are second-class: they
 
 part of a capability type that is not a capability
 
-A capability type names the capabilities a function, a task or `main` receives in place of the whole `Io`. Each part has one capability as its type: `Clock`, `Log`, `Rand`, `Env`, `Proc`, `Fs`, `FsRead`, `FsAdd`, `Net`, `NetConnect`, `NetListen`, `Console` or `ConsolePrint`. `Io`, `TaskScope`, a `Group`, a second capability type, and any type that is no capability are not parts.
+A capability type names the capabilities a function, a task or `main` receives in place of the whole `Io`. Each part has one capability as its type: `Clock`, `Log`, `Rand`, `Env`, `Proc`, `Fs`, `FsRead`, `FsAdd`, `Net`, `NetConnect`, `NetListen`, `Console`, `ConsolePrint` or `Foreign`. `Io`, `TaskScope`, a `Group`, a second capability type, and any type that is no capability are not parts.
 
 **Example.** `capability type Job = { io: Io, count: Int }`.
 

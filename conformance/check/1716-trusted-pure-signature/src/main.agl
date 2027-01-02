@@ -1,0 +1,16 @@
+module app
+
+foreign resource type Stream = "stream_free"
+
+@trusted_pure
+foreign fn waits(native: Foreign) -> Int = "waits"
+
+@trusted_pure
+foreign fn size(s: Stream) -> Int = "size"
+
+// Making a resource is not computing.
+@trusted_pure
+foreign fn make() -> Stream = "make"
+
+@trusted_pure
+foreign fn open(name: String) -> Option<Stream> = "open"

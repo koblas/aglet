@@ -3,13 +3,13 @@
     "code": "type-constant-foreign-forbidden",
     "docs": "agl explain type-constant-foreign-forbidden",
     "fixes": [],
-    "message": "the constant `c` is evaluated at compile time, where no foreign code runs: its initializer calls `now`, which calls the foreign function `clock`",
+    "message": "the constant `c` is evaluated at compile time, where no foreign code runs: its initializer calls `columns`, which calls the foreign function `width`",
     "related": [
       {
         "message": "the call that leads to foreign code",
         "span": {
           "end": {
-            "col": 25,
+            "col": 29,
             "line": 9
           },
           "file": "src/main.agl",
@@ -23,7 +23,7 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 27,
+        "col": 31,
         "line": 9
       },
       "file": "src/main.agl",

@@ -6,39 +6,35 @@ import plain.config
 // Every row of the foreign signature table (DOC-SPEC 8).
 pub foreign resource type Stream = "free_stream"
 
+@trusted_pure
 pub foreign fn ints(a: Int8; b: Int16, c: Int32, d: Int) -> Int = "ints"
 
+@trusted_pure
 pub foreign fn uints(a: UInt8; b: UInt16, c: UInt32, d: UInt64) -> UInt64 = "uints"
 
+@trusted_pure
 pub foreign fn floats(a: Float32; b: Float, on: Bool) -> Float32 = "floats"
 
+@trusted_pure
 pub foreign fn size(n: c.Size) -> c.Size = "size"
 
+@trusted_pure
 pub foreign fn flag() -> Bool = "flag"
 
+@trusted_pure
 pub foreign fn text(s: String; data: Bytes, name: c.Str) -> Int8 = "text"
 
+@trusted_pure
 pub foreign fn fill(out: mut Bytes) -> Int = "fill"
 
-pub foreign fn stream_new() -> Option<Stream> = "stream_new"
+pub foreign fn stream_new(native: Foreign) -> Option<Stream> = "stream_new"
 
 pub foreign fn stream_dup(s: Stream) -> Stream = "stream_dup"
 
 pub foreign fn stream_free(s: take Stream) = "stream_free"
 
-// Capability parameters are allowed and not passed to C.
-pub foreign fn caps(
-  io: Io;
-  clock: Clock,
-  net: Net,
-  files: Fs,
-  entropy: Rand,
-  vars: Env,
-  procs: Proc,
-  console: Console,
-  log: Log,
-  group: Group<Io>,
-) = "caps"
+// `Foreign` is the one capability allowed, and it is not passed to C.
+pub foreign fn caps(native: Foreign) = "caps"
 
 // A dependency's type is not judged here (decision SI-15).
 pub foreign fn configured(c: config.Config) -> Int = "configured"

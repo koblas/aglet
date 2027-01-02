@@ -11,7 +11,7 @@ foreign fn free_a(s: take A) = "free_a"
 // A destructor binding may have a result; the abandon action drops it.
 foreign fn free_b(s: take B) -> Int = "free_b"
 
-foreign fn open_a(io: Io) -> Option<A> = "open_a"
+foreign fn open_a(native: Foreign) -> Option<A> = "open_a"
 
 foreign fn size(s: A) -> Int = "size_a"
 

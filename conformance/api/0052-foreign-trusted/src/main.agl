@@ -1,0 +1,14 @@
+module app
+
+pub foreign fn now(native: Foreign) -> Int = "now"
+
+@trusted_pure
+pub foreign fn bound(size: Int) -> Int = "bound"
+
+pub fn later(native: Foreign) -> Int { now(native) + 1 }
+
+pub fn room(size: Int) -> Int { bound(size) }
+
+pub capability type Codec = { native: Foreign, log: Log }
+
+pub fn open(io: Codec) -> Int { now(io.native) }

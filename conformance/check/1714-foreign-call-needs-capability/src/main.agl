@@ -1,0 +1,47 @@
+module app
+
+foreign resource type Stream = "stream_free"
+
+foreign fn ticks(native: Foreign) -> Int = "ticks"
+
+foreign fn size(s: Stream) -> Int = "size"
+
+@trusted_pure
+foreign fn bound(n: Int) -> Int = "bound"
+
+capability type Small = { log: Log }
+
+// C is out of reach of a caller that holds no `Foreign`.
+fn from_io(io: Io) -> Int {
+  ticks(io)
+}
+
+fn from_log(io: Small) -> Int {
+  ticks(io.native)
+}
+
+fn from_part(log: Log) -> Int {
+  ticks(log)
+}
+
+fn made() -> Int {
+  ticks(Foreign())
+}
+
+fn captured(io: Io) -> fn() -> Int {
+  let native = io.native
+  return fn() { ticks(native) }
+}
+
+// Acting on a resource is not pure.
+fn checked(s: Stream) -> Int
+  requires size(s) > 0
+{
+  size(s)
+}
+
+let limit: Int = bound(3)
+
+fn uses() -> Int { limit }
+
+type Kept = { native: Foreign }

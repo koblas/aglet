@@ -1,0 +1,44 @@
+module app
+
+import std.testing
+
+fn native(io: Io) -> Native { Native(c: io.native, log: io.log) }
+
+// A replacement has the function's own type, or takes the test's `Io`
+// first.
+fn test_a_function_with_foreign(t: Test) {
+  testing.stand_in(t.io, ticks, with: fn(c) { 4 })
+  t.equal(count(native(t.io)), want: 8)
+  testing.stand_in(t.io, ticks, with: fn(io, c) {
+    io.log.info("ticked")
+    return 5
+  })
+  t.equal(count(native(t.io)), want: 10)
+  t.equal(testing.log_lines(t.io).len(), want: 2)
+}
+
+// The `Foreign` a replacement is given calls another foreign function.
+fn test_a_stand_in_uses_its_foreign(t: Test) {
+  testing.stand_in(t.io, ticks, with: fn(c) { 4 })
+  testing.stand_in(t.io, open, with: fn(io, c, name) {
+    if ticks(c) == 4 { Some(testing.handle<Handle>(io)) } else { None }
+  })
+  testing.stand_in(t.io, size, with: fn(h) { 7 })
+  testing.stand_in(t.io, free, with: fn(take h) {})
+  t.equal(measure(native(t.io), "a"), want: 7)
+}
+
+fn test_a_resource(t: Test) {
+  testing.stand_in(t.io, open, with: fn(io, c, name) {
+    if name == "none" { None } else { Some(testing.handle<Handle>(io)) }
+  })
+  testing.stand_in(t.io, size, with: fn(h) { 7 })
+  testing.stand_in(t.io, free, with: fn(take h) {})
+  t.equal(measure(native(t.io), "a"), want: 7)
+  t.equal(measure(native(t.io), "none"), want: 0)
+}
+
+fn test_a_trusted_function(t: Test) {
+  testing.stand_in(t.io, twice, with: fn(n) { n * 2 })
+  t.equal(doubled(4), want: 8)
+}

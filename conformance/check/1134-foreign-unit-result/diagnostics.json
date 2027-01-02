@@ -10,12 +10,12 @@
             "replace": "",
             "span": {
               "end": {
-                "col": 30,
+                "col": 45,
                 "line": 4
               },
               "file": "src/main.agl",
               "start": {
-                "col": 24,
+                "col": 39,
                 "line": 4
               }
             }
@@ -29,12 +29,12 @@
     "severity": "error",
     "span": {
       "end": {
-        "col": 39,
+        "col": 54,
         "line": 4
       },
       "file": "src/main.agl",
       "start": {
-        "col": 24,
+        "col": 39,
         "line": 4
       }
     }

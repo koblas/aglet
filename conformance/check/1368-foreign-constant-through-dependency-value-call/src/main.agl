@@ -6,6 +6,7 @@ import billing
 // call handed a function value may call any function taken as a value,
 // and `step` calls a foreign function (decisions TL-11l, TL-11o).
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn step(x: Int) -> Int {

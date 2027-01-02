@@ -2,8 +2,8 @@ module a
 
 import c
 
-pub fn one() -> Int {
-  c.ticked()
+pub fn one(native: Foreign) -> Int {
+  c.ticked(native)
 }
 
 pub fn two() -> Int { "two" }

@@ -3,6 +3,7 @@ module app
 import plain.text
 import zstd.raw
 
+@trusted_pure
 pub foreign fn compress_bound(size: Int) -> Int = "ZSTD_compressBound"
 
 pub foreign resource type Stream = "ZSTD_freeCStream"

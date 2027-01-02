@@ -6,6 +6,7 @@ fn register() -> Int {
   billing.apply(step)
 }
 
+@trusted_pure
 foreign fn bound(size: Int) -> Int = "ZSTD_compressBound"
 
 fn step(x: Int) -> Int {

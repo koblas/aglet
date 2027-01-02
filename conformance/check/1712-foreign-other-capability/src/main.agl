@@ -1,0 +1,29 @@
+module app
+
+capability type Small = { native: Foreign }
+
+foreign fn a(io: Io) = "a"
+
+foreign fn b(clock: Clock) = "b"
+
+foreign fn c(net: Net, files: Fs) = "c"
+
+foreign fn d(files: FsRead) = "d"
+
+foreign fn e(g: Group<Io>) = "e"
+
+foreign fn f(s: TaskScope) = "f"
+
+foreign fn g(s: Small) = "g"
+
+foreign fn h(log: Log, native: Foreign) = "h"
+
+foreign fn i(native: take Foreign) = "i"
+
+foreign fn j() -> Foreign = "j"
+
+foreign fn k(a: NetConnect, b: NetListen, c: FsAdd) = "k"
+
+foreign fn l(a: Rand, b: Env, c: Proc) = "l"
+
+foreign fn m(a: Console, b: ConsolePrint) = "m"
