@@ -350,7 +350,7 @@ removes a conversion to the type the value already has.
   [`contract-divisor-zero`](../toolchain/diagnostics/contract.md#contract-divisor-zero).
 - `agl query overflow <fn>` lists each integer operation of a function that
   keeps its overflow check.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 4, defines the numeric types, overflow and the conversions.
   Section 13 lists the methods.
 - [Contracts and refinements](contracts.md) covers refinements such as `Positive` and the

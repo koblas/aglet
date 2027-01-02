@@ -570,7 +570,7 @@ forms.
   [`call-type-argument-mismatch`](../toolchain/diagnostics/call.md#call-type-argument-mismatch) and [`call-method-ambiguous`](../toolchain/diagnostics/call.md#call-method-ambiguous).
 - `agl query impls` lists the types that implement an interface, or the
   interfaces a type implements.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 6, defines interfaces, laws, generics, `Data` and the operator
   table.
 - [Functions](functions.md) covers methods, associated functions and constants of a type.

@@ -1,7 +1,7 @@
 # Conformance suite
 
 The suite is the contract between implementations of AGL
-([the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). It is
+(the specification, section 15). It is
 written with the specification, not after it: every numbered rule and every
 error code has at least one accepting case and one rejecting case.
 

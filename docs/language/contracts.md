@@ -696,7 +696,7 @@ not a run-time panic here, it is `contract-divisor-zero`.
 - `agl query interval <path:line:col>` prints what the checker knows about an
   expression. `agl query overflow <function>` lists each integer operation
   that keeps its overflow check.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 12, defines the refinement forms, the interval rules and the
   contract clauses.
 - [Numbers](numbers.md) covers the integer types and overflow.

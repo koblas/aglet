@@ -4,7 +4,7 @@
    labels, numbered sections and a key/value "project record". */
 
 .landing {
-  max-width: 58rem;
+  max-width: 64rem;
   margin: 0 auto;
 }
 
@@ -12,10 +12,10 @@
 
 .landing-hero {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 2rem;
-  align-items: start;
-  padding: 2rem 0 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+  gap: 2.5rem;
+  align-items: center;
+  padding: 2.5rem 0 2rem;
 }
 
 .md-typeset h1.landing-title {
@@ -29,9 +29,10 @@
 }
 
 .landing-tagline {
-  font-size: 1.35rem;
-  line-height: 1.35;
-  font-weight: 600;
+  font-size: 1.7rem;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.015em;
   margin: 0 0 0.75rem;
 }
 
@@ -40,7 +41,7 @@
   font-size: 0.7rem;
   letter-spacing: 0.02em;
   color: var(--md-default-fg-color--light);
-  margin: 0 0 1rem;
+  margin: 1rem 0 0;
 }
 
 .landing-lead {
@@ -55,9 +56,98 @@
   margin: 0.25rem 0.5rem 0.25rem 0;
 }
 
+/* Hero demo: a program and what the checker says about it */
+
+.landing-demo {
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: 0.4rem;
+  padding: 0.9rem 1rem 0.8rem;
+  background: var(--md-code-bg-color);
+  min-width: 0;
+}
+
+.landing-demo .landing-label {
+  display: block;
+  margin-bottom: 0.2rem;
+}
+
+.md-typeset .landing-demo pre > code {
+  font-size: 0.62rem;
+}
+
+.md-typeset .landing-demo .highlight {
+  margin: 0.5rem 0;
+}
+
+.landing-demo .landing-note {
+  margin: 0.6rem 0 0;
+}
+
+/* Why: one card per design choice, each with its cost */
+
+.landing-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  margin: 1.25rem 0 1rem;
+}
+
+.landing-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-top: 3px solid var(--md-typeset-a-color);
+  border-radius: 0.3rem;
+  padding: 0.9rem 1rem 0.6rem;
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+
+.md-typeset .landing-card h3 {
+  font-size: 0.95rem;
+  line-height: 1.3;
+  font-weight: 700;
+  margin: 0 0 0.5rem;
+}
+
+.md-typeset .landing-card p {
+  margin: 0 0 0.6rem;
+}
+
+.md-typeset .landing-card .landing-cost {
+  color: var(--md-default-fg-color--light);
+  border-left: 2px solid var(--md-default-fg-color--lighter);
+  padding-left: 0.6rem;
+}
+
+.md-typeset .landing-card > p:last-child {
+  margin-top: auto;
+  font-weight: 600;
+}
+
+/* Evidence */
+
+.md-typeset .landing-measures table:not([class]) {
+  display: table;
+  width: 100%;
+  font-size: 0.78rem;
+}
+
+.md-typeset .landing-measures table:not([class]) td:first-child {
+  font-weight: 600;
+  width: 24%;
+}
+
+.md-typeset .landing-measures table:not([class]) td:last-child {
+  color: var(--md-default-fg-color--light);
+  width: 30%;
+}
+
 /* Project record panel */
 
 .landing-record {
+  max-width: 36rem;
+  margin: 1.5rem auto;
   border: 1px solid var(--md-default-fg-color--lighter);
   border-radius: 0.3rem;
   padding: 1rem 1.1rem;
@@ -161,13 +251,21 @@
   margin-top: 2rem;
 }
 
-@media screen and (max-width: 56em) {
+@media screen and (max-width: 60em) {
   .landing-hero {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .landing-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media screen and (max-width: 44.9375em) {
+  .landing-cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .md-typeset h1.landing-title {
     font-size: 2.4rem;
   }

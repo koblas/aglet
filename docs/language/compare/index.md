@@ -26,7 +26,7 @@ is also young: aglet checks AGL and runs it in an interpreter, and the Rust
 backend is not built yet ([Status](../../status.md)).
 
 The AGL on these pages shows the language as the
-[specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76) defines it,
+specification defines it,
 and as aglet builds it today. Every AGL program here passes `agl check` as a
 package: the block titled AGL is `src/main.agl`, and the block titled
 `src/main_test.agl` is the test file beside it. Each test file shown passes

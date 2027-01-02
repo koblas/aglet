@@ -549,7 +549,7 @@ receives `t.io` where it would receive the real `Io`.
   [`call-attribute-arguments-mismatch`](../toolchain/diagnostics/call.md#call-attribute-arguments-mismatch) and
   [`syntax-attribute-spelling-stale`](../toolchain/diagnostics/syntax.md#syntax-attribute-spelling-stale).
   [`test` diagnostics](../toolchain/diagnostics/test.md) lists them all.
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 12, defines the test forms and the methods of `Test`. Section 13
   lists `std.testing`, and section 11 the simulated scheduler.
 - [Capabilities](capabilities.md) explains why code under test takes its

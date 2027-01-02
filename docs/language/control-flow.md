@@ -454,7 +454,7 @@ Python 3.8. `switch` and `case` are `foreign-switch-case`: the form is
   [`match-loop-pattern-invalid`](../toolchain/diagnostics/match.md#match-loop-pattern-invalid), [`call-value-unused`](../toolchain/diagnostics/call.md#call-value-unused), [`foreign-c-for-loop`](../toolchain/diagnostics/foreign.md#foreign-c-for-loop),
   [`foreign-endless-loop`](../toolchain/diagnostics/foreign.md#foreign-endless-loop), [`foreign-ternary-operator`](../toolchain/diagnostics/foreign.md#foreign-ternary-operator), [`foreign-if-let`](../toolchain/diagnostics/foreign.md#foreign-if-let) and
   [`foreign-switch-case`](../toolchain/diagnostics/foreign.md#foreign-switch-case).
-- The [specification](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76),
+- The specification,
   section 7, defines each form, the loop labels and the order of evaluation.
 - [Ranges](ranges.md) covers `..<` and `..=`. [Match and patterns](match.md) covers
   `match`, patterns and `guard let`. [Functions](functions.md) covers

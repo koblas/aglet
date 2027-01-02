@@ -1,7 +1,7 @@
 # Toolchain
 
 One binary, `agl`, holds every tool, and every command can answer in JSON
-([the specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). The tools are part of the language:
+(the specification, section 14). The tools are part of the language:
 an implementation without them does not conform. There is no separate
 formatter, test runner, language server or build tool to install or to keep in
 step. Each command has a page with its arguments, its exit statuses and its
@@ -116,7 +116,7 @@ when layout is the one thing to change: `agl fix` repairs layout too.
 ## Exit status
 
 Every command uses the same three statuses
-([the specification, section 14](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)):
+(the specification, section 14):
 
 | Status | Meaning |
 | --- | --- |
@@ -134,7 +134,7 @@ and `agl api --diff` exits with status 0 whatever label it prints.
 
 The interpreter that runs tests, runs `main` and evaluates constants enforces
 these limits
-([the specification, section 15](https://claude.ai/artifact/TJxeMXqixYmDNkVNbEWp76)). A test that passes one traps and fails alone; the run goes on. A program under
+(the specification, section 15). A test that passes one traps and fails alone; the run goes on. A program under
 `agl run` that passes one stops with status 101.
 
 | Limit | Value | Past it |
