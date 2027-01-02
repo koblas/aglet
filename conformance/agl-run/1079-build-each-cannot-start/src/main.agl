@@ -16,7 +16,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = task.each(io, xs, fn(t, i) -> Int {
     match t.clock.sleep(time.minutes(1)) {
       Ok(_) => {},
-      Err(_) => {
+      Err(Cancelled) => {
         if i < 3 {
           t.log.info("cancelled")
         }

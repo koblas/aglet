@@ -23,7 +23,7 @@ grow from what models actually write.
 | [`foreign-class-inheritance`](../toolchain/diagnostics/foreign.md#foreign-class-inheritance) | `class`, `this`, `extends` | `type`, `fn Type.name(self)` and `impl`. There is no inheritance | Built |
 | [`foreign-ternary-operator`](../toolchain/diagnostics/foreign.md#foreign-ternary-operator) | `c ? a : b` | `if c { a } else { b }` | Built |
 | [`foreign-async-await`](../toolchain/diagnostics/foreign.md#foreign-async-await) | `async`, `await` | A plain call that passes `Io` | Built |
-| [`foreign-unwrap-call`](../toolchain/diagnostics/foreign.md#foreign-unwrap-call) | `.unwrap()`, `.expect("...")` | `match`, `?` or `.or(...)` | Built |
+| [`foreign-unwrap-call`](../toolchain/diagnostics/foreign.md#foreign-unwrap-call) | `.unwrap()`, `.expect("...")` | `match` or `?`, or `.or(...)` on an `Option` | Built |
 | [`foreign-print-call`](../toolchain/diagnostics/foreign.md#foreign-print-call) | `print(...)`, `println!`, `console.log` | `io.console.print` or `io.log.info` | Built |
 | [`foreign-from-import`](../toolchain/diagnostics/foreign.md#foreign-from-import) | `from x import y`, `use x::*` | `import x`, then `x.name` | Built |
 | [`foreign-statement-semicolon`](../toolchain/diagnostics/foreign.md#foreign-statement-semicolon) | `;` at the end of a statement | Remove it | Built |

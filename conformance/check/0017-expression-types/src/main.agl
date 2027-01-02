@@ -59,6 +59,9 @@ fn results(text: String) -> Result<Int32, Missing> {
 
 fn widened(text: String) -> Result<Int32, Invalid | Missing> {
   let n = results(text)?
+  if n > 9 {
+    return Err(Invalid)
+  }
   return Ok(n + 1)
 }
 
@@ -130,6 +133,8 @@ fn annotated() -> Int {
 fn union_member(n: Int) -> Result<Int, Missing | Invalid> {
   if n > 0 {
     Err(Missing)
+  } else if n < 0 {
+    Err(Invalid)
   } else {
     Ok(n)
   }
@@ -158,7 +163,8 @@ fn inferred_closure(o: Option<Int>, r: Result<Int, Missing>) -> Int {
   let h = fn(b: Result<Int, Missing>) { Ok(b? * 2) }
   return match (g(o), h(r)) {
     (Some(x), Ok(y)) => x + y,
-    _ => 0,
+    (_, Err(Missing)) => 0,
+    (None, _) => 0,
   }
 }
 
@@ -169,7 +175,8 @@ fn widen(n: Int) -> Int {
   }
   return match f(n) {
     Ok(v) => v,
-    Err(_) => 0,
+    Err(Invalid) => 0,
+    Err(Missing) => 0,
   }
 }
 

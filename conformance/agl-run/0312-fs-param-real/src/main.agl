@@ -15,6 +15,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
 fn size(f: Fs) -> Int {
   match f.read_string("note.txt") {
     Ok(s) => s.len(),
-    Err(_) => 0,
+    Err(fs.NotFound(_)) => 0,
+    Err(e) => -f"{e}".len(),
   }
 }

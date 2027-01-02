@@ -36,9 +36,7 @@ fn tup<T>(h: fn((W<T>, Int)) -> Int, x: T) -> Int { 0 }
 
 type Oops = | Oops
 
-fn errs<T>(x: T) -> Result<Int, Held<W<T>> | Oops> {
-  Ok(0)
-}
+fn errs<T>(x: T) -> Result<Int, Held<W<T>> | Oops> { todo }
 
 fn routes(a0: Int) -> Int {
   let a1 = wrap(a0)

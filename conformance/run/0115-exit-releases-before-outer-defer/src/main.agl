@@ -32,6 +32,7 @@ fn mapped(io: Io; rxs: mut List<Receiver<Int>>) -> Map<Int, (Sender<Int>, String
 fn closed(io: Io, rx: Receiver<Int>) -> Bool {
   match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
     Finished(Ok(None)) => true,
+    Finished(Err(Cancelled)) => false,
     _ => false,
   }
 }
@@ -44,7 +45,10 @@ fn note(io: Io, what: String, rxs: List<Receiver<Int>>) {
       n = n + 1
     }
   }
-  let _ = io.console.print(f"{what}: {n}").is_ok()
+  match io.console.print(f"{what}: {n}") {
+    Ok(_) => {},
+    Err(Cancelled) => {},
+  }
 }
 
 // An exit leaves its blocks from the inside out: each runs what it deferred,
@@ -234,7 +238,10 @@ fn replaced(io: Io; rxs: mut List<Receiver<Int>>, given: mut List<Receiver<Int>>
 
 fn trapping(io: Io, rxs: List<Receiver<Int>>, n: Int) {
   note(io, "trapping", rxs)
-  let _ = io.console.print(f"{9223372036854775807 + 1 - n}").is_ok()
+  match io.console.print(f"{9223372036854775807 + 1 - n}") {
+    Ok(_) => {},
+    Err(Cancelled) => {},
+  }
 }
 
 fn trapped(io: Io, items: List<(Sender<Int>, String)>) -> Int {
@@ -281,7 +288,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   var items = made(io, rxs: mut rxs)
   match io.isolate(fn(inner) { trapped(inner, items) }) {
     Ok(_) => io.console.print("no trap")?,
-    Err(_) => io.console.print("trapped")?,
+    Err(Trap(kind: _, ..)) => io.console.print("trapped")?,
   }
   note(io, "held", rxs)
   items = []

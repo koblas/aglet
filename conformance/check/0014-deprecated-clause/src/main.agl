@@ -18,9 +18,7 @@ fn head<T: Ord>(items: List<T>) -> Option<T> {
   pricing.first(items)
 }
 
-fn check(code: Int) -> Result<(), Missing | Late> {
-  Ok(())
-}
+fn check(code: Int) -> Result<(), Missing | Late> { todo }
 
 @deprecated("use check")
 fn verify(code: Int) -> Result<(), Late | Missing> {

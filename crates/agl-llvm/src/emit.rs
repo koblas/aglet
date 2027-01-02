@@ -5579,7 +5579,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                         ty: ValTy::Named { args, .. },
                         ..
                     }),
-                ) if matches!(owner, "Option" | "Result") => args.first().cloned(),
+                ) if owner == "Option" => args.first().cloned(),
                 // `Log`'s fields, which may be written `[]`.
                 _ if owner == "Log" && vals.len() == 2 => {
                     Some(ValTy::List(Box::new(ValTy::Tuple(vec![
@@ -6660,7 +6660,7 @@ mod tests {
         );
         assert_eq!(
             marks(
-                "let src = stream.memory(\"ab\".to_bytes())\n  match src.fill(mut x.b.buf, max: 1) {\n    Ok(_) => {},\n    Err(_) => {},\n  }",
+                "let src = stream.memory(\"ab\".to_bytes())\n  match src.fill(mut x.b.buf, max: 1) {\n    Ok(_) => {},\n    Err(Cancelled) => {},\n    Err(stream.File(_)) => {},\n    Err(stream.Net(_)) => {},\n    Err(stream.Ended) => {},\n    Err(stream.Failed(_)) => {},\n  }",
                 "@agl_rt_memory_fill("
             ),
             (1, true)
@@ -6936,7 +6936,7 @@ mod tests {
     #[test]
     fn an_error_union_widens_into_a_wider_one() {
         let (_, ir) = emit(&format!(
-            "pub type A = | Low(n: Int)\n\npub type B = | High(n: Int)\n\nfn c(n: Int) -> Result<Int, A | B> {{\n  if n > 2 {{\n    return Err(High(n))\n  }}\n  return Ok(n)\n}}\n\nfn d(n: Int) -> Result<Int, A | B | Cancelled> {{\n  let v = c(n)?\n  return Ok(v)\n}}\n\nfn run(n: Int) -> Int {{\n  match d(n) {{\n    Ok(v) => v,\n    Err(_) => 0,\n  }}\n}}\n\n{MAIN}"
+            "pub type A = | Low(n: Int)\n\npub type B = | High(n: Int)\n\nfn c(n: Int) -> Result<Int, A | B> {{\n  if n > 2 {{\n    return Err(High(n))\n  }}\n  if n < 0 {{\n    return Err(Low(n))\n  }}\n  return Ok(n)\n}}\n\nfn d(n: Int) -> Result<Int, A | B | Cancelled> {{\n  let v = c(n)?\n  if v == 1 {{\n    return Err(Cancelled)\n  }}\n  return Ok(v)\n}}\n\nfn run(n: Int) -> Int {{\n  match d(n) {{\n    Ok(v) => v,\n    Err(Low(n)) => n,\n    Err(High(n)) => n,\n    Err(Cancelled) => 0,\n  }}\n}}\n\n{MAIN}"
         ));
         let ir = ir.unwrap();
         assert!(ir.contains("select i1"), "the tag is remapped");
@@ -7517,14 +7517,15 @@ impl stream.Sink for Snk
 fn count<S: stream.Source>(r: stream.Reader<S>) -> Int {
   match r.read_line() {
     Ok(Some(_)) => 1,
-    _ => 0,
+    Ok(None) => 0,
+    Err(e) => f"{e}".len(),
   }
 }
 
 fn copy<S: stream.Source>(r: stream.Reader<S>, w: stream.Writer<Snk>) -> Int {
   match r.copy_to(w) {
     Ok(n) => Int(n),
-    Err(_) => 0,
+    Err(e) => f"{e}".len(),
   }
 }
 
@@ -7539,7 +7540,7 @@ fn run(k: Int) -> Int {
   let c = copy(nested(k), w)
   return match w.finish() {
     Ok(()) => a + count(b) + c,
-    Err(_) => 0,
+    Err(e) => f"{e}".len(),
   }
 }
 

@@ -14,13 +14,7 @@ fn lookup(n: Int) -> Option<Int> {
   }
 }
 
-fn load(n: Int) -> Result<Int, Missing | Invalid> {
-  if n > 0 {
-    Ok(n)
-  } else {
-    Err(Missing)
-  }
-}
+fn load(n: Int) -> Result<Int, Missing | Invalid> { todo }
 
 fn option_in_result(n: Int) -> Result<Int, Missing> {
   let v = lookup(n)?

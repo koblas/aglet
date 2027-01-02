@@ -1,0 +1,135 @@
+[
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns the error `A`: take it out of its result",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 26,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 21,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 44
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 44
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 49
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 49
+      }
+    }
+  },
+  {
+    "code": "type-error-never-returned",
+    "docs": "agl explain type-error-never-returned",
+    "fixes": [],
+    "message": "this function never returns an error: make its result `Int`, not a `Result`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 53
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 25,
+        "line": 53
+      }
+    }
+  }
+]

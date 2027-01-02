@@ -20,7 +20,15 @@ pub fn B.show(self) -> String { "B" }
 
 impl Show for B
 
+// Gives `lift` a path for each error it declares.
+fn far(n: Int) -> Bool {
+  n > 99
+}
+
 fn lift<T>(r: Result<T, A>) -> Result<T, A | B> {
+  if far(0) {
+    return Err(B)
+  }
   return r
 }
 

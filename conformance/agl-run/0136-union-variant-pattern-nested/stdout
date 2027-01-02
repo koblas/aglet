@@ -1,5 +1,5 @@
 direct other
-tuple other
+tuple other Failed("theirs")
 opt other
 direct local mine
 tuple local mine

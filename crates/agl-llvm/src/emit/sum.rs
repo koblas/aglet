@@ -134,7 +134,7 @@ impl Fn<'_, '_> {
         match (owner, name) {
             ("Option", "is_some") | ("Result", "is_ok") => bool_of(self, 0),
             ("Option", "is_none") | ("Result", "is_err") => bool_of(self, 1),
-            ("Option" | "Result", "or") => {
+            ("Option", "or") => {
                 let Some(d) = arg else { return refuse() };
                 self.by_tag(&x, &first, |me, k| {
                     if k == 0 {

@@ -96,7 +96,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.isolate(fn(inner) { change(inner, cell, n) })
   let kind = match r {
     Err(Trap(kind: Overflow, ..)) => "Overflow",
-    _ => "other",
+    Ok(_) => "other",
+    Err(Trap(kind: _, ..)) => "other",
   }
   io.console.print(f"repaired: {kind} {cell.read(io)?.len()}")?
   let gone = caught_with(io.isolate(fn(inner) { drained(inner, cell, first) }))

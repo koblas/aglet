@@ -1,5 +1,7 @@
 module app
 
+import std.string
+
 // A prelude variant names its member: `Less` matches only the `Ordering` member of `Ordering | Mine` (UN-10, UN-19, #750).
 
 type Mine = | Less2 | Other
@@ -16,7 +18,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(Less) => "less",
-      Err(_) => "other",
+      Err(e) => f"other: {string.debug(e)}",
     }
     io.console.print(s)?
   }

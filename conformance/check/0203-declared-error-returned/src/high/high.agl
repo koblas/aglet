@@ -1,0 +1,14 @@
+module app.high
+
+import app.low
+
+pub interface Read {
+  fn read(self) -> Result<Int, low.Gone>
+}
+
+// The `impl` is not in the type's own module.
+impl Read for low.Cell
+
+pub fn first<R: Read>(r: R) -> Result<Int, low.Gone> {
+  r.read()
+}

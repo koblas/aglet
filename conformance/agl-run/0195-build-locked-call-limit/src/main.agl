@@ -8,7 +8,7 @@ import std.task
 fn down(io: Io, cell: task.Locked<List<String>>, n: Int) -> Int {
   let seen = match cell.with(io, fn(mut items) { items.len() }) {
     Ok(len) => len,
-    Err(_) => 0,
+    Err(Cancelled) => 0,
   }
   return down(io, cell, n + 1) + seen
 }
@@ -18,7 +18,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let r = io.isolate(fn(inner) { down(inner, cell, 0) })
   let kind = match r {
     Err(Trap(kind: StackOverflow, ..)) => "StackOverflow",
-    Err(_) => "another trap",
+    Err(Trap(kind: _, ..)) => "another trap",
     Ok(_) => "no trap",
   }
   let kept = string.debug(cell.read(io)?)

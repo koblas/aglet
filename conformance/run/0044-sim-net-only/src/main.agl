@@ -29,7 +29,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
     Ok(_) => io.console.print("listened")?,
     Err(Cancelled) => return Err(Cancelled),
     Err(net.Denied(h)) => io.console.print(f"listen denied {h}")?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   release(take l)
   return Ok(())

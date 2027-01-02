@@ -1,0 +1,77 @@
+module app
+
+pub type Problem = | Missing | Late
+
+fn zero(r: Result<Int, Problem>) -> Int {
+  guard let Ok(n) = r else _ {
+    return 0
+  }
+  return n
+}
+
+fn skipped(rs: List<Result<Int, Problem>>) -> Int {
+  var sum = 0
+  for r in rs {
+    guard let Ok(n) = r else _ {
+      continue
+    }
+    sum = sum + n
+  }
+  return sum
+}
+
+fn kept(r: Result<Int, Problem>) -> Result<Int, String> {
+  guard let Ok(n) = r else _ {
+    return Err("no number")
+  }
+  return Ok(n)
+}
+
+fn first(rs: List<Result<Int, Problem>>) -> Int {
+  var last = 0
+  for r in rs {
+    guard let Ok(n) = r else _ {
+      break
+    }
+    last = n
+  }
+  return last
+}
+
+fn open<E>(r: Result<Int, E>) -> Int {
+  guard let Ok(n) = r else _ {
+    return 0
+  }
+  return n
+}
+
+// The block leaves, so the later read does not see the error.
+fn read_after(r: Result<Int, Problem>) -> Result<Int, Problem> {
+  guard let Ok(_) = r else _ {
+    return Ok(0)
+  }
+  return r
+}
+
+fn fetch(n: Int) -> Result<Int, Problem> {
+  if n > 3 {
+    Err(Late)
+  } else {
+    Ok(n)
+  }
+}
+
+// The next turn replaces `r` before the later read.
+fn next_turn(xs: List<Int>) -> Result<Int, Problem> {
+  var sum = 0
+  var r = fetch(0)
+  for x in xs {
+    r = fetch(x)
+    guard let Ok(n) = r else _ {
+      continue
+    }
+    sum = sum + n
+  }
+  let last = r?
+  return Ok(sum + last)
+}

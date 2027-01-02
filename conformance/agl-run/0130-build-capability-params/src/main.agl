@@ -37,7 +37,7 @@ fn late(clock: Clock, out: Console, log: Log) -> String {
 fn wait(clock: Clock) -> String {
   match clock.sleep(time.seconds(5)) {
     Ok(_) => "slept",
-    Err(_) => "cancelled",
+    Err(Cancelled) => "cancelled",
   }
 }
 
@@ -48,7 +48,7 @@ fn say(out: Console, s: String) -> Result<(), Cancelled> {
 fn said(out: Console, s: String) -> String {
   match out.print(s) {
     Ok(_) => "p",
-    Err(_) => "c",
+    Err(Cancelled) => "c",
   }
 }
 

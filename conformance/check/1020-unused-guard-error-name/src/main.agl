@@ -7,6 +7,4 @@ fn parse(s: String) -> Result<Int, String> {
   return Ok(n)
 }
 
-fn to_int(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn to_int(s: String) -> Result<Int, String> { todo }

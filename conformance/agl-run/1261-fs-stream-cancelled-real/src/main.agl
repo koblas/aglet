@@ -4,7 +4,7 @@ import std.fs
 import std.stream
 import std.time
 
-fn reader(io: Io) -> Result<(), fs.Error | stream.Error | Cancelled> {
+fn reader(io: Io) -> Result<(), fs.Error | Cancelled> {
   let r = io.fs.open("/dev/stdin")?
   var buf = Bytes.empty()
   let got = r.fill(mut buf, max: 8)

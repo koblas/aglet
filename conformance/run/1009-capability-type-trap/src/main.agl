@@ -8,7 +8,8 @@ fn bump(n: Int) -> Int {
 
 fn last(io: Out, xs: List<Int>) -> Int {
   match io.console.print("before") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   return bump(9223372036854775804 + xs.len())
 }

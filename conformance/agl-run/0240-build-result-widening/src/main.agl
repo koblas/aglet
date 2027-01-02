@@ -64,11 +64,22 @@ fn either(n: Int) -> Result<Int, B | A> {
   return Ok(n)
 }
 
+// Gives the functions below a path for each error they declare.
+fn far(n: Int) -> Bool {
+  n > 99
+}
+
 fn lift<T>(r: Result<T, A>) -> Result<T, A | B> {
+  if far(0) {
+    return Err(B)
+  }
   return r
 }
 
 fn wide(r: Result<Int, B | A>) -> Result<Int, A | C | B> {
+  if far(1) {
+    return Err(C(1))
+  }
   return r
 }
 

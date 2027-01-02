@@ -26,7 +26,7 @@ fn each_arm(io: Io, files: Fs, a: Receiver<Int>; b: Receiver<Int>)
 
 // A body that finishes it and one that returns it.
 fn handed_back(io: Io, files: Fs, a: Receiver<Int>)
-  -> Result<stream.Writer<fs.File>, fs.Error | stream.Error | Cancelled>
+  -> Result<stream.Writer<fs.File>, fs.Error | Cancelled>
 {
   let out = files.create("a.txt")?
   select {

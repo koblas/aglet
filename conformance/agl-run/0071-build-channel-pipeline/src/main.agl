@@ -11,7 +11,8 @@ fn produce(t: Io, tx: Sender<String>, name: String, n: Int) -> Result<(), Cancel
   for i in 0..<n {
     match tx.send(t, f"{name}{i}") {
       Ok(_) => t.console.print(f"{name} sent {i}")?,
-      Err(_) => t.console.print(f"{name} closed")?,
+      Err(Cancelled) => t.console.print(f"{name} closed")?,
+      Err(task.Closed) => t.console.print(f"{name} closed")?,
     }
   }
   return Ok(())

@@ -6,9 +6,7 @@ fn clocks(cs: List<Clock>) -> Int {
   cs.len()
 }
 
-fn open(io: Io) -> Result<Io, Fault> {
-  Ok(io)
-}
+fn open(io: Io) -> Result<Io, Fault> { todo }
 
 fn maybe(c: Option<Clock>) -> Int { 0 }
 

@@ -1,3 +1,3 @@
 read reset
 read reset
-fin err
+fin err: Net(Reset)

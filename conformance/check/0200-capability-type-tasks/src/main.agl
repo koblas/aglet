@@ -72,10 +72,20 @@ fn stream_back(
 {
   let w = out.start(http.ResponseHead(status: 200, headers: []))
   match w.write_string(f"{req.url} {nap(io)}") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   match w.finish() {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 

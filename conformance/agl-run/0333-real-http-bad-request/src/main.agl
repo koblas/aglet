@@ -62,7 +62,7 @@ fn exchange(io: Io, port: net.Port, request: String)
   let got = match r.read_all(max: 1000000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return Ok(got)
@@ -99,7 +99,7 @@ fn many_headers(count: Int) -> String {
   return string.concat(parts)
 }
 
-fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | Cancelled> {
   let big = kib(65)
   let requests = [
     ("garbage", "garbage\r\n\r\n"),

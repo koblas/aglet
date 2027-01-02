@@ -1,0 +1,105 @@
+module app
+
+pub type Problem = | Missing | Late
+
+pub type Lost = { why: String }
+
+fn unused(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => 0,
+  }
+}
+
+fn unused_else(r: Result<Int, Problem>) -> Int {
+  guard let Ok(n) = r else e {
+    return 0
+  }
+  return n
+}
+
+fn part(r: Result<Int, Problem | Lost>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e is Problem) => 0,
+    Err(Lost(_)) => 1,
+  }
+}
+
+fn by_let(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let _ = e
+      return 0
+    },
+  }
+}
+
+fn by_question(r: Result<Int, Problem>) {
+  let _ = r.is_ok()
+  let _ = r.is_err()
+}
+
+// One cause: the arm cannot be reached.
+fn all_named(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(Missing) => 0,
+    Err(Late) => 1,
+    Err(_) => 2,
+  }
+}
+
+// `let _ =` is refused for each of these, so no fix offers it.
+fn unused_answer(r: Result<Int, Problem>) {
+  let b = r.is_ok()
+  r.is_err()
+}
+
+fn unused_copy(r: Result<Int, Problem>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => {
+      let x = e
+      e
+      return 0
+    },
+  }
+}
+
+fn unused_whole(r: Result<Int, Problem>) -> Int {
+  match r {
+    x => 0,
+  }
+}
+
+// An answer about an `Option` has no error in it.
+fn option(o: Option<Int>) {
+  let b = o.is_some()
+  o.is_none()
+}
+
+// `Err(_)` would leave the second `_` to drop the error of `s`.
+fn beside(r: Result<Int, Problem>; s: Result<Int, Problem>) -> Result<Int, Problem> {
+  match (r, s) {
+    (Ok(a), Ok(b)) => Ok(a + b),
+    (Err(e), _) => r,
+    (_, Err(e)) => Err(e),
+  }
+}
+
+// Every way out is another error, so `_` passes and the fix stays.
+fn beside_kept(r: Result<Int, Problem>; s: Result<Int, Problem>) -> Result<Int, Lost> {
+  match (r, s) {
+    (Ok(a), Ok(b)) => Ok(a + b),
+    (Err(e), _) => Err(Lost("first")),
+    (_, Err(_)) => Err(Lost("second")),
+  }
+}
+
+// `!r.is_ok()` is `r.is_err()`.
+fn negated(r: Result<Int, Problem>) {
+  let failed = !r.is_ok()
+  let _ = !r.is_ok()
+}

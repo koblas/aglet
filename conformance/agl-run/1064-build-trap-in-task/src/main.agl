@@ -17,7 +17,7 @@ fn grow(n: Int) -> Int {
 fn nap(io: Io) -> String {
   match io.clock.sleep(time.seconds(10)) {
     Ok(_) => "sibling slept",
-    Err(_) => {
+    Err(Cancelled) => {
       io.log.info("sibling cancelled")
       return "sibling cancelled"
     },
@@ -30,7 +30,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let sibling = g.spawn(fn(t) { nap(t) })
     let bad = g.spawn(fn(t) -> Int {
       match t.clock.sleep(time.ms(20)) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
       }
       return grow(4611686018427387904 + args.len())
     })

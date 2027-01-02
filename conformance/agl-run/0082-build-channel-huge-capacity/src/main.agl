@@ -11,7 +11,8 @@ fn ints(io: Io, cap: Positive) -> Result<(), Cancelled> {
   for i in 0..<10 {
     match tx.send(io, i * 7) {
       Ok(_) => {},
-      Err(_) => io.console.print("closed")?,
+      Err(Cancelled) => io.console.print("closed")?,
+      Err(task.Closed) => io.console.print("closed")?,
     }
   }
   tx.close(io)
@@ -28,7 +29,8 @@ fn words(io: Io, cap: Positive) -> Result<(), Cancelled> {
   for w in ["seven", "eight", "nine", "ten", "eleven"] {
     match tx.send(io, w) {
       Ok(_) => {},
-      Err(_) => io.console.print("closed")?,
+      Err(Cancelled) => io.console.print("closed")?,
+      Err(task.Closed) => io.console.print("closed")?,
     }
   }
   io.console.print(string.debug(rx.recv(io)?))?

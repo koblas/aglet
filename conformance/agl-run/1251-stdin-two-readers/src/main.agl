@@ -22,7 +22,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
     let b = g.spawn(fn(t) { reader(t) })
     let ra = a.join()
     let rb = b.join()
-    let read = if ra.or(false) { 1 } else { 0 } + if rb.or(false) { 1 } else { 0 }
+    let read = if ra == Ok(true) { 1 } else { 0 } + if rb == Ok(true) { 1 } else { 0 }
     let cut = if ra.is_err() { 1 } else { 0 } + if rb.is_err() { 1 } else { 0 }
     g.io.console.print(f"lines {read}, timed out {cut}")?
     for r in [ra, rb] {

@@ -1,6 +1,7 @@
 module app
 
 import std.stream
+import std.string
 
 // A constructor pattern on an error union whose name two members carry,
 // here `stream.Failed` and this module's `Failed`: the unqualified
@@ -14,6 +15,9 @@ fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
   if n == 0 {
     return Err(Other)
   }
+  if n == 1 {
+    return Err(stream.Ended)
+  }
   return Err(Failed(f"mine {n}"))
 }
 
@@ -22,7 +26,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(Failed(w)) => f"local {w}",
-      Err(_) => "other",
+      Err(e) => f"other: {string.debug(e)}",
     }
     io.console.print(s)?
   }

@@ -26,7 +26,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       t.clock.sleep(time.ms(2))?
       return cell.with(t, fn(mut xs) { xs.push(2) })
     })
-    g.io.checkpoint().or(())
+    match g.io.checkpoint() {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     let r = g.io
       .isolate(fn(i) {
         cell.with(i, fn(mut xs) {
@@ -36,7 +39,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
           xs.push(over(xs.len()))
         })
       })
-    waiter.join().or(())
+    match waiter.join() {
+      Ok(_) => {},
+      Err(Cancelled) => {},
+    }
     return r
   })
   io.console.print(string.debug(cell.read(io)?.sort()))?

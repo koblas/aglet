@@ -172,8 +172,6 @@ fn Option<T>.ok_or<E>(self, error: E) -> Result<T, E>
 fn Result<T, E>.is_ok(self) -> Bool
 @noalloc
 fn Result<T, E>.is_err(self) -> Bool
-@noalloc
-fn Result<T, E>.or(self, fallback: T) -> T
 fn Result<T, E>.ok(self) -> Option<T>
 fn Result<T, E>.map<U>(self, f: fn(T) -> U) -> Result<U, E>
 fn Result<T, E>.map_err<F>(self, f: fn(E) -> F) -> Result<T, F>

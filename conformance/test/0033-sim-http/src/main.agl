@@ -30,7 +30,8 @@ pub fn dial(n: Net, host: String) -> String {
     Err(net.Unreachable) => "unreachable",
     Err(net.Denied(h)) => f"denied {h}",
     Err(net.Failed(r)) => f"failed {r}",
-    Err(_) => "other",
+    Err(Cancelled) => "other",
+    Err(net.Reset) => "other",
   }
 }
 

@@ -63,9 +63,7 @@ fn mk() -> Sink {
   Sink("m")
 }
 
-fn mkr() -> Result<Sink, String> {
-  Ok(Sink("r"))
-}
+fn mkr() -> Result<Sink, String> { todo }
 
 fn wrap(s: take Sink) -> Option<Sink> {
   Some(s)

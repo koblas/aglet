@@ -10,7 +10,7 @@ import std.json
 fn dec<H: Json>(h: Option<H>) -> Int {
   match json.decode<H>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

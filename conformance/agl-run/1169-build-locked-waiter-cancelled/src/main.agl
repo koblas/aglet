@@ -37,7 +37,9 @@ fn round(io: Io) -> Result<Round, Cancelled> {
     let second = g.io
       .within(time.ms(10), fn(o) -> Result<(), Cancelled> {
         match tx.send(o, 1) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(task.Closed) => {},
         }
         o.clock.sleep(time.ms(3))?
         return cell.with(o, fn(mut xs) { xs.push("second") })

@@ -38,7 +38,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   match x.read_exact(9) {
     Ok(v) => io.console.print(f"exact {string.debug(v)}")?,
     Err(stream.Ended) => io.console.print("ended")?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   io.console.print(f"after {string.debug(x.read(max: 9)?)}")?
 

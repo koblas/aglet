@@ -12,13 +12,13 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
 }
 
-fn give_up() -> Result<(), stream.Error | Cancelled> {
+fn give_up() -> Result<(), Cancelled> {
   return Err(Cancelled)
 }
 
@@ -39,15 +39,19 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
       let t = g.spawn(fn(t) -> Result<String, Cancelled> { Ok(all_of(take r)) })
       g.io.clock.sleep(time.ms(100))?
       match leave(take w) {
-        Ok(()) => {},
-        Err(_) => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(stream.File(_)) => {},
+        Err(stream.Net(_)) => {},
+        Err(stream.Ended) => {},
+        Err(stream.Failed(_)) => {},
       }
       return Ok(t.join()?)
     })
   })
   match got {
     Finished(Ok(s)) => io.console.print(f"reader: {s}")?,
-    Finished(Err(_)) => io.console.print("cancelled")?,
+    Finished(Err(Cancelled)) => io.console.print("cancelled")?,
     TimedOut => io.console.print("timed out: the reader never woke")?,
   }
   let peer = held.reader()

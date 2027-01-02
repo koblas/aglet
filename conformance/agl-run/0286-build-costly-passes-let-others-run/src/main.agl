@@ -55,7 +55,7 @@ fn drained() -> Int {
   let r = stream.Reader.over(take Drops(600000))
   return match r.read_all(max: 4000000) {
     Ok(all) => all.len(),
-    Err(_) => 0,
+    Err(e) => f"{e}".len(),
   }
 }
 
@@ -72,6 +72,11 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
     return n
   })?
-  during(io, "goes past a print", fn(i) { rarely(i).or(0) })?
+  during(io, "goes past a print", fn(i) {
+    match rarely(i) {
+      Ok(n) => n,
+      Err(Cancelled) => 0,
+    }
+  })?
   return during(io, "reads", fn(_i) { drained() })
 }

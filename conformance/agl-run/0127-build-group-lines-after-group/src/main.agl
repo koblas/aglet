@@ -14,7 +14,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     return g.lines(take memory("a\nb\nc\nd\n"))
   })
   while let Some(item) = inbox.recv(io)? {
-    io.console.print(item.or("error"))?
+    match item {
+      Ok(line) => io.console.print(line)?,
+      Err(e) => io.console.print(f"error {e}")?,
+    }
   }
   io.console.print("closed")?
   return Ok(())

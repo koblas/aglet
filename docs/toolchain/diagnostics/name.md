@@ -84,7 +84,7 @@ A local binding that is never used is an error. Write `_` where a value is match
 
 **Example.** `let (a, b) = pair` where `b` is never read.
 
-**Fix.** `let (a, _) = pair`. A field written in shorthand becomes `b: _`.
+**Fix.** `let (a, _) = pair`. A field written in shorthand becomes `b: _`. An unused error, `Err(e)`, becomes `_` only where match-error-ignored allows it: otherwise name the error, or use it.
 
 **Look it up.** `agl explain name-binding-unused`
 

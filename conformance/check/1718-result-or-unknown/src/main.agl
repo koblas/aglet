@@ -1,0 +1,23 @@
+module app
+
+type Bad = { n: Int }
+
+fn half(n: Int) -> Result<Int, Bad> {
+  if n % 2 == 0 {
+    Ok(n / 2)
+  } else {
+    Err(Bad(n))
+  }
+}
+
+fn zero(n: Int) -> Int {
+  half(n).or(0)
+}
+
+fn option(n: Option<Int>) -> Int {
+  n.or(0)
+}
+
+fn by_path(n: Int) -> Int {
+  Result.or(half(n), 1)
+}

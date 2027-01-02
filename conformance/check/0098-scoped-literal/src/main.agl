@@ -8,17 +8,11 @@ import std.time
 // `group`, `within`, `shielded` or `spawn` may use a surrounding resource.
 resource type Tx requires commit | rollback = { id: Int }
 
-fn Tx.commit(take self) -> Result<(), stream.Error | Cancelled> {
-  Ok(())
-}
+fn Tx.commit(take self) -> Result<(), stream.Error | Cancelled> { todo }
 
-fn Tx.rollback(take self) -> Result<(), stream.Error | Cancelled> {
-  Ok(())
-}
+fn Tx.rollback(take self) -> Result<(), stream.Error | Cancelled> { todo }
 
-fn apply_changes(tx: Tx) -> Result<Int, stream.Error | Cancelled> {
-  Ok(0)
-}
+fn apply_changes(tx: Tx) -> Result<Int, stream.Error | Cancelled> { todo }
 
 // DOC-SPEC 10, "Cleanup after a failure": the literal finishes `tx`, so
 // it takes it.
@@ -29,7 +23,7 @@ fn cleanup(io: Io, tx: take Tx) -> Result<(), stream.Error | Cancelled> {
       tx.commit()?
     },
     Err(e) => {
-      let _ = io.shielded(time.seconds(2), fn(inner) { tx.rollback().ok() })
+      let _ = io.shielded(time.seconds(2), fn(inner) { tx.rollback().is_ok() })
       return Err(e)
     },
   }
@@ -51,7 +45,7 @@ fn lent(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 fn spawned(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
   let w = files.create("x")?
   io.group(fn(g) {
-    let job = g.spawn(fn(t) { w.finish().ok() })
+    let job = g.spawn(fn(t) { w.finish().is_ok() })
     let _ = job.join()
   })
   return Ok(())

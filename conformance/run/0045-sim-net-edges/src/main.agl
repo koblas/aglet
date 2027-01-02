@@ -29,7 +29,7 @@ fn read_how(r: Result<Bytes, stream.Error | Cancelled>) -> String {
     },
     Err(stream.Net(net.Reset)) => "read reset",
     Err(Cancelled) => "read cancelled",
-    Err(_) => "read other",
+    Err(e) => f"read other: {e}",
   }
 }
 
@@ -38,7 +38,7 @@ fn write_how(r: Result<(), stream.Error | Cancelled>) -> String {
     Ok(()) => "wrote",
     Err(stream.Net(net.Reset)) => "write reset",
     Err(Cancelled) => "write cancelled",
-    Err(_) => "write other",
+    Err(e) => f"write other: {e}",
   }
 }
 
@@ -48,7 +48,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
     Ok(_) => io.console.print("listened twice")?,
     Err(Cancelled) => return Err(Cancelled),
     Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   io.console.print(how(io.net.connect(host: "svc.test", port: 7001)))?
 

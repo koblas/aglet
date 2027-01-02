@@ -13,7 +13,7 @@ fn triple(size: Int) -> Int {
 }
 
 fn sleep_for(io: Io, native: Foreign, ms: Int) -> Int {
-  io.clock.sleep(time.ms(ms)).or(())
+  io.clock.sleep(time.ms(ms)).ok().or(())
   return ms
 }
 

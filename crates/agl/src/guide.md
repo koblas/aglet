@@ -242,7 +242,9 @@ passed: `load(io.fs.read_only(), path)`. A `capability type JobIo = { files: FsR
 few as one parameter.
 
 **Errors are values.** `Result<T, E>` for failure, with `E` a type or a union of types; `Option<T>` for
-absence. A `Result` may not be dropped: use `?` or `match`.
+absence. A `Result` may not be dropped: use `?` or `match`. `Err(_) => fallback` is refused
+(`match-error-ignored`): name what may be dropped, `Err(fs.NotFound(_)) => fallback`, then
+`Err(e) => return Err(e)`. `Err(_) => return Err(Mine)` is fine. List no error that is never returned.
 
 ```agl
 module app
@@ -281,7 +283,7 @@ fn load(files: FsRead, path: String) -> Result<List<String>, fs.Error | Cancelle
 }
 ```
 
-`e is T` must use `e`. To tell a type apart without its value, match the others and end with `Err(_)`.
+`e is T` must use `e`. To tell a type apart without its value, write its pattern: `Err(TooLarge(_))`.
 
 **Refinements are proved by the checker.** `type Percent = Int in 0..=100` is an `Int` kept in range;
 `Natural` is 0 and up, `Positive` 1 and up. A comparison, a `match` arm or an `assert` narrows a name.
@@ -291,7 +293,7 @@ fn load(files: FsRead, path: String) -> Result<List<String>, fs.Error | Cancelle
 **Forms that do not exist**, and what to write:
 
 - `x += 1`: `x = x + 1`. `xs[i]`: `xs.get(i)`, an `Option`. `"a" + b`: `f"a{b}"`.
-- `.unwrap()`: `match`, `?` or `.or(fallback)`. `if let`: `match` or `guard let`. `c ? a : b`:
+- `.unwrap()`: `match` or `?`; `.or(fallback)` on an `Option` only. `if let`: `match` or `guard let`. `c ? a : b`:
   `if c { a } else { b }`.
 - `impl T { fn f(self) }`: `fn T.f(self)` at the top level. A built-in type takes no new methods.
 - `p.0`: `let (a, b) = p`, or `fn((a, b)) { … }` in a lambda.
@@ -307,7 +309,7 @@ module app
 type Problem = | Empty
 
 pub fn run() -> Result<Int, Problem> {
-  Ok(1)
+  Err(Empty)
 }
 ```
 
@@ -563,7 +565,20 @@ fn f(r: Result<Int, A | B>) -> Int {
   match r {
     Ok(n) => n,
     Err(e is A) => 0,
-    Err(_) => 1,
+    Err(B(_)) => 1,
+  }
+}
+```
+
+```agl reject=match-error-ignored
+module app
+
+type Blank = { line: Int }
+
+fn lines(r: Result<Int, Blank>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(_) => 0,
   }
 }
 ```
@@ -589,7 +604,7 @@ fn advice(r: Result<Int, Blank | TooLarge>) -> String {
   match r {
     Ok(_) => "fine",
     Err(e is TooLarge) => f"stay under {e.limit}",
-    Err(_) => "write a number",
+    Err(Blank(_)) => "write a number",
   }
 }
 

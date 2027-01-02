@@ -33,9 +33,7 @@ pub fn after_broken() -> Int { 2 }
 /// ```
 pub fn question() -> Int { 1 }
 
-fn fallible() -> Result<Int, String> {
-  Ok(1)
-}
+fn fallible() -> Result<Int, String> { todo }
 
 /// An example cannot close its wrapper and add a test of its own: the
 /// stray `}` is reported, and nothing in it runs.

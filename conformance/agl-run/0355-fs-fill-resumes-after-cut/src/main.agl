@@ -15,7 +15,7 @@ fn shown(r: Result<Option<Positive>, stream.Error | Cancelled>, buf: Bytes) -> S
     Ok(Some(_)) => buf.to_string().or("?"),
     Ok(None) => "end",
     Err(Cancelled) => "cancelled",
-    Err(_) => "failed",
+    Err(e) => f"failed: {e}",
   }
 }
 

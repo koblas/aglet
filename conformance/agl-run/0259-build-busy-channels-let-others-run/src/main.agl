@@ -10,7 +10,9 @@ fn alone(io: Io, done: task.Locked<Bool>) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(io, capacity: 1)
   while !done.read(io)? {
     match tx.send(io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     let _ = rx.recv(io)?
   }
@@ -49,7 +51,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let (atx, arx) = task.channel<Int>(g.io, capacity: 1)
     let (btx, brx) = task.channel<Int>(g.io, capacity: 1)
     match atx.send(g.io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     let ping = g.spawn(fn(t) { relay(t, arx, btx, done) })
     let pong = g.spawn(fn(t) { relay(t, brx, atx, done) })

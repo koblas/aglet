@@ -2,6 +2,7 @@ module app
 
 // A constructor arm on a union after `e is` its own member is unreachable, while the one naming the other member's variant is not (UN-20, #750).
 import std.stream
+import std.string
 
 type Mine =
   | Failed(why: String)
@@ -14,9 +15,7 @@ fn name(m: Mine) -> String {
   }
 }
 
-fn pick(n: Int) -> Result<Int, stream.Error | Mine> {
-  Err(stream.Failed("theirs"))
-}
+fn pick(n: Int) -> Result<Int, stream.Error | Mine> { todo }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let s = match pick(0) {
@@ -24,7 +23,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     Err(e is Mine) => name(e),
     Err(stream.Failed(w)) => f"stream {w}",
     Err(Failed(w)) => f"local {w}",
-    Err(_) => "other",
+    Err(e) => f"other: {string.debug(e)}",
   }
   io.console.print(s)?
   return Ok(())

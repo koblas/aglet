@@ -82,7 +82,12 @@ fn run(events: List<Event>) -> (State, List<Output>) {
         state = next
         outputs.push(output)
       },
-      Err(_) => {},
+      Err(InvalidCoin(_)) => {},
+      Err(UnknownProduct(_)) => {},
+      Err(NotEnoughCredit(_)) => {},
+      Err(NothingToCancel) => {},
+      Err(OutOfOrder) => {},
+      Err(NotBroken) => {},
     }
   }
   return (state, outputs)

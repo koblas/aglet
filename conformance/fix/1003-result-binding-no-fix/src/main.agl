@@ -1,8 +1,6 @@
 module app
 
-fn parse(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn parse(s: String) -> Result<Int, String> { todo }
 
 // `let _ = parse("a")` would be E0331: the unused binding of a `Result`
 // gets no fix, so `agl fix --review` leaves the file as it is (FX-5).

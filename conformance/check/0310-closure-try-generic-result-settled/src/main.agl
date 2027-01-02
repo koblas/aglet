@@ -10,13 +10,9 @@ type A = | A1
 
 type B = | B1
 
-fn a() -> Result<Int, A> {
-  Ok(1)
-}
+fn a() -> Result<Int, A> { todo }
 
-fn b() -> Result<Int, B> {
-  Ok(2)
-}
+fn b() -> Result<Int, B> { todo }
 
 fn some() -> Option<Int> {
   Some(3)
@@ -66,7 +62,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     })
     match tx.send(g.io, 1) {
       Ok(()) => {},
-      Err(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     tx.close(g.io)
     let r: Result<(), Cancelled> = w.join()

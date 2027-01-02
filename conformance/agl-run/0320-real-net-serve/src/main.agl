@@ -11,7 +11,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -21,12 +21,20 @@ fn echo(io: Io, c: take net.Conn) {
   let (r, w) = c.split()
   let text = all_of(take r)
   match w.write_string(f"echo {text}") {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   match w.finish() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -54,7 +62,7 @@ fn talk(io: Io, l: take net.Listener, port: net.Port)
   // The listener `serve` held is closed: its address is free again.
   match io.net.listen(host: "127.0.0.1", port: port) {
     Ok(_) => io.console.print("address free")?,
-    Err(_) => io.console.print("address held")?,
+    Err(e) => io.console.print(f"address held: {e}")?,
   }
   return Ok(())
 }

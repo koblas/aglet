@@ -43,7 +43,7 @@ fn checked(books: mut List<String>, n: Int) -> Int
 fn show(io: Io, what: String, r: Result<Result<Int, Cancelled>, Trap>) -> Result<(), Cancelled> {
   match r {
     Ok(Ok(n)) => io.console.print(f"{what}: ok {n}"),
-    Ok(Err(_)) => io.console.print(f"{what}: cancelled"),
+    Ok(Err(Cancelled)) => io.console.print(f"{what}: cancelled"),
     Err(trap) => io.console.print(f"{what}: {string_of(trap.kind)}"),
   }
 }

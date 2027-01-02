@@ -33,7 +33,11 @@ fn denied(io: Io) -> Int {
       Err(proc.Denied(_)) => {
         n = n + 1
       },
-      _ => {},
+      Ok(_) => {},
+      Err(proc.NotFound(_)) => {},
+      Err(e) => {
+        assert false, f"{e}"
+      },
     }
   }
   return n
@@ -46,7 +50,11 @@ fn off_the_list(io: Io) -> Int {
       Err(net.Denied(_)) => {
         n = n + 1
       },
-      _ => {},
+      Ok(_) => {},
+      Err(net.Unreachable) => {},
+      Err(e) => {
+        assert false, f"{e}"
+      },
     }
   }
   return n

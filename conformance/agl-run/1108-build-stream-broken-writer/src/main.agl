@@ -23,7 +23,7 @@ fn text(r: Result<(), stream.Error | Cancelled>) -> String {
   match r {
     Ok(()) => "ok",
     Err(stream.Failed(s)) => s,
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -57,7 +57,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   let copied = match r.copy_to(w) {
     Ok(n) => f"{n}",
     Err(stream.Failed(s)) => s,
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   io.console.print(copied)?
   r.close()

@@ -158,11 +158,11 @@ The `f` prefix of a string literal touches its opening quote: `f"..."`. A space 
 
 `guard let Ok(...)` names no error after `else`
 
-A `guard let Ok(...)` has an error to handle, so its `else` names it: `else problem { ... }`, or `else _ { ... }` to discard it.
+A `guard let Ok(...)` has an error to handle, so its `else` names it: `else problem { ... }`, or `else _ { ... }` when the block leaves with another error.
 
 **Example.** `guard let Ok(v) = parse(s) else { return }`.
 
-**Fix.** name the error, `else problem { ... }`, or write `_` to discard it. There is no automatic fix, since discarding the error is the writer's decision.
+**Fix.** name the error and use it, `else problem { ... }`, or write `_` and return another error, `else _ { return Err(BadInput) }`. A `_` that drops the error is match-error-ignored. There is no automatic fix, since what to do with the error is the writer's decision.
 
 **Provisional.** The specification has not assigned this name; aglet did. See [Provisional names](../diagnostics.md#provisional-names).
 

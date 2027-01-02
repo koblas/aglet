@@ -1,5 +1,6 @@
 module app
 
+import std.fs
 import std.task
 
 type FileCount =
@@ -17,7 +18,10 @@ fn count_file(io: Io, path: String) -> Result<FileCount, Cancelled> {
   match io.fs.read_string(path) {
     Ok(text) => Ok(Counted(path: path, words: count_in(text))),
     Err(e is Cancelled) => Err(e),
-    Err(_) => Ok(Unreadable(path)),
+    Err(fs.NotFound(_)) => Ok(Unreadable(path)),
+    Err(fs.Denied(_)) => Ok(Unreadable(path)),
+    Err(fs.Exists(_)) => Ok(Unreadable(path)),
+    Err(fs.Failed(_)) => Ok(Unreadable(path)),
   }
 }
 

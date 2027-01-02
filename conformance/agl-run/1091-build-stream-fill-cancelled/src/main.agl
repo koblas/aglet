@@ -24,7 +24,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   let r = stream.Reader.over(take Stops(1))
   match r.read_line() {
     Ok(Some(line)) => io.console.print(line)?,
-    _ => io.console.print("other")?,
+    Ok(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   let line = r.read_line()?
   io.console.print(f"not reached {line.is_some()}")?

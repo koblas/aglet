@@ -30,7 +30,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let slow = g.spawn(fn(t) { hold(t, take s, 5000) })
     match quick.join() {
       Ok(n) => g.io.console.print(f"quick finished {n}")?,
-      Err(_) => g.io.console.print("quick cancelled")?,
+      Err(Cancelled) => g.io.console.print("quick cancelled")?,
     }
     g.io.console.print("body ends")?
     if args.len() > 100 {

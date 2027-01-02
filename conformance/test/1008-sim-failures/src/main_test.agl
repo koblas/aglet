@@ -25,7 +25,7 @@ fn test_a_wrong_error(t: Test) {
 }
 
 fn test_a_wrong_duration(t: Test) {
-  t.io.clock.sleep(time.ms(1500)).or(())
+  t.io.clock.sleep(time.ms(1500)).ok().or(())
   t.equal(t.io.elapsed(), want: time.seconds(1))
 }
 
@@ -38,7 +38,7 @@ fn test_a_wrong_platform(t: Test) {
 }
 
 fn test_a_wrong_print(t: Test) {
-  t.io.console.print("hello").or(())
+  t.io.console.print("hello").ok().or(())
   t.equal(testing.printed(t.io), want: ["goodbye"])
 }
 

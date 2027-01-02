@@ -15,7 +15,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   })
   match r {
     Ok(v) => io.console.print(f"ok {v}")?,
-    Err(_) => io.console.print("trapped")?,
+    Err(Trap(kind: _, ..)) => io.console.print("trapped")?,
   }
   return Ok(())
 }

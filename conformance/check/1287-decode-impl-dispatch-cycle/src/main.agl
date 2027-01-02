@@ -21,7 +21,7 @@ type Holder<T> = { item: Option<T> }
 fn Holder<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -30,7 +30,7 @@ impl<T: Json> Loader for Holder<T>
 fn Holder<T: Json>.make() -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -138,7 +138,7 @@ type Loads<T> = List<T> len 0..=9
 fn Loads<T: Json>.load(self) -> Int {
   match json.decode<T>("null") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

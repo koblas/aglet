@@ -32,7 +32,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | 
   io.fs.write_string("out/late.txt", content: "first")?
   match w.finish() {
     Err(stream.File(fs.Exists(p))) => out.print(f"finish: Exists({p})")?,
-    _ => out.print("finish: unexpected")?,
+    Ok(_) => out.print("finish: unexpected")?,
+    Err(e) => out.print(f"finish: unexpected: {e}")?,
   }
   let fresh = add.create("new.txt")?
   fresh.write_string("new")?

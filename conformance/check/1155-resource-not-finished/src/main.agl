@@ -125,11 +125,11 @@ fn named_error() -> Int {
   return n
 }
 
-fn dropped_error() -> Int {
+fn dropped_error() -> Result<Int, String> {
   guard let Ok(n) = err_res() else _ {
-    return 0
+    return Err("dropped")
   }
-  return n
+  return Ok(n)
 }
 
 // Left at `continue`.

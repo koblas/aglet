@@ -159,7 +159,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "There is no `async` and no `await`. Effects are capabilities passed as values.\n\nExample: `let r = await fetch(url)`.\n\nFix: call the function and pass it `Io`: `let r = fetch(io, url)`.";
     "foreign-unwrap-call", false,
         "`.unwrap()` or `.expect(…)`",
-        "There is no `.unwrap()` and no `.expect(…)`: a value that may be absent or an error is taken apart, never assumed.\n\nExample: `let port = parse(text).unwrap()`.\n\nFix: `match` on it, propagate it with `?`, or give a default with `.or(…)`.";
+        "There is no `.unwrap()` and no `.expect(…)`: a value that may be absent or an error is taken apart, never assumed.\n\nExample: `let port = parse(text).unwrap()`.\n\nFix: `match` on it, propagate it with `?`, or give an `Option` a default with `.or(…)`.";
     "foreign-print-call", false,
         "macro or print call",
         "There are no macros, and printing goes through a capability.\n\nExample: `println!(\"hi\")`.\n\nFix: `io.console.print(\"hi\")`, or `io.log.info(\"hi\")`.";
@@ -246,7 +246,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "The `f` prefix of a string literal touches its opening quote: `f\"...\"`. A space between them makes `f` a name and the string a separate token.\n\nExample: `f \"{x}\"`.\n\nFix: remove the space, `f\"{x}\"`. The fix is a review fix, since a function named `f` could have been meant.";
     "syntax-guard-error-missing", true,
         "`guard let Ok(...)` names no error after `else`",
-        "A `guard let Ok(...)` has an error to handle, so its `else` names it: `else problem { ... }`, or `else _ { ... }` to discard it.\n\nExample: `guard let Ok(v) = parse(s) else { return }`.\n\nFix: name the error, `else problem { ... }`, or write `_` to discard it. There is no automatic fix, since discarding the error is the writer's decision.";
+        "A `guard let Ok(...)` has an error to handle, so its `else` names it: `else problem { ... }`, or `else _ { ... }` when the block leaves with another error.\n\nExample: `guard let Ok(v) = parse(s) else { return }`.\n\nFix: name the error and use it, `else problem { ... }`, or write `_` and return another error, `else _ { return Err(BadInput) }`. A `_` that drops the error is match-error-ignored. There is no automatic fix, since what to do with the error is the writer's decision.";
     "syntax-guard-error-forbidden", true,
         "`guard let Some(...)` names an error after `else`",
         "A `guard let Some(...)` has no error to name, so its `else` takes a block only.\n\nExample: `guard let Some(v) = find(k) else miss { return }`.\n\nFix: write `else { ... }`. The fix is a review fix, since the block may use the name.";
@@ -328,6 +328,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "match-guard-not-diverging", false,
         "`guard` `else` block can fall through",
         "The `else` block of a `guard let` has type `Never`: it ends in `return`, `break`, `continue` or a trap (`todo`, `assert false`), in a `for { }` that no `break` leaves, or in an `if` or `match` all of whose branches do. A block that can reach its end would run the code after the guard without the bound names.\n\nExample: `guard let Some(n) = o else { io.log.warn(\"none\") }`.\n\nFix: end the block with `return …`, `break`, `continue` or `todo`.";
+    "match-error-ignored", false,
+        "`_` drops an error without naming it",
+        "A `_` that covers an `Err` may not turn it into a success: the error would be gone and nobody would know which. This holds for the `_` of `Err(_)`, for a wider `_` over the `Result` that is matched or that another arm opens, for a `..` that skips such a `Result`, and for the `else _` of a `guard let Ok(p)`. The `_` passes when every way out of its arm or block is another error: an `Err(…)` value, alone or in a tuple, a record or a variant, a `return` of one, an assignment of one, or a trap. It passes beside an `Err(p)` that names an error in the same pattern, and when the `Result` was matched by its name and is read again. It also passes when no error left for it has a name to write, as for a `String`. An error type that is a type parameter does not pass: return the error, or pass it on. Test files are exempt.\n\nExample: `match load(io) { Ok(c) => c, Err(_) => default }`.\n\nFix: name each error that is harmless, `Err(fs.NotFound(_)) => default`, and return the rest, `Err(e) => return Err(e)`; or give another error, `Err(_) => return Err(BadConfig)`.";
     "match-pattern-mismatch", false,
         "pattern cannot match the value's type",
         "Every pattern in a `match` or `let` is checked against the type of the value it takes apart. A constructor pattern names a variant of one sum type, and a literal or tuple pattern has a type of its own; if that type is not the value's, the pattern can never match. Arms written for one wrong type are reported once, at the first arm.\n\nExample: `match n { Some(x) => … }` where `n: Int`, or `Circle(r)` as an arm of a `match` on a `Result`.\n\nFix: write patterns of the value's own type, or match on the value you meant.";
@@ -399,7 +402,7 @@ Fix: join the delimiter onto the last content line (safe).";
         "A binding may shadow a name of an enclosing scope, but a name is reused where it must not be in three cases: a name already bound by a `let`, `var` or guard pattern earlier in the same block (a parameter belongs to the enclosing scope, so a function's top block may rebind it); one name bound twice in a single binding form (one pattern, or one parameter list, a signature's included); a type parameter named like a visible type or any prelude name.\n\nExample: `let x = 1` then `let x = x + 1` in one block, `let (a, a) = pair`, `fn add(a: Int, a: Int)`, or `fn pick<Some>(x: Some)`.\n\nFix: give each binding its own name, use a `var` and assign to it, or rename the type parameter.";
     "name-binding-unused", false,
         "unused binding",
-        "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`.";
+        "A local binding that is never used is an error. Write `_` where a value is matched but not needed.\n\nExample: `let (a, b) = pair` where `b` is never read.\n\nFix: `let (a, _) = pair`. A field written in shorthand becomes `b: _`. An unused error, `Err(e)`, becomes `_` only where match-error-ignored allows it: otherwise name the error, or use it.";
     "name-change-unused", false,
         "change to a local that nothing reads",
         "A change to a `var` is an error when no path from it reaches a read of that variable. The program does the work and drops the result. A change is an assignment to the variable or to a field of it, or a call that changes it and nothing else, when the callee is pure and its result is `()` or is dropped with `let _ =`. The next pass of a loop is a path, but a `var` declared in the loop's body is a new variable on each pass. A closure reads what it captures where it is made, and a deferred call where it runs. A change does not read its own variable, so `n = n + 1` in a loop that never uses `n` is an error; it is a read when the operand has a `?`, a jump, an `assert`, a call that is not pure or a change to another variable. `let _ =` with no call in it reads nothing.\n\nThe rule is about the variable, not each value: an initial value, or one overwritten before it is read, is not an error. Nor is a change to a place whose type is not `Data`, such as a list of `Sender`s, which can close a channel, or a change in a `bench`.\n\nExample: `for row in rows { var r = row` then `r.push(0) }`, where `r` is a copy and `rows` keeps its values.\n\nFix: there is no automatic one. Change the original value; or use the changed one; or delete the change; or, when its operand calls something that acts, keep that call under `let _ =`.";
@@ -496,6 +499,9 @@ Fix: join the delimiter onto the last content line (safe).";
     "type-value-mismatch", false,
         "value's type differs from the expected type",
         "A value has one static type, and it must be the type its place expects: an annotation, a parameter, a field, a function's result, a `Bool` condition, a bound of a refinement. Nothing converts implicitly; a refinement and its base are interchangeable here (its range is contract-refinement-not-proved's), and `Never` fits anywhere. A `return` without a value in a function that returns one, an `if` used as a value with no `else`, and a conversion `Float(x)` applied to something that is not a number are mismatches of the same kind. So is a capability passed where a narrower one is expected, an `Fs` for an `FsRead`: the fix adds the call that narrows it.\n\nExample: `let s: String = 1`, `takes(\"one\")` where `takes(n: Int)`, `if n { … }` with `n: Int`.\n\nFix: convert by name (`x.to_float()`, `n.to_int()`), or change the annotation.";
+    "type-error-never-returned", false,
+        "declared error that the function never returns",
+        "A function that returns `Result<T, E>` returns each error type of `E` somewhere in its body: in an `Err(…)`, through a `?`, or as the result of a call. An error that never comes back makes each caller handle a failure that cannot happen. The rule judges whole types, not the variants of one. It does not hold for a method that an interface asks for, for `main`, for a type parameter, for a body with a `todo` or one that never returns, or in a test file.\n\nExample: `fn area(s: Shape) -> Result<Int, ParseError> { Ok(s.w * s.h) }`.\n\nFix: take the error out of the result; when none is left, return the value itself, `fn area(s: Shape) -> Int`. Where a function value must return a `Result`, wrap the call: `fn(s) { Ok(area(s)) }`.";
     "type-argument-count-mismatch", false,
         "wrong number of type arguments on a type",
         "A generic type is written with exactly as many type arguments as it declares; a type that declares none takes none. The same holds for the arguments an `impl` or a bound gives its interface.\n\nExample: `List<Int, String>`, `Map<String>`, or `Int<String>`.\n\nFix: give the type the number of arguments its declaration lists.";
@@ -650,8 +656,11 @@ Fix: join the delimiter onto the last content line (safe).";
         "final expression of a statement body is never used",
         "The final expression of a function or closure body that contains any statement is an expression statement too: such a body returns with `return`, and only a body that is a single expression returns that expression.\n\nExample: `fn total(xs: List<Int>) -> Int { let n = sum(xs)` then `n }`.\n\nFix: write `return n` (the fix does).";
     "call-discard-forbidden", false,
-        "`let _ =` discards a `Result`, resource or task",
-        "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result.";
+        "`let _ =` discards a `Result`, error, resource or task",
+        "`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task. Outside a test file it also may not discard the error that `Err(e)` or `else e` bound, or the answer of `is_ok` or `is_err`.\n\nExample: `let _ = save(io, doc)`.\n\nFix: `save(io, doc)?`, or `match` on the result and name the errors that may be dropped.";
+    "call-result-ok-forbidden", false,
+        "`Result.ok` outside a test file",
+        "`r.ok()` turns every error into `None`, so a failure that matters looks like a value that is absent. Only a test file may call it.\n\nExample: `let port = read_port(io).ok()`.\n\nFix: pass the error on with `?`, or `match` on the result and name the errors that mean there is no value: `Err(fs.NotFound(_)) => None`.";
     "call-release-todo-forbidden", false,
         "`todo` in a release build",
         "`todo` stands for code not written yet. It type-checks anywhere, and `agl run` traps when it reaches one, but `agl build --release` rejects every `todo` in the package's files, also one that `main` never reaches, one in a test and one in a doc comment's example.\n\nExample: `None => todo` in a `match`, built with `agl build --release`.\n\nFix: write the code it stands for. Until then `agl run` runs the rest.";
@@ -953,6 +962,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "match-guard-pattern-invalid",
     "match-guard-pattern-refutable",
     "match-guard-not-diverging",
+    "match-error-ignored",
     "name-module-line-mismatch",
     "name-module-directory-invalid",
     "name-spec-directory-forbidden",
@@ -1020,6 +1030,7 @@ pub const NAME_AND_TYPE: &[&str] = &[
     "type-union-member-invalid",
     "type-value-not-iterable",
     "type-range-bounds-mismatch",
+    "type-error-never-returned",
     "type-literal-unrepresentable",
     "type-refinement-range-empty",
     "type-conversion-lossy",

@@ -79,9 +79,7 @@ interface Walks {
   fn seq(self) -> Seq<Int>
 }
 
-fn load(b: Bag) -> Result<Bag, Bag> {
-  Ok(b)
-}
+fn load(b: Bag) -> Result<Bag, Bag> { todo }
 
 // Parentheses go only where the call needs them.
 fn shapes<T: Walks>(a: Bag; b: Bag, any: T) -> Result<Int, Bag> {

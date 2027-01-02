@@ -2,7 +2,7 @@
 
 # `call` diagnostics
 
-The `call` area covers calls, arguments, `?`, unused values and union methods. It has 24 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `call` area covers calls, arguments, `?`, unused values and union methods. It has 25 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `call-method-receiver-missing` { #call-method-receiver-missing }
 
@@ -224,15 +224,27 @@ The final expression of a function or closure body that contains any statement i
 
 ## `call-discard-forbidden` { #call-discard-forbidden }
 
-`let _ =` discards a `Result`, resource or task
+`let _ =` discards a `Result`, error, resource or task
 
-`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task.
+`let _ = expr` discards a value on purpose, but not a `Result` (its error would vanish), a resource (it must be finished) or a task. Outside a test file it also may not discard the error that `Err(e)` or `else e` bound, or the answer of `is_ok` or `is_err`.
 
 **Example.** `let _ = save(io, doc)`.
 
-**Fix.** `save(io, doc)?`, or `match` on the result.
+**Fix.** `save(io, doc)?`, or `match` on the result and name the errors that may be dropped.
 
 **Look it up.** `agl explain call-discard-forbidden`
+
+## `call-result-ok-forbidden` { #call-result-ok-forbidden }
+
+`Result.ok` outside a test file
+
+`r.ok()` turns every error into `None`, so a failure that matters looks like a value that is absent. Only a test file may call it.
+
+**Example.** `let port = read_port(io).ok()`.
+
+**Fix.** pass the error on with `?`, or `match` on the result and name the errors that mean there is no value: `Err(fs.NotFound(_)) => None`.
+
+**Look it up.** `agl explain call-result-ok-forbidden`
 
 ## `call-release-todo-forbidden` { #call-release-todo-forbidden }
 

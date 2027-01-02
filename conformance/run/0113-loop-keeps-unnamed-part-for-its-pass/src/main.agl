@@ -46,6 +46,7 @@ fn records(io: Io; rxs: mut List<Receiver<Int>>) -> List<Item> {
 fn closed(io: Io, rx: Receiver<Int>) -> Bool {
   match io.within(time.ms(5), fn(t) { rx.recv(t) }) {
     Finished(Ok(None)) => true,
+    Finished(Err(Cancelled)) => false,
     _ => false,
   }
 }

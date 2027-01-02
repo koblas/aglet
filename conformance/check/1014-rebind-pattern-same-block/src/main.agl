@@ -1,9 +1,7 @@
 module app
 
 // #629: a pattern may not bind a name its block already bound.
-fn to_int(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+fn to_int(s: String) -> Result<Int, String> { todo }
 
 fn pair(p: (Int, Int)) -> Int {
   let x = 1

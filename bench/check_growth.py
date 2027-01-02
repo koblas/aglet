@@ -1666,6 +1666,7 @@ fn ${n}_load(id: Int) -> Int {
                   + "\n".join(arms) + "\n  }\n}")
             out.append(f"{n}_points(count)")
         elif kind == "result":
+            worded = r.random() < 0.5
             m.add(fill("""
 /// The first of `texts` that reads, or why the last did not.
 fn first_$n(texts: List<String>) -> Result<Int, String> {
@@ -1681,7 +1682,7 @@ fn first_$n(texts: List<String>) -> Result<Int, String> {
     }
   }
   return Err(problem)
-}""", n=n, q=q, f=x["fn"]) if r.random() < 0.5 else fill("""
+}""", n=n, q=q, f=x["fn"]) if worded else fill("""
 fn first_$n(texts: List<String>) -> Result<Int, $q.$E> {
   var sum = $k
   for text in texts {
@@ -1693,9 +1694,9 @@ fn first_$n(texts: List<String>) -> Result<Int, $q.$E> {
 fn ${n}_or_zero(count: Int) -> Int {
   match first_$n([f"{count}", "$k"]) {
     Ok(value) => value,
-    Err(_) => 0,
+    $failed,
   }
-}""", n=n, k=k))
+}""", n=n, k=k, failed="Err(_) => 0" if worded else "Err(e) => -e.explain().len()"))
             out.append(f"{n}_or_zero(count)")
         elif kind == "int":
             m.add(r.choice([fill("""

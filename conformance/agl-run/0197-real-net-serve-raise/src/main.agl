@@ -10,7 +10,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -37,12 +37,20 @@ fn handle(io: Io, c: take net.Conn) {
     },
   }
   match w.write_string(reply) {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   match w.finish() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 

@@ -14,12 +14,13 @@ import std.time
 fn dial(io: Io, ready: Sender<Int>, port: net.Port) -> Result<(), Cancelled> {
   match ready.send(io, port) {
     Ok(_) => {},
-    Err(_) => return Ok(()),
+    Err(Cancelled) => return Ok(()),
+    Err(task.Closed) => return Ok(()),
   }
   let said = match io.net.connect(host: "localhost", port: port) {
     Ok(_) => "dial: connected",
     Err(Cancelled) => "dial: cancelled",
-    Err(_) => "dial: failed",
+    Err(e) => f"dial: failed: {e}",
   }
   return match io.shielded(time.ms(500), fn(s) { s.console.print(said) }) {
     Finished(p) => p,

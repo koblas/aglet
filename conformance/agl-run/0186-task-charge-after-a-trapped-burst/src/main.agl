@@ -20,7 +20,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   for _ in 0..<5 {
     match io.isolate(fn(inner) { burst(inner, 1000) }) {
       Ok(_) => io.console.print("ran")?,
-      Err(_) => io.console.print("trapped")?,
+      Err(Trap(kind: _, ..)) => io.console.print("trapped")?,
     }
   }
   if burst(io, 150) == 150 {

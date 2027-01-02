@@ -17,8 +17,8 @@ pub fn reverses(xs: List<Int>) -> Int {
 }
 
 @noalloc
-pub fn converts(r: Result<Int, String>) -> Bool {
-  r.ok().is_some()
+pub fn converts(o: Option<Int>) -> Bool {
+  o.ok_or("none").is_ok()
 }
 
 @noalloc

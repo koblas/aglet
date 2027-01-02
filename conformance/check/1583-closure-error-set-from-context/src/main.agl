@@ -8,13 +8,9 @@ type A = | A1
 
 type B = | B1
 
-fn a() -> Result<Int, A> {
-  Ok(1)
-}
+fn a() -> Result<Int, A> { todo }
 
-fn b() -> Result<Int, B> {
-  Ok(2)
-}
+fn b() -> Result<Int, B> { todo }
 
 fn fixed(f: fn() -> Result<Int, A>) -> Result<Int, A> {
   f()

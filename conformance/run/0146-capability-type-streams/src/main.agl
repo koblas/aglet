@@ -83,7 +83,7 @@ fn read(w: Work, name: String) -> String {
   match w.input.read_string(name) {
     Ok(s) => s,
     Err(fs.Denied(p)) => f"denied {p}",
-    Err(_) => "not read",
+    Err(e) => f"not read: {e}",
   }
 }
 
@@ -92,16 +92,26 @@ fn handle(w: Work, conn: take net.Conn) {
   let added = match w.output.write_string("kept.txt", content: "lost") {
     Ok(()) => "replaced",
     Err(fs.Exists(p)) => f"{p} exists",
-    Err(_) => "not written",
+    Err(e) => f"not written: {e}",
   }
   let inside = read(w, "a.txt")
   let outside = read(w, "../out/kept.txt")
   let (_, out) = conn.split()
   match out.write_string(f"{inside}, {outside}, {added}") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   match out.finish() {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -117,15 +127,17 @@ fn served(io: Io) -> Result<String, net.Error | stream.Error | Cancelled> {
   })
 }
 
-pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+pub fn main(io: Io, args: List<String>)
+  -> Result<(), fs.Error | stream.Error | net.Error | task.Closed | Cancelled>
+{
   io.fs.make_dir("in")?
   io.fs.make_dir("out")?
   io.fs.write_string("in/a.txt", content: "text")?
   io.fs.write_string("in/l.txt", content: "one\ntwo\nthree\n")?
   io.fs.write_string("out/kept.txt", content: "kept")?
   let w = work(io)
-  io.console.print(f"{string.debug(lined(w).or([]))}")?
-  io.console.print(f"{string.debug(chunked(w).or([]))}")?
-  io.console.print(f"{string.debug(selected(w).or([]))}")?
-  return io.console.print(served(io).or("not served"))
+  io.console.print(f"{string.debug(lined(w)?)}")?
+  io.console.print(f"{string.debug(chunked(w)?)}")?
+  io.console.print(f"{string.debug(selected(w)?)}")?
+  return io.console.print(served(io)?)
 }

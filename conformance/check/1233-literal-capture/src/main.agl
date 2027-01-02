@@ -44,14 +44,14 @@ fn nested(io: Io, files: Fs) -> Result<Int, fs.Error | Cancelled> {
 
 // A lent writer finished inside: E0503.
 fn lent(io: Io, w: stream.Writer<fs.File>) {
-  let _ = io.within(time.seconds(1), fn(inner) { w.finish().ok() })
+  let _ = io.within(time.seconds(1), fn(inner) { w.finish().is_ok() })
 }
 
 // `spawn` takes it, so the task must finish it.
 fn spawned(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
   let w = files.create("x")?
   io.group(fn(g) {
-    let job = g.spawn(fn(t) { w.write_string("y").ok() })
+    let job = g.spawn(fn(t) { w.write_string("y").is_ok() })
     let _ = job.join()
   })
   return Ok(())
@@ -60,7 +60,7 @@ fn spawned(io: Io, files: Fs) -> Result<(), fs.Error | Cancelled> {
 // Taken by the literal, then used again.
 fn after(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let w = files.create("x")?
-  let _ = io.shielded(time.seconds(2), fn(inner) { w.finish().ok() })
+  let _ = io.shielded(time.seconds(2), fn(inner) { w.finish().is_ok() })
   return w.finish()
 }
 
@@ -68,7 +68,7 @@ fn after(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
 fn through(io: Io, files: Fs) -> Result<(), fs.Error | stream.Error | Cancelled> {
   let w = files.create("x")?
   io.group(fn(g) {
-    let job = g.spawn(fn(t) { w.finish().ok() })
+    let job = g.spawn(fn(t) { w.finish().is_ok() })
     let _ = job.join()
   })
   return w.finish()
@@ -112,7 +112,14 @@ fn finishing(files: Fs) -> Result<Int, fs.Error | Cancelled> {
   let w = files.create("x")?
   return Ok(
     apply(fn() {
-      let _ = w.finish().ok()
+      match w.finish() {
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(stream.File(_)) => {},
+        Err(stream.Net(_)) => {},
+        Err(stream.Ended) => {},
+        Err(stream.Failed(_)) => {},
+      }
       return 1
     }),
   )

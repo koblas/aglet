@@ -11,7 +11,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let napper = g.spawn(fn(t) -> String {
       match t.clock.sleep(time.seconds(5)) {
         Ok(_) => "slept",
-        Err(_) => {
+        Err(Cancelled) => {
           t.log.info(f"woken at {t.clock.now().since(start).to_ms()} ms")
           return "woken"
         },

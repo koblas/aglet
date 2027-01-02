@@ -38,7 +38,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   while n > 48000 {
     match io.isolate(fn(inner) { dive(n) }) {
       Ok(_) => {},
-      Err(_) => {
+      Err(Trap(kind: _, ..)) => {
         traps = traps + 1
       },
     }

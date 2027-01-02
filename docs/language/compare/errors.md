@@ -229,7 +229,8 @@ fn test_loads(t: Test) {
   cover them all (`match-arms-not-exhaustive`).
 - Ignoring a `Result` is a compile error, whether as a bare statement (`call-value-unused`)
   or as `let _ =` (`call-discard-forbidden`). There is no `unwrap` (`foreign-unwrap-call`),
-  so the only ways in are `match`, `?` and `.or(...)`.
+  so the only ways in are `match` and `?`. A `_` that turns an error into a success is
+  `match-error-ignored`: the arm names what it drops.
 - The test is in `src/main_test.agl`, a second file of the same module, so it calls the
   private `load` with no `pub`.
 

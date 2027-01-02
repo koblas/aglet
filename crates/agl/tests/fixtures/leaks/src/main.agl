@@ -3,8 +3,10 @@
 // what the program holds must not grow with ROUNDS.
 module app
 
+import std.fs
 import std.http
 import std.net
+import std.proc
 import std.stream
 import std.task
 import std.time
@@ -15,15 +17,29 @@ fn echo(io: Io, c: take net.Conn) {
   r.close()
   let sent = match got {
     Ok(Some(b)) => w.write(b).is_ok(),
-    _ => false,
+    Ok(_) => false,
+    Err(e) => {
+      io.log.debug(f"{e}")
+      false
+    },
   }
   if sent {
     match w.finish() {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(stream.File(_)) => {},
+      Err(stream.Net(_)) => {},
+      Err(stream.Ended) => {},
+      Err(stream.Failed(_)) => {},
     }
   } else {
     match w.finish() {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(stream.File(_)) => {},
+      Err(stream.Net(_)) => {},
+      Err(stream.Ended) => {},
+      Err(stream.Failed(_)) => {},
     }
   }
 }
@@ -33,11 +49,17 @@ fn boom(io: Io, c: take net.Conn) {
   let (r, w) = c.split()
   match r.read(max: 16) {
     Ok(Some(b)) => io.log.info(f"{9223372036854775807 + b.len()}"),
-    _ => {},
+    Ok(_) => {},
+    Err(e) => io.log.debug(f"{e}"),
   }
   r.close()
   match w.finish() {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -50,21 +72,35 @@ fn ask(n: Net, port: net.Port) {
       let sent = w.write_string("*").is_ok() && w.flush().is_ok()
       if sent {
         match r.read(max: 16) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(stream.File(_)) => {},
+          Err(stream.Net(_)) => {},
+          Err(stream.Ended) => {},
+          Err(stream.Failed(_)) => {},
         }
       }
       r.close()
       match w.finish() {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(stream.File(_)) => {},
+        Err(stream.Net(_)) => {},
+        Err(stream.Ended) => {},
+        Err(stream.Failed(_)) => {},
       }
     },
-    Err(_) => {},
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 
 fn serve(io: Io, rounds: Int, handler: fn(Io, take net.Conn) -> ()) {
   match io.net.listen(host: "127.0.0.1", port: 0) {
-    Err(_) => {},
+    Err(e) => {
+      assert false, f"{e}"
+    },
     Ok(l) => {
       let port = l.port()
       io.group(fn(g) {
@@ -89,7 +125,11 @@ fn http_get(io: Io, rounds: Int) -> Result<(), Cancelled> {
     g.io.clock.sleep(time.ms(50))?
     for i in 0..<rounds {
       match http.get(g.io.net.connect_only(), f"http://127.0.0.1:17001/{i}") {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(http.BadUrl(_)) => {},
+        Err(http.Connect(_)) => {},
+        Err(http.Protocol(_)) => {},
       }
     }
     server.cancel()
@@ -176,7 +216,8 @@ fn traps(io: Io, rounds: Int) {
       for i in 0..<rounds {
         let t = g.spawn(fn(tio) { over(i + 1) })
         match g.io.checkpoint() {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
         }
         if i < 0 {
           t.cancel()
@@ -185,7 +226,8 @@ fn traps(io: Io, rounds: Int) {
     })
   })
   match r {
-    _ => {},
+    Ok(_) => {},
+    Err(Trap(kind: _, ..)) => {},
   }
 }
 
@@ -195,7 +237,9 @@ fn waits(io: Io, rounds: Int, load: String) -> Result<(), Cancelled> {
     match load {
       "after" => {
         match tx.send(io, i) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(task.Closed) => {},
         }
         select {
           _ = rx.recv(io) => {},
@@ -227,13 +271,16 @@ fn waits(io: Io, rounds: Int, load: String) -> Result<(), Cancelled> {
       },
       "isolate" => {
         match io.isolate(fn(w) { over(rounds) }) {
-          _ => {},
+          Ok(_) => {},
+          Err(Trap(kind: _, ..)) => {},
         }
       },
       "channel" => {
         let (a, b) = task.channel<String>(io, capacity: 1)
         match a.send(io, "x") {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(task.Closed) => {},
         }
         match b.recv(io)? {
           _ => {},
@@ -242,37 +289,68 @@ fn waits(io: Io, rounds: Int, load: String) -> Result<(), Cancelled> {
       "locked" => {
         let c = task.locked(io, [i])
         match c.read(io) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
         }
       },
       "stream" => {
         let r = stream.Reader.over(take stream.memory("a\nb\n".to_bytes()))
         match r.read_line() {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(stream.File(_)) => {},
+          Err(stream.Net(_)) => {},
+          Err(stream.Ended) => {},
+          Err(stream.Failed(_)) => {},
         }
         r.close()
       },
       "only" => {
         match io.net.only(hosts: [f"h{i % 3}"]).connect(host: "x", port: 1) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(net.Refused) => {},
+          Err(net.Unreachable) => {},
+          Err(net.Reset) => {},
+          Err(net.Denied(_)) => {},
+          Err(net.Failed(_)) => {},
         }
       },
       "dir" => {
         match io.fs.dir(f"d{i}").read_string("f") {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(fs.NotFound(_)) => {},
+          Err(fs.Denied(_)) => {},
+          Err(fs.Exists(_)) => {},
+          Err(fs.Failed(_)) => {},
         }
       },
       "fs" => {
         match io.fs.write_string("leaks.txt", content: "text") {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(fs.NotFound(_)) => {},
+          Err(fs.Denied(_)) => {},
+          Err(fs.Exists(_)) => {},
+          Err(fs.Failed(_)) => {},
         }
         match io.fs.read_string("leaks.txt") {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(fs.NotFound(_)) => {},
+          Err(fs.Denied(_)) => {},
+          Err(fs.Exists(_)) => {},
+          Err(fs.Failed(_)) => {},
         }
       },
       "proc" => {
         match io.proc.run("true", args: [], stdin: Bytes.empty()) {
-          _ => {},
+          Ok(_) => {},
+          Err(Cancelled) => {},
+          Err(proc.NotFound(_)) => {},
+          Err(proc.Denied(_)) => {},
+          Err(proc.Failed(_)) => {},
         }
       },
       _ => return Ok(()),
@@ -366,7 +444,8 @@ fn views(io: Io, rounds: Int, load: String) {
     _ => {
       for k in 0..<rounds {
         match io.isolate(fn(w) { narrowed_trap(w, k) }) {
-          _ => {},
+          Ok(_) => {},
+          Err(Trap(kind: _, ..)) => {},
         }
       }
     },

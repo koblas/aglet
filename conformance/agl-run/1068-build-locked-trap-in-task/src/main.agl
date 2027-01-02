@@ -25,7 +25,9 @@ fn watch(io: Io, cell: task.Locked<List<String>>, seen: Sender<Int>) -> Result<(
   }
   io.log.info(f"watch: {look(io, cell)}")
   match seen.send(io, 1) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(task.Closed) => {},
   }
   while io.checkpoint().is_ok() {}
   io.log.info(f"watch cancelled: {look(io, cell)}")

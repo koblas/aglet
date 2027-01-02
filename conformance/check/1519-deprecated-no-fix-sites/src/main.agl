@@ -104,12 +104,12 @@ pub fn wrapped() -> Int {
 }
 
 @deprecated
-pub fn ok(n: Int) -> Result<Int, String> {
-  Ok(n)
+pub fn bad(s: String) -> Result<Int, String> {
+  Err(s)
 }
 
-pub fn checked(x: Int) -> Bool {
-  let r = ok(x)
+pub fn checked(x: String) -> Bool {
+  let r = bad(x)
   return r.is_ok()
 }
 

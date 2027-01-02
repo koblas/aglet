@@ -1,0 +1,3 @@
+fixed src/main.agl
+src/main.agl:17:9-17:10: error[name-binding-unused] `e` is never used; name the error in the pattern, or use it
+  docs: agl explain name-binding-unused

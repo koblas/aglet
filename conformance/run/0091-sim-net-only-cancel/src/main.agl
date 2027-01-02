@@ -15,7 +15,7 @@ fn how(r: Result<net.Conn, net.Error | Cancelled>) -> String {
     Err(Cancelled) => "cancelled",
     Err(net.Denied(h)) => f"denied {h}",
     Err(net.Failed(why)) => f"failed {why}",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -25,7 +25,7 @@ fn heard(r: Result<net.Listener, net.Error | Cancelled>) -> String {
     Err(Cancelled) => "cancelled",
     Err(net.Denied(h)) => f"denied {h}",
     Err(net.Failed(why)) => f"failed {why}",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -37,7 +37,7 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>) -> String {
     },
     Err(http.Connect(net.Denied(h))) => f"denied {h}",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
 }
 
@@ -51,7 +51,7 @@ fn timed(r: Timed<String>) -> String {
 fn ten(io: Io, req: http.Request) -> http.Response {
   match io.clock.sleep(time.ms(10)) {
     Ok(()) => http.text(200, "ten"),
-    Err(_) => http.text(503, "cancelled"),
+    Err(Cancelled) => http.text(503, "cancelled"),
   }
 }
 

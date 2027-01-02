@@ -33,9 +33,7 @@ pub fn parse_one(s: String) -> Result<Int, String> {
   Ok(parse_digit(s)?)
 }
 
-pub fn parse_digit(s: String) -> Result<Int, String> {
-  Ok(s.len())
-}
+pub fn parse_digit(s: String) -> Result<Int, String> { todo }
 
 pub fn use_parse(s: String) -> Result<Int, String> {
   parse_one(s) // error: name-function-deprecated (body has `?`, no fix)

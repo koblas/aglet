@@ -68,7 +68,7 @@ fn show(io: Io, req: http.Request) -> http.Response {
   return http.text(200, f"saw {req.url}")
 }
 
-fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+fn talk(io: Io, port: net.Port) -> Result<(), Cancelled> {
   let base = f"http://127.0.0.1:{port}"
   let seen = io.group(fn(g) -> Result<List<String>, Cancelled> {
     let server = g.spawn(fn(t) {

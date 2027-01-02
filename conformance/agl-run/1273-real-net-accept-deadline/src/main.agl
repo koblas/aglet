@@ -10,9 +10,7 @@ import std.time
 // Releases `c` when it returns (RS-11).
 fn discard(c: take net.Conn) {}
 
-fn talk(io: Io, l: take net.Listener, port: net.Port)
-  -> Result<(), stream.Error | net.Error | Cancelled>
-{
+fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), Cancelled> {
   let r = io.within(time.ms(50), fn(inner) -> Result<(), net.Error | Cancelled> {
     let c = l.accept()?
     return Ok(discard(take c))

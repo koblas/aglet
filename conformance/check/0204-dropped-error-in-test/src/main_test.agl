@@ -1,0 +1,18 @@
+module app
+
+fn test_half(t: Test) {
+  t.equal(half(4).ok(), want: Some(2))
+  match half(3) {
+    Ok(n) => t.equal(n, want: 0),
+    Err(_) => {},
+  }
+  guard let Ok(n) = half(6) else _ {
+    return
+  }
+  t.equal(n, want: 3)
+  t.equal(never(1).ok(), want: Some(1))
+}
+
+fn never(n: Int) -> Result<Int, Bad> {
+  Ok(n)
+}

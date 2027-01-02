@@ -1,5 +1,7 @@
 module app
 
+import std.string
+
 // A generic member: `Full(x)` matches the `Bag<Int>` member by its type and type arguments (DI-1, UN-19, #750).
 
 type Bag<T> =
@@ -22,7 +24,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let s = match pick(n) {
       Ok(_) => "ok",
       Err(Full(x)) => f"full {x}",
-      Err(_) => "other",
+      Err(e) => f"other: {string.debug(e)}",
     }
     io.console.print(s)?
   }

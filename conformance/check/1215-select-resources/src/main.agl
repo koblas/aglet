@@ -54,7 +54,7 @@ fn matched(io: Io, files: Fs, a: Receiver<Int>)
   }
   match r {
     Ok(n) => return Ok(n),
-    Err(_) => return Ok(0),
+    Err(Cancelled) => return Ok(0),
   }
 }
 

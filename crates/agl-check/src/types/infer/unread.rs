@@ -1140,7 +1140,7 @@ pub(super) fn bare(ast: Ast<'_>, mut n: u32) -> u32 {
     n
 }
 
-fn assert_false(ast: Ast<'_>, n: u32) -> bool {
+pub(super) fn assert_false(ast: Ast<'_>, n: u32) -> bool {
     ast.nodes(n).next().is_some_and(|c| {
         ast.kind(c) == Some(SyntaxKind::Literal) && ast.has_keyword(c, Keyword::False)
     })

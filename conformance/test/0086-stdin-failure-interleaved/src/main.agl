@@ -11,7 +11,7 @@ pub fn reads(console: Console) -> List<String> {
       Ok(None) => "end",
       Err(e is Cancelled) => f"{e}",
       Err(stream.Failed(r)) => f"failed '{r}'",
-      Err(_) => "other error",
+      Err(e) => f"other error: {e}",
     }
     out.push(what)
     if what == "end" || what == "cancelled" {

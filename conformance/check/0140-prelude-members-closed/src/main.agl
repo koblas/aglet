@@ -34,7 +34,11 @@ pub fn own(k: Small) -> Int {
 }
 
 pub fn options(o: Option<Int>, r: Result<Int, String>) -> Int {
-  o.or(0) + r.or(0)
+  o.or(0) +
+    match r {
+      Ok(n) => n,
+      Err(_) => 0,
+    }
 }
 
 // Every integer type's `abs`, `min`, `max`, `clamp`, each typed over the

@@ -11,7 +11,7 @@ fn burn(n: Int) -> Int {
   return x
 }
 
-fn spin(io: Io) -> Result<(), stream.Error | Cancelled> {
+fn spin(io: Io) -> Result<(), Cancelled> {
   for {
     if burn(700000) == -1 {
       io.console.print("never")?

@@ -39,7 +39,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   match r.copy_to(w) {
     Ok(n) => io.console.print(f"copied {n}")?,
     Err(stream.Failed(s)) => io.console.print(s)?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   io.console.print(f"{r.copy_to(w)?}")?
   r.close()

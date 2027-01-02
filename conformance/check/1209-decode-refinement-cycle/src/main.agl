@@ -16,7 +16,7 @@ let cap: Int = via()
 fn via() -> Int {
   match json.decode<Box>("{\"c\":1}") {
     Ok(b) => b.c,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -29,7 +29,7 @@ let option_cap: Int = via_option()
 fn via_option() -> Int {
   match json.decode<Option<InOption>>("1") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -40,7 +40,7 @@ let list_cap: Int = via_list()
 fn via_list() -> Int {
   match json.decode<List<InList>>("[1]") {
     Ok(xs) => xs.len(),
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -55,7 +55,7 @@ let variant_cap: Int = via_variant()
 fn via_variant() -> Int {
   match json.decode<Shape>("{}") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -70,7 +70,7 @@ let base_cap: Int = via_base()
 fn via_base() -> Int {
   match json.decode<HoldsLower>("{\"l\":1}") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -83,6 +83,6 @@ type Grows<T> = { a: Option<Grows<List<T>>>, b: Option<Grows<Option<T>>>, c: Cap
 fn grows(s: String) -> Int {
   match json.decode<Grows<Int>>(s) {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }

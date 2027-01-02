@@ -37,17 +37,17 @@ fn port(io: Io, name: String) -> String {
 }
 
 // `get` of `url` within `ms` milliseconds.
-fn timed(io: Io, url: String, ms: Int) -> Result<String, Cancelled> {
+fn timed(io: Io, url: String, ms: Int) -> String {
   match io.within(time.ms(ms), fn(inner) { answer(http.get(inner.net.connect_only(), url)) }) {
-    Finished(s) => return Ok(f"finished: {s}"),
-    TimedOut => return Ok("timed out"),
+    Finished(s) => f"finished: {s}",
+    TimedOut => "timed out",
   }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let mute_port = port(io, "AGL_TLS_MUTE_PORT")
   let trusted_port = port(io, "AGL_TLS_PORT")
-  io.console.print(timed(io, f"https://localhost:{mute_port}/", 500)?)?
-  io.console.print(timed(io, f"https://localhost:{trusted_port}/stall-body", 1000)?)?
+  io.console.print(timed(io, f"https://localhost:{mute_port}/", 500))?
+  io.console.print(timed(io, f"https://localhost:{trusted_port}/stall-body", 1000))?
   return Err(Cancelled)
 }

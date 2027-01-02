@@ -1,0 +1,96 @@
+module app
+
+pub type A = { a: Int }
+
+impl Show for A
+
+pub fn A.show(self) -> String { f"{self.a}" }
+
+pub type B = { b: Int }
+
+pub interface Load {
+  fn load(self) -> Result<Int, A | B>
+}
+
+type Fixed = { n: Int }
+
+// The interface asks for the errors, so the method may lack them.
+impl Load for Fixed
+
+fn Fixed.load(self) -> Result<Int, A | B> {
+  Ok(self.n)
+}
+
+fn made(n: Int) -> Result<Int, A | B> {
+  if n > 1 {
+    return Err(A(1))
+  }
+  return match n {
+    1 => Ok(1),
+    _ => Err(B(2)),
+  }
+}
+
+fn passed(n: Int) -> Result<Int, A | B> {
+  let m = made(n)?
+  return Ok(m + 1)
+}
+
+fn tail(n: Int) -> Result<Int, A | B> {
+  made(n)
+}
+
+fn narrowed(n: Int) -> Result<Int, B> {
+  match made(n) {
+    Ok(m) => Ok(m),
+    Err(A(_)) => Ok(0),
+    Err(e is B) => Err(e),
+  }
+}
+
+fn stored(n: Int) -> Result<Int, A | B> {
+  let out = made(n)
+  return out
+}
+
+fn over<E>(n: Int, f: fn(Int) -> Result<Int, E>) -> Result<Int, E> {
+  f(n)
+}
+
+fn wrapped<E>(n: Int) -> Result<Int, E> {
+  Ok(n)
+}
+
+fn mapped(n: Int) -> Result<Int, A> {
+  made(n).map_err(fn(e) { A(3) })
+}
+
+fn by_load<L: Load>(l: L) -> Result<Int, A | B> {
+  l.load()
+}
+
+fn even(n: Int) -> Result<Bool, A> {
+  if n < 0 {
+    return Err(A(n))
+  }
+  return if n == 0 { Ok(true) } else { odd(n - 1) }
+}
+
+fn odd(n: Int) -> Result<Bool, A> {
+  if n == 0 {
+    Ok(false)
+  } else {
+    even(n - 1)
+  }
+}
+
+fn stops(trap: Trap) -> Result<Int, A> {
+  trap.raise()
+}
+
+fn unwritten() -> Result<Int, A> { todo }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), A> {
+  io.log.info("the result of `main` has to be a `Result`")
+  return Ok(())
+}

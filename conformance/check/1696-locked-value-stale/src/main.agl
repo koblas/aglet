@@ -133,7 +133,7 @@ pub fn clamp(io: Io, total: task.Locked<Int>) -> Result<(), Cancelled> {
 
 fn later(io: Io, n: Int) -> Result<Int, Cancelled> {
   io.log.info(f"{n}")
-  return Ok(n + 1)
+  todo
 }
 
 // Work that waits still gives a value made from the old look.

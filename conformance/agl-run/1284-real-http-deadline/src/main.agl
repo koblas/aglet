@@ -45,7 +45,8 @@ fn head_of(r: stream.Reader<net.Incoming>) -> List<String> {
       Ok(None) => {
         more = false
       },
-      Err(_) => {
+      Err(e) => {
+        lines.push(f"{e}")
         more = false
       },
     }
@@ -65,7 +66,11 @@ fn target_of(lines: List<String>) -> String {
 fn drain(r: take stream.Reader<net.Incoming>) {
   match r.read_all(max: 1000000) {
     Ok(_) => {},
-    Err(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   r.close()
 }
@@ -73,16 +78,24 @@ fn drain(r: take stream.Reader<net.Incoming>) {
 // Writes `text`; a failed write shows in what the peer reads.
 fn put(w: stream.Writer<net.Outgoing>, text: String) {
   match w.write_string(text) {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
 // Ends the write side.
 fn done(w: take stream.Writer<net.Outgoing>) {
   match w.finish() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -103,9 +116,7 @@ fn silent(io: Io, c: take net.Conn) {
   done(take w)
 }
 
-fn talk(io: Io, l: take net.Listener, port: net.Port)
-  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
-{
+fn talk(io: Io, l: take net.Listener, port: net.Port) -> Result<(), Cancelled> {
   let url = f"http://127.0.0.1:{port}/slow"
   let r = io.group(fn(g) -> Timed<String> {
     let server = g.spawn(fn(t) { net.serve(t, take l, silent) })

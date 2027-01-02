@@ -12,7 +12,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -75,13 +75,13 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
   match io.net.listen(host: "svc.test", port: 0) {
     Ok(_) => io.console.print("listened twice on 0")?,
     Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   match io.net.listen(host: "svc.test", port: 7000) {
     Ok(_) => io.console.print("listened twice")?,
     Err(Cancelled) => return Err(Cancelled),
     Err(net.Failed(why)) => io.console.print(f"failed {why}")?,
-    Err(_) => io.console.print("other")?,
+    Err(e) => io.console.print(f"other: {e}")?,
   }
   io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
     let server = g.spawn(fn(t) { serve_two(t, take l) })

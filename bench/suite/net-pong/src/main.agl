@@ -69,8 +69,12 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Failure | net.Error | Canc
   return net.serve(io, take listener, fn(_task, take conn) {
     // A connection that breaks ends only its own task.
     match answer(take conn) {
-      Ok(_) => {},
-      Err(_) => {},
+      Ok(()) => {},
+      Err(Cancelled) => {},
+      Err(stream.File(_)) => {},
+      Err(stream.Net(_)) => {},
+      Err(stream.Ended) => {},
+      Err(stream.Failed(_)) => {},
     }
   })
 }

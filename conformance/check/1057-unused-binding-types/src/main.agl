@@ -4,9 +4,7 @@ import std.sql
 
 type Missing = | Missing
 
-fn load() -> Result<Int, Missing> {
-  Ok(1)
-}
+fn load() -> Result<Int, Missing> { todo }
 
 fn run(n: Int) -> Int {
   let a = 1

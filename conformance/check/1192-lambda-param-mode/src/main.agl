@@ -25,7 +25,7 @@ fn bump(io: Io, cell: task.Locked<Int>) -> Result<(), Cancelled> {
 fn finish(io: Io, c: take net.Conn) {
   match c.reader().read_line() {
     Ok(_) => (),
-    Err(_) => (),
+    Err(e) => io.log.warn(f"{e}"),
   }
 }
 

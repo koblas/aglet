@@ -2,6 +2,7 @@ module app
 
 import std.http
 import std.net
+import std.stream
 
 foreign fn stamp(native: Foreign) -> Int = "stamp"
 
@@ -22,5 +23,12 @@ pub fn inner(io: Io) -> Int {
 
 pub fn hang_up(io: Io, c: take net.Conn) {
   let (_, w) = c.split()
-  w.finish().or(())
+  match w.finish() {
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
+  }
 }

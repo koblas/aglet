@@ -74,12 +74,12 @@ fn serve_then_say(io: Io, port: net.Port) {
   ) {
     Ok(()) => "ok",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   io.log.info(f"serve ended: {how}")
 }
 
-fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
+fn talk(io: Io, port: net.Port) -> Result<(), Cancelled> {
   let seen = io.group(fn(g) -> Result<String, Cancelled> {
     let server = g.spawn(fn(t) { serve_then_say(t, port) })
     let got = answer(get_when_up(g.io, f"http://127.0.0.1:{port}/", 100), port)
@@ -92,7 +92,7 @@ fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Er
       release(take l)
       io.console.print("address free")?
     },
-    Err(_) => io.console.print("address held")?,
+    Err(e) => io.console.print(f"address held: {e}")?,
   }
   return Ok(())
 }

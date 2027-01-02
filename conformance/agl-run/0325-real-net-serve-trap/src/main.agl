@@ -10,7 +10,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
   let got = match r.read_all(max: 1000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -28,21 +28,29 @@ fn handle(io: Io, c: take net.Conn) {
   let (r, w) = c.split()
   let text = all_of(take r)
   match w.write_string(f"echo {text}") {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   if text == "split" {
     let n: Int = 9223372036854775807
     io.log.info(f"{n + 2}")
   }
   match w.finish() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
 // Reads what the handler gives, writing nothing.
-fn listen_to(n: Net, port: net.Port) -> Result<String, stream.Error | net.Error | Cancelled> {
+fn listen_to(n: Net, port: net.Port) -> Result<String, net.Error | Cancelled> {
   let c = n.connect(host: "127.0.0.1", port: port)?
   let r = c.reader()
   return Ok(all_of(take r))

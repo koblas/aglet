@@ -28,7 +28,11 @@ fn hears(io: Io, r: take stream.Reader<net.Incoming>, told: Sender<Int>)
         None => return Ok(()),
         Some(Err(e)) => return Err(e),
         Some(Ok(b)) => {
-          let _ = told.send(g.io, b.len()).is_ok()
+          match told.send(g.io, b.len()) {
+            Ok(_) => {},
+            Err(Cancelled) => {},
+            Err(task.Closed) => {},
+          }
         },
       }
     }

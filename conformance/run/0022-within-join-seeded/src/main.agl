@@ -9,7 +9,7 @@ import std.time
 fn sleeper(x: Io, ms: Int) -> Int {
   match x.clock.sleep(time.ms(ms)) {
     Ok(_) => ms,
-    Err(_) => 0 - ms,
+    Err(Cancelled) => 0 - ms,
   }
 }
 

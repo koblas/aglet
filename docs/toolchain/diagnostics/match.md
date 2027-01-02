@@ -2,7 +2,7 @@
 
 # `match` diagnostics
 
-The `match` area covers patterns, exhaustiveness and `guard let`. It has 17 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `match` area covers patterns, exhaustiveness and `guard let`. It has 18 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `match-arms-not-exhaustive` { #match-arms-not-exhaustive }
 
@@ -111,6 +111,18 @@ The `else` block of a `guard let` has type `Never`: it ends in `return`, `break`
 **Fix.** end the block with `return …`, `break`, `continue` or `todo`.
 
 **Look it up.** `agl explain match-guard-not-diverging`
+
+## `match-error-ignored` { #match-error-ignored }
+
+`_` drops an error without naming it
+
+A `_` that covers an `Err` may not turn it into a success: the error would be gone and nobody would know which. This holds for the `_` of `Err(_)`, for a wider `_` over the `Result` that is matched or that another arm opens, for a `..` that skips such a `Result`, and for the `else _` of a `guard let Ok(p)`. The `_` passes when every way out of its arm or block is another error: an `Err(…)` value, alone or in a tuple, a record or a variant, a `return` of one, an assignment of one, or a trap. It passes beside an `Err(p)` that names an error in the same pattern, and when the `Result` was matched by its name and is read again. It also passes when no error left for it has a name to write, as for a `String`. An error type that is a type parameter does not pass: return the error, or pass it on. Test files are exempt.
+
+**Example.** `match load(io) { Ok(c) => c, Err(_) => default }`.
+
+**Fix.** name each error that is harmless, `Err(fs.NotFound(_)) => default`, and return the rest, `Err(e) => return Err(e)`; or give another error, `Err(_) => return Err(BadConfig)`.
+
+**Look it up.** `agl explain match-error-ignored`
 
 ## `match-pattern-mismatch` { #match-pattern-mismatch }
 

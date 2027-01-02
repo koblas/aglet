@@ -40,8 +40,12 @@ fn drain<T: Show>(io: Io, inbox: Receiver<Result<T, stream.Error>>) -> Result<St
 fn sizes(io: Io, inbox: Receiver<Result<Bytes, stream.Error>>) -> Result<String, Cancelled> {
   var seen = ""
   while let Some(item) = inbox.recv(io)? {
-    let n = item.map(fn(b) { Int(b.len()) }).or(-1)
-    seen = f"{seen} {n}"
+    let n = item.map(fn(b) { Int(b.len()) })
+    let text = match n {
+      Ok(n) => f"{n}",
+      Err(e) => f"error {e}",
+    }
+    seen = f"{seen} {text}"
   }
   return Ok(seen)
 }
@@ -70,7 +74,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       if alpha_open {
         match alpha.recv(g.io)? {
           Some(Ok(line)) => g.io.console.print(line)?,
-          Some(Err(_)) => g.io.console.print("alpha failed")?,
+          Some(Err(e)) => g.io.console.print(f"alpha failed: {e}")?,
           None => {
             alpha_open = false
           },
@@ -79,7 +83,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       if beta_open {
         match beta.recv(g.io)? {
           Some(Ok(line)) => g.io.console.print(line)?,
-          Some(Err(_)) => g.io.console.print("beta failed")?,
+          Some(Err(e)) => g.io.console.print(f"beta failed: {e}")?,
           None => {
             beta_open = false
           },

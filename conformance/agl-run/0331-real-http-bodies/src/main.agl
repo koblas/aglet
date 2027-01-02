@@ -67,7 +67,8 @@ fn head_of(r: stream.Reader<net.Incoming>) -> List<String> {
       Ok(None) => {
         more = false
       },
-      Err(_) => {
+      Err(e) => {
+        lines.push(f"{e}")
         more = false
       },
     }
@@ -87,7 +88,11 @@ fn target_of(lines: List<String>) -> String {
 fn drain(r: take stream.Reader<net.Incoming>) {
   match r.read_all(max: 1000000) {
     Ok(_) => {},
-    Err(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   r.close()
 }
@@ -95,20 +100,32 @@ fn drain(r: take stream.Reader<net.Incoming>) {
 // Writes `text`; a failed write shows in what the peer reads.
 fn put(w: stream.Writer<net.Outgoing>, text: String) {
   match w.write_string(text) {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
   match w.flush() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
 // Ends the write side.
 fn done(w: take stream.Writer<net.Outgoing>) {
   match w.finish() {
-    Ok(()) => {},
-    Err(_) => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(stream.File(_)) => {},
+    Err(stream.Net(_)) => {},
+    Err(stream.Ended) => {},
+    Err(stream.Failed(_)) => {},
   }
 }
 
@@ -150,7 +167,7 @@ fn exchange(io: Io, port: net.Port, request: String)
   let got = match r.read_all(max: 1000000) {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return Ok(got)
@@ -244,7 +261,7 @@ fn raw(io: Io, c: take net.Conn) {
 fn served(reply: String) -> String { f"{status_of(reply)} {body_of(reply)}" }
 
 fn talk(io: Io, l: take net.Listener, at: net.Port; port: net.Port)
-  -> Result<(), stream.Error | net.Error | http.Error | Cancelled>
+  -> Result<(), stream.Error | net.Error | Cancelled>
 {
   let base = f"http://127.0.0.1:{at}"
   let chunked = "POST /up HTTP/1.1\r\nhost: up.test\r\ntransfer-encoding: chunked\r\nx-b: 2\r\n\r\n4\r\nwiki\r\n5;e=x\r\npedia\r\n0\r\nt: 1\r\n\r\n"

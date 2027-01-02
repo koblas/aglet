@@ -35,10 +35,11 @@ pub fn rewrap(name: String) -> Result<Int, Error> {
 pub fn fresh_in_lambda(name: String) -> Result<Int, Error> {
   match find(name) {
     Ok(n) => Ok(n),
-    Err(_) => {
+    Err(Missing(_)) => {
       let make = fn() -> Result<Int, Error> { Err(Wrapped(8)) }
       make()
     },
+    Err(e) => Err(e),
   }
 }
 

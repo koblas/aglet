@@ -30,6 +30,7 @@ use std::rc::Rc;
 
 mod member;
 mod narrowing;
+mod never_returned;
 pub(crate) use member::std_contract;
 pub(in crate::types) use member::{decode_refines, listed, self_only_receiver};
 pub(in crate::types) mod capture;
@@ -40,6 +41,7 @@ mod chars;
 mod convert;
 mod deep_chain;
 mod diag_index;
+mod dropped;
 mod element_copy;
 mod evidence;
 mod exhaust;
@@ -237,6 +239,18 @@ pub(crate) struct Walk<'e, 'a> {
     path_captures: Vec<capture::PathCapture>,
     /// Spans of the patterns of arms reported unreachable (E0108).
     pub(crate) dead_patterns: Vec<Span>,
+    /// The bindings the scope pass reported as never used.
+    unused_names: HashSet<Span>,
+    /// Each `_` and unused name on an error that an arm of its `match`
+    /// opens, judged after the file.
+    dropped: Vec<dropped::Dropped>,
+    /// Each `_` and unused name after the `else` of a `guard let`, with the
+    /// statement and the error's type.
+    guard_errors: Vec<(u32, u32, Ty)>,
+    /// The bindings of whole errors: `Err(e)` and `else e`.
+    error_names: HashSet<usize>,
+    /// Each function with its declared result.
+    declared: Vec<(u32, Ty)>,
     /// Lambda parameters written without the `mut` or `take` their
     /// expected type gives, with that mode: the E0200 on the lambda is
     /// the one report (decision SL-23).
@@ -833,6 +847,11 @@ impl<'e, 'a> Walk<'e, 'a> {
             update_bodies: Vec::new(),
             path_captures: Vec::new(),
             dead_patterns: Vec::new(),
+            unused_names: HashSet::new(),
+            dropped: Vec::new(),
+            guard_errors: Vec::new(),
+            error_names: HashSet::new(),
+            declared: Vec::new(),
             mode_misses: HashMap::new(),
             of_drops: HashSet::new(),
             of_calls: res.of_fixes.iter().map(|&(_, c)| c).collect(),
@@ -946,6 +965,10 @@ impl<'e, 'a> Walk<'e, 'a> {
         // The earlier passes' errors, sorted, for a conversion's `quiet`.
         w.earlier_errs = w.out.iter().map(|d| d.span).collect();
         w.earlier_errs.sort_by_key(|s| (s.start, s.end));
+        w.unused_names = (w.out.iter())
+            .filter(|d| d.code == "name-binding-unused")
+            .map(|d| d.span)
+            .collect();
         Some(w)
     }
 
@@ -993,6 +1016,8 @@ impl<'e, 'a> Walk<'e, 'a> {
         // Last, so a change with an error of its own has that one report.
         self.unread_changes();
         self.stale_looks();
+        self.dropped_errors();
+        self.never_returned();
         #[cfg(test)]
         tests::record_nones(&self.tab);
         judged
@@ -1673,6 +1698,9 @@ impl Walk<'_, '_> {
             && let Some((_, cx)) = self.fns.pop()
             && !matches!(cx, FnCx::Closure { .. })
         {
+            if let FnCx::Fn(t) = cx {
+                self.declared.push((n, t));
+            }
             self.default_never_results(None);
             self.never_calls.clear();
         }
@@ -1913,6 +1941,7 @@ impl Walk<'_, '_> {
             },
             SyntaxKind::GuardStmt => match kind {
                 SyntaxKind::GuardElse => {
+                    let stmt = parent.node;
                     let v = p_kid0.unwrap_or(Ty::Unknown);
                     if let Some(p) = p_pattern {
                         // Any diagnostic from binding the pattern (shape,
@@ -1936,6 +1965,7 @@ impl Walk<'_, '_> {
                         } else if self.ast.kind(b) == Some(SyntaxKind::WildcardPat) {
                             self.lin.wilds.insert(b, err.clone());
                         }
+                        self.guard_error(stmt, b, &err);
                     }
                     return None;
                 }
@@ -3327,6 +3357,7 @@ impl Walk<'_, '_> {
                 let tn = self.name_of(&other);
                 let span = self.ast.span(n);
                 let risky = self.env.risky(&other);
+                let advice = self.discard_advice(n);
                 let message = if risky == Tri::Yes {
                     let deferred = self
                         .frames
@@ -3334,11 +3365,13 @@ impl Walk<'_, '_> {
                         .is_some_and(|p| p.kind == Some(SyntaxKind::DeferStmt));
                     let how = handle_advice(&other, deferred);
                     format!("this `{tn}` is never used; {how}")
+                } else if let Some(how) = advice {
+                    format!("the value of this `{tn}` expression is never used; {how}")
                 } else {
                     format!("the value of this `{tn}` expression is never used")
                 };
                 let mut d = Diagnostic::error("call-value-unused", span, message);
-                if risky == Tri::No {
+                if risky == Tri::No && advice.is_none() {
                     d = d.with_fix(
                         "discard it with `let _ =`",
                         Applicability::Review,
@@ -6504,6 +6537,7 @@ impl Walk<'_, '_> {
 
     /// Records that node `n` names std member `name` of `owner`.
     pub(super) fn std_fact(&mut self, n: u32, owner: &'static str, name: &str) {
+        self.result_ok(n, owner, name);
         self.facts.std.insert(
             n,
             StdFact {
@@ -7184,6 +7218,9 @@ impl Walk<'_, '_> {
             && self.ast.kind(p) == Some(SyntaxKind::WildcardPat)
         {
             self.lin.let_wilds.insert(p);
+            if let Some(v) = value_node {
+                self.discarded_error(f.node, v);
+            }
         }
         if f.kind == Some(SyntaxKind::LetStmt)
             && let Some(p) = f.pattern
@@ -7634,6 +7671,9 @@ impl Walk<'_, '_> {
             .map(|(l, t)| (l.clone(), self.tab.resolve(&subst(t, &map, 0))))
             .collect();
         let subs = self.sub_patterns(p, &name, &fields);
+        if name == "Err" && matches!(c.owner, Ty::Named(Def::Prelude("Result"), _)) {
+            (self.error_names).extend(subs.iter().filter_map(|(s, _)| self.res.binds.get(s)));
+        }
         work.extend(subs);
     }
 

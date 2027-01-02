@@ -1,0 +1,7 @@
+module app.relay
+
+import app.clock
+
+pub fn pass(n: Int) -> Result<Int, clock.Late> {
+  clock.wait(n)
+}

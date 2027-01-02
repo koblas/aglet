@@ -7,10 +7,10 @@ import std.task
 // quarter of an even share. Two and three producers and two receivers, and
 // a `select` beside a `recv` loop, at capacities 1, 2 and 40, whichever of the two waits first. No task calls `checkpoint`: only the
 // channel passes the turn on.
-fn produce(io: Io, tx: Sender<Int>, who: Int) -> Result<(), Cancelled> {
+fn produce(io: Io, tx: Sender<Int>, who: Int) {
   for {
     if tx.send(io, who).is_err() {
-      return Ok(())
+      return
     }
   }
 }
@@ -92,7 +92,9 @@ fn receivers(io: Io, cap: Positive) -> Result<(), Cancelled> {
     let b = g.spawn(fn(t) { drain(t, rx) })
     for i in 0..<total {
       match tx.send(g.io, i) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(task.Closed) => {},
       }
     }
     tx.close(g.io)
@@ -122,7 +124,9 @@ fn selecting(io: Io, cap: Positive; first: Bool) -> Result<(), Cancelled> {
     })
     for i in 0..<total {
       match tx.send(g.io, i) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(task.Closed) => {},
       }
     }
     tx.close(g.io)

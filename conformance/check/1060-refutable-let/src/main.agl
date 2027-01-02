@@ -93,9 +93,7 @@ fn parsed_call(raw: String) -> Result<Int, Missing> {
   return Ok(n)
 }
 
-fn lookup(raw: String) -> Result<Int, Missing> {
-  Ok(raw.len())
-}
+fn lookup(raw: String) -> Result<Int, Missing> { todo }
 
 // No `?` fix: an inner pattern that can fail, or an `Option` function.
 fn parsed_nested(r: Result<Option<Int>, Missing>) -> Result<Int, Missing> {

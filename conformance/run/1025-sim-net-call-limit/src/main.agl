@@ -13,7 +13,7 @@ fn all_of(r: take stream.Reader<net.Incoming>) -> String {
     Ok(b) => b.to_string().or("?"),
     Err(stream.Net(net.Reset)) => "reset",
     Err(Cancelled) => "cancelled",
-    Err(_) => "other",
+    Err(e) => f"other: {e}",
   }
   r.close()
   return got
@@ -32,7 +32,7 @@ fn ask(n: Net, text: String) -> String {
         "failed"
       }
     },
-    Err(_) => "connect-err",
+    Err(e) => f"connect-err: {e}",
   }
 }
 
@@ -45,7 +45,7 @@ fn acc(t: Io, l: take net.Listener) {
       let d = w.finish().is_ok()
       t.log.info(f"raw {x} {d}")
     },
-    Err(_) => t.log.info("accept failed"),
+    Err(e) => t.log.info(f"accept failed: {e}"),
   }
 }
 

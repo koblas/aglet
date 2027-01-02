@@ -80,7 +80,10 @@ fn take_one(g: Group<Io>) -> Result<String, Cancelled> {
   guard let Some(item) = inbox.recv(g.io)? else {
     return Ok("")
   }
-  return Ok(item.or(""))
+  return match item {
+    Ok(line) => Ok(line),
+    Err(e) => Ok(f"error {e}"),
+  }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

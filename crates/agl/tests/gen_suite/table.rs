@@ -717,7 +717,8 @@ fn Key.cmp(self, other: Key) -> Ordering {
   }
   return match made {
     Ok(a) => (kept, a.row),
-    Err(_) => (kept, row),
+    Err(Stop(_)) => (kept, row),
+    Err(Late(by: _, note: _)) => (kept, row),
   }
 }
 ",
@@ -726,7 +727,10 @@ fn Key.cmp(self, other: Key) -> Ordering {
         "results",
         "fn results<T>(x: T, y: Option<T>; fail: Bool) -> (List<T>, List<String>) {
   let first = risky(x, fail: fail)
-  var all = [first.or(x)]
+  var all = [match first {
+    Ok(v) => v,
+    Err(Stop(_)) => x,
+  }]
   var why: List<String> = []
   let twice = first.map(fn(v) { [v, v] })
   let next = first.and_then(fn(v) {
@@ -734,9 +738,9 @@ fn Key.cmp(self, other: Key) -> Ordering {
     return y.ok_or(Stop([\"none\"]))
   })
   let named = first.map_err(fn(e) { e.why })
-  match first.ok() {
-    Some(v) => all.push(v),
-    None => {},
+  match first {
+    Ok(v) => all.push(v),
+    Err(Stop(_)) => {},
   }
   match twice {
     Ok(vs) => all.append(vs),
@@ -946,7 +950,9 @@ fn Key.cmp(self, other: Key) -> Ordering {
   for rx in ends {
     out.push(match io.within(time.ms(1), fn(t) { rx.recv(t) }) {
       Finished(Ok(None)) => true,
-      _ => false,
+      Finished(Ok(Some(_))) => false,
+      Finished(Err(Cancelled)) => false,
+      TimedOut => false,
     })
   }
   return out

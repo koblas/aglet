@@ -16,7 +16,8 @@ both, with a `From` conversion for each.
 
 In AGL the error set is written in the signature as a closed union, `A | B`.
 `?` passes an error up and the compiler checks that the caller's set includes
-it. A `Result` cannot be dropped. The cost is in the signatures: a function
+it. A `Result` cannot be dropped, and an error that is dropped has to be
+named. The cost is in the signatures: a function
 high in a program lists every kind of failure below it, or wraps them in a type
 of its own.
 
@@ -117,6 +118,81 @@ Inside a closure, `?` returns from the closure.
 A caller handles one member of a set with an `is` pattern, as `describe` does.
 [Match and patterns](match.md) covers the pattern forms.
 
+## Dropping an error
+
+An error that stops here has to be named. A `_` may stand for an error only
+where the error is replaced or is still there: every way out of its arm gives
+another `Err` or is a trap, or the `Result` is read again. Otherwise the arm
+writes which errors may be dropped, as `Err(fs.NotFound(_))`, and the rest go
+up.
+
+```rust title="AGL"
+module app
+
+import std.fs
+
+pub type BadConfig = { path: String }
+
+pub fn BadConfig.show(self) -> String { f"{self.path} cannot be read" }
+
+impl Show for BadConfig
+
+// A missing file means the default: any other failure goes up.
+fn motto(files: FsRead) -> Result<String, fs.Error | Cancelled> {
+  match files.read_string("motto.txt") {
+    Ok(text) => Ok(text.trim()),
+    Err(fs.NotFound(_)) => Ok("slow and steady"),
+    Err(e) => Err(e),
+  }
+}
+
+// One error replaces another: the `_` may stand for any of them.
+fn config(files: FsRead) -> Result<String, BadConfig> {
+  match files.read_string("app.conf") {
+    Ok(text) => Ok(text),
+    Err(_) => Err(BadConfig("app.conf")),
+  }
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | BadConfig | Cancelled> {
+  io.console.print(motto(io.fs.read_only())?)?
+  io.console.print(config(io.fs.read_only())?)?
+  return Ok(())
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl run"
+slow and steady
+error: app.conf cannot be read
+  return trace:
+    src/main.agl:22:9   read_string
+    src/main.agl:24:15  Err(…)
+    src/main.agl:30:45  ?
+```
+
+`motto` names the one failure it forgives. `config` gives an error of its own
+for any other, so its `_` is accepted. The cost is a longer `match`, and a `match` that
+names every error is rejected again when the callee gains one.
+
+| Form | Accepted |
+| --- | --- |
+| `Err(fs.NotFound(_)) => fallback` | Yes: the error is named |
+| `Err(e) => f"failed: {e}"` | Yes: the error is used |
+| `Err(_) => Err(BadConfig(path))` | Yes: the function still fails |
+| `Err(_) => fallback` | No: [`match-error-ignored`](../toolchain/diagnostics/match.md#match-error-ignored). The same holds for a wider `_`, for a `..` that skips a `Result` another arm opens, and for `guard let Ok(v) = r else _` |
+| `Err(_) => (state, Err(BadConfig(path)))` | Yes: the new error is in the value |
+| `_ => return r`, in a `match r` | Yes: `r` still holds the error |
+| `(Err(e), _) => Err(e)` | Yes: one error of the pattern is named |
+| `Err(_) => fallback` in a function over any `E` | No: return the error, or pass it on |
+| `Err(e) => fallback`, or `let _ = e` | No: `name-binding-unused`, `call-discard-forbidden` |
+| `r.ok()` | In a test file only: [`call-result-ok-forbidden`](../toolchain/diagnostics/call.md#call-result-ok-forbidden) |
+| `r.or(fallback)` | No: only an `Option` has `or` |
+| `let _ = r.is_ok()` | No: `call-discard-forbidden`. `if r.is_ok() { … }` uses the answer and is accepted |
+
+A test file may drop any error but a whole `Result`. An error with no name to
+write, such as a `String`, is dropped with `_`.
+
 ## Leaving early with `guard let`
 
 `guard let` binds the inside of a `Some` or an `Ok`, or leaves. The names it
@@ -201,7 +277,7 @@ The rules of `guard let`:
 - The `else` block leaves: it ends in `return`, `break`, `continue`, a trap,
   or a `for { }` that no `break` leaves.
 - With `Ok(p)`, the `else` names the error, as in `else problem { … }`.
-  `else _ { … }` discards it.
+  `else _ { … }` is for a block that leaves with another error.
 - With `Some(p)`, the `else` takes no name.
 
 The rules of `find_cause`:
@@ -444,6 +520,50 @@ Handle the result with `match`, or give `autosave` a `Result` and write
 `save(note)?`. Writing `let _ = save(note)` does not get past the rule: it is
 `call-discard-forbidden`.
 
+### An error dropped by `_`
+
+```rust title="AGL, rejected"
+module app
+
+import std.fs
+
+pub fn motto(files: FsRead) -> String {
+  match files.read_string("motto.txt") {
+    Ok(text) => text.trim(),
+    Err(fs.Denied(path)) => f"{path} is out of reach",
+    Err(_) => "slow and steady",
+  }
+}
+```
+
+```text title="agl check"
+src/main.agl:9:9-9:10: error[match-error-ignored] this `_` drops a `Cancelled | fs.Error` without naming it: name what may be dropped, as in `Err(Cancelled)`, `Err(fs.NotFound(_))`, `Err(fs.Exists(_))`; or leave with another error
+  docs: agl explain match-error-ignored
+```
+
+Write `Err(fs.NotFound(_)) => "slow and steady"`, and give `motto` a `Result`
+so that the other errors go up with `Err(e) => Err(e)`.
+
+### An error that is never returned
+
+```rust title="AGL, rejected"
+module app
+
+pub type Oversized = { limit: Int }
+
+pub fn area(width: Int; height: Int) -> Result<Int, Oversized> {
+  Ok(width * height)
+}
+```
+
+```text title="agl check"
+src/main.agl:5:41-5:63: error[type-error-never-returned] this function never returns an error: make its result `Int`, not a `Result`
+  docs: agl explain type-error-never-returned
+```
+
+Return the `Int` itself. A function that does fail in one way and lists two
+takes the unused type out of its set.
+
 ### `?` on an `Option` in a function that returns a `Result`
 
 ```rust title="AGL, rejected"
@@ -492,6 +612,7 @@ that is not a number.
 | Handle one kind | `Err(e is TooLarge) =>` | `errors.As(err, &target)` | `Err(MyError::TooLarge(e)) =>` |
 | Find a wrapped cause | `e.find_cause<StockError>()` | `errors.As` | `source()` and `downcast_ref` |
 | Drop a result | `call-value-unused` | Compiles | A warning, `unused_must_use` |
+| Ignore any error | `match-error-ignored` | `v, _ := load()` | `load().unwrap_or(v)` |
 | A bug | A trap, stopped at `io.isolate` | `panic`, stopped by `recover` | `panic!`, stopped by `catch_unwind` |
 
 [Errors compared](compare/errors.md) puts one program in all three languages
@@ -506,6 +627,8 @@ and `null` and `nil` are `foreign-null-value`.
   [`call-propagate-operand-invalid`](../toolchain/diagnostics/call.md#call-propagate-operand-invalid), [`call-propagate-context-invalid`](../toolchain/diagnostics/call.md#call-propagate-context-invalid),
   [`call-value-unused`](../toolchain/diagnostics/call.md#call-value-unused), [`call-discard-forbidden`](../toolchain/diagnostics/call.md#call-discard-forbidden), [`call-cause-type-unreachable`](../toolchain/diagnostics/call.md#call-cause-type-unreachable),
   [`call-union-method-missing`](../toolchain/diagnostics/call.md#call-union-method-missing), [`call-union-signature-mismatch`](../toolchain/diagnostics/call.md#call-union-signature-mismatch),
+  [`call-result-ok-forbidden`](../toolchain/diagnostics/call.md#call-result-ok-forbidden), [`match-error-ignored`](../toolchain/diagnostics/match.md#match-error-ignored),
+  [`type-error-never-returned`](../toolchain/diagnostics/type.md#type-error-never-returned),
   [`match-guard-pattern-invalid`](../toolchain/diagnostics/match.md#match-guard-pattern-invalid), [`match-guard-pattern-refutable`](../toolchain/diagnostics/match.md#match-guard-pattern-refutable),
   [`match-guard-not-diverging`](../toolchain/diagnostics/match.md#match-guard-not-diverging), [`type-union-misplaced`](../toolchain/diagnostics/type.md#type-union-misplaced),
   [`type-union-member-invalid`](../toolchain/diagnostics/type.md#type-union-member-invalid), [`type-union-member-duplicate`](../toolchain/diagnostics/type.md#type-union-member-duplicate) and

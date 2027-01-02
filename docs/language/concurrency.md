@@ -235,7 +235,7 @@ import std.time
 fn nap(io: Io, span: time.Duration) -> String {
   match io.clock.sleep(span) {
     Ok(_) => "slept",
-    Err(_) => "cancelled",
+    Err(Cancelled) => "cancelled",
   }
 }
 

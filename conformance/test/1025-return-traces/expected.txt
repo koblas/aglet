@@ -51,22 +51,22 @@ FAIL  app.test_through_a_channel
 FAIL  app.test_more_than_sixteen
       returned Err(Missing("deep"))
         return trace:
-          src/main.agl:48:12  Err(…)
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
-          src/main.agl:50:22  ?
+          src/main.agl:49:12  Err(…)
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
+          src/main.agl:51:22  ?
           … and 6 more
 FAIL  app.test_err_as_a_function_value
       returned Err("made")
@@ -76,27 +76,27 @@ FAIL  app.test_err_as_a_function_value
 FAIL  app.test_exactly_sixteen
       returned Err(Missing("deep"))
         return trace:
-          src/main.agl:48:12       Err(…)
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
-          src/main.agl:50:22       ?
+          src/main.agl:49:12       Err(…)
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
+          src/main.agl:51:22       ?
           src/main_test.agl:86:19  ?
 FAIL  app.test_a_guard_else_continues
       returned Err(Wrapped(9))
         return trace:
           src/main.agl:11:5        Err(…)
-          src/main.agl:58:12       Err(…)
+          src/main.agl:59:12       Err(…)
           src/main_test.agl:92:23  ?
 FAIL  app.test_a_closed_send_in_a_select
       returned Err(Closed)
@@ -113,23 +113,23 @@ FAIL  app.test_a_some_guard_in_an_err_arm
       returned Err(Wrapped(1))
         return trace:
           src/main.agl:11:5         Err(…)
-          src/main.agl:70:16        Err(…)
+          src/main.agl:71:16        Err(…)
           src/main_test.agl:123:41  ?
 FAIL  app.test_an_untraced_err_starts_at_the_member_that_returns_it
       returned Err("inner")
         return trace:
-          src/main_test.agl:133:11  or
-          src/main_test.agl:134:12  ?
+          src/main_test.agl:134:11  or
+          src/main_test.agl:135:12  ?
 FAIL  app.test_a_cancelled_select
       returned Err(Cancelled)
         return trace:
-          src/main_test.agl:147:15  select
-          src/main_test.agl:154:14  ?
+          src/main_test.agl:148:15  select
+          src/main_test.agl:155:14  ?
 FAIL  app.test_a_chunks_error
       returned Err(Failed("fill broke its contract"))
         return trace:
-          src/main_test.agl:176:19  chunks
-          src/main_test.agl:178:25  ?
-          src/main_test.agl:179:7   ?
+          src/main_test.agl:177:19  chunks
+          src/main_test.agl:179:25  ?
+          src/main_test.agl:180:7   ?
 
 19 tests: 0 passed, 19 failed

@@ -30,7 +30,7 @@ pub fn quote(io: Io, deps: Deps, sku_text: String)
 {
   let sku = match Sku.parse(sku_text) {
     Ok(parsed) => parsed,
-    Err(_) => return Ok(Unavailable),
+    Err(BadSku) => return Ok(Unavailable),
   }
 
   let both = io.within(time.ms(800), fn(bounded) {

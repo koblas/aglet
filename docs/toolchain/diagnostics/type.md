@@ -2,7 +2,7 @@
 
 # `type` diagnostics
 
-The `type` area covers types, bounds, `impl`s, refinements and constants. It has 42 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
+The `type` area covers types, bounds, `impl`s, refinements and constants. It has 43 diagnostics. Each entry is the text `agl explain` prints. [Diagnostics](../diagnostics.md) explains names and areas.
 
 ## `type-main-signature-invalid` { #type-main-signature-invalid }
 
@@ -99,6 +99,18 @@ A value has one static type, and it must be the type its place expects: an annot
 **Fix.** convert by name (`x.to_float()`, `n.to_int()`), or change the annotation.
 
 **Look it up.** `agl explain type-value-mismatch`
+
+## `type-error-never-returned` { #type-error-never-returned }
+
+declared error that the function never returns
+
+A function that returns `Result<T, E>` returns each error type of `E` somewhere in its body: in an `Err(…)`, through a `?`, or as the result of a call. An error that never comes back makes each caller handle a failure that cannot happen. The rule judges whole types, not the variants of one. It does not hold for a method that an interface asks for, for `main`, for a type parameter, for a body with a `todo` or one that never returns, or in a test file.
+
+**Example.** `fn area(s: Shape) -> Result<Int, ParseError> { Ok(s.w * s.h) }`.
+
+**Fix.** take the error out of the result; when none is left, return the value itself, `fn area(s: Shape) -> Int`. Where a function value must return a `Result`, wrap the call: `fn(s) { Ok(area(s)) }`.
+
+**Look it up.** `agl explain type-error-never-returned`
 
 ## `type-argument-count-mismatch` { #type-argument-count-mismatch }
 

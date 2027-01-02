@@ -7,13 +7,9 @@ type A = | A1
 
 type B = | B1
 
-fn a() -> Result<Int, A> {
-  Ok(1)
-}
+fn a() -> Result<Int, A> { todo }
 
-fn b() -> Result<Int, B> {
-  Ok(2)
-}
+fn b() -> Result<Int, B> { todo }
 
 fn run<T, E>(f: fn() -> Result<T, E>) -> Result<T, E> {
   f()

@@ -61,7 +61,7 @@ fn test_making_under_a_missing_parent_is_not_found(t: Test) {
   t.equal(files.make_dir("no/dir"), want: Err(fs.NotFound("no/dir")))
   match files.create("no/file") {
     Ok(w) => {
-      w.finish().or(())
+      w.finish().ok().or(())
       t.fail("a writer under a missing parent")
     },
     Err(e) => t.equal(e, want: fs.NotFound("no/file")),
@@ -117,7 +117,7 @@ fn test_the_root_checks_in_order(t: Test) {
   t.equal(files.rename(from: "/", to: "x"), want: Err(fs.Denied("x")))
   match files.create("/") {
     Ok(w) => {
-      w.finish().or(())
+      w.finish().ok().or(())
       t.fail("a writer at the root")
     },
     Err(e) => t.equal(e, want: fs.Failed("is a directory")),
@@ -127,7 +127,7 @@ fn test_the_root_checks_in_order(t: Test) {
 fn test_create_through_an_add_only_view_at_a_root(t: Test) {
   match t.io.fs.add_only().create("/") {
     Ok(w) => {
-      w.finish().or(())
+      w.finish().ok().or(())
       t.fail("a writer at the root")
     },
     Err(e) => t.equal(e, want: fs.Exists("/")),

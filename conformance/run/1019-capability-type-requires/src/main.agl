@@ -6,7 +6,8 @@ fn picky(io: Out) -> Int
   requires 1 > 2
 {
   match io.console.print("unreachable") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
   return 1
 }

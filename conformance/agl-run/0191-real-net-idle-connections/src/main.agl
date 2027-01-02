@@ -46,13 +46,23 @@ fn ask(io: Io, port: net.Port, n: Int, wait: time.Duration)
         Some(Ok(b)) => {
           back = back + b.len()
         },
-        _ => {},
+        Some(Err(e)) => {
+          assert false, f"{e}"
+        },
+        None => {},
       }
     }
     w.finish()?
     return Ok(back)
   })?
   return Ok(back)
+}
+
+fn asked(r: Result<Int, stream.Error | net.Error | Cancelled>) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(e) => f"{e}".len(),
+  }
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error | Cancelled> {
@@ -65,7 +75,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | net.Error |
   io.group(fn(g) -> Result<(), stream.Error | net.Error | Cancelled> {
     let server = g.spawn(fn(t) { net.serve(t, take l, answer) })
     let waiting = g.spawn(fn(t) {
-      task.each(t, clients, fn(u, i) { ask(u, port, 1, time.ms(300)).or(0) }, limit: 40)
+      task.each(t, clients, fn(u, i) { asked(ask(u, port, 1, time.ms(300))) }, limit: 40)
     })
     let busy = ask(g.io, port, 200, time.ms(20))?
     var idle = 0

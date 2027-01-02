@@ -48,7 +48,9 @@ fn best_service(; fragile: Bool, weight: Int, distance: Int, declared_value: Int
         return Ok("express")
       }
     },
-    Err(_) => {},
+    Err(InvalidWeight(_)) => {},
+    Err(InvalidDistance(_)) => {},
+    Err(TooHeavy(weight: _, ..)) => {},
   }
   let standard = quote(
     express: false,

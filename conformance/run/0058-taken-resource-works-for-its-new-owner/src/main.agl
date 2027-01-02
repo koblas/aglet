@@ -19,7 +19,7 @@ fn finish(l: take Lease, n: Int) -> List<Int> {
   return held
 }
 
-fn text(r: take stream.Reader<fs.File>) -> Result<String, stream.Error | fs.Error | Cancelled> {
+fn text(r: take stream.Reader<fs.File>) -> Result<String, stream.Error | Cancelled> {
   Ok(r.read_line()?.or("nothing"))
 }
 

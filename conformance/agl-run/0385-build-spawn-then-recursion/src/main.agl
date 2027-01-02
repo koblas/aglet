@@ -28,7 +28,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     g.io.clock.sleep(time.ms(5))?
     let again = g.io.clock.now()
     match tx.send(g.io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     let _ = spin(g.io, again, 400, n: 80)
     let after = g.io.clock.now()

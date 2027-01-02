@@ -21,7 +21,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
   let read: fn(take stream.Reader<stream.Memory>) -> String = fn(take r) {
     match r.read_line() {
       Ok(Some(line)) => line,
-      _ => "none",
+      Ok(_) => "none",
+      Err(e) => f"none: {e}",
     }
   }
   io.console.print(read(take stream.Reader.over(take stream.memory("kl\n".to_bytes()))))?
@@ -48,7 +49,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), stream.Error | Cancelled> 
 fn first_line(r: take stream.Reader<stream.Memory>) -> String {
   match r.read_line() {
     Ok(Some(line)) => line,
-    _ => "none",
+    Ok(_) => "none",
+    Err(e) => f"none: {e}",
   }
 }
 

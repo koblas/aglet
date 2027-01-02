@@ -12,10 +12,10 @@ fn stuck(io: Io, req: http.Request) -> http.Response {
     Ok(l) => {
       match l.accept() {
         Ok(_) => http.text(200, "accepted"),
-        Err(_) => http.text(500, "failed"),
+        Err(e) => http.text(500, f"failed: {e}"),
       }
     },
-    Err(_) => http.text(500, "no listener"),
+    Err(e) => http.text(500, f"no listener: {e}"),
   }
 }
 

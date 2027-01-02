@@ -14,7 +14,7 @@ type Req =
   | Again(to: Sender<Req>)
 
 // Lets its `Receiver` go after `wait` milliseconds, with no `recv`.
-fn keep(io: Io, wait: Int, inbox: Receiver<Req>) -> Result<(), task.Closed | Cancelled> {
+fn keep(io: Io, wait: Int, inbox: Receiver<Req>) -> Result<(), Cancelled> {
   io.clock.sleep(time.ms(wait))?
   if wait < 0 {
     let _ = inbox.recv(io)?
@@ -79,7 +79,7 @@ fn dies(io: Io, n: Int, reply: Sender<String>) -> Result<(), task.Closed | Cance
   return keep(io, 0, rx)
 }
 
-fn cancelled(io: Io) -> Result<Receiver<String>, task.Closed | Cancelled> {
+fn cancelled(io: Io) -> Result<Receiver<String>, Cancelled> {
   let (reply, rx) = task.channel<String>(io, capacity: 1)
   io.group(fn(g) -> Result<(), Cancelled> {
     let t = g.spawn(fn(t) { holds(t, 3600000, reply) })

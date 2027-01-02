@@ -24,7 +24,7 @@ fn slow(x: Io, name: String) -> Int {
       x.log.info(f"{name} slept")
       return 1
     },
-    Err(_) => {
+    Err(Cancelled) => {
       x.log.info(f"{name} cancelled")
       return 2
     },

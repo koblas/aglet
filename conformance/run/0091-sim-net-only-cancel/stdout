@@ -4,6 +4,6 @@ cancelled scope timed out
 failed not a host name: bad host
 failed not a host name: bad host
 denied Other.test
-other
-other
+other: Unreachable
+other: Unreachable
 denied b.test

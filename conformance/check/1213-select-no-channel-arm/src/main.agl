@@ -7,5 +7,5 @@ fn empty(io: Io) -> Result<Int, Cancelled> {
   let b = select {
     else => 1,
   }?
-  return Ok(a.or(0) + b)
+  return Ok(a? + b)
 }

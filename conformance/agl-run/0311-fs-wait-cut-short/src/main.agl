@@ -22,7 +22,7 @@ fn fill_once(io: Io) -> Bool {
       r.close()
       got
     },
-    Err(_) => false,
+    Err(e) => f"{e}" == "",
   }
 }
 

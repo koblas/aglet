@@ -70,7 +70,7 @@ pub fn p11<T: Json>(x: T, via: Via) -> Int {
     Encode => json.encode((x, x)).len(),
     Decode => match json.decode<(T, T)>("[]") {
       Ok(_) => 1,
-      Err(_) => 0,
+      Err(json.Error(message: _, ..)) => 0,
     },
     Shown => f"{W((x, x))}".len(),
     Added => match W((x, x)) + W((x, x)) {

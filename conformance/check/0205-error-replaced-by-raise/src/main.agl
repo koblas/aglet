@@ -1,0 +1,26 @@
+module app
+
+// Pins match-error-ignored where the arm leaves through `?`: `Err(x)?` returns
+// another error, as `return Err(x)` does (#1097).
+type Problem = | Missing | Late
+
+type Lost = { why: String }
+
+fn raised(r: Result<Int, Problem>) -> Result<Int, Lost> {
+  let n = match r {
+    Ok(n) => n,
+    Err(_) => Err(Lost("no number"))?,
+  }
+  return Ok(n + 1)
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  let found = [raised(Ok(1)), raised(Err(Missing)), raised(Err(Late))]
+  for r in found {
+    match r {
+      Ok(n) => io.console.print(f"{n}")?,
+      Err(Lost(why)) => io.console.print(why)?,
+    }
+  }
+  return Ok(())
+}

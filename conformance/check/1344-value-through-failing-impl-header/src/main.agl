@@ -9,7 +9,9 @@ fn reader() -> Int {
   let r = stream.Reader.over(take 5)
   let n = match r.read_line() {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
   r.close()
   return n

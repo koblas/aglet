@@ -12,7 +12,8 @@ fn in_a_select_arm(io: Io, xs: List<Int>) -> Result<Int, Cancelled> {
   for i in 0..<1000 {
     match tx.send(io, i) {
       Ok(_) => {},
-      Err(_) => return Ok(n),
+      Err(Cancelled) => return Ok(n),
+      Err(task.Closed) => return Ok(n),
     }
     select {
       m = rx.recv(io) => {
@@ -34,7 +35,8 @@ fn stored_by_each_arm(io: Io) -> Result<Int, Cancelled> {
     state.push(i)
     match tx.send(io, i) {
       Ok(_) => {},
-      Err(_) => return Ok(0),
+      Err(Cancelled) => return Ok(0),
+      Err(task.Closed) => return Ok(0),
     }
     select {
       _ = rx.recv(io) if i % 2 == 0 => history.push(state),

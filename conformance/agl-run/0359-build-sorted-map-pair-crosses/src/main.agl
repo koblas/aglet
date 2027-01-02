@@ -8,6 +8,9 @@ import std.collections
 fn pair(zero: Int)
   -> Result<(collections.SortedMap<Int, String>, collections.SortedMap<Int, String>), Cancelled>
 {
+  if zero > 9 {
+    return Err(Cancelled)
+  }
   var m: collections.SortedMap<Int, String> = collections.SortedMap.empty()
   for k in 1..<8 {
     m.insert(k * 10, f"v{k + zero}")

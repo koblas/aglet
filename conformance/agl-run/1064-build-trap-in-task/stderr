@@ -2,5 +2,5 @@
 {"level":"info","message":"body print cancelled after sibling cancelled"}
 src/main.agl:14:10: trap Overflow: the result does not fit `Int`
   src/main.agl:14:10
-  src/main.agl:35:14
+  src/main.agl:36:14
   src/main.agl:31:15

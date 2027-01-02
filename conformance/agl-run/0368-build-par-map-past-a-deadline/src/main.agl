@@ -24,7 +24,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   })
   match r {
     Finished(Ok(n)) => io.console.print(f"in time: {n}")?,
-    Finished(Err(_)) => io.console.print("cancelled")?,
+    Finished(Err(Cancelled)) => io.console.print("cancelled")?,
     TimedOut => io.console.print("timed out")?,
   }
   return Ok(())

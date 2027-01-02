@@ -11,7 +11,7 @@ import std.time
 fn note<T>(io: Io, what: String, r: Result<T, stream.Error | Cancelled>) {
   match r {
     Err(Cancelled) => io.log.info(f"{what}: cancelled"),
-    Err(_) => io.log.info(f"{what}: error"),
+    Err(e) => io.log.info(f"{what}: error: {e}"),
     Ok(_) => io.log.info(f"{what}: ok"),
   }
 }
@@ -19,7 +19,7 @@ fn note<T>(io: Io, what: String, r: Result<T, stream.Error | Cancelled>) {
 fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error | Cancelled>) {
   match r {
     Err(Cancelled) => io.log.info(f"{what}: cancelled"),
-    Err(_) => io.log.info(f"{what}: error"),
+    Err(e) => io.log.info(f"{what}: error: {e}"),
     Ok(rd) => {
       rd.close()
       io.log.info(f"{what}: ok")
@@ -30,7 +30,7 @@ fn opened(io: Io, what: String, r: take Result<stream.Reader<fs.File>, fs.Error 
 fn created(io: Io, what: String, r: take Result<stream.Writer<fs.File>, fs.Error | Cancelled>) {
   match r {
     Err(Cancelled) => io.log.info(f"{what}: cancelled"),
-    Err(_) => io.log.info(f"{what}: error"),
+    Err(e) => io.log.info(f"{what}: error: {e}"),
     Ok(w) => note(io, f"{what}: ok, then finish", w.finish()),
   }
 }

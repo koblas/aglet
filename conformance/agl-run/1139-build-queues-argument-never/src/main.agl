@@ -23,14 +23,19 @@ fn pushed(n: Int) -> Natural {
   return shared.len()
 }
 
+// What `r` trapped with.
+fn message<T>(r: Result<T, Trap>) -> String {
+  match r {
+    Ok(_) => "no trap",
+    Err(t) => t.message,
+  }
+}
+
 fn missing(io: Io, n: Int) -> String {
   let line = io.isolate(fn(inner) { line_of(n).len() })
   let heap = io.isolate(fn(inner) { heap_of(n).len() })
   let push = io.isolate(fn(inner) { pushed(n) })
-  return match (line, heap, push) {
-    (Err(a), Err(b), Err(c)) => f"{a.message}, {b.message}, {c.message}",
-    _ => "no trap",
-  }
+  return f"{message(line)}, {message(heap)}, {message(push)}"
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {

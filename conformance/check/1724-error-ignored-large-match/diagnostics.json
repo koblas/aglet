@@ -1,0 +1,78 @@
+[
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `P` without naming it: name what may be dropped, as in `(Err(V0), S117)`, `(Err(V1), S117)`, `(Err(V2), S117)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 368
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 368
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `P` without naming it: name what may be dropped, as in `(Err(V0), S118)`, `(Err(V1), S118)`, `(Err(V2), S118)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 369
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 369
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `P` without naming it: name what may be dropped, as in `(Err(V0), S119)`, `(Err(V1), S119)`, `(Err(V2), S119)`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 370
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 370
+      }
+    }
+  },
+  {
+    "code": "match-coverage-uncheckable",
+    "docs": "agl explain match-coverage-uncheckable",
+    "fixes": [],
+    "message": "this match is too large to check that its arms cover every value: split it, matching part of the value in an inner `match`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 4,
+        "line": 850
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 404
+      }
+    }
+  }
+]

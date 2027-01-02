@@ -206,10 +206,17 @@ fn swapped() -> Int {
   return n
 }
 
+fn found_or(r: Result<Int, Missing>, fallback: Int) -> Int {
+  match r {
+    Ok(n) => n,
+    Err(Missing(_)) => fallback,
+  }
+}
+
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
-  let a = ended_early() + handed_over() + taken_out().or(0) + copied_once()
+  let a = ended_early() + handed_over() + found_or(taken_out(), 0) + copied_once()
   let b = then_returns([1], k: 3).len() + then_breaks([1], k: 3) + number_field()
   let c = now_and_then() + popped() + reset() + emptied_by_a_call()
-  let d = not_stored_again() + nothing_to_replace() + swapped() + taken_out_by_name().or(0)
+  let d = not_stored_again() + nothing_to_replace() + swapped() + found_or(taken_out_by_name(), 0)
   return io.console.print(f"{a} {b} {c} {d}")
 }

@@ -22,7 +22,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   }
   match forgets(io) {
     Ok(_) => io.console.print("finished")?,
-    Err(_) => io.console.print("left behind")?,
+    Err(e) => io.console.print(f"left behind: {e}")?,
   }
   let kept = io.fs.list("d")?
   io.console.print(f"{kept.len()}")?

@@ -89,6 +89,6 @@ let decoded: Int = via()
 fn via() -> Int {
   match json.decode<Box>("{\"c\":1}") {
     Ok(b) => b.c,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }

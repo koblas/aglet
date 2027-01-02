@@ -1,0 +1,36 @@
+module app
+
+import app.store
+
+// The error says nothing that this module can name.
+pub fn sealed(n: Int) -> Int {
+  match store.sealed(n) {
+    Ok(v) => v,
+    Err(_) => 0,
+  }
+}
+
+pub fn sealed_guard(n: Int) -> Int {
+  guard let Ok(v) = store.sealed(n) else _ {
+    return 0
+  }
+  return v
+}
+
+pub fn named(n: Int) -> Int {
+  match store.load(n) {
+    Ok(v) => v,
+    Err(store.Missing) => 0,
+    Err(store.Broken(_)) => 1,
+  }
+}
+
+// Only the part with no name is left for the `_`.
+pub fn both(n: Int) -> Int {
+  match store.either(n) {
+    Ok(v) => v,
+    Err(store.Missing) => 0,
+    Err(store.Broken(_)) => 1,
+    Err(_) => 2,
+  }
+}

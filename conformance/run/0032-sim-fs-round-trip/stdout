@@ -1,2 +1,2 @@
 hello
-missing is an error
+missing is an error: NotFound("missing.txt")

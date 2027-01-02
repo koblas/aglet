@@ -9,7 +9,9 @@ fn churn(io: Io) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<Int>(io, capacity: 1)
   for {
     match tx.send(io, 1) {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     let _ = rx.recv(io)?
   }

@@ -1,0 +1,11 @@
+module app.clock
+
+pub type Late = { by: Int }
+
+pub fn wait(n: Int) -> Result<Int, Late> {
+  if n == 0 {
+    Err(Late(n))
+  } else {
+    Ok(n)
+  }
+}

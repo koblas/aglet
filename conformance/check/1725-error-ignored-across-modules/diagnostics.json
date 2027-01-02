@@ -1,0 +1,112 @@
+[
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `store.Problem` without naming it: name what may be dropped, as in `Err(store.Missing)`, `Err(store.Broken(_))`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `store.Problem | store.Sealed` without naming it: name what may be dropped, as in `Err(store.Broken(_))`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `clock.Late` without naming it: bind the error and use it; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 26
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `Hidden` is private to this module, but function `hidden` is `pub` and shows it to modules that cannot name it: mark `Hidden` `pub`, or make function `hidden` private",
+    "related": [
+      {
+        "message": "`Hidden` is declared here",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 9
+          },
+          "file": "src/store/store.agl",
+          "start": {
+            "col": 6,
+            "line": 9
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 44,
+        "line": 27
+      },
+      "file": "src/store/store.agl",
+      "start": {
+        "col": 38,
+        "line": 27
+      }
+    }
+  },
+  {
+    "code": "match-error-ignored",
+    "docs": "agl explain match-error-ignored",
+    "fixes": [],
+    "message": "this `_` drops a `Problem | Sealed` without naming it: name what may be dropped, as in `Err(Sealed(_))`; or leave with another error",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 41
+      },
+      "file": "src/store/store.agl",
+      "start": {
+        "col": 9,
+        "line": 41
+      }
+    }
+  }
+]

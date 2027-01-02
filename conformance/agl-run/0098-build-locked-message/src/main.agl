@@ -14,7 +14,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (tx, rx) = task.channel<task.Locked<Int>>(io, capacity: 1)
   match tx.send(io, task.locked(io, 41 + args.len())) {
     Ok(_) => {},
-    Err(_) => io.console.print("closed")?,
+    Err(Cancelled) => io.console.print("closed")?,
+    Err(task.Closed) => io.console.print("closed")?,
   }
   match rx.recv(io)? {
     Some(cell) => io.console.print(f"got {cell.with(io, bump)?}")?,

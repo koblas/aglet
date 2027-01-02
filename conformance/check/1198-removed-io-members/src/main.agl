@@ -21,7 +21,9 @@ fn old_conn(conn: net.Conn, n: Net, data: Bytes) {
 fn old_accept(listener: net.Listener, n: Net) {
   match listener.accept(n) {
     Ok(conn) => conn.reader().close(),
-    Err(_) => (),
+    Err(e) => {
+      assert false, f"{e}"
+    },
   }
 }
 

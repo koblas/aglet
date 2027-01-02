@@ -21,14 +21,18 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let one = g.spawn(fn(t) -> Result<(), Cancelled> {
       let mine = work(1)
       match btx.send(t, arx.recv(t)?.or(mine)) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(task.Closed) => {},
       }
       return Ok(())
     })
     let two = g.spawn(fn(t) -> Result<(), Cancelled> {
       let mine = work(work(2))
       match atx.send(t, brx.recv(t)?.or(mine)) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(task.Closed) => {},
       }
       return Ok(())
     })

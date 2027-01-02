@@ -79,6 +79,10 @@ pub struct Sig {
 /// The set of errors every body with an `Io` returns.
 pub const ERRORS: &str = "Stop | Cancelled";
 
+/// Returns `Stop` for an `n` that no run has: a body may hold nothing else that
+/// fails, and a declared error is one that the body returns.
+pub const STOPS: &str = "if n == -7 {\nreturn Err(Stop([\"far\"]))\n}\n";
+
 /// The most statements one call may run, its loops counted.
 const COST: usize = 600;
 
@@ -142,7 +146,7 @@ pub fn source(program: &Program) -> String {
         r.show("end");
     });
     r.out.push_str(&format!(
-        "\nfn run(io: Io, n: Int) -> Result<(), {ERRORS}> {{\n{text}return Ok(())\n}}\n{}",
+        "\nfn run(io: Io, n: Int) -> Result<(), {ERRORS}> {{\n{STOPS}{text}return Ok(())\n}}\n{}",
         table::MAIN
     ));
     let text = table::with_declarations(&r.out);

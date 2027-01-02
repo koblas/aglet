@@ -15,14 +15,14 @@ type Box = { c: Capped }
 fn dec<T: Json>() -> Int {
   match json.decode<T>("{\"c\":1}") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
 fn dec_list<T: Json>() -> Int {
   match json.decode<List<T>>("[]") {
     Ok(xs) => xs.len(),
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 
@@ -33,7 +33,7 @@ fn outer<U: Json>() -> Int {
 fn first<T: Json>(fallback: T) -> T {
   match json.decode<T>("1") {
     Ok(v) => v,
-    Err(_) => fallback,
+    Err(json.Error(message: _, ..)) => fallback,
   }
 }
 
@@ -48,7 +48,7 @@ type Capped2 = Int in 0..=cap2
 fn dec2<T: Json, U: Json>() -> Int {
   match json.decode<T>("1") {
     Ok(_) => 1,
-    Err(_) => 0,
+    Err(json.Error(message: _, ..)) => 0,
   }
 }
 

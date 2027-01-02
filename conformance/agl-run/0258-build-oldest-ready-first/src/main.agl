@@ -43,7 +43,9 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     }
     for n in 1..=2 {
       match tx.send(g.io, n) {
-        _ => {},
+        Ok(_) => {},
+        Err(Cancelled) => {},
+        Err(task.Closed) => {},
       }
     }
     g.io.checkpoint()?

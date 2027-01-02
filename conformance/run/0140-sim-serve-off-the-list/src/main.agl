@@ -13,7 +13,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let near = io.net.listen_only().only(hosts: ["localhost"])
   match http.serve(io, near, host: "127.0.0.1", port: 8080, handler: show) {
     Err(http.Connect(net.Denied(h))) => io.console.print(f"Denied({h})")?,
-    _ => io.console.print("unexpected")?,
+    Ok(_) => io.console.print("unexpected")?,
+    Err(e) => io.console.print(f"unexpected: {e}")?,
   }
   return Ok(())
 }

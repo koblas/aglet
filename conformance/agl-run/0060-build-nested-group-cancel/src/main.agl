@@ -10,17 +10,16 @@ import std.time
 fn outcome(r: Result<(), Cancelled>) -> String {
   match r {
     Ok(_) => "slept",
-    Err(_) => "cancelled",
+    Err(Cancelled) => "cancelled",
   }
 }
 
-fn middle(io: Io) -> Result<(), Cancelled> {
+fn middle(io: Io) {
   let got = io.group(fn(g) -> String {
     let deep = g.spawn(fn(t) { outcome(t.clock.sleep(time.seconds(5))) })
     return deep.join()
   })
   io.log.info(f"inner joined {got}")
-  return Ok(())
 }
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
@@ -28,7 +27,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     let m = g.spawn(fn(t) { middle(t) })
     g.io.console.print("outer body returns")?
     if args.len() > 100 {
-      m.join()?
+      m.join()
     }
     return Ok(())
   })?

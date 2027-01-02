@@ -19,10 +19,14 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let (btx, brx) = task.channel<String>(io, capacity: 4)
   for i in 0..<3 {
     match atx.send(io, f"a{i}") {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
     match btx.send(io, f"b{i}") {
-      _ => {},
+      Ok(_) => {},
+      Err(Cancelled) => {},
+      Err(task.Closed) => {},
     }
   }
   for _ in 0..<6 {

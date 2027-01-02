@@ -45,7 +45,7 @@ fn show(io: Io, r: Result<Option<String>, stream.Error | Cancelled>) -> Result<(
     Ok(Some(line)) => io.console.print(f"line {line}")?,
     Ok(None) => io.console.print("end")?,
     Err(stream.Failed(reason)) => io.console.print(f"failed: {reason}")?,
-    Err(_) => io.console.print("other error")?,
+    Err(e) => io.console.print(f"other error: {e}")?,
   }
   return Ok(())
 }

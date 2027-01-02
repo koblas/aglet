@@ -12,5 +12,10 @@ pub fn pay(
 )
   -> Result<Int, Zebra | billing.Error | Apple>
 {
-  Ok(amount)
+  match amount {
+    0 => Err(Red),
+    1 => Err(Stripe),
+    2 => Err(billing.Expired),
+    _ => Ok(amount),
+  }
 }

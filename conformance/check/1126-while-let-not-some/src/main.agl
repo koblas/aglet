@@ -18,9 +18,16 @@ fn result_pattern() -> Int {
   return i
 }
 
+fn seen(n: Int) -> Option<Option<Int>> {
+  match read(n) {
+    Ok(o) => Some(o),
+    Err(Fault) => None,
+  }
+}
+
 fn refutable_inner() -> Int {
   var i = 0
-  while let Some(Some(n)) = read(i).ok() {
+  while let Some(Some(n)) = seen(i) {
     i = i + n
   }
   return i

@@ -1,12 +1,16 @@
 module app
 
+import std.fs
+import std.net
+
 // A trap that ends the program leaves the narrowed capabilities of the
 // frames it crosses, in a task and in `main`; a build frees them all the
 // same (design 926, Part E).
 fn say(io: Io, f: FsRead) {
   let there = f.stat("f.txt").is_ok()
   match io.console.print(f"exists: {there}") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
   }
 }
 
@@ -17,15 +21,31 @@ fn boom(io: Io, i: Int) -> Int {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   match io.fs.make_dir("a") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(fs.NotFound(_)) => {},
+    Err(fs.Denied(_)) => {},
+    Err(fs.Exists(_)) => {},
+    Err(fs.Failed(_)) => {},
   }
   match io.fs.write_string("a/f.txt", content: "x") {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(fs.NotFound(_)) => {},
+    Err(fs.Denied(_)) => {},
+    Err(fs.Exists(_)) => {},
+    Err(fs.Failed(_)) => {},
   }
   let top = io.fs.dir("a").read_only()
   let n = io.net.only(hosts: ["a.test"])
   match n.connect(host: "a.test", port: 1) {
-    _ => {},
+    Ok(_) => {},
+    Err(Cancelled) => {},
+    Err(net.Refused) => {},
+    Err(net.Unreachable) => {},
+    Err(net.Reset) => {},
+    Err(net.Denied(_)) => {},
+    Err(net.Failed(_)) => {},
   }
   io.group(fn(g) {
     let t = g.spawn(fn(t) { boom(t, 1) })
