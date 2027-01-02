@@ -1,18 +1,18 @@
 //! The real halves of the `agl_rt_fs_*` entry points (`sim/fs.rs`
 //! `entry`), on the worker: each call's io point is already past (the
 //! emitted code's). Work that reads or writes data runs as one helper job
-//! the task parks on; the publishing steps (`renameat` of a whole-file
-//! write and of `finish`, `make_dir`, `remove`, `rename`) run here, after
+//! the task parks on; the publishing steps ([`Staged::publish`] of a
+//! whole-file write and of `finish`, `make_dir`, `remove`, `rename`) run here, after
 //! it. A call cut short while parked gives [`CUT`] and has published
 //! nothing: its job is abandoned and its record dropped when it arrives
 //! (AR-31). Outcomes are `sim/fs.rs`'s, the field of an error written to
 //! `out` as a new string.
 
 pub(crate) use super::Lens;
-use super::{Bytes, Listing};
 use super::{
-    CUT, Done, Fault, Fd, Staged, Work, drop_job, failed, fault, finish_job, job, run_job,
+    At, CUT, Done, Fault, Fd, Staged, Work, drop_job, failed, fault, finish_job, job, run_job,
 };
+use super::{Bytes, Listing};
 use crate::Str;
 use crate::count::Drop;
 use crate::list;
@@ -96,11 +96,6 @@ fn other() -> ! {
     internal(b"a host job gave another result")
 }
 
-/// `lens` and `path` copied for a job, which owns what it reads.
-fn own(lens: Lens<'_>, path: &[u8]) -> (Option<Bytes>, bool, Bytes) {
-    (lens.place.map(Bytes::of), lens.read_only, Bytes::of(path))
-}
-
 fn ok(out: *mut Str) -> i32 {
     put_str(out, null_mut(), 0);
     0
@@ -131,11 +126,8 @@ pub(crate) fn read(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, path) = own(lens, path);
     let w = Work::Read {
-        place,
-        read_only,
-        path,
+        at: At::of(lens, path),
     };
     match run(w, tok, site) {
         None => cut(out),
@@ -160,11 +152,8 @@ pub(crate) fn write(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, p) = own(lens, path);
     let w = Work::Stage {
-        place,
-        read_only,
-        path: p,
+        at: At::of(lens, path),
         data: Bytes::of(data),
     };
     match run(w, tok, site) {
@@ -184,11 +173,8 @@ pub(crate) fn list(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, path) = own(lens, path);
     let w = Work::List {
-        place,
-        read_only,
-        path,
+        at: At::of(lens, path),
     };
     let ls: Listing = match run(w, tok, site) {
         None => return cut(out),
@@ -218,11 +204,8 @@ pub(crate) fn stat(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, path) = own(lens, path);
     let w = Work::Stat {
-        place,
-        read_only,
-        path,
+        at: At::of(lens, path),
     };
     match run(w, tok, site) {
         None => cut(out),
@@ -374,11 +357,8 @@ pub(crate) fn open(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, p) = own(lens, path);
     let w = Work::Open {
-        place,
-        read_only,
-        path: p,
+        at: At::of(lens, path),
     };
     let fd = match run(w, tok, site) {
         None => return cut(out),
@@ -462,7 +442,7 @@ extern "C" fn host_drain(v: *mut u8, data: *const Str, err: *mut u8, site: i32) 
 }
 
 /// A real file's `finish`, which takes the sink: an io point, then the
-/// rename that publishes, here and never cut short (AR-31).
+/// step that publishes, here and never cut short (AR-31).
 extern "C" fn host_finish(v: *mut u8, err: *mut u8, _site: i32) -> i64 {
     let o: *mut HostOut = v.cast();
     // SAFETY: the writer's live sink.
@@ -500,11 +480,8 @@ pub(crate) fn create(
     out: *mut Str,
     site: i32,
 ) -> i32 {
-    let (place, read_only, p) = own(lens, path);
     let w = Work::Stage {
-        place,
-        read_only,
-        path: p,
+        at: At::of(lens, path),
         data: Bytes::new(),
     };
     let release = |errs: &SinkErrs| {

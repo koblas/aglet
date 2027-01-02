@@ -114,10 +114,7 @@ fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Er
       "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 20000000\r\n\r\n",
     ),
     ("gzip", "POST / HTTP/1.1\r\nhost: h.test\r\ntransfer-encoding: gzip\r\n\r\n"),
-    (
-      "content-length 3x",
-      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 3x\r\n\r\nabc",
-    ),
+    ("content-length 3x", "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 3x\r\n\r\nabc"),
     (
       "two content-lengths",
       "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 3\r\ncontent-length: 4\r\n\r\nabcd",
@@ -128,15 +125,14 @@ fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Er
     ),
     ("two hosts", "GET / HTTP/1.1\r\nhost: h.test\r\nhost: h.test\r\n\r\n"),
     ("asterisk-form", "OPTIONS * HTTP/1.1\r\nhost: h.test\r\n\r\n"),
-    (
-      "body ends early",
-      "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 10\r\n\r\nabc",
-    ),
+    ("body ends early", "POST / HTTP/1.1\r\nhost: h.test\r\ncontent-length: 10\r\n\r\nabc"),
     ("HTTP/2.0", "GET / HTTP/2.0\r\nhost: h.test\r\n\r\n"),
   ]
   let old = "GET /old HTTP/1.0\r\n\r\n"
   let seen = io.group(fn(g) -> Result<List<String>, stream.Error | net.Error | Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "127.0.0.1", port: port, handler: show)
+    })
     var got: List<String> = []
     for (label, request) in requests {
       got.push(f"{label}: {status_of(exchange(g.io, port, request)?)}")

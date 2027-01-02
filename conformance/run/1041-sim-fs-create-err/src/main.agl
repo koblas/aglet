@@ -3,10 +3,11 @@ module app
 import std.fs
 import std.stream
 
-// An `fs.Error` from `Fs.create` through a read-only view that leaves
+// An `fs.Error` from `Fs.create` through an add-only view that leaves
 // `main` by `?`: AR-2's report, exit 1, its trace starting at `create`, in
 // both builds (design 782, ST-13).
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | stream.Error | Cancelled> {
-  let w = io.fs.read_only().create("out.txt")?
+  io.fs.write_string("out.txt", content: "kept")?
+  let w = io.fs.add_only().create("out.txt")?
   return w.finish()
 }

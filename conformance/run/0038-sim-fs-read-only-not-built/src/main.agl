@@ -2,16 +2,17 @@ module app
 
 import std.fs
 
-// `Fs.read_only` on the whole file system (DOC-SPEC 8 "Narrowing"): the
-// interpreter runs it under the simulated `Io`; `agl build` refuses it
-// (run/build-skip, #782).
+// `Fs.read_only` and `Fs.add_only` on the whole file system (DOC-SPEC 8
+// "Narrowing"), in both builds: the first reads it, and the second leaves
+// what is there as it was.
 pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
   io.fs.write_string("a.txt", content: "a")?
   let ro = io.fs.read_only()
   io.console.print(ro.read_string("a.txt")?)?
-  match ro.remove("a.txt") {
-    Err(fs.Denied(p)) => io.console.print(f"Denied({p})")?,
+  match io.fs.add_only().write_string("a.txt", content: "b") {
+    Err(fs.Exists(p)) => io.console.print(f"Exists({p})")?,
     _ => io.console.print("unexpected")?,
   }
+  io.console.print(ro.read_string("a.txt")?)?
   return Ok(())
 }

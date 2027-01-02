@@ -1,0 +1,4 @@
+module app
+
+// A prelude name cannot be declared again.
+type ConsolePrint = { line: String }

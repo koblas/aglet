@@ -52,7 +52,7 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>, port: net.Port) -> S
 // `http.get`, again every 10 ms while nothing listens yet, at most
 // `tries` times: `serve` binds inside its task (AR-59).
 fn get_when_up(io: Io, url: String, tries: Int) -> Result<http.Response, http.Error | Cancelled> {
-  let r = http.get(io.net, url)
+  let r = http.get(io.net.connect_only(), url)
   match r {
     Err(http.Connect(net.Refused)) => {
       if tries > 1 {
@@ -91,7 +91,9 @@ fn request(method: http.Method, url: String; headers: List<(String, String)>, bo
 fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Error | Cancelled> {
   let base = f"http://127.0.0.1:{port}"
   let seen = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "127.0.0.1", port: port, handler: show) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "127.0.0.1", port: port, handler: show)
+    })
     let n = g.io.net
     let first = get_when_up(g.io, f"{base}/items?id=3", 100)
     let posted = [
@@ -112,12 +114,12 @@ fn talk(io: Io, port: net.Port) -> Result<(), stream.Error | net.Error | http.Er
     let put = request(http.Put, f"{base}/empty", headers: [], body: "")
     let got = [
       answer(first, port),
-      answer(http.send(n, post), port),
-      answer(http.send(n, named), port),
-      answer(http.send(n, head), port),
-      answer(http.send(n, put), port),
-      answer(http.get(n, f"{base}/json"), port),
-      answer(http.get(n, f"{base}/nobody"), port),
+      answer(http.send(n.connect_only(), post), port),
+      answer(http.send(n.connect_only(), named), port),
+      answer(http.send(n.connect_only(), head), port),
+      answer(http.send(n.connect_only(), put), port),
+      answer(http.get(n.connect_only(), f"{base}/json"), port),
+      answer(http.get(n.connect_only(), f"{base}/nobody"), port),
     ]
     server.cancel()
     return Ok(got)

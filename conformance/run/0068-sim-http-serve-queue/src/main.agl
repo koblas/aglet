@@ -27,7 +27,7 @@ fn slow(io: Io, req: http.Request) -> http.Response {
 }
 
 fn relay(io: Io, req: http.Request) -> http.Response {
-  match http.get(io.net, "http://inner.test/") {
+  match http.get(io.net.connect_only(), "http://inner.test/") {
     Ok(r) => http.Response(status: r.status, headers: [], body: r.body),
     Err(_) => http.text(502, "bad gateway"),
   }
@@ -40,26 +40,30 @@ fn inner(io: Io, req: http.Request) -> http.Response {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
     let server = g.spawn(fn(t) {
-      let r = http.serve(t, host: "api.test", port: 80, handler: slow)
+      let r = http.serve(t, t.net.listen_only(), host: "api.test", port: 80, handler: slow)
       t.log.info(f"serve ended {r.is_err()}")
     })
     g.io.clock.sleep(time.ms(1))?
-    let c1 = g.spawn(fn(t) { answer(http.get(t.net, "http://api.test/1")) })
-    let c2 = g.spawn(fn(t) { answer(http.get(t.net, "http://api.test/2")) })
-    let c3 = g.spawn(fn(t) { answer(http.get(t.net, "http://api.test/3")) })
+    let c1 = g.spawn(fn(t) { answer(http.get(t.net.connect_only(), "http://api.test/1")) })
+    let c2 = g.spawn(fn(t) { answer(http.get(t.net.connect_only(), "http://api.test/2")) })
+    let c3 = g.spawn(fn(t) { answer(http.get(t.net.connect_only(), "http://api.test/3")) })
     g.io.clock.sleep(time.ms(5))?
     server.cancel()
-    let after = answer(http.get(g.io.net, "http://api.test/4"))
+    let after = answer(http.get(g.io.net.connect_only(), "http://api.test/4"))
     return Ok([c1.join(), c2.join(), c3.join(), after])
   })?
   for s in got {
     io.console.print(s)?
   }
   let nested = io.group(fn(g) -> Result<String, Cancelled> {
-    let a = g.spawn(fn(t) { http.serve(t, host: "outer.test", port: 80, handler: relay) })
-    let b = g.spawn(fn(t) { http.serve(t, host: "inner.test", port: 80, handler: inner) })
+    let a = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "outer.test", port: 80, handler: relay)
+    })
+    let b = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "inner.test", port: 80, handler: inner)
+    })
     g.io.clock.sleep(time.ms(1))?
-    let r = answer(http.get(g.io.net, "http://outer.test/"))
+    let r = answer(http.get(g.io.net.connect_only(), "http://outer.test/"))
     a.cancel()
     b.cancel()
     return Ok(r)
@@ -68,7 +72,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let prefix = "cap"
   let closure = io.group(fn(g) -> Result<String, Cancelled> {
     let a = g.spawn(fn(t) {
-      http.serve(t, host: "c.test", port: 80, handler: fn(hio, req) {
+      http.serve(t, t.net.listen_only(), host: "c.test", port: 80, handler: fn(hio, req) {
         hio.log.info(f"{prefix} {req.url}")
         return http.text(200, f"{prefix}:{req.body.len()}")
       })
@@ -76,7 +80,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     g.io.clock.sleep(time.ms(1))?
     let r = answer(
       http.send(
-        g.io.net,
+        g.io.net.connect_only(),
         http.Request(method: http.Post, url: "http://c.test/", headers: [], body: "xyz".to_bytes()),
       ),
     )
@@ -84,7 +88,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     return Ok(r)
   })?
   io.console.print(f"closure {closure}")?
-  let unreachable_after = answer(http.get(io.net, "http://c.test/"))
+  let unreachable_after = answer(http.get(io.net.connect_only(), "http://c.test/"))
   io.console.print(f"after {unreachable_after}")?
   return Ok(())
 }

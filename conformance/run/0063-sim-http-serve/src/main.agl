@@ -46,7 +46,9 @@ fn release(l: take net.Listener) {}
 pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
   let raw = io.net.listen(host: "raw.test", port: 80)?
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
-    let server = g.spawn(fn(t) { http.serve(t, host: "api.test", port: 8080, handler: show) })
+    let server = g.spawn(fn(t) {
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 8080, handler: show)
+    })
     g.io.clock.sleep(time.ms(1))?
     let n = g.io.net
     let post = http.Request(
@@ -62,15 +64,15 @@ pub fn main(io: Io, args: List<String>) -> Result<(), net.Error | Cancelled> {
       body: Bytes.empty(),
     )
     let seen = [
-      answer(http.get(n, "http://api.test:8080/items?id=3")),
-      answer(http.send(n, post)),
-      answer(http.send(n, head)),
-      answer(http.get(n, "http://api.test:8080/boom")),
-      answer(http.get(n, "http://api.test/other-port")),
-      answer(http.get(n, "http://raw.test/")),
-      answer(http.get(n, "http://none.test/")),
-      answer(http.get(n, "not a url")),
-      answer(http.get(n, "http://api.test:8080/after")),
+      answer(http.get(n.connect_only(), "http://api.test:8080/items?id=3")),
+      answer(http.send(n.connect_only(), post)),
+      answer(http.send(n.connect_only(), head)),
+      answer(http.get(n.connect_only(), "http://api.test:8080/boom")),
+      answer(http.get(n.connect_only(), "http://api.test/other-port")),
+      answer(http.get(n.connect_only(), "http://raw.test/")),
+      answer(http.get(n.connect_only(), "http://none.test/")),
+      answer(http.get(n.connect_only(), "not a url")),
+      answer(http.get(n.connect_only(), "http://api.test:8080/after")),
     ]
     server.cancel()
     return Ok(seen)

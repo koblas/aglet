@@ -1,0 +1,14 @@
+b.txt: added
+b.txt: Exists(b.txt)
+.: Exists(.)
+../c.txt: Denied(../c.txt)
+no/c.txt: NotFound(no/c.txt)
+d: added
+d: Exists(d)
+Exists(d)
+Exists(b.txt)
+finish: Exists(late.txt)
+b.txt b.txt
+d directory
+late.txt first
+new.txt new

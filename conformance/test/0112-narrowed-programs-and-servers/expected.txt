@@ -1,0 +1,8 @@
+ok    app.test_only_the_named_programs
+ok    app.test_only_never_widens
+ok    app.test_a_server_off_the_list
+ok    app.test_a_server_on_the_list
+ok    app.test_a_narrowed_client
+ok    app.test_cancelled_before_denied
+
+6 tests: 6 passed, 0 failed

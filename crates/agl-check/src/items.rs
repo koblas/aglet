@@ -105,7 +105,7 @@ impl ItemTable {
     pub(crate) fn names_type(&self, name: &str) -> bool {
         self.types.get(name).map_or_else(
             || {
-                (std_lib::PRELUDE_TYPES.contains(&name)
+                (std_lib::prelude_type(name).is_some()
                     || std_lib::PRELUDE_REFINEMENTS.contains(&name))
                     && !crate::types::PRELUDE_IFACES.contains(&name)
             },

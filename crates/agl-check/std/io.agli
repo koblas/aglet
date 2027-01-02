@@ -22,6 +22,9 @@ fn Task<T>.cancel(take self)
 
 fn Console.print(self, line: String) -> Result<(), Cancelled>
 fn Console.read_line(self) -> Result<Option<String>, stream.Error | Cancelled>
+fn Console.print_only(self) -> ConsolePrint
+
+fn ConsolePrint.print(self, line: String) -> Result<(), Cancelled>
 
 // `Rand` has one method; `std.rand` builds the draws on it.
 fn Rand.bytes(self, count: Natural) -> Bytes

@@ -2280,3 +2280,17 @@ The user accepted the change on 1 January 2027 (D-91 of the handoff notes). The 
 | GI-7 | Steps of a `t.forall` | The budget is for each outermost run. One inside another shares its run's, and a thousandth of each run is charged to the test | `test/0110-forall-step-budget`, `test/1088-nested-forall-steps` |
 | GI-8 | A function too slow for a large value it accepts | A far set that runs out of a tenth of the budget is given up, and the rest are near. A stack overflow or a trap still fails: the clause admits the value. So a mistake beside a constant that is slow to reach can be missed, as it was before | `test/0110-forall-step-budget`, `test/1089-endless-for-every-value`, `test/1090-slow-shrink` |
 | GI-9 | May a `Set`, a `Map` or a `Char` be few? | No, as for a list | unit tests of `Few` |
+
+## Narrower capability types (design 1094)
+
+The user asked for the access limits on 1 January 2027 (D-90 of the handoff notes; DOC-SPEC 8, "Narrowing"). The rows are Claude's choices.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| NC-1 | The order of an add-only view's checks | Above the root is `Denied`; then the root and any path where something exists, a directory and a dangling link included, is `Exists`; then `Fs`'s own checks. An add does not follow a link at the end of its path. `make_dir(".")` of a real view above its root stays `Exists`, as on `Fs` (AR-28) | `test/0111-add-only-files`, `run/0139-sim-narrower-types`, `agl-run/0401-fs-add-only-real` |
+| NC-2 | A path taken between `create` and `finish` | `finish` gives `stream.File(Exists(path))`, and the file that took it stays. Amends ST-2 for an `FsAdd` | `test/0111-add-only-files` (`a_path_taken_before_finish`), `agl-run/0401-fs-add-only-real` |
+| NC-3 | How a real add publishes | By a hard link to the temporary file, which fails when the name is taken; then the temporary name is removed, and a failure of that alone is still `Ok`. A file system without hard links gives `Failed("hard links are not supported")`. Amends AR-29 to AR-31 for an `FsAdd` | `agl-run/0401-fs-add-only-real`, unit tests in both hosts |
+| NC-4 | `proc.only` nested, and with an empty list | Both lists must allow the name; an empty list allows none. Names are compared exactly, after the io point and before the lookup | `test/0112-narrowed-programs-and-servers`, `run/0139-sim-narrower-types`, `agl-run/0402-proc-only-real` |
+| NC-5 | `http.serve` on a `NetListen` that leaves `host` out | `Connect(Denied(host))`, where `net.listen` gives `Denied` | `run/0140-sim-serve-off-the-list`, `agl-run/0403-serve-off-the-list-real` |
+| NC-6 | Is a write through `read_only` refused at run time? | No, `FsRead` has no such method. Replaces the `read_only` parts of SM-9, SM-17, ST-13, SIM-13, SIM-33 and AR-28. Only `dir`, `add_only` and `only` make a view (amends SIM-33, BK-81 and AR-85). GN-6's list holds the five new types too | `check/1699-narrower-type-members`, `run/0141-sim-narrower-views-freed` |
+| NC-7 | `http.serve` given capabilities of two worlds | The server runs in the world of `io`, its first capability (SI-8); `net` gives only its host list | `test/0113-serve-in-the-world-of-io` |

@@ -1,0 +1,91 @@
+module app
+
+import std.http
+import std.net
+import std.proc
+import std.testing
+import std.time
+
+fn done(args: List<String>, stdin: Bytes) -> proc.Output {
+  proc.Output(status: args.len(), stdout: stdin, stderr: Bytes.empty())
+}
+
+fn status(p: Proc, name: String) -> Result<Int, proc.Error | Cancelled> {
+  let out = p.run(name, args: [], stdin: Bytes.empty())?
+  return Ok(out.status)
+}
+
+// `only` compares whole names exactly and looks before the lookup
+// (DOC-SPEC 8 and 13).
+fn test_only_the_named_programs(t: Test) {
+  testing.program(t.io, "git", handler: done)
+  testing.program(t.io, "rm", handler: done)
+  let p = t.io.proc.only(programs: ["git", "hg"])
+  t.equal(status(p, "git"), want: Ok(0))
+  t.equal(status(p, "hg"), want: Err(proc.NotFound("hg")))
+  t.equal(status(p, "rm"), want: Err(proc.Denied("rm")))
+  t.equal(status(p, "Git"), want: Err(proc.Denied("Git")))
+  t.equal(status(p, "/usr/bin/git"), want: Err(proc.Denied("/usr/bin/git")))
+}
+
+fn test_only_never_widens(t: Test) {
+  testing.program(t.io, "git", handler: done)
+  testing.program(t.io, "rm", handler: done)
+  let p = t.io.proc.only(programs: ["git"]).only(programs: ["git", "rm"])
+  t.equal(status(p, "git"), want: Ok(0))
+  t.equal(status(p, "rm"), want: Err(proc.Denied("rm")))
+  t.equal(status(t.io.proc.only(programs: []), "git"), want: Err(proc.Denied("git")))
+}
+
+fn show(io: Io, req: http.Request) -> http.Response {
+  io.log.info(req.url)
+  return http.text(200, req.url)
+}
+
+// The server binds through the `NetListen` it is given.
+fn test_a_server_off_the_list(t: Test) {
+  let near = t.io.net.listen_only().only(hosts: ["localhost"])
+  let r = http.serve(t.io, near, host: "127.0.0.1", port: 80, handler: show)
+  t.equal(r, want: Err(http.Connect(net.Denied("127.0.0.1"))))
+}
+
+fn test_a_server_on_the_list(t: Test) {
+  let r = t.io
+    .within(time.seconds(1), fn(io) {
+      let near = io.net.listen_only().only(hosts: ["LOCALHOST"])
+      return http.serve(io, near, host: "localhost", port: 80, handler: show)
+    })
+  t.equal(timed_out(r), want: true)
+}
+
+// A client that may only connect still meets its host list.
+fn test_a_narrowed_client(t: Test) {
+  testing.host(t.io, "api.test", handler: show)
+  let out = t.io.net.only(hosts: ["api.test"]).connect_only()
+  t.equal(http.get(out, "http://api.test/a").is_ok(), want: true)
+  t.equal(
+    http.get(out.only(hosts: ["b.test"]), "http://api.test/a")
+      .map(fn(r) { r.status }),
+    want: Err(http.Connect(net.Denied("api.test"))),
+  )
+}
+
+fn timed_out<T>(r: Timed<T>) -> Bool {
+  match r {
+    TimedOut => true,
+    Finished(_) => false,
+  }
+}
+
+// A cancelled scope comes before the list.
+fn test_cancelled_before_denied(t: Test) {
+  let r = t.io
+    .within(time.ns(0), fn(io) {
+      let out = status(io.proc.only(programs: []), "git")
+      io.log.info(if out == Err(Cancelled) { "cancelled" } else { "denied" })
+    })
+  t.equal(timed_out(r), want: true)
+  let said = testing.log_lines(t.io)
+    .filter(fn(l) { l.contains("cancelled") })
+  t.equal(said.len(), want: 1)
+}

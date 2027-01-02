@@ -14,15 +14,13 @@ rename in a view: ok
 listed: g.txt 4 false
 stat: g.txt 4
 read-only read: deep
-read-only write_string: Denied("new/g.txt")
-read-only write_bytes: Denied("b.bin")
-read-only remove: Denied("new/g.txt")
-read-only make_dir: Denied("other")
-read-only rename: Denied("new/g.txt")
-read-only above the view: Denied("../top.txt")
-read-only create: Denied("c.txt")
+add-only write_string: Exists("new/g.txt")
+add-only write_bytes: Exists("new/g.txt")
+add-only make_dir: Exists("new")
+add-only above the view: Denied("../top.txt")
+add-only create: Exists("new/g.txt")
 read-only open: opened
-read-only, narrowed: write: Denied("g.txt")
+add-only, narrowed: write: Exists("g.txt")
 read-only, narrowed: read: deep
 the world is still writable: ok
 after: yes
@@ -41,8 +39,8 @@ write_bytes at a missing view's root: Failed("is a directory")
 create at a missing view's root: Failed("is a directory")
 create at a file view's root: Failed("is a directory")
 write at a missing view's root through ..: Failed("is a directory")
-read-only make_dir at the root: Denied(".")
-read-only write at the root: Denied(".")
+add-only make_dir at the root: Exists(".")
+add-only write at the root: Exists(".")
 make_dir at a root under a missing parent: Exists(".")
 write at a root under a missing parent: Failed("is a directory")
 read at a file view's root: file
@@ -54,5 +52,4 @@ open at a missing view's root: NotFound(".")
 stat at a missing view's root: NotFound(".")
 list at a missing view's root: NotFound(".")
 write under a missing view's root: NotFound("x")
-read-only rename onto the root: Denied("x")
 the world after: NotFound("gone")

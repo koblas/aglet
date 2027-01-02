@@ -7,8 +7,13 @@ import std.http
 // `main`, whose report shows the `send` site.
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   io.console.print("before")?
-  let req = http.Request(method: http.Post, url: "https://Web.test:8443/x", headers: [], body: "hi".to_bytes())
-  let resp = http.send(io.net.only(hosts: ["api.test"]), req)?
+  let req = http.Request(
+    method: http.Post,
+    url: "https://Web.test:8443/x",
+    headers: [],
+    body: "hi".to_bytes(),
+  )
+  let resp = http.send(io.net.only(hosts: ["api.test"]).connect_only(), req)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

@@ -28,7 +28,9 @@ impl Fn<'_, '_> {
             return self.http_text(status, body, loc);
         }
         match (name, vals) {
-            ("serve", [io, host, port, handler]) => self.http_serve(io, host, port, handler, loc),
+            ("serve", [io, net, host, port, handler]) => {
+                self.http_serve([io, net], host, port, handler, loc)
+            }
             ("get", [net, url]) => self.http_get(net, url, loc),
             ("send", [net, req]) => self.http_send(net, req, Site::HttpSend, loc),
             _ => no(format!("`http.{name}`"), Some(loc)),
@@ -419,14 +421,21 @@ impl Fn<'_, '_> {
         self.load(out.res, &out.slot)
     }
 
-    /// `http.serve(io, host, port, handler)` (`agl-interp` `http.serve`):
-    /// an `http` listener opened as `Net.listen` opens one, a host that is
-    /// no name or an address in use giving `Connect(Failed(…))` (NS-1);
-    /// then the `net.serve` loop over its requests, after which the
+    /// `http.serve(io, net, host, port, handler)` (`agl-interp`
+    /// `http.serve`): an `http` listener opened through `net` as
+    /// `Net.listen` opens one, each of its errors a `Connect(cause)`
+    /// (NS-1, NC-5); then the `net.serve` loop over its requests, after which the
     /// listener goes and the call gives `Err(Cancelled)` with no trace
     /// (NS-7). The handler's `Io` is its task's, under serve's group
     /// (NS-11).
-    fn http_serve(&mut self, io: &V, host: &V, port: &V, handler: &V, loc: Loc) -> R<V> {
+    fn http_serve(
+        &mut self,
+        [io, net]: [&V; 2],
+        host: &V,
+        port: &V,
+        handler: &V,
+        loc: Loc,
+    ) -> R<V> {
         let out = self.http_out(ValTy::Unit, Site::Serve, loc)?;
         let hp = self.spill(host)?;
         let lp = self.alloca("ptr");
@@ -449,19 +458,19 @@ impl Fn<'_, '_> {
             // `Connect(cause)`.
             let at = self.m.loc(loc);
             self.line(&format!(
-                "{st} = call i32 @agl_rt_real_net_listen(ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why}, i32 {at})",
-                io.op, port.op
+                "{st} = call i32 @agl_rt_real_http_listen(ptr {}, ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why}, i32 {at})",
+                io.op, net.op, port.op
             ));
             self.line(&format!(
                 "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} i32 {DENIED}, label %{denied} i32 {REFUSED}, label %{refused} i32 {UNREACHABLE}, label %{unreachable} i32 {RESET}, label %{reset} ]"
             ));
         } else {
             self.line(&format!(
-                "{st} = call i32 @agl_rt_http_listen(ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why})",
-                io.op, port.op
+                "{st} = call i32 @agl_rt_http_listen(ptr {}, ptr {}, ptr {hp}, i64 {}, ptr {lp}, ptr {why})",
+                io.op, net.op, port.op
             ));
             self.line(&format!(
-                "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} ]"
+                "switch i32 {st}, label %{serve} [ i32 {CANCELLED}, label %{cancel} i32 {FAILED}, label %{failed} i32 {DENIED}, label %{denied} ]"
             ));
         }
         self.start(&serve);
@@ -490,12 +499,12 @@ impl Fn<'_, '_> {
         let cause = self.net_err("Failed", &[w], loc)?;
         let e = self.http_err("Connect", &[cause], loc)?;
         self.http_fail(&out, e, loc)?;
+        self.start(&denied);
+        let w = self.load(ValTy::Str, &why)?;
+        let cause = self.net_err("Denied", &[w], loc)?;
+        let e = self.http_err("Connect", &[cause], loc)?;
+        self.http_fail(&out, e, loc)?;
         if real {
-            self.start(&denied);
-            let w = self.load(ValTy::Str, &why)?;
-            let cause = self.net_err("Denied", &[w], loc)?;
-            let e = self.http_err("Connect", &[cause], loc)?;
-            self.http_fail(&out, e, loc)?;
             for (l, cause) in [
                 (&refused, "Refused"),
                 (&unreachable, "Unreachable"),

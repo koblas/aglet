@@ -203,7 +203,7 @@ impl Walk<'_, '_> {
                         ),
                     );
                 } else {
-                    self.mismatch(span, &to, &at);
+                    self.mismatch(value, &to, &at);
                 }
                 return;
             }

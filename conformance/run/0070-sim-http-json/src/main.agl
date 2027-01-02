@@ -54,7 +54,7 @@ fn show(r: Result<http.Response, http.Error | Cancelled>) -> String {
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   let got = io.group(fn(g) -> Result<List<String>, Cancelled> {
     let server = g.spawn(fn(t) {
-      http.serve(t, host: "api.test", port: 8080, handler: serve_reading)
+      http.serve(t, t.net.listen_only(), host: "api.test", port: 8080, handler: serve_reading)
     })
     g.io.clock.sleep(time.ms(1))?
     let n = g.io.net
@@ -71,10 +71,10 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
       body: "{\"sensor\":\"s-3\",\"level\":700,\"samples\":[]}".to_bytes(),
     )
     let seen = [
-      show(http.get(n, "http://api.test:8080/readings")),
-      show(http.send(n, post)),
-      show(http.send(n, wrong)),
-      show(http.get(n, "http://api.test:8080/bad")),
+      show(http.get(n.connect_only(), "http://api.test:8080/readings")),
+      show(http.send(n.connect_only(), post)),
+      show(http.send(n.connect_only(), wrong)),
+      show(http.get(n.connect_only(), "http://api.test:8080/bad")),
     ]
     server.cancel()
     return Ok(seen)

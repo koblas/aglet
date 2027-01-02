@@ -720,6 +720,7 @@ pub(crate) mod run {
         No,
         Fs,
         Net,
+        Proc,
     }
 
     // The emitter's `SCOPE_LTY`, `{ ptr, i64, i64 }`.

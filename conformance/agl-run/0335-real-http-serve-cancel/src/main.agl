@@ -46,7 +46,7 @@ fn answer(r: Result<http.Response, http.Error | Cancelled>, port: net.Port) -> S
 // `http.get`, again every 10 ms while nothing listens yet, at most
 // `tries` times: `serve` binds inside its task (AR-59).
 fn get_when_up(io: Io, url: String, tries: Int) -> Result<http.Response, http.Error | Cancelled> {
-  let r = http.get(io.net, url)
+  let r = http.get(io.net.connect_only(), url)
   match r {
     Err(http.Connect(net.Refused)) => {
       if tries > 1 {
@@ -65,7 +65,13 @@ fn show(io: Io, req: http.Request) -> http.Response {
 
 // Serves until cancelled, then logs how `serve` ended.
 fn serve_then_say(io: Io, port: net.Port) {
-  let how = match http.serve(io, host: "127.0.0.1", port: port, handler: show) {
+  let how = match http.serve(
+    io,
+    io.net.listen_only(),
+    host: "127.0.0.1",
+    port: port,
+    handler: show,
+  ) {
     Ok(()) => "ok",
     Err(Cancelled) => "cancelled",
     Err(_) => "other",

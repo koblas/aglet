@@ -348,7 +348,7 @@ impl Walk<'_, '_> {
             return;
         };
         if !self.fits(ty, &t) && !self.inside_mismatch(n) {
-            self.mismatch(self.ast.span(n), &t, ty);
+            self.mismatch(n, &t, ty);
         }
     }
 
@@ -614,7 +614,7 @@ impl Walk<'_, '_> {
                         }
                         (Want::Index(_), other) => other,
                     };
-                    self.mismatch(self.ast.span(at), &expected, whole);
+                    self.mismatch(at, &expected, whole);
                 }
                 Val::Expr(n, t) => ok &= self.enter_fixed(*n, t, &fixed, fixed_at, depth),
             }
@@ -663,7 +663,7 @@ impl Walk<'_, '_> {
         if !fits {
             let at = self.tail_value(n);
             if !self.mismatched_at(n) && !self.inside_mismatch(at) {
-                self.mismatch(self.ast.span(at), &f, &t);
+                self.mismatch(at, &f, &t);
             }
             return false;
         }
@@ -887,7 +887,7 @@ impl Walk<'_, '_> {
             if !self.trial(|w| w.unify_top(t, &want)) {
                 let at = self.tail_value(*n);
                 if depth > 0 && !self.inside_mismatch(at) {
-                    self.mismatch(self.ast.span(at), &want, t);
+                    self.mismatch(at, &want, t);
                 }
                 return Ty::Unknown;
             }
@@ -1960,7 +1960,7 @@ impl Walk<'_, '_> {
                 }
                 let at = self.tail_value(*n);
                 if !self.inside_mismatch(at) {
-                    self.mismatch(self.ast.span(at), &self.root_top(&head), t);
+                    self.mismatch(at, &self.root_top(&head), t);
                 }
                 return Some(Ty::Unknown);
             }

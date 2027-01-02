@@ -9,6 +9,6 @@ ok    app.test_modified_follows_the_clock
 ok    app.test_rfc3339_reads_every_form
 ok    app.test_a_whole_buffer_is_read_back
 ok    app.test_the_root_checks_in_order
-ok    app.test_create_through_a_read_only_view_is_denied
+ok    app.test_create_through_an_add_only_view_at_a_root
 
 12 tests: 12 passed, 0 failed

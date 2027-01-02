@@ -1,0 +1,518 @@
+[
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 21,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 21,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 35,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 35,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 35,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 30,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 59,
+                "line": 19
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 59,
+                "line": 19
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 59,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 44,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".add_only()",
+            "span": {
+              "end": {
+                "col": 20,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 20,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.add_only()`"
+      }
+    ],
+    "message": "expected `FsAdd`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 15,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".connect_only()",
+            "span": {
+              "end": {
+                "col": 34,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 34,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.connect_only()`"
+      }
+    ],
+    "message": "expected `NetConnect`, found `Net`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".listen_only()",
+            "span": {
+              "end": {
+                "col": 65,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 65,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.listen_only()`"
+      }
+    ],
+    "message": "expected `NetListen`, found `Net`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 65,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 43,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".print_only()",
+            "span": {
+              "end": {
+                "col": 83,
+                "line": 20
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 83,
+                "line": 20
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.print_only()`"
+      }
+    ],
+    "message": "expected `ConsolePrint`, found `Console`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 83,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 73,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 8,
+                "line": 25
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 8,
+                "line": 25
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Fs`, found `FsRead`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `FsAdd`, found `FsRead`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `NetConnect`, found `NetListen`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 30
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 33,
+        "line": 30
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 32,
+                "line": 35
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 32,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".read_only()",
+            "span": {
+              "end": {
+                "col": 47,
+                "line": 35
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 47,
+                "line": 35
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.read_only()`"
+      }
+    ],
+    "message": "expected `FsRead`, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 47,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 42,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": ".connect_only()",
+            "span": {
+              "end": {
+                "col": 18,
+                "line": 39
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 18,
+                "line": 39
+              }
+            }
+          }
+        ],
+        "title": "narrow it with `.connect_only()`"
+      }
+    ],
+    "message": "expected `NetConnect`, found `Net`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(FsRead) -> Int`, found `fn(Fs) -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 48
+      }
+    }
+  }
+]

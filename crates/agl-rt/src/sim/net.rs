@@ -609,24 +609,28 @@ pub(crate) mod run {
         out: *mut *mut Listener,
         why: *mut Str,
     ) -> i32 {
-        listen(scope, host, port, (out, why), false)
+        listen(scope, scope, host, port, (out, why), false)
     }
 
     /// `http.serve`'s listener, as [`agl_rt_net_listen`] opens one: its
-    /// backlog queues requests, and a raw `connect` to it is refused.
+    /// backlog queues requests, and a raw `connect` to it is refused. It
+    /// waits through `scope`, the server's `Io`, and binds through `net`
+    /// (NC-5).
     #[unsafe(no_mangle)]
     pub extern "C" fn agl_rt_http_listen(
         scope: *mut Scope,
+        net: *mut Scope,
         host: *const Str,
         port: i64,
         out: *mut *mut Listener,
         why: *mut Str,
     ) -> i32 {
-        listen(scope, host, port, (out, why), true)
+        listen(scope, net, host, port, (out, why), true)
     }
 
     fn listen(
         scope: *mut Scope,
+        net: *mut Scope,
         host: *const Str,
         port: i64,
         (out, why): (*mut *mut Listener, *mut Str),
@@ -640,8 +644,7 @@ pub(crate) mod run {
             text(why, &[b"not a host name: ", h]);
             return FAILED;
         }
-        // `http.serve` takes an `Io`, never a narrowed `Net`.
-        if !http && !allows(scope, h) {
+        if !allows(net, h) {
             text(why, &[h]);
             return DENIED;
         }

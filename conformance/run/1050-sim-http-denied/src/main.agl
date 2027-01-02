@@ -8,7 +8,7 @@ import std.http
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   io.console.print("before")?
   let n = io.net.only(hosts: ["api.test"])
-  let resp = http.get(n, "http://Web.test/x")?
+  let resp = http.get(n.connect_only(), "http://Web.test/x")?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

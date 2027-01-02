@@ -340,7 +340,7 @@ A foreign function is not a method: it has no `self`. Its parameters map to C ty
 
 parameter or result type that cannot cross to C
 
-A foreign function's parameters and result map to C types, so only these may appear. A parameter is an integer type (`Int8` to `Int`, `UInt8` to `UInt64`, `c.Size`), `Float32`, `Float` or `Bool` by value; `Bytes`, `String` or `c.Str`, lent for the call; `mut Bytes`, which C fills; a foreign resource type of the package, lent or given away with `take`; or a capability (`Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`), which is not passed to C. The result is none, a by-value type, a foreign resource type, or `Option` of one, `None` when C returns `NULL`. Records, sums, collections, tuples, function values, other newtypes and refinements do not cross.
+A foreign function's parameters and result map to C types, so only these may appear. A parameter is an integer type (`Int8` to `Int`, `UInt8` to `UInt64`, `c.Size`), `Float32`, `Float` or `Bool` by value; `Bytes`, `String` or `c.Str`, lent for the call; `mut Bytes`, which C fills; a foreign resource type of the package, lent or given away with `take`; or a capability (`Io`, `Clock`, `Net`, `Fs`, `Rand`, `Env`, `Proc`, `Console`, `Log`, `Group`, or a narrower form such as `FsRead`), which is not passed to C. The result is none, a by-value type, a foreign resource type, or `Option` of one, `None` when C returns `NULL`. Records, sums, collections, tuples, function values, other newtypes and refinements do not cross.
 
 **Example.** `foreign fn sum(xs: List<Int>) -> Int = "sum"`, or `foreign fn name() -> String = "name"`.
 

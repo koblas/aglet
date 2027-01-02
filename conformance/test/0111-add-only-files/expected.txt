@@ -1,0 +1,8 @@
+ok    app.test_adds_new_paths
+ok    app.test_a_taken_path_exists
+ok    app.test_checks_in_order
+ok    app.test_a_path_taken_before_finish
+ok    app.test_two_tasks_one_path
+ok    app.test_cancelled
+
+6 tests: 6 passed, 0 failed

@@ -59,6 +59,10 @@ pub(super) const ENTRIES: &[Entry] = &[
         let v = i.option(line);
         Ok(i.result(Ok(v)))
     }),
+    // The type refuses `read_line`, so the value is the same one.
+    Entry(&["Console"], "print_only", |_, _, a, _| {
+        Ok(arg(a, 0)?.clone())
+    }),
     Entry(&["Env"], "get", |i, _, a, loc| {
         let name = text(a, 1)?.str();
         let v = if i.world.real.is_some() {
@@ -84,17 +88,26 @@ pub(super) const ENTRIES: &[Entry] = &[
     Entry(&["Log"], "error_with", |i, _, a, _| {
         log(i, "error", a, true)
     }),
+    // Names are compared exactly, unlike hosts (NC-4).
+    Entry(&["Proc"], "only", |_, _, a, _| {
+        super::only(a, str::to_string)
+    }),
     Entry(&["Proc"], "run", |i, _, a, loc| {
-        let s = scope(a, 0)?;
+        let c = cap(a, 0)?;
+        let s = c.scope;
         if i.io_point(s, loc)? {
             return Ok(i.cancelled());
+        }
+        let name = text(a, 1)?.clone();
+        if !c.allows(name.str()) {
+            let e = i.std_value("proc.Error", "Denied", vec![Value::Str(name)])?;
+            return Ok(i.result(Err(e)));
         }
         if i.world.real.is_some() {
             return host_proc_run(i, s, a, loc);
         }
         // A program `testing.program` scripted runs its handler on the
         // arguments and stdin; any other is not found (DOC-SPEC 13).
-        let name = text(a, 1)?.clone();
         let Some(handler) = i.world.programs.get(name.str()).cloned() else {
             let e = i.std_value("proc.Error", "NotFound", vec![Value::Str(name)])?;
             return Ok(i.result(Err(e)));

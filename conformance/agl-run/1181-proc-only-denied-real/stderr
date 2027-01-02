@@ -1,0 +1,4 @@
+error: Denied("false")
+  return trace:
+    src/main.agl:10:14  run
+    src/main.agl:10:60  ?

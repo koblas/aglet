@@ -36,11 +36,11 @@ fn port(io: Io, name: String) -> String {
 pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
   let other_port = port(io, "AGL_TLS_OTHER_PORT")
   let trusted_port = port(io, "AGL_TLS_PORT")
-  io.console.print(answer(http.get(io.net, f"https://localhost:{other_port}/")))?
-  io.console.print(answer(http.get(io.net, f"https://127.0.0.1:{other_port}/")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"https://localhost:{other_port}/")))?
+  io.console.print(answer(http.get(io.net.connect_only(), f"https://127.0.0.1:{other_port}/")))?
   let url = f"https://127.1:{trusted_port}/"
-  io.console.print(answer(http.get(io.net, url)))?
-  let resp = http.get(io.net, url)?
+  io.console.print(answer(http.get(io.net.connect_only(), url)))?
+  let resp = http.get(io.net.connect_only(), url)?
   io.console.print(f"{resp.status}")?
   return Ok(())
 }

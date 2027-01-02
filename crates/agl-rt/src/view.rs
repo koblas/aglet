@@ -1,5 +1,7 @@
-//! The narrowed capabilities `Fs.dir`, `Fs.read_only` and `Net.only` make
-//! (designs 782 and 791; design 926, Part E).
+//! The narrowed capabilities `Fs.dir`, `Fs.add_only`, `Net.only` and
+//! `Proc.only` make (designs 782, 791 and 1094; design 926, Part E). A
+//! call whose result its type alone narrows, as `Fs.read_only`, makes
+//! none.
 //!
 //! A view is a scope of its own, a plain child of the receiver's with no
 //! deadline, so cancellation walks through it to the receiver and never
@@ -33,10 +35,12 @@ pub(crate) struct View {
 /// What a view narrows its capability to.
 enum Sees {
     /// The view's root, `None` above the world's (`sim::fs` `Lens`), or
-    /// under the real `Io` its encoded place; and whether it may not write.
-    Fs { root: Option<Str>, read_only: bool },
-    /// The hosts it may reach, lower case, `n` of them.
-    Net { hosts: *const Str, n: usize },
+    /// under the real `Io` its encoded place; and whether a write may only
+    /// add.
+    Fs { root: Option<Str>, add_only: bool },
+    /// The names `only` allows, `n` of them: a `Net`'s hosts, lower case,
+    /// or a `Proc`'s programs.
+    Only { names: *const Str, n: usize },
 }
 
 /// A new view under `from`, first in the running task's list, with `room`
@@ -73,21 +77,21 @@ fn view<'a>(tok: *mut Scope, kind: Narrow) -> Option<&'a Sees> {
 }
 
 /// The view of `from` that sees `root`, of which it keeps a copy.
-pub(crate) fn fs(from: *mut Scope, root: Option<&[u8]>, read_only: bool) -> *mut Scope {
+pub(crate) fn fs(from: *mut Scope, root: Option<&[u8]>, add_only: bool) -> *mut Scope {
     add(from, Narrow::Fs, root.map_or(0, <[u8]>::len), |room| {
         Sees::Fs {
             root: root.map(|r| copy(r, room)),
-            read_only,
+            add_only,
         }
     })
 }
 
-/// The root `tok` sees and whether it may not write; `None` for an `Io`'s
-/// own `Fs`.
+/// The root `tok` sees and whether a write may only add; `None` for an
+/// `Io`'s own `Fs`.
 pub(crate) fn fs_at<'a>(tok: *mut Scope) -> Option<(Option<&'a [u8]>, bool)> {
     match view(tok, Narrow::Fs)? {
-        Sees::Fs { root, read_only } => Some((root.as_ref().map(|r| sys::bytes(r)), *read_only)),
-        Sees::Net { .. } => None,
+        Sees::Fs { root, add_only } => Some((root.as_ref().map(|r| sys::bytes(r)), *add_only)),
+        Sees::Only { .. } => None,
     }
 }
 
@@ -103,58 +107,87 @@ fn copy(from: &[u8], room: *mut u8) -> Str {
 }
 
 /// Whether a call through `tok` may reach `host`, any case (`agl-interp`
-/// `allows`, NH-4): every host unless `tok` is a narrowed `Net`.
+/// `Cap::allows`, NH-4): every host unless `tok` is a narrowed `Net`.
 pub(crate) fn allows(tok: *mut Scope, host: &[u8]) -> bool {
-    match view(tok, Narrow::Net) {
-        Some(&Sees::Net { hosts, n }) => has(hosts, n, host),
+    named(tok, Narrow::Net, host)
+}
+
+/// Whether `Proc.run` through `tok` may start the program written `name`,
+/// compared exactly (NC-4): every one unless `tok` is a narrowed `Proc`.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_proc_allows(tok: *mut Scope, name: *const Str) -> bool {
+    named(tok, Narrow::Proc, sys::bytes(name))
+}
+
+/// Whether the `only` of `tok`, when it is a view of kind `kind`, allows
+/// `name`.
+fn named(tok: *mut Scope, kind: Narrow, name: &[u8]) -> bool {
+    match view(tok, kind) {
+        Some(&Sees::Only { names, n }) => has(kind, names, n, name),
         _ => true,
     }
 }
 
-/// Whether one of the `n` strings at `hosts` is `host`, any case.
-fn has(hosts: *const Str, n: usize, host: &[u8]) -> bool {
+/// Whether one of the `n` strings at `names` is `name`: in any case for a
+/// host, exactly for a program.
+fn has(kind: Narrow, names: *const Str, n: usize, name: &[u8]) -> bool {
     // SAFETY: the caller's `n` written strings.
-    let hosts = unsafe { core::slice::from_raw_parts(hosts, n) };
-    hosts
-        .iter()
-        .any(|h| sys::bytes(h).eq_ignore_ascii_case(host))
+    let names = unsafe { core::slice::from_raw_parts(names, n) };
+    names.iter().map(|s| sys::bytes(s)).any(|s| match kind {
+        Narrow::Net => s.eq_ignore_ascii_case(name),
+        _ => s == name,
+    })
 }
 
-/// `net.only(hosts)` (`agl-interp` `Net.only`): the view of `scope`
-/// limited to `hosts`, a `List<String>` of `esize`-byte elements,
-/// lower-cased, without repeats, and only those `scope` allows, so a
-/// nested `only` intersects (NH-4). Not a switch point.
+/// `net.only(hosts)` (`agl-interp` `only`): the view of `scope` limited to
+/// `hosts`, lower-cased. Not a switch point.
 #[unsafe(no_mangle)]
 pub extern "C" fn agl_rt_net_only(scope: *mut Scope, hosts: *mut u8, esize: i64) -> *mut Scope {
+    only(scope, Narrow::Net, hosts, esize)
+}
+
+/// `proc.only(programs)`: the view of `scope` limited to `programs`. Not a
+/// switch point.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_proc_only(scope: *mut Scope, programs: *mut u8, esize: i64) -> *mut Scope {
+    only(scope, Narrow::Proc, programs, esize)
+}
+
+/// The view of `scope` limited to the names in `list`, a `List<String>` of
+/// `esize`-byte elements, without repeats, and only those `scope` allows,
+/// so a nested `only` intersects (NH-4, NC-4).
+fn only(scope: *mut Scope, kind: Narrow, list: *mut u8, esize: i64) -> *mut Scope {
     let esize = usize::try_from(esize).unwrap_or(0);
-    let total = if hosts.is_null() {
+    let total = if list.is_null() {
         0
     } else {
-        crate::list::len(hosts)
+        crate::list::len(list)
     };
-    let host = |i| sys::bytes(crate::list::at(hosts, esize, i).cast::<Str>());
+    let name = |i| sys::bytes(crate::list::at(list, esize, i).cast::<Str>());
     let strings = total * size_of::<Str>();
-    let text: usize = (0..total).map(|i| host(i).len()).sum();
-    add(scope, Narrow::Net, strings + text, |room| {
+    let text: usize = (0..total).map(|i| name(i).len()).sum();
+    add(scope, kind, strings + text, |room| {
         let keep: *mut Str = room.cast();
         // SAFETY: the room holds `total` strings, then their bytes.
         let mut at = unsafe { room.add(strings) };
         let mut n = 0;
-        for h in (0..total).map(host) {
-            if !allows(scope, h) || has(keep, n, h) {
+        for name in (0..total).map(name) {
+            if !named(scope, kind, name) || has(kind, keep, n, name) {
                 continue;
             }
-            let s = copy(h, at);
+            let s = copy(name, at);
             // SAFETY: as above; `n < total`, and `at` moves on by bytes
             // counted in `text`.
             unsafe {
-                core::slice::from_raw_parts_mut(at, h.len()).make_ascii_lowercase();
-                at = at.add(h.len());
+                if kind == Narrow::Net {
+                    core::slice::from_raw_parts_mut(at, name.len()).make_ascii_lowercase();
+                }
+                at = at.add(name.len());
                 keep.add(n).write(s);
             }
             n += 1;
         }
-        Sees::Net { hosts: keep, n }
+        Sees::Only { names: keep, n }
     })
 }
 
@@ -181,5 +214,5 @@ pub extern "C" fn agl_rt_views_free(keep: i64) {
     }
 }
 
-// The hosts of a `Net` view follow it at once.
+// The names of an `only` view follow it at once.
 const _: () = assert!(align_of::<Str>() <= align_of::<View>());

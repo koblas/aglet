@@ -64,6 +64,7 @@
 0033-sim-http #899 `testing.host`
 0034-sim-net #899 `testing.host`
 0035-sim-serve #899 `testing.host`
+0112-narrowed-programs-and-servers #899 `testing.program`
 1008-sim-failures #899 `testing.program`
 1021-http-failures #899 `testing.host`
 1022-net-failures #899 `testing.host`
@@ -72,6 +73,7 @@
 0037-foreign-handles #900 the type `A`
 0077-dependency-foreign-stand-in #900 `testing.stand_in`
 0104-hash-order-in-worlds #895 `t.simulated`
+0113-serve-in-the-world-of-io #895 `t.simulated`
 1011-foreign-handle-failures #900 `testing.handle`
 
 # #901: limits the compiled build does not enforce (BK-107).

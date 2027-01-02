@@ -265,7 +265,7 @@ pub(crate) fn shape_file(shape: &mut Shape, root: &PackageSource) -> Result<Stri
     let declared = package_types(&package, &root.files);
     let last = |m: &str| m.rsplit('.').next().unwrap_or_default().to_string();
     shape.qualify(&|name| {
-        let prelude = std_lib::PRELUDE_TYPES.contains(&name)
+        let prelude = std_lib::prelude_type(name).is_some()
             || std_lib::PRELUDE_REFINEMENTS.contains(&name)
             || std_lib::PRELUDE_INTERFACES.contains(&name);
         let here = declared.get(&package).is_some_and(|ts| ts.contains(name));

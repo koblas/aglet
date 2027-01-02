@@ -218,15 +218,15 @@ fn member_cost(owner: &str, name: &str) -> Cost {
     }
 }
 
-/// Whether a call of std member `owner.name` is a switch point (TK-3): a
-/// `Console` call, a compiled `Fs` call, `checkpoint`, `sleep`, `join`, a
+/// Whether a call of std member `owner.name` is a switch point (TK-3):
+/// `Console`'s `print` and `read_line`, a compiled `Fs` call, `checkpoint`, `sleep`, `join`, a
 /// group, `send`, `recv`, `Proc.run`, `listen`, `connect`, `accept`,
 /// `net.serve` or `http`'s `serve`, `get` and `send`.
 fn switches(owner: &str, name: &str) -> bool {
     (owner == "Fs" && super::fs::is_member(name))
         || matches!(
             (owner, name),
-            ("Console", _)
+            ("Console", "print" | "read_line")
                 | ("Io", "checkpoint" | "group")
                 | ("Clock", "sleep")
                 | ("Task", "join")

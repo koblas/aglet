@@ -1,0 +1,22 @@
+module app
+
+import std.http
+
+fn read(files: FsRead) -> Int { 1 }
+
+fn add(files: FsAdd) -> Int { 1 }
+
+fn say(console: ConsolePrint) -> Int { 1 }
+
+pub fn wide(io: Io, files: Fs) -> Int {
+  read(files) + add(io.fs.dir("out")) + say(io.console)
+}
+
+pub fn page(io: Io) -> Result<http.Response, http.Error | Cancelled> {
+  http.get(io.net, "http://api.test/")
+}
+
+// Each branch is a value of its own.
+pub fn chosen(io: Io, files: Fs; near: Bool) -> Int {
+  read(if near { io.fs.dir("a") } else { files })
+}

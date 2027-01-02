@@ -57,12 +57,16 @@ fn ten(io: Io, req: http.Request) -> http.Response {
 
 pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.group(fn(g) -> Result<(), Cancelled> {
-    let server = g.spawn(fn(s) { http.serve(s, host: "api.test", port: 80, handler: ten) })
+    let server = g.spawn(fn(s) {
+      http.serve(s, s.net.listen_only(), host: "api.test", port: 80, handler: ten)
+    })
     g.io.clock.sleep(time.ms(1))?
     for ms in [5, 50] {
       let r = g.io
         .within(time.ms(ms), fn(c) {
-          let a = answer(http.get(c.net.only(hosts: ["api.test"]), "http://api.test/"))
+          let a = answer(
+            http.get(c.net.only(hosts: ["api.test"]).connect_only(), "http://api.test/"),
+          )
           c.log.info(a)
           return a
         })
@@ -77,7 +81,7 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
     c.log.info(f"slept {slept}")
     c.log.info(how(n.connect(host: "other.test", port: 80)))
     c.log.info(heard(n.listen(host: "other.test", port: 80)))
-    c.log.info(answer(http.get(n, "http://other.test/")))
+    c.log.info(answer(http.get(n.connect_only(), "http://other.test/")))
     return "done"
   })
   io.console.print(f"cancelled scope {timed(r)}")?
@@ -87,7 +91,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
   io.console.print(heard(n.listen(host: "Other.test", port: 1)))?
   // Repeats and case in a list, and the same set in another order.
   let m = io.net.only(hosts: ["A.test", "a.TEST", "b.test", "a.test"])
-  io.console.print(how(m.only(hosts: ["B.TEST", "a.test", "b.test"]).connect(host: "a.Test", port: 1)))?
+  io.console
+    .print(how(m.only(hosts: ["B.TEST", "a.test", "b.test"]).connect(host: "a.Test", port: 1)))?
   io.console.print(how(m.only(hosts: ["a.test", "b.test"]).connect(host: "B.test", port: 1)))?
   io.console.print(how(m.only(hosts: ["c.test", "A.TEST"]).connect(host: "b.test", port: 1)))?
   return Ok(())

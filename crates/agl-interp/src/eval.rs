@@ -2261,10 +2261,11 @@ impl<'p> Interp<'p> {
         };
         // A native acts on the world of its first capability (TS-R1); one
         // that would start a task is refused there.
-        let world = values.iter().find_map(|v| match v {
-            Value::Cap(c) if !c.world.is_test() => Some(c.world.clone()),
+        let first = values.iter().find_map(|v| match v {
+            Value::Cap(c) => Some(&c.world),
             _ => None,
         });
+        let world = first.filter(|w| !w.is_test()).cloned();
         let out = match world {
             None => self.run_native(f, op, owner, values, loc)?,
             Some(k) => {

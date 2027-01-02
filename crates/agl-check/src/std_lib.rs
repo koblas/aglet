@@ -295,9 +295,66 @@ pub(crate) fn module(name: &str) -> Option<&'static StdModule> {
     MODULES.iter().find(|m| m.name == name)
 }
 
-/// The prelude of spec section 3. Every name here is in scope everywhere
-/// and cannot be redefined.
-pub(crate) const PRELUDE_TYPES: &[&str] = &[
+/// The capability types of spec section 8: the one list of them. `Task`
+/// is second-class too, and `Test` is a capability only tests have.
+pub(crate) const CAPABILITIES: &[&str] = &[
+    "Io",
+    "Clock",
+    "Net",
+    "NetConnect",
+    "NetListen",
+    "Fs",
+    "FsRead",
+    "FsAdd",
+    "Rand",
+    "Env",
+    "Proc",
+    "Console",
+    "ConsolePrint",
+    "Log",
+    "Group",
+];
+
+/// The calls of spec section 8's "Narrowing" that give a narrower type:
+/// the wide capability, the call, and what it gives.
+pub(crate) const NARROWER: &[(&str, &str, &str)] = &[
+    ("Fs", "read_only", "FsRead"),
+    ("Fs", "add_only", "FsAdd"),
+    ("Net", "connect_only", "NetConnect"),
+    ("Net", "listen_only", "NetListen"),
+    ("Console", "print_only", "ConsolePrint"),
+];
+
+/// The owner whose members `owner`'s run as: the wide capability of a
+/// narrower one, as `Fs.stat` for `FsRead.stat`, else `owner` itself.
+pub(crate) fn wide_owner(owner: &str) -> &str {
+    NARROWER
+        .iter()
+        .find(|(_, _, narrow)| *narrow == owner)
+        .map_or(owner, |(wide, _, _)| wide)
+}
+
+/// The call that narrows capability `wide` to `narrow`, when there is one.
+pub(crate) fn narrowing_call(wide: &str, narrow: &str) -> Option<&'static str> {
+    NARROWER
+        .iter()
+        .find(|(w, _, n)| *w == wide && *n == narrow)
+        .map(|(_, call, _)| *call)
+}
+
+/// Every type of the prelude (spec section 3), its interfaces included.
+/// Each is in scope everywhere and cannot be redefined.
+pub(crate) fn prelude_types() -> impl Iterator<Item = &'static str> {
+    OTHER_PRELUDE_TYPES.iter().chain(CAPABILITIES).copied()
+}
+
+/// The prelude type named `name`.
+pub(crate) fn prelude_type(name: &str) -> Option<&'static str> {
+    prelude_types().find(|t| *t == name)
+}
+
+/// The prelude types that are no capability.
+const OTHER_PRELUDE_TYPES: &[&str] = &[
     "Int",
     "Int8",
     "Int16",
@@ -326,17 +383,7 @@ pub(crate) const PRELUDE_TYPES: &[&str] = &[
     "Timed",
     "Trap",
     "TrapKind",
-    "Io",
     "Test",
-    "Clock",
-    "Net",
-    "Fs",
-    "Rand",
-    "Env",
-    "Proc",
-    "Console",
-    "Log",
-    "Group",
     "Task",
     "Sender",
     "Receiver",
@@ -396,7 +443,7 @@ pub(crate) const PRELUDE_CTORS: &[(&str, usize)] = &[
 
 /// Every name of the prelude list, for E0196.
 pub(crate) fn in_prelude(name: &str) -> bool {
-    PRELUDE_TYPES.contains(&name) || PRELUDE_CTORS.iter().any(|(n, _)| *n == name)
+    prelude_type(name).is_some() || PRELUDE_CTORS.iter().any(|(n, _)| *n == name)
 }
 
 pub(crate) fn prelude_ctor(name: &str) -> Option<usize> {
@@ -450,25 +497,25 @@ mod tests {
     #[test]
     fn prelude_types_are_classified() {
         let handles = [
-            "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Io", "Test", "Clock", "Net",
-            "Fs", "Rand", "Env", "Proc", "Console", "Log", "Group", "Task", "Sender", "Receiver",
-            "Seq", "Char",
+            "Bool", "String", "Bytes", "List", "Map", "Set", "Never", "Test", "Task", "Sender",
+            "Receiver", "Seq", "Char",
         ];
-        for t in PRELUDE_TYPES {
+        for t in prelude_types() {
             let numeric =
                 crate::types::Prim::from_name(t).is_some_and(|p| p.is_int() || p.is_float());
             let kinds = [
-                PRELUDE_REFINEMENTS.contains(t),
-                PRELUDE_SUMS.iter().any(|s| s.0 == *t),
-                PRELUDE_INTERFACES.contains(t),
+                PRELUDE_REFINEMENTS.contains(&t),
+                PRELUDE_SUMS.iter().any(|s| s.0 == t),
+                PRELUDE_INTERFACES.contains(&t),
                 numeric,
-                handles.contains(t),
+                CAPABILITIES.contains(&t),
+                handles.contains(&t),
                 prelude_ctor(t).is_some(),
             ];
             assert_eq!(kinds.iter().filter(|k| **k).count(), 1, "{t}");
         }
         for (sum, first, fields) in PRELUDE_SUMS {
-            assert!(PRELUDE_TYPES.contains(sum), "{sum}");
+            assert!(prelude_type(sum).is_some(), "{sum}");
             assert_eq!(
                 prelude_ctor(first).map(|k| k > 0),
                 Some(*fields),
@@ -481,10 +528,10 @@ mod tests {
     fn prelude_lists_are_disjoint_except_own_variants() {
         // `Cancelled` is a type and its own variant; `Trap` is a record.
         for (c, _) in PRELUDE_CTORS {
-            if PRELUDE_TYPES.contains(c) {
+            if prelude_type(c).is_some() {
                 assert!(matches!(*c, "Cancelled" | "Trap"), "{c}");
             }
         }
-        assert!(unique(PRELUDE_TYPES.iter().copied()));
+        assert!(unique(prelude_types()));
     }
 }

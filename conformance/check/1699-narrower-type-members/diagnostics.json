@@ -1,0 +1,361 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `FsRead` has no field or method `remove`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 8
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 8
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `FsRead` has no field or method `write_string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [
+      {
+        "applicability": "review",
+        "edits": [
+          {
+            "replace": "read_bytes",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 10
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 16,
+                "line": 10
+              }
+            }
+          }
+        ],
+        "title": "use `read_bytes`"
+      }
+    ],
+    "message": "type `FsRead` has no field or method `read_only`; the closest members are `read_bytes` and `read_string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 25,
+        "line": 10
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 10
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `FsAdd` has no field or method `read_string`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `FsAdd` has no field or method `rename`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `FsAdd` has no field or method `remove`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 16,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `NetConnect` has no field or method `listen`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `NetListen` has no field or method `connect`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 14,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `ConsolePrint` has no field or method `read_line`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 28
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 28
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`FsRead` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`FsAdd` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`ConsolePrint` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 39
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 39
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`NetConnect` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 42
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 42
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`NetListen` is a capability, a second-class value: it cannot be stored in a list; pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 34,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "closure-capability-capture-forbidden",
+    "docs": "agl explain closure-capability-capture-forbidden",
+    "fixes": [],
+    "message": "this closure captures `files`, a capability (`FsRead`): a closure that needs it takes it as a parameter",
+    "related": [
+      {
+        "message": "the closure",
+        "span": {
+          "end": {
+            "col": 12,
+            "line": 51
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 10,
+            "line": 51
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 27,
+        "line": 51
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 22,
+        "line": 51
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "this closure returns `ConsolePrint`, a capability, a second-class value: a closure outlives the call that made it, so it cannot return one; pass it where it is needed",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "name-prelude-redefinition-forbidden",
+    "docs": "agl explain name-prelude-redefinition-forbidden",
+    "fixes": [],
+    "message": "`ConsolePrint` is a prelude name, which cannot be redefined; choose another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 4
+      },
+      "file": "src/names.agl",
+      "start": {
+        "col": 6,
+        "line": 4
+      }
+    }
+  }
+]

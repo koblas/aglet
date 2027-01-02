@@ -1,5 +1,5 @@
-//! When the narrowed capabilities `Fs.dir`, `Fs.read_only` and `Net.only`
-//! make are freed (`agl-rt` `view`; design 926, Part E).
+//! When the narrowed capabilities `Fs.dir`, `Fs.add_only`, `Net.only` and
+//! `Proc.only` make are freed (`agl-rt` `view`; design 926, Part E).
 //!
 //! The running task lists its views, newest first. A capability cannot be
 //! stored, assigned, captured or sent, so none made inside a function
@@ -21,13 +21,18 @@
 use super::{Fn, Module};
 use agl_ir::{Expr, ValTy};
 
-/// Whether the program narrows a capability at all; the code of one that
-/// does not is left as it was.
+/// Whether std member `owner.name` makes a view. `Fs.read_only` and the
+/// other calls that only narrow the type give their receiver.
 fn narrows(owner: &str, name: &str) -> bool {
-    matches!((owner, name), ("Fs", "dir" | "read_only") | ("Net", "only"))
+    matches!(
+        (owner, name),
+        ("Fs", "dir" | "add_only") | ("Net" | "Proc", "only")
+    )
 }
 
 impl Module<'_> {
+    /// Whether the program makes a view at all; the code of one that does
+    /// not is left as it was.
     fn any_views(&self) -> bool {
         self.prog.std.iter().any(|r| narrows(&r.owner, &r.name))
     }

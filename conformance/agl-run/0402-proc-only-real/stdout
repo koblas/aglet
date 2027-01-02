@@ -1,0 +1,7 @@
+true: status 0
+false: Denied(false)
+/bin/true: Denied(/bin/true)
+TRUE: Denied(TRUE)
+agl-no-such-program: NotFound(agl-no-such-program)
+agl-other: Denied(agl-other)
+Denied(true)

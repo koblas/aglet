@@ -41,7 +41,7 @@ fn handle(io: Io, conn: take net.Conn) {
 // Streaming bodies, provisional in DOC-SPEC 13; `http.Head` is only
 // `Method`'s variant (decision SL-32).
 fn download(n: Net, request: http.Request) -> Result<Int, http.Error | stream.Error | Cancelled> {
-  let (head, body) = http.fetch(n, request)?
+  let (head, body) = http.fetch(n.connect_only(), request)?
   let all = body.read_all(max: 65536)?
   body.close()
   let _: http.ResponseHead = head
@@ -51,11 +51,11 @@ fn download(n: Net, request: http.Request) -> Result<Int, http.Error | stream.Er
 fn send_up(n: Net, request: http.Request, body: stream.Reader<stream.Memory>)
   -> Result<http.Response, http.Error | Cancelled>
 {
-  http.upload(n, request, body)
+  http.upload(n.connect_only(), request, body)
 }
 
 fn stream_back(io: Io) -> Result<(), http.Error | Cancelled> {
-  http.serve_streams(io, host: "0.0.0.0", port: 8080, handler: reply)
+  http.serve_streams(io, io.net.listen_only(), host: "0.0.0.0", port: 8080, handler: reply)
 }
 
 fn reply(io: Io, request: http.Request, body: stream.Reader<http.Body>, out: take http.Responder) {
