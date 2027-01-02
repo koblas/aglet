@@ -223,6 +223,7 @@ nav:
           - "test": toolchain/diagnostics/test.md
           - "package": toolchain/diagnostics/package.md
           - "foreign": toolchain/diagnostics/foreign.md
+  - Measurements: measurements.md
   - Status: status.md
   - Contributing:
       - contributing/index.md

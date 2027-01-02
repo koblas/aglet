@@ -149,7 +149,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 
 ## Docs
 
-- [Home](https://koblas.github.io/aglet/): what AGL is, a source example, deliberate omissions, toolchain, status, install
+- [Home](https://koblas.github.io/aglet/): what AGL is and why, the measured results, source examples, deliberate omissions, toolchain, status, install
 - [Tour](https://koblas.github.io/aglet/tour/): short lessons, one idea each, with a program to run and a change to make
 - [AGL by Example](https://koblas.github.io/aglet/by-example/): short, complete programs with their output, one idea each: values, lists, maps, linked structures, records, sum types, errors, refinements, contracts, capabilities, tasks, channels, tests
 - [The language in brief](https://koblas.github.io/aglet/language/): orientation and the list of feature pages
@@ -160,6 +160,7 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 - [Toolchain](https://koblas.github.io/aglet/toolchain/): every `agl` command with a link to its page, the usual loop, exit statuses, limits
 - [JSON output](https://koblas.github.io/aglet/toolchain/json/): the `--json` flag and every object a command prints
 - [Diagnostics](https://koblas.github.io/aglet/toolchain/diagnostics/): every diagnostic by area, with its rule, example and fix
+- [What has been measured](https://koblas.github.io/aglet/measurements/): the speed, loop and review gates against Go, each result with its pass line and limits
 - [Status](https://koblas.github.io/aglet/status/): what is built and what is not built yet
 
 ## Language
