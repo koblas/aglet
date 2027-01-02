@@ -1657,6 +1657,27 @@ mod tests {
         }
     }
 
+    /// Each call that limits the values of a capability is a member of it
+    /// that returns the same type, and so for each narrower type that lists
+    /// it: renamed in std, `agl oracle-diff` would no longer see it.
+    #[test]
+    fn a_limiting_call_returns_its_own_type() {
+        let std = StdSigs::load();
+        for (wide, call) in std_lib::LIMITING {
+            let whole = std.members.get(&Owner::Prelude(wide)).expect("listed");
+            assert!(whole.contains_key(*call), "{wide}.{call}");
+            let narrower = |o: &&&str| std_lib::wide_owner(o) == *wide;
+            for owner in std_lib::CAPABILITIES.iter().filter(narrower) {
+                let members = std.members.get(&Owner::Prelude(owner));
+                let Some(sig) = members.and_then(|m| m.get(*call)) else {
+                    continue;
+                };
+                let own = matches!(&sig.result, Ty::Named(Def::Prelude(n), _) if *n == *owner);
+                assert!(own, "{owner}.{call}");
+            }
+        }
+    }
+
     /// Every module with an embedded file is closed, and the scope walk's
     /// member list (`std_lib::MODULES`) names exactly what the file
     /// declares, so the two cannot drift.

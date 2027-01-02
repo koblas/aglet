@@ -1,0 +1,6 @@
+module app
+
+foreign fn old(native: Foreign, n: Int) -> Int = "old"
+
+@trusted_pure
+foreign fn same(n: Int) -> Int = "same"

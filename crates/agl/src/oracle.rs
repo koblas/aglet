@@ -156,6 +156,19 @@ fn unchecked(rev: &str, report: &Report) -> String {
     format!("the package does not check at `{rev}`, so there is nothing to compare: {why}")
 }
 
+/// How many functions that take a capability type are named.
+const MAX_TAKERS: usize = 10;
+
+/// The first [`MAX_TAKERS`] of `names`, and how many more there are.
+fn takers(names: &[String]) -> String {
+    let shown: Vec<&str> = names.iter().take(MAX_TAKERS).map(String::as_str).collect();
+    match names.len().saturating_sub(MAX_TAKERS) {
+        0 if shown.is_empty() => "none".to_string(),
+        0 => shown.join(", "),
+        more => format!("{} and {more} more", shown.join(", ")),
+    }
+}
+
 fn print(found: &Found, rev: &str, json: bool) {
     for (path, how) in &found.protected {
         if json {
@@ -170,9 +183,7 @@ fn print(found: &Found, rev: &str, json: bool) {
     for c in &found.loosened {
         let side = (c.side == Side::Old).then_some(rev);
         if json {
-            outln!(
-                "{}",
-                json!({
+            let mut line = json!({
                     "row": c.row.as_str(),
                     "item": c.item,
                     "change": c.what,
@@ -182,8 +193,11 @@ fn print(found: &Found, rev: &str, json: bool) {
                     "revision": side,
                     "before": c.before,
                     "after": c.after,
-                })
-            );
+            });
+            if let (Some(fields), Some(names)) = (line.as_object_mut(), &c.taken_by) {
+                fields.insert("taken_by".to_string(), json!(names));
+            }
+            outln!("{line}");
             continue;
         }
         let side = side.map_or_else(String::new, |rev| format!("{rev}:"));
@@ -201,6 +215,9 @@ fn print(found: &Found, rev: &str, json: bool) {
         }
         if let Some(t) = &c.after {
             outln!("  after:  {t}");
+        }
+        if let Some(names) = &c.taken_by {
+            outln!("  taken by: {}", takers(names));
         }
     }
     let (paths, loosened) = (found.protected.len(), found.loosened.len());

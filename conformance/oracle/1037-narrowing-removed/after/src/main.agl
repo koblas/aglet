@@ -1,0 +1,78 @@
+module app
+
+type Plain = { n: Int }
+
+fn Plain.dir(self, name: String) -> Int {
+  self.n + name.len()
+}
+
+fn use_files(files: Fs) -> Int { 1 }
+
+fn use_net(net: Net) -> Int { 1 }
+
+fn use_proc(proc: Proc) -> Int { 1 }
+
+fn files(io: Io) -> Int {
+  use_files(io.fs)
+}
+
+fn net(io: Io) -> Int {
+  use_net(io.net.only(hosts: ["a.example", "b.example"]))
+}
+
+fn proc(io: Io) -> Int {
+  use_proc(io.proc)
+}
+
+fn from(io: Io) -> Int {
+  use_files(io.fs)
+}
+
+fn to(io: Io) -> Int {
+  use_files(io.fs.dir("here"))
+}
+
+fn plain(p: Plain) -> Int {
+  p.dir("b")
+}
+
+fn in_task(io: Io) -> Int {
+  io.group(fn(g) { use_files(g.io.fs) })
+}
+
+let root: String = "/"
+
+fn by_constant(io: Io) -> Int {
+  use_files(io.fs.dir(root))
+}
+
+fn reads(files: FsRead) -> Int { 1 }
+
+fn chained(io: Io) -> Int {
+  reads(io.fs.read_only())
+}
+
+fn wides(io: Io) -> Int {
+  let a = io.fs
+  let b = io.fs
+  let c = io.net
+  let d = io.net
+  let e = io.console
+  return holds(a, adds: b, net: c, other: d, console: e)
+}
+
+fn holds(files: Fs; adds: Fs, net: Net, other: Net, console: Console) -> Int { 1 }
+
+fn start(io: Io) -> Int {
+  use_files(io.fs) + use_files(io.fs.dir("moved"))
+}
+
+fn by_type(files: FsRead) -> Int {
+  reads(files)
+}
+
+// Not listed: the call reads the same, and only a constant is followed.
+fn by_local(io: Io) -> Int {
+  let place = "/"
+  return use_files(io.fs.dir(place))
+}

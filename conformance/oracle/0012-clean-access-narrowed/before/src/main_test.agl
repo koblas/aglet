@@ -1,0 +1,10 @@
+module app
+
+fn helper(files: Fs) -> Int {
+  load(files, "a")
+}
+
+fn test_it(t: Test) {
+  let n = helper(t.io.fs)
+  t.equal(n, want: 1)
+}

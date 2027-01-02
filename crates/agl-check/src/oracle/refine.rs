@@ -95,7 +95,7 @@ fn shape_at(env: &Env<'_>, t: &Ty, depth: usize) -> Shape {
 }
 
 /// The qualified name of `t`, without its type arguments.
-fn key(env: &Env<'_>, t: &Ty) -> String {
+pub(super) fn key(env: &Env<'_>, t: &Ty) -> String {
     match t {
         Ty::Named(Def::Pkg { module, name }, _) => {
             let path = env.pkg.modules.get(*module).map_or("", |m| m.path.as_str());
@@ -352,6 +352,7 @@ pub(super) fn types(pair: &Pair<'_>, out: &mut Vec<Change>) {
                 side: Side::New,
                 before: Some(before),
                 after,
+                taken_by: None,
             });
         }
     }
@@ -400,6 +401,7 @@ fn part(
             side: Side::New,
             before: Some(before),
             after: Some(after),
+            taken_by: None,
         });
     }
 }

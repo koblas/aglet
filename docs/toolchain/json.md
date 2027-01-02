@@ -272,12 +272,13 @@ count at the end.
 
 | Field | Holds |
 | --- | --- |
-| `row` | `protected`, `ensures`, `requires`, `status`, `refinement` or `tests` |
+| `row` | `protected`, `ensures`, `requires`, `status`, `refinement`, `tests`, `access`, `capability-type`, `narrowing` or `trust` |
 | `change` | For a protected file `added`, `changed` or `removed`; otherwise what happened, such as `ensures removed` |
 | `path`, `line`, `col` | The place. A protected file has only `path` |
 | `revision` | `null` for a place in the package as it is, or the revision when the item is gone |
 | `item` | The qualified name of the function, type or test |
 | `before`, `after` | The text on each side, or `null` |
+| `taken_by` | Only for `capability-type`: the names of all the functions that take the type, sorted |
 
 ## Query answers
 

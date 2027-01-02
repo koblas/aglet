@@ -1,0 +1,10 @@
+module app
+
+let base: String = "data"
+
+fn size(files: FsRead) -> Int { 1 }
+
+fn load_twice(io: Io) -> Int {
+  let files = io.fs.dir(base).read_only()
+  return size(files) + size(files)
+}

@@ -1,0 +1,58 @@
+module app
+
+capability type Errand = { files: FsRead, log: Log, clock: Clock }
+
+capability type All = {
+  net: Net,
+  files: Fs,
+  rand: Rand,
+  env: Env,
+  proc: Proc,
+  console: Console,
+  native: Foreign,
+}
+
+fn load(files: FsRead, path: String) -> Int {
+  path.len()
+}
+
+fn whole(files: FsAdd) -> Int { 1 }
+
+fn same(io: All) -> Int { 2 }
+
+fn work(io: Errand) -> Int {
+  load(io.files, "a")
+}
+
+fn quiet(log: Log, clock: Clock, scope: TaskScope, path: String) -> Int {
+  path.len()
+}
+
+fn fresh(io: Io) -> Int {
+  same(
+    All(
+      net: io.net,
+      files: io.fs,
+      rand: io.rand,
+      env: io.env,
+      proc: io.proc,
+      console: io.console,
+      native: io.native,
+    ),
+  )
+}
+
+capability type Kept = { files: FsRead, log: Log }
+
+fn kept(io: Kept) -> Int { 1 }
+
+// It takes the narrowed type, which grants what it had.
+fn to_kept(io: Kept) -> Int { 1 }
+
+capability type Parts = { source: FsRead, output: Fs }
+
+fn parts(io: Parts) -> Int { 1 }
+
+fn joined(net: Net) -> Int { 1 }
+
+fn back(io: Io) -> Int { 1 }

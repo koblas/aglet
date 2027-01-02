@@ -3,8 +3,8 @@
 //! function of [`ROWS`] over the matched items of the two.
 
 use super::{
-    Canon, Const, Func, Impl, Other, Phrase, Place, Summary, Test, TestKind, Type, clauses, refine,
-    tests,
+    Canon, Const, Foreign, Func, Impl, Other, Phrase, Place, Summary, Test, TestKind, Type, access,
+    clauses, refine, tests,
 };
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
@@ -18,6 +18,10 @@ pub const ROWS: &[fn(&Pair<'_>, &mut Vec<Change>)] = &[
     refine::parts,
     tests::tests,
     tests::impls,
+    access::functions,
+    access::types,
+    access::narrowing,
+    access::trust,
 ];
 
 /// The row a [`Change`] belongs to, in the order of the table.
@@ -28,6 +32,10 @@ pub enum Row {
     Status,
     Refinement,
     Tests,
+    Access,
+    CapabilityType,
+    Narrowing,
+    Trust,
 }
 
 impl Row {
@@ -38,6 +46,10 @@ impl Row {
             Row::Status => "status",
             Row::Refinement => "refinement",
             Row::Tests => "tests",
+            Row::Access => "access",
+            Row::CapabilityType => "capability-type",
+            Row::Narrowing => "narrowing",
+            Row::Trust => "trust",
         }
     }
 }
@@ -62,6 +74,8 @@ pub struct Change {
     pub side: Side,
     pub before: Option<String>,
     pub after: Option<String>,
+    /// For a capability type, the functions that take it, by name.
+    pub taken_by: Option<Vec<String>>,
 }
 
 /// What the items of the old summary are called in the new one.
@@ -97,10 +111,14 @@ impl<'a> Names<'a> {
 /// over goes with a new one that is the same but for its name.
 pub struct Pair<'a> {
     pub funcs: Vec<(&'a Func, Option<&'a Func>)>,
+    /// The functions of the new summary that no old one became.
+    pub(super) fresh: Vec<&'a Func>,
     pub types: Vec<(&'a Type, Option<&'a Type>)>,
     pub tests: Vec<(&'a Test, Option<&'a Test>)>,
     /// Those of the old summary, and of the new.
     pub(super) impls: (&'a [Impl], &'a [Impl]),
+    /// Each foreign function, and then those that no old one became.
+    pub(super) foreign: (Vec<(&'a Foreign, Option<&'a Foreign>)>, Vec<&'a Foreign>),
     pub(super) names: Names<'a>,
 }
 
@@ -127,7 +145,7 @@ macro_rules! item {
     )*};
 }
 
-item!(Func, Type, Other);
+item!(Func, Type, Other, Foreign);
 
 impl Item for Test {
     fn key(&self) -> &str {
@@ -268,6 +286,14 @@ impl<'a, T> Matching<'a, T> {
         }
     }
 
+    /// The new items left over.
+    fn fresh(&self) -> Vec<&'a T> {
+        (self.new.iter().zip(&self.taken))
+            .filter(|(_, taken)| !**taken)
+            .map(|(n, _)| n)
+            .collect()
+    }
+
     fn pairs(self) -> Vec<(&'a T, Option<&'a T>)> {
         let new = self.new;
         (self.old.iter().zip(self.to))
@@ -319,8 +345,12 @@ impl<'a> Pair<'a> {
         names.add(&others.pairs());
         let mut funcs = Matching::new(&old.funcs, &new.funcs);
         funcs.items(&names, &lone);
+        let fresh = funcs.fresh();
         let funcs = funcs.pairs();
         names.add(&funcs);
+        let mut foreign = Matching::new(&old.foreign, &new.foreign);
+        foreign.items(&names, &lone);
+        let fresh_foreign = foreign.fresh();
         let mut tests = Matching::new(&old.tests, &new.tests);
         // An example's name is its position, so within its item its text
         // says which it is, and then the order of those left.
@@ -341,9 +371,11 @@ impl<'a> Pair<'a> {
         names.add(&tests);
         Pair {
             funcs,
+            fresh,
             types,
             tests,
             impls: (&old.impls, &new.impls),
+            foreign: (foreign.pairs(), fresh_foreign),
             names,
         }
     }

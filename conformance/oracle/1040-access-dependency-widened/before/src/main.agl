@@ -1,0 +1,9 @@
+module app
+
+import low
+
+fn direct(io: low.Small) -> Int { 1 }
+
+fn grouped(log: Log, g: Group<low.Small>) -> Int { 1 }
+
+fn by_part(io: low.Two) -> Int { 1 }

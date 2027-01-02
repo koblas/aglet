@@ -1,0 +1,29 @@
+module app
+
+capability type Job = { files: FsRead }
+
+capability type Unused = { files: FsRead, log: Log }
+
+fn Job.size(self) -> Int { 1 }
+
+fn k(io: Job) -> Int { 1 }
+
+fn j(io: Job) -> Int { 1 }
+
+fn i(io: Job) -> Int { 1 }
+
+fn h(io: Job) -> Int { 1 }
+
+fn g(io: Job) -> Int { 1 }
+
+fn f(io: Job) -> Int { 1 }
+
+fn e(io: Job) -> Int { 1 }
+
+fn d(io: Job) -> Int { 1 }
+
+fn c(io: Job) -> Int { 1 }
+
+fn b(io: Job) -> Int { 1 }
+
+fn a(io: Job) -> Int { 1 }

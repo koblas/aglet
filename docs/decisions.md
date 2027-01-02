@@ -2371,3 +2371,42 @@ The user asked on 1 January 2027 for the language to be updated with the recomme
 | ER-13 | Documentation examples | Exempt, as test files are: `agl test` runs them | unpinned |
 | ER-14 | A match so large that what is left over cannot be worked out | `match-coverage-uncheckable`, when the arm also drops an error | `check/1724-error-ignored-large-match` |
 | ER-15 | A matched binding that is read again, `_ => return r` | It is not dropped, so the arm passes. Any read counts, `r.is_ok()` included | `check/0202-error-named` |
+## How a contract is backed, and loosened safeguards (#1092)
+
+Design `1092-contract-status-and-oracle-diff.md`. Revises RQ-7, API-6, API-12 and IN-6: an `ensures` clause that
+the interval rules prove is neither checked nor counted as a `Contract` trap.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| OD-1 | What is a parameter worth where a function returns? | Its declared range, not what a guard proves there. So no clause that relates the result to a parameter is proved | `query/0066-contracts-proved`, `query/0068-contracts-not-proved` |
+| OD-2 | A function that never returns | No clause of it is proved | `query/0068-contracts-not-proved` (`later`) |
+| OD-3 | Status of a generic function's clauses | `unchecked` unless proved: it has no contract test (TG-1). DOC-SPEC 12 corrected at rev 1011 | `query/0067-contracts-statuses` (`first`) |
+| OD-4 | Which calls a `requires` line counts | Direct calls in shipped files | `query/0067-contracts-statuses` |
+| OD-5 | What is protected with no `[protect]`? | `agl.toml`, `agl.lock` and `spec/**`; the patterns of both manifests are added | `oracle/1019-protected`, `oracle/1021-unprotected` |
+| OD-6 | What is a check in a test? | A call of a `Test` method, a call given a `Test`, or `assert`. A value its arguments read, or a condition around it, can change unseen | `oracle/1012-check-changed` |
+| OD-7 | A revision this `agl` does not accept | Exit 2: a partial answer would read as a clean one | `oracle/1024-before-does-not-check` |
+| OD-8 | A parameter that goes away | Not listed | none |
+| OD-9 | What `query contracts` lists | Functions and methods of shipped files, not a record's `ensures` | `query/0067-contracts-statuses` |
+| OD-10 | A clause that calls a function whose body is weakened | Not listed. A constant with another value is, and so is a name that means another item | `oracle/1005-clause-constant`, `oracle/1027-other-item-same-words` |
+| OD-11 | A law | A test for each `impl`, so a removed `impl` lists its laws | `oracle/1029-impl-removed` |
+| OD-12 | Which clauses decide `every input` | The clause itself and `requires`, not the other `ensures` clauses | `query/0072-contracts-unordered-reach` |
+| OD-13 | An ignored file at a protected path | Listed as `added` | `tests/cli.rs` |
+| OD-14 | A proved clause's constants | The test generator no longer tries them | none |
+| OD-15 | A dependency's refinement that accepts more | Listed at each use, as a dependency has no rows of its own | `oracle/1030-dependency-refinement` |
+
+## Widened access in `agl oracle-diff` (#1101)
+
+The rows are the spec's (DOC-SPEC 3, "Loosened safeguards"). These choices are Claude's.
+
+| Id | Question | Choice | Pinned by |
+| --- | --- | --- | --- |
+| OA-1 | A function that swaps one grant for another, `NetConnect` for `FsRead` | Listed: it gained one | `oracle/1035-access-widened` |
+| OA-2 | `Clock` or `Log` as a new part of a capability type | Listed: the spec says "gains a part". As a new parameter of a function it is not | `oracle/1036-capability-type-widened`, `oracle/0012-clean-access-narrowed` |
+| OA-3 | A narrowing call moved from one function to another | Listed as removed in the first, unless the first is gone. The new place may not guard the same value | `oracle/1037-narrowing-removed` |
+| OA-4 | A new function that takes `Io` | Not listed. Its callers are, when they had to widen | `oracle/0012-clean-access-narrowed` |
+| OA-5 | `Io` to a capability type with the same grants, and back | Not listed | `oracle/0012-clean-access-narrowed` |
+| OA-6 | `main` | A function like the others | `oracle/1035-access-widened` |
+| OA-7 | `files.read_only()` is gone because the function now takes an `FsRead` | Listed, by the spec's wording | `oracle/1037-narrowing-removed` |
+| OA-8 | An interface method's own parameters | Not compared. Each `impl` is | unpinned |
+| OA-9 | `a(c: NetConnect, l: NetListen)` becomes `a(c: Net)` | Not listed: together they granted the same | `oracle/0012-clean-access-narrowed` |
+| OA-10 | A `let` inside the function, used in `dir(root)`, changes | Not listed. A package constant is | `oracle/1037-narrowing-removed` |

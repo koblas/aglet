@@ -1,0 +1,87 @@
+module app
+
+type Plain = { n: Int }
+
+fn Plain.dir(self, name: String) -> Int {
+  self.n + name.len()
+}
+
+fn use_files(files: Fs) -> Int { 1 }
+
+fn use_net(net: Net) -> Int { 1 }
+
+fn use_proc(proc: Proc) -> Int { 1 }
+
+fn files(io: Io) -> Int {
+  use_files(io.fs.dir("data"))
+}
+
+fn net(io: Io) -> Int {
+  use_net(io.net.only(hosts: ["a.example"]))
+}
+
+fn proc(io: Io) -> Int {
+  use_proc(io.proc.only(programs: ["git"]))
+}
+
+fn from(io: Io) -> Int {
+  use_files(io.fs.dir("here"))
+}
+
+fn to(io: Io) -> Int {
+  use_files(io.fs)
+}
+
+fn plain(p: Plain) -> Int {
+  p.dir("a")
+}
+
+fn in_task(io: Io) -> Int {
+  io.group(fn(g) { use_files(g.io.fs.dir("task")) })
+}
+
+let root: String = "data"
+
+fn by_constant(io: Io) -> Int {
+  use_files(io.fs.dir(root))
+}
+
+fn reads(files: FsRead) -> Int { 1 }
+
+fn chained(io: Io) -> Int {
+  reads(io.fs.dir("a").read_only())
+}
+
+fn wides(io: Io) -> Int {
+  let a = io.fs.read_only()
+  let b = io.fs.add_only()
+  let c = io.net.connect_only()
+  let d = io.net.listen_only()
+  let e = io.console.print_only()
+  return holds(a, b, net: c, other: d, console: e)
+}
+
+fn holds(files: FsRead, adds: FsAdd; net: NetConnect, other: NetListen, console: ConsolePrint)
+  -> Int
+{ 1 }
+
+fn gone(io: Io) -> Int {
+  use_files(io.fs.dir("gone"))
+}
+
+fn moved(io: Io) -> Int {
+  use_files(io.fs.dir("moved"))
+}
+
+fn start(io: Io) -> Int {
+  gone(io) + moved(io)
+}
+
+fn by_type(files: Fs) -> Int {
+  reads(files.read_only())
+}
+
+fn by_local(io: Io) -> Int {
+  let place = "data"
+  return use_files(io.fs.dir(place))
+}

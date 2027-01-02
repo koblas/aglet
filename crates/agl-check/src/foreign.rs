@@ -309,7 +309,7 @@ fn signature(env: &Env<'_>, ast: &Ast<'_>, f: u32, sig: &Sig, out: &mut Vec<Diag
 }
 
 /// The mark of a foreign function that only computes (spec section 5).
-const TRUSTED: &str = "trusted_pure";
+pub(crate) const TRUSTED: &str = "trusted_pure";
 
 /// Whether foreign function `f` names its authority (spec section 8, rule
 /// 4): a `Foreign`, a foreign resource it acts on, or `@trusted_pure`,

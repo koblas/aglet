@@ -1,0 +1,10 @@
+module app
+
+fn helper(io: Io) -> Int {
+  whole(io.fs.add_only())
+}
+
+fn test_it(t: Test) {
+  let n = helper(t.io)
+  t.equal(n, want: 1)
+}

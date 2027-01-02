@@ -1,0 +1,26 @@
+module app
+
+capability type Job = { files: FsRead, log: Log }
+
+capability type More = { log: Log }
+
+fn a(io: Job) -> Int { 1 }
+
+fn b(g: Group<Job>) -> Int {
+  a(g.io)
+}
+
+fn c(io: More) -> Int { 1 }
+
+fn d(io: Job) -> Int { 1 }
+
+// Each part is judged alone: another one has the grant already.
+capability type Copy = { input: FsRead, output: Fs }
+
+capability type Vault = { files: Fs }
+
+capability type Clocked = { files: FsRead }
+
+capability type Logged = { files: FsRead }
+
+fn e(io: Copy) -> Int { 1 }

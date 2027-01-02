@@ -3,12 +3,15 @@
 //! "How a contract is backed"; design 1092). [`Summary`] is plain data, so
 //! the summaries of two revisions outlive their checks.
 
+mod access;
 mod canon;
 mod clauses;
 mod diff;
 mod refine;
 mod tests;
 
+pub use crate::std_lib::Grant;
+pub use access::{Access, Held, Named, Narrowing};
 pub use canon::Canon;
 pub use diff::{Change, Pair, ROWS, Side, diff};
 pub use refine::{Bound, Shape};
@@ -41,6 +44,9 @@ pub struct Summary {
     pub types: Vec<Type>,
     pub tests: Vec<Test>,
     pub impls: Vec<Impl>,
+    /// Each `foreign fn`, in test files too. It is one of `funcs` or
+    /// `others` as well.
+    pub foreign: Vec<Foreign>,
     /// Every other item of the package, in test files too: what a name
     /// became when it is another one.
     pub others: Vec<Other>,
@@ -59,6 +65,22 @@ pub struct Func {
     /// Its parameters, the receiver first as `self`.
     pub params: Vec<Part>,
     pub result: Part,
+    /// Those of its parameters that are capabilities.
+    pub access: Vec<Access>,
+    /// The calls in it that make a capability narrower, in order.
+    pub narrowing: Vec<Narrowing>,
+}
+
+/// A `foreign fn`, as the trust row compares it.
+#[derive(Clone, Debug)]
+pub struct Foreign {
+    pub key: String,
+    pub canon: Canon,
+    pub at: Place,
+    /// The whole declaration, its attributes included.
+    pub text: String,
+    /// Whether it has `@trusted_pure`.
+    pub trusted: bool,
 }
 
 /// A type declared in a shipped file.
@@ -75,6 +97,9 @@ pub struct Type {
     pub shape: Option<Shape>,
     /// Its fields, a variant's named `On.level`.
     pub parts: Vec<Part>,
+    /// What each part of a capability type allows; `None` for any other
+    /// type.
+    pub held: Option<Vec<Held>>,
 }
 
 /// A constant, an interface or a type that is no [`Type`].
@@ -465,6 +490,9 @@ impl File<'_> {
             return;
         };
         for n in ast.nodes(root) {
+            if real && ast.kind(n) == Some(SyntaxKind::ForeignDecl) {
+                out.foreign.extend(self.foreign(n));
+            }
             match ast.kind(n) {
                 Some(SyntaxKind::FnDecl | SyntaxKind::ForeignDecl) if shipped => {
                     let calls = calls.get(&(self.unit, n)).map_or(&[][..], Vec::as_slice);
@@ -551,6 +579,10 @@ impl File<'_> {
         let at = self.named_at(f, Some(name));
         let (params, result) = self.signature(&sig, &at);
         let key = self.key(f);
+        let types = (sig.receiver.iter().map(|(_, t)| t)).chain(sig.params.iter().map(|p| &p.ty));
+        let access = (params.iter().zip(types))
+            .filter_map(|(p, t)| access::access(env, self.unit, t, &p.at))
+            .collect();
         Some(Func {
             canon: self.canon_of_fn(f, &key),
             key,
@@ -558,7 +590,60 @@ impl File<'_> {
             clauses,
             params,
             result,
+            access,
+            narrowing: self.narrowing(f),
         })
+    }
+
+    /// Foreign function `f`; `None` for a foreign resource type.
+    fn foreign(&self, f: u32) -> Option<Foreign> {
+        let ast = &self.ast;
+        let name = ast.lower(f)?;
+        let key = self.key(f);
+        Some(Foreign {
+            canon: self.canon_of_fn(f, &key),
+            key,
+            at: self.named_at(f, Some(name)),
+            text: ast.one_line(ast.span(f)),
+            trusted: ast.attribute(f, crate::foreign::TRUSTED).is_some(),
+        })
+    }
+
+    /// The calls in function `f` that make a capability narrower, those of
+    /// its function literals included.
+    fn narrowing(&self, f: u32) -> Vec<Narrowing> {
+        let ast = &self.ast;
+        let mut out: Vec<Narrowing> = (ast.tree().preorder_from(f))
+            .filter_map(|ev| {
+                let WalkEvent::Enter(n) = ev else {
+                    return None;
+                };
+                if ast.kind(n) != Some(SyntaxKind::CallExpr) {
+                    return None;
+                }
+                let callee = ast.nodes(n).next()?;
+                let fact = self.facts.std.get(&callee)?;
+                let call = crate::std_lib::narrowing(fact.owner, &fact.name)?;
+                let args = ast.node_of(n, SyntaxKind::ArgList)?;
+                let (_, name) = crate::query::named(*ast, callee)?;
+                let name = ast.token_span(name);
+                let written = Span {
+                    end: ast.span(n).end,
+                    ..name
+                };
+                Some(Narrowing {
+                    call,
+                    said: Phrase {
+                        text: ast.one_line(written),
+                        ..self.phrase(args)
+                    },
+                    at: self.place(name),
+                })
+            })
+            .collect();
+        // The walk enters the last call of a chain first.
+        out.sort_by(|a, b| a.at.cmp(&b.at));
+        out
     }
 
     fn signature(&self, sig: &Sig, at: &Place) -> (Vec<Part>, Part) {
@@ -614,6 +699,7 @@ impl File<'_> {
         let env = self.input.env;
         let refined = ast.node_of(d, SyntaxKind::RefineDef);
         let module = self.input.pkg.module_of.get(self.unit).copied();
+        let declared = module.map(|m| env.decl_type(m, self.unit, d).0);
         let Other { key, canon } = self.other(d);
         Type {
             key,
@@ -621,9 +707,10 @@ impl File<'_> {
             at: self.named_at(d, ast.upper(d)),
             def: refined.map(|r| self.phrase(r)),
             ensures: self.clauses(d),
-            shape: module
+            shape: (declared.as_ref())
                 .filter(|_| refined.is_some())
-                .map(|m| shape(env, &env.decl_type(m, self.unit, d).0)),
+                .map(|t| shape(env, t)),
+            held: declared.and_then(|t| access::parts_of(env, &t)),
             parts: self.fields(d),
         }
     }

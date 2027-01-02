@@ -1,0 +1,14 @@
+module app
+
+capability type Job = { files: Fs }
+
+fn a(io: Job) -> Int { 1 }
+
+fn load(files: Fs) -> Int { 1 }
+
+fn call(io: Io) -> Int {
+  load(io.fs)
+}
+
+@trusted_pure
+foreign fn old(n: Int) -> Int = "old"

@@ -1,0 +1,5 @@
+{"after":"{ files: Fs }","before":"{ files: FsRead }","change":"gains access","col":17,"item":"app.Job","line":3,"path":"src/main.agl","revision":null,"row":"capability-type","taken_by":["app.a"]}
+{"after":"Fs","before":"FsRead","change":"access widened","col":9,"item":"app.load","line":7,"path":"src/main.agl","revision":null,"row":"access"}
+{"after":null,"before":"dir(\"data\")","change":"narrowing removed","col":4,"item":"app.call","line":9,"path":"src/main.agl","revision":null,"row":"narrowing"}
+{"after":null,"before":"read_only()","change":"narrowing removed","col":4,"item":"app.call","line":9,"path":"src/main.agl","revision":null,"row":"narrowing"}
+{"after":"@trusted_pure foreign fn old(n: Int) -> Int = \"old\"","before":"foreign fn old(native: Foreign, n: Int) -> Int = \"old\"","change":"trusted pure","col":12,"item":"app.old","line":14,"path":"src/main.agl","revision":null,"row":"trust"}

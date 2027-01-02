@@ -1,0 +1,11 @@
+src/main.agl:4:12 app.old: trusted pure
+  before: foreign fn old(native: Foreign, n: Int) -> Int = "old"
+  after:  @trusted_pure foreign fn old(n: Int) -> Int = "old"
+src/main.agl:10:12 app.fresh: trusted pure
+  after:  @trusted_pure foreign fn fresh(n: Int) -> Int = "fresh"
+src/main_test.agl:4:12 app.helper: trusted pure
+  before: foreign fn helper(native: Foreign, n: Int) -> Int = "helper"
+  after:  @trusted_pure foreign fn helper(n: Int) -> Int = "helper"
+src/main_test.agl:10:12 app.added: trusted pure
+  after:  @trusted_pure foreign fn added(n: Int) -> Int = "added"
+4 to approve: 4 loosened safeguards

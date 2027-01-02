@@ -1,0 +1,9 @@
+module app
+
+let root: String = "data"
+
+fn size(files: FsRead) -> Int { 1 }
+
+fn load(io: Io) -> Int {
+  size(io.fs.read_only().dir(root))
+}

@@ -137,7 +137,7 @@ impl<'a> Reader<'a> {
         let module = module.and_then(|m| self.env.pkg.modules.get(m));
         let mut key = module.map_or("", |m| m.path.as_str()).to_string();
         if let Some(ast) = self.env.ast(unit) {
-            let own = ast.lower(n).or_else(|| ast.upper(n)).map(|t| ast.text(t));
+            let own = declared_name(&ast, n).map(|t| ast.text(t));
             for name in ast.owner_name(n).into_iter().chain(own) {
                 key.push('.');
                 key.push_str(name);
@@ -246,7 +246,7 @@ impl<'a> Reader<'a> {
                     | SyntaxKind::TypeDecl
                     | SyntaxKind::InterfaceDecl,
                 ) => {
-                    if let Some(t) = ast.lower(n).or_else(|| ast.upper(n)) {
+                    if let Some(t) = declared_name(&ast, n) {
                         out.declared(t, self.key((unit, n)));
                     }
                     // A law's name is its interface's and its own.
@@ -316,6 +316,12 @@ impl<'a> Reader<'a> {
             items: items.into_inner(),
         }
     }
+}
+
+/// The name in declaration `n`. The lower-case word of a capability type is
+/// the word `capability`.
+fn declared_name(ast: &Ast<'_>, n: u32) -> Option<u32> {
+    (ast.lower(n).filter(|_| !ast.capability_type(n))).or_else(|| ast.upper(n))
 }
 
 impl Uses {

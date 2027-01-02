@@ -21,6 +21,7 @@ pub(super) fn tests(pair: &Pair<'_>, out: &mut Vec<Change>) {
                     side: Side::Old,
                     before: None,
                     after: None,
+                    taken_by: None,
                 });
             }
             continue;
@@ -48,6 +49,7 @@ pub(super) fn tests(pair: &Pair<'_>, out: &mut Vec<Change>) {
                 side: Side::New,
                 before: Some(before),
                 after,
+                taken_by: None,
             });
         }
     }
@@ -77,6 +79,7 @@ pub(super) fn impls(pair: &Pair<'_>, out: &mut Vec<Change>) {
                     side: Side::Old,
                     before: None,
                     after: None,
+                    taken_by: None,
                 });
             }
         }

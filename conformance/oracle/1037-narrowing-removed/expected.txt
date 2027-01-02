@@ -1,0 +1,34 @@
+src/main.agl:15:4 app.files: narrowing removed
+  before: dir("data")
+src/main.agl:20:18 app.net: narrowing changed
+  before: only(hosts: ["a.example"])
+  after:  only(hosts: ["a.example", "b.example"])
+src/main.agl:23:4 app.proc: narrowing removed
+  before: only(programs: ["git"])
+src/main.agl:27:4 app.from: narrowing removed
+  before: dir("here")
+src/main.agl:39:4 app.in_task: narrowing removed
+  before: dir("task")
+src/main.agl:46:19 app.by_constant: narrowing changed
+  before: dir(root), where root = "data"
+  after:  dir(root), where root = "/"
+src/main.agl:51:4 app.chained: narrowing removed
+  before: dir("a")
+src/main.agl:55:4 app.wides: narrowing removed
+  before: read_only()
+src/main.agl:55:4 app.wides: narrowing removed
+  before: add_only()
+src/main.agl:55:4 app.wides: narrowing removed
+  before: connect_only()
+src/main.agl:55:4 app.wides: narrowing removed
+  before: listen_only()
+src/main.agl:55:4 app.wides: narrowing removed
+  before: print_only()
+src/main.agl:64:10 app.holds: access widened
+  before: FsRead, FsAdd, NetConnect, NetListen, ConsolePrint
+  after:  Fs, Fs, Net, Net, Console
+main:src/main.agl:69:19 app.gone: narrowing removed
+  before: dir("gone")
+src/main.agl:70:4 app.by_type: narrowing removed
+  before: read_only()
+15 to approve: 15 loosened safeguards
