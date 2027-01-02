@@ -2,8 +2,8 @@ name: g1
 
 # The G1 task set (g1/tasks/README.md): every reference solution passes in AGL
 # and in Go, and every prompt's signatures compile against the hidden tests
-# and fail all of them as stubs. Runs on every change, since a compiler change
-# can break a task. Not a required check.
+# and fail all of them as stubs. Runs on every change but one to documentation
+# alone, since a compiler change can break a task. Not a required check.
 
 on:
   pull_request:
@@ -13,15 +13,35 @@ on:
 permissions:
   contents: read
 
+# One group per commit on main: a push of documentation alone must not cancel
+# the full run of the commit before it.
 concurrency:
-  group: g1-${{ github.ref }}
+  group: g1-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Whether the change is documentation alone (.github/scripts/docs-only.sh).
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.paths.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 2
+      - id: paths
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: .github/scripts/docs-only.sh "$EVENT" "$BEFORE" | tee -a "$GITHUB_OUTPUT"
+
   tasks:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.docs_only != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
