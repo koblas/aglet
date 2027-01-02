@@ -1,0 +1,7 @@
+module app
+
+capability type AppIo = { out: ConsolePrint }
+
+pub fn main(io: AppIo, args: List<String>) -> Result<(), Cancelled> {
+  io.out.print("hi")
+}

@@ -1,0 +1,131 @@
+module app
+
+import std.fs
+import std.net
+import std.stream
+import std.string
+import std.task
+import std.time
+
+// `g.lines`, `g.chunks`, the arms of a `select` and `net.serve` over a
+// capability type: each part keeps its limits in the reading tasks, the
+// server and its handler.
+capability type Work = { input: FsRead, output: FsAdd, net: NetConnect, clock: Clock }
+
+fn work(io: Io) -> Work {
+  Work(
+    input: io.fs.dir("in").read_only(),
+    output: io.fs.dir("out").add_only(),
+    net: io.net.only(hosts: ["svc.test"]).connect_only(),
+    clock: io.clock,
+  )
+}
+
+fn lined(w: Work) -> Result<List<String>, fs.Error | stream.Error | Cancelled> {
+  let file = w.input.open("l.txt")?
+  let lines = w.group(fn(g) -> Result<List<String>, stream.Error | Cancelled> {
+    let rx = g.lines(take file)
+    var got: List<String> = []
+    while let Some(line) = rx.recv(g.io)? {
+      got.push(line?)
+    }
+    return Ok(got)
+  })?
+  return Ok(lines)
+}
+
+fn chunked(w: Work) -> Result<List<Int>, fs.Error | stream.Error | Cancelled> {
+  let file = w.input.open("l.txt")?
+  let sizes = w.group(fn(g) -> Result<List<Int>, stream.Error | Cancelled> {
+    let rx = g.chunks(take file, max: 4)
+    var got: List<Int> = []
+    while let Some(part) = rx.recv(g.io)? {
+      got.push(part?.len())
+    }
+    return Ok(got)
+  })?
+  return Ok(sizes)
+}
+
+// Two arms that receive, then one that gives up.
+fn selected(w: Work) -> Result<List<Int>, task.Closed | Cancelled> {
+  w.group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let (ty, ry) = task.channel<Int>(g.io, capacity: 1)
+    let sent = g.spawn(fn(t) -> Result<(), task.Closed | Cancelled> {
+      t.clock.sleep(time.ms(2))?
+      tx.send(t, 5)?
+      t.clock.sleep(time.ms(2))?
+      return ty.send(t, 6)
+    })
+    var got: List<Int> = []
+    for _ in 0..<2 {
+      select {
+        x = rx.recv(g.io) => {
+          got.push(x.or(0))
+        },
+        y = ry.recv(g.io) => {
+          got.push(y.or(0) * 10)
+        },
+      }?
+    }
+    sent.join()?
+    let late = select {
+      _ = rx.recv(g.io) => 0,
+      _ = g.io.clock.after(time.ms(3)).recv(g.io) => 1000,
+    }?
+    got.push(late)
+    return Ok(got)
+  })
+}
+
+fn read(w: Work, name: String) -> String {
+  match w.input.read_string(name) {
+    Ok(s) => s,
+    Err(fs.Denied(p)) => f"denied {p}",
+    Err(_) => "not read",
+  }
+}
+
+// The handler's own parts: what it reads and adds stays in their folders.
+fn handle(w: Work, conn: take net.Conn) {
+  let added = match w.output.write_string("kept.txt", content: "lost") {
+    Ok(()) => "replaced",
+    Err(fs.Exists(p)) => f"{p} exists",
+    Err(_) => "not written",
+  }
+  let inside = read(w, "a.txt")
+  let outside = read(w, "../out/kept.txt")
+  let (_, out) = conn.split()
+  match out.write_string(f"{inside}, {outside}, {added}") {
+    _ => {},
+  }
+  match out.finish() {
+    _ => {},
+  }
+}
+
+fn served(io: Io) -> Result<String, net.Error | stream.Error | Cancelled> {
+  let l = io.net.listen(host: "svc.test", port: 7000)?
+  return work(io).group(fn(g) -> Result<String, net.Error | stream.Error | Cancelled> {
+    let server = g.spawn(fn(t) -> Result<(), net.Error | Cancelled> {
+      net.serve(t, take l, handle)
+    })
+    let text = g.io.net.connect(host: "svc.test", port: 7000)?.reader().read_all(max: 100)?
+    server.cancel()
+    return Ok(text.to_string().or("not text"))
+  })
+}
+
+pub fn main(io: Io, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.fs.make_dir("in")?
+  io.fs.make_dir("out")?
+  io.fs.write_string("in/a.txt", content: "text")?
+  io.fs.write_string("in/l.txt", content: "one\ntwo\nthree\n")?
+  io.fs.write_string("out/kept.txt", content: "kept")?
+  let w = work(io)
+  io.console.print(f"{string.debug(lined(w).or([]))}")?
+  io.console.print(f"{string.debug(chunked(w).or([]))}")?
+  io.console.print(f"{string.debug(selected(w).or([]))}")?
+  return io.console.print(served(io).or("not served"))
+}

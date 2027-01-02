@@ -4,6 +4,10 @@
 
 use std::collections::BTreeSet;
 
+/// The operations lowering makes for capability types (design 1095),
+/// which no program can name.
+const MADE: [(&str, &str); 2] = [("Io", "in"), ("Io", "scope")];
+
 #[test]
 fn every_std_member_has_a_native() {
     let natives: BTreeSet<(String, String)> = agl_interp::native_members()
@@ -24,6 +28,9 @@ fn every_std_member_has_a_native() {
         listed.len(),
         natives.len()
     );
-    let stray: Vec<_> = natives.difference(&listed).collect();
+    let stray: Vec<_> = natives
+        .difference(&listed)
+        .filter(|(o, n)| !MADE.contains(&(o.as_str(), n.as_str())))
+        .collect();
     assert!(stray.is_empty(), "natives with no std member: {stray:?}");
 }

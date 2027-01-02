@@ -26,7 +26,12 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
         return;
     };
     let pubs = |n: u32| ast.has_keyword(n, Keyword::Pub);
-    let x = Exposure { ast, table, unit };
+    let x = Exposure {
+        ast,
+        table,
+        unit,
+        bad_parts: env.bad_parts(unit),
+    };
     for item in ast.nodes(root) {
         match ast.kind(item) {
             // A method shows no more than its type does.
@@ -52,6 +57,8 @@ struct Exposure<'c, 'a> {
     ast: Ast<'a>,
     table: &'c crate::items::ItemTable,
     unit: usize,
+    /// A capability type's wrong part has that report alone.
+    bad_parts: Vec<u32>,
 }
 
 impl Exposure<'_, '_> {
@@ -71,6 +78,9 @@ impl Exposure<'_, '_> {
         let mut stack: Vec<(u32, bool)> = ast.nodes(item).map(|n| (n, false)).collect();
         stack.reverse();
         while let Some((n, in_bound)) = stack.pop() {
+            if self.bad_parts.contains(&n) {
+                continue;
+            }
             let Some(kind) = ast.kind(n) else { continue };
             let descend = match kind {
                 SyntaxKind::Owner | SyntaxKind::TypeParams | SyntaxKind::TypeParam => true,
@@ -154,16 +164,13 @@ impl Exposure<'_, '_> {
 
 /// How a message names `item`: "`pub fn leak`", "type `Wallet`".
 fn describe(ast: &Ast<'_>, item: u32) -> String {
-    let name = ast
-        .lower(item)
-        .or_else(|| ast.upper(item))
-        .map(|t| ast.text(t).to_string())
-        .unwrap_or_default();
-    let noun = match ast.kind(item) {
-        Some(SyntaxKind::FnDecl | SyntaxKind::ForeignDecl) => "function",
-        Some(SyntaxKind::ConstDecl) => "constant",
-        Some(SyntaxKind::InterfaceDecl) => "interface",
-        _ => "type",
+    // `capability` before `type` is a lower-case name to the lexer.
+    let (noun, name) = match ast.kind(item) {
+        Some(SyntaxKind::FnDecl | SyntaxKind::ForeignDecl) => ("function", ast.lower(item)),
+        Some(SyntaxKind::ConstDecl) => ("constant", ast.lower(item)),
+        Some(SyntaxKind::InterfaceDecl) => ("interface", ast.upper(item)),
+        _ => ("type", ast.upper(item)),
     };
+    let name = name.map_or("", |t| ast.text(t));
     format!("{noun} `{name}`")
 }

@@ -1,0 +1,11 @@
+module m
+
+/// Names three.
+pub capability type ImportIo = { input: FsRead, output: FsAdd, log: Log }
+
+capability type One = { log: Log }
+
+fn capability(capability: Int) -> Int {
+  let type_of = capability
+  return type_of + capability
+}

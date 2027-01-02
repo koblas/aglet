@@ -6,7 +6,7 @@ module app
 // which goes first does not show.
 import std.task
 
-fn open(g: Group, name: String) -> Sender<Int> {
+fn open(g: Group<Io>, name: String) -> Sender<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let listener = g.spawn(fn(t) -> Result<(), Cancelled> {
     while let Some(m) = rx.recv(t)? {
@@ -21,7 +21,7 @@ fn open(g: Group, name: String) -> Sender<Int> {
   return tx
 }
 
-fn mk(g: Group) -> Map<Int, Sender<Int>> {
+fn mk(g: Group<Io>) -> Map<Int, Sender<Int>> {
   return Map.from([(1, open(g, "a")), (2, open(g, "a"))])
 }
 

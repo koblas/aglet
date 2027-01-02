@@ -180,13 +180,39 @@ fn prelude_owner(name: &str) -> Option<&'static str> {
         .copied()
 }
 
+/// The type parameter a listing's `C` is, in the file of unit `unit`: the
+/// type of the capability the caller passes (spec section 11). No call
+/// writes it, so its owner is no node.
+const CALLER_OWNER: u32 = u32::MAX;
+
+/// A `C`, as [`is_caller`] tells one: what a fact about a capability
+/// given through a group names.
+pub(crate) fn caller_param() -> ParamId {
+    ParamId {
+        unit: STD_UNIT,
+        owner: CALLER_OWNER,
+        index: 0,
+        name: Rc::from(std_lib::CALLER),
+    }
+}
+
+/// Whether `p` is a std listing's `C`.
+pub(crate) fn is_caller(p: &ParamId) -> bool {
+    p.owner == CALLER_OWNER && is_std_param(p)
+}
+
 impl Owner {
+    /// The owner of the members of `Io`, `TaskScope` and every capability
+    /// type.
+    pub(crate) const CALLER: Owner = Owner::Prelude(std_lib::CALLER);
+
     /// The owner of `t`'s std members: its head, when DOC-SPEC 4 or 13
     /// lists it (every number type, `String`, `Bytes`, the containers).
     /// A refinement is not an owner; its base is (`Env::method_of`).
     pub(crate) fn of(t: &Ty) -> Option<Owner> {
         match t {
             Ty::Prim(p) if *p != Prim::Bool => Some(Owner::Prim(*p)),
+            Ty::Named(Def::Prelude(std_lib::CALLER), _) => Some(Owner::CALLER),
             Ty::Named(Def::Prelude(n), _) => prelude_owner(n).map(Owner::Prelude),
             Ty::Named(Def::Std(m, n), _) => Some(Owner::Std(m, n)),
             _ => None,
@@ -443,6 +469,15 @@ impl StdSigs {
             .and_then(|o| self.members.get(&o))
             .into_iter()
             .flatten()
+    }
+
+    /// The member or function `name` of `owner`, a listing's owner or a std
+    /// module, as [`Owner::name`] and a use's fact give it.
+    pub(crate) fn listed(&self, owner: &str, name: &str) -> Option<&Rc<Sig>> {
+        self.function(owner, name).or_else(|| {
+            let mut all = self.members.iter().filter(|(o, _)| o.name() == owner);
+            all.find_map(|(_, ms)| ms.get(name))
+        })
     }
 
     /// Function `name` of std module `module`.
@@ -966,9 +1001,18 @@ impl Lower<'_, '_> {
 
     /// The `Owner` of a member line, `List<T>` or `Heap<T: Ord>`.
     fn header(&mut self, owner: u32) -> Option<Header> {
+        let name = self.ast.text(self.ast.upper(owner)?);
+        if name == std_lib::CALLER {
+            let c = self.caller();
+            return Some(Header {
+                owner: Owner::CALLER,
+                ty: Ty::Param(c.clone()),
+                params: vec![c],
+            });
+        }
         let params = self.params(owner, owner);
         self.out.owner_params.extend(params.iter().cloned());
-        let named = self.owner_named(self.ast.text(self.ast.upper(owner)?))?;
+        let named = self.owner_named(name)?;
         let args = params.iter().cloned().map(Ty::Param).collect();
         let ty = match named.ty() {
             Ty::Named(d, _) => Ty::Named(d, args),
@@ -979,6 +1023,16 @@ impl Lower<'_, '_> {
             ty,
             params,
         })
+    }
+
+    /// The type parameter `C` stands for in this file ([`is_caller`]).
+    fn caller(&self) -> ParamId {
+        ParamId {
+            unit: self.unit,
+            owner: CALLER_OWNER,
+            index: 0,
+            name: Rc::from(std_lib::CALLER),
+        }
     }
 
     /// The type parameters `TypeParams` of node `n` declare, owned by
@@ -994,6 +1048,11 @@ impl Lower<'_, '_> {
                 self.unknown = true;
                 continue;
             };
+            // `Group<C>.spawn`: the group's type, which no call writes.
+            if ast.text(t) == std_lib::CALLER {
+                ids.push(self.caller());
+                continue;
+            }
             let id = ParamId {
                 unit: self.unit,
                 owner,
@@ -1017,7 +1076,7 @@ impl Lower<'_, '_> {
 
     /// A `FnDecl` or `AssocSig` as a signature: the owner's parameters
     /// first, the function's own last (so explicit type arguments bind
-    /// them, decision SL-8). Reads a parameter list as `Env::sig` does
+    /// them, decision SL-8), `C` before both. Reads a parameter list as `Env::sig` does
     /// (modes, labels after `;`, the receiver); keep the two in step.
     fn function(&mut self, f: u32, header: Option<&Header>) -> Option<(String, Sig)> {
         let ast = self.ast;
@@ -1077,6 +1136,13 @@ impl Lower<'_, '_> {
             Some(r) => self.lower(&scope, r, 0),
             None => Ty::Unit,
         };
+        // `C` in the parameters, as in `task.channel<T>(io: C; …)`: first,
+        // as no call writes it.
+        let caller = self.caller();
+        let takes = |p: &Param| super::ty::find_param(&p.ty, 0, &|q| *q == caller).is_some();
+        if !tparams.contains(&caller) && params.iter().any(takes) {
+            tparams.insert(0, caller);
+        }
         Some((
             name,
             Sig {
@@ -1141,6 +1207,9 @@ impl Lower<'_, '_> {
                     if let Some(p) = ids.iter().find(|p| &*p.name == name) {
                         return Ty::Param(p.clone());
                     }
+                }
+                if name == std_lib::CALLER {
+                    return Ty::Param(self.caller());
                 }
                 if let Some(p) = Prim::from_name(name) {
                     return Ty::Prim(p);
@@ -1551,10 +1620,11 @@ mod tests {
     }
 
     /// Every accessor and every narrowing call goes from a capability to a
-    /// capability, and together they reach each one but `Group`.
+    /// capability, and together they reach each one but `Group`, whose `io`
+    /// and `scope` [`Env::accessors`] gives, and `TaskScope`.
     #[test]
     fn every_capability_is_reached() {
-        let mut given = vec!["Io", "Group"];
+        let mut given = vec!["Io", "Group", "TaskScope"];
         for (from, _, to) in super::super::env::ACCESSORS.iter().chain(std_lib::NARROWER) {
             assert!(std_lib::CAPABILITIES.contains(from), "{from}");
             given.push(to);

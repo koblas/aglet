@@ -1164,6 +1164,7 @@ mod tests {
                 fields: Vec::new(),
             })],
             loc: Loc::default(),
+            forward: false,
         };
         let again = Expr::If {
             cond: Box::new(Expr::Bool(true)),

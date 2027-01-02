@@ -7,6 +7,7 @@
 //! never the subject of a diagnostic.
 
 mod bounds;
+mod capability;
 pub(crate) mod consts;
 pub(crate) mod deep_uses;
 mod env;
@@ -27,7 +28,7 @@ mod test_impls;
 mod ty;
 
 pub(crate) use bounds::std_method_level;
-pub(crate) use env::is_io_member;
+pub(crate) use env::{ACCESSORS, is_io_member};
 pub(crate) use env::{
     Env, IfaceMember, ImplEntry, PRELUDE_IFACE_METHODS, Param, STD_RESOURCES, Sig, TEST, Unusable,
     fit, prelude_ctor, result_type, trap_fields,
@@ -129,6 +130,7 @@ fn check_unit(env: &Env<'_>, unit: usize, res: &Resolved, out: &mut Vec<Diagnost
     let types = out.len();
     kinds::check_file(env, unit, out);
     impls::check_file(env, unit, types, out);
+    capability::check_file(env, unit, out);
     exposed::check_file(env, unit, out);
     receivers::check_file(env, unit, out);
     requires::check_file(env, unit, out);

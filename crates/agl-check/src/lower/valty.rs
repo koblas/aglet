@@ -48,7 +48,12 @@ fn walk(ids: &Cx<'_, '_>, t: &Ty, params: &[ParamId], depth: usize) -> ValTy {
         Ty::Named(Def::Prelude(n), _) if crate::types::is_io_member(n) => ValTy::Io,
         // A `rand.Secure` is the `Rand` it was built from (design 736).
         Ty::Named(Def::Std("rand", "Secure"), _) => ValTy::Io,
-        Ty::Named(Def::Prelude("Group"), _) => ValTy::Group,
+        // A group opened through a capability type is that type's record,
+        // its scope the group's.
+        Ty::Named(Def::Prelude("Group"), args) => match args.as_slice() {
+            [x] if ids.env.capability_type(x) => walk(ids, x, params, depth + 1),
+            _ => ValTy::Group,
+        },
         Ty::Named(Def::Prelude("Test"), _) => ValTy::Test,
         Ty::Named(
             d @ (Def::Prelude("Task" | "Sender" | "Receiver") | Def::Std("task", "Locked")),

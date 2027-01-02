@@ -8,7 +8,7 @@ pub fn modes(con: mut Console; take_log: Log) -> Int { 0 }
 
 pub fn pure(n: Int, s: String) -> Int { 0 }
 
-pub fn group(g: Group) -> Int { 0 }
+pub fn group(g: Group<Io>) -> Int { 0 }
 
 pub type Page = { size: Int }
 

@@ -5,6 +5,7 @@
 
 use super::StdSigs;
 use super::env::{Env, ImplEntry, ImplKey, fit, nodes};
+use super::std_sigs::Owner;
 use super::ty::{Bound, Def, ParamId, Prim, Tri, Ty, args_match, subst};
 use crate::std_lib;
 use std::collections::HashMap;
@@ -540,7 +541,11 @@ pub(crate) fn std_method_level(
             Ty::Named(Def::Prelude(n) | Def::Std(_, n), _) => n,
             _ => return None,
         };
-        let listed = std.member(&t, name).is_some_and(|s| s.receiver.is_some());
+        let shared = matches!(t, Ty::Named(Def::Prelude("Io" | "TaskScope"), _));
+        let listed = std
+            .member(&t, name)
+            .or_else(|| std.member(&shared.then(|| Owner::CALLER.ty())?, name))
+            .is_some_and(|s| s.receiver.is_some());
         let built_in = || {
             (super::env::PRELUDE_IFACE_METHODS.iter())
                 .filter(|(_, ms)| ms.contains(&name))

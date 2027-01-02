@@ -141,15 +141,20 @@ impl<'t> Cursor<'t> {
         if !self.look() {
             return TokenKind::Eof;
         }
+        self.raw_kind(self.nth_index(n))
+    }
+
+    /// The raw index of the token [`Cursor::nth`] reads.
+    pub(crate) fn nth_index(&self, n: usize) -> usize {
         let mut i = self.cur;
         for _ in 0..n {
             let k = self.raw_kind(i);
             if k == TokenKind::Eof {
-                return k;
+                break;
             }
             i = self.resolve(i + 1, continues(k));
         }
-        self.raw_kind(i)
+        i
     }
 
     /// The significant token at or after raw index `from`, when the token

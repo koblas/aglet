@@ -38,6 +38,7 @@
 1025-return-traces #896 `guard let`
 1034-stand-in-failures #896 a value of type `a value lowering does not type`
 1037-second-world-failures #895 `t.simulated`
+1091-parts-of-two-worlds #895 `t.simulated`
 1041-doc-example-fails #896 `todo()`
 0097-invariant-generated #895 `t.forall`
 1042-forall-shrinks #895 `t.forall`

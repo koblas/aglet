@@ -1,0 +1,39 @@
+module app
+
+import std.task
+import std.time
+
+capability type Work = { clock: Clock }
+
+// The rules for a shared cell hold whatever the capability is called.
+fn claim(io: Work, seats: task.Locked<Int>) -> Result<Bool, Cancelled> {
+  if seats.read(io)? == 0 {
+    return Ok(false)
+  }
+  io.clock.sleep(time.ms(1))?
+  seats.with(io, fn(mut n) { n = n - 1 })?
+  return Ok(true)
+}
+
+fn isolated(io: Work, seats: task.Locked<Int>) -> Result<Int, Trap> {
+  io.isolate(fn(t) {
+    let left = match seats.read(t) {
+      Ok(n) => n,
+      Err(Cancelled) => 0,
+    }
+    match seats.with(t, fn(mut n) { n = left - 1 }) {
+      _ => {},
+    }
+    return left
+  })
+}
+
+fn split(io: Work, seats: task.Locked<Int>) -> Result<Int, Cancelled> {
+  seats.with(io, fn(mut n) { n = n - 1 })?
+  wait(io)?
+  return seats.read(io)
+}
+
+fn wait(io: Work) -> Result<(), Cancelled> {
+  io.clock.sleep(time.ms(1))
+}

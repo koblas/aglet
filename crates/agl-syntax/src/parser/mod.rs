@@ -296,6 +296,15 @@ impl<'t> Parser<'t> {
         self.at(TokenKind::Lower) && self.text_at(self.cur.current_index()) == w
     }
 
+    /// Whether the token `n` ahead is the contextual word `capability` before
+    /// `type`, which starts a capability type's declaration. Elsewhere it is
+    /// a name.
+    pub(crate) fn capability_type(&self, n: usize) -> bool {
+        self.nth(n) == TokenKind::Lower
+            && self.nth(n + 1) == TokenKind::Keyword(Keyword::Type)
+            && self.text_at(self.cur.nth_index(n)) == "capability"
+    }
+
     pub(crate) fn text_at(&self, i: usize) -> &'t str {
         self.tokens
             .get(i)
@@ -978,6 +987,9 @@ impl<'t> Parser<'t> {
     /// line does not; `let` starts a statement (a constant is an item too,
     /// but the keyword cannot tell which).
     pub(crate) fn line_keyword(&self) -> Option<LineKeyword> {
+        if self.capability_type(0) {
+            return Some(LineKeyword::Item);
+        }
         let TokenKind::Keyword(k) = self.current() else {
             return None;
         };
@@ -1543,10 +1555,15 @@ fn item_keyword(k: Keyword, next: TokenKind) -> bool {
 
 /// Whether raw token `i` starts an item, as [`Parser::line_keyword`] reads
 /// one: a comment or a statement at column 1 inside a body does not end
-/// that body's part of the file.
+/// that body's part of the file. A name before `type` counts whatever it is,
+/// since only `capability` may stand there.
 fn starts_item(tokens: &[Token], i: usize) -> bool {
-    let next = || tokens.get(i + 1).map_or(TokenKind::Eof, |t| t.kind);
-    matches!(tokens.get(i).map(|t| t.kind), Some(TokenKind::Keyword(k)) if item_keyword(k, next()))
+    let next = tokens.get(i + 1).map_or(TokenKind::Eof, |t| t.kind);
+    match tokens.get(i).map(|t| t.kind) {
+        Some(TokenKind::Keyword(k)) => item_keyword(k, next),
+        Some(TokenKind::Lower) => next == TokenKind::Keyword(Keyword::Type),
+        _ => false,
+    }
 }
 
 /// The indentation of a line, as far as a token on it is concerned.

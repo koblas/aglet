@@ -1,0 +1,620 @@
+[
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Out` has no field or method `net`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 9
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 6,
+        "line": 9
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Out` has no field or method `now`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `TaskScope` has no field or method `elapsed`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `TaskScope` has no field or method `log`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found `Fs`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 28,
+        "line": 23
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 23,
+        "line": 23
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, `TaskScope` or a capability type, found an integer literal",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 30,
+        "line": 24
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 24
+      }
+    }
+  },
+  {
+    "code": "name-member-unknown",
+    "docs": "agl explain name-member-unknown",
+    "fixes": [],
+    "message": "type `Fs` has no field or method `group`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 25
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 25
+      }
+    }
+  },
+  {
+    "code": "capability-storage-forbidden",
+    "docs": "agl explain capability-storage-forbidden",
+    "fixes": [],
+    "message": "`Io` is a capability, a second-class type: it may be a parameter, a `let` binding or a function's result, but not stored in a type argument, a tuple or a field",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 26,
+        "line": 31
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 24,
+        "line": 31
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Io`, found `Out`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Out`, found `Io`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 18,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Out`, found `TaskScope`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 29,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 28,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `TaskScope`, found `Out`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 39,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `TaskScope`, found `Io`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 52,
+        "line": 41
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 50,
+        "line": 41
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `fn(Out) -> _`, found `fn(Io) -> Int`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 32,
+        "line": 48
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 27,
+        "line": 48
+      }
+    }
+  },
+  {
+    "code": "type-argument-count-mismatch",
+    "docs": "agl explain type-argument-count-mismatch",
+    "fixes": [],
+    "message": "`Group` takes 1 type argument, and this gives 0",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 52
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 52
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Group<C>` names the capability that opened the group: `Io`, `TaskScope` or a capability type, and `Fs` is none of them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 54
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 54
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Group<C>` names the capability that opened the group: `Io`, `TaskScope` or a capability type, and `Int` is none of them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 56
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 19,
+        "line": 56
+      }
+    }
+  },
+  {
+    "code": "type-bound-not-satisfied",
+    "docs": "agl explain type-bound-not-satisfied",
+    "fixes": [],
+    "message": "`Group<C>` names the capability that opened the group: `Io`, `TaskScope` or a capability type, and `C` is none of them",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 58
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 20,
+        "line": 58
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `Out(; log: Log)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 12,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "type-value-mismatch",
+    "docs": "agl explain type-value-mismatch",
+    "fixes": [],
+    "message": "expected `Log`, found `Console`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 39,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 29,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "call-arguments-mismatch",
+    "docs": "agl explain call-arguments-mismatch",
+    "fixes": [],
+    "message": "this call does not match `Out(; log: Log)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 75,
+        "line": 62
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 51,
+        "line": 62
+      }
+    }
+  },
+  {
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
+    "fixes": [],
+    "message": "`TaskScope` is a type, not a value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 20,
+        "line": 67
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 67
+      }
+    }
+  },
+  {
+    "code": "name-type-value-forbidden",
+    "docs": "agl explain name-type-value-forbidden",
+    "fixes": [],
+    "message": "`Io` is a type, not a value",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 68
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 68
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "io.checkpoint",
+            "span": {
+              "end": {
+                "col": 22,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 78
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 78
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 23,
+                "line": 78
+              }
+            }
+          }
+        ],
+        "title": "call `checkpoint` on its receiver"
+      }
+    ],
+    "message": "`checkpoint` is a method of `Io`: call it on its receiver, `x.checkpoint(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 78
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 12,
+        "line": 78
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "o.checkpoint",
+            "span": {
+              "end": {
+                "col": 23,
+                "line": 81
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 9,
+                "line": 81
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 25,
+                "line": 81
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 24,
+                "line": 81
+              }
+            }
+          }
+        ],
+        "title": "call `checkpoint` on its receiver"
+      }
+    ],
+    "message": "`checkpoint` is a method of `Out`: call it on its receiver, `x.checkpoint(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 81
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 81
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [
+      {
+        "applicability": "safe",
+        "edits": [
+          {
+            "replace": "o.note",
+            "span": {
+              "end": {
+                "col": 11,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 3,
+                "line": 84
+              }
+            }
+          },
+          {
+            "replace": "",
+            "span": {
+              "end": {
+                "col": 13,
+                "line": 84
+              },
+              "file": "src/main.agl",
+              "start": {
+                "col": 12,
+                "line": 84
+              }
+            }
+          }
+        ],
+        "title": "call `note` on its receiver"
+      }
+    ],
+    "message": "`note` is a method of `Out`: call it on its receiver, `x.note(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 84
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 84
+      }
+    }
+  },
+  {
+    "code": "call-method-receiver-missing",
+    "docs": "agl explain call-method-receiver-missing",
+    "fixes": [],
+    "message": "`checkpoint` is a method of `Out`: call it on a value, `x.checkpoint(…)`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 85
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 14,
+        "line": 85
+      }
+    }
+  }
+]

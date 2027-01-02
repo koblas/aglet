@@ -196,6 +196,7 @@ fn member_cost(owner: &str, name: &str) -> Cost {
             | "pop_back" | "empty",
         )
         | ("Seeded", "int" | "float" | "bool")
+        | ("Io", "in" | "scope")
         | ("Group", "spawn" | "lines" | "chunks")
         | ("Task", "cancel")
         | ("Sender", "close")
@@ -426,6 +427,28 @@ impl Fn<'_, '_> {
                 let c = self.t();
                 self.line(&format!("{c} = call i1 @agl_rt_io_point(ptr {})", recv.op));
                 self.io_result(&c)
+            }
+            // The operations lowering makes for capability types.
+            ("Io", "in", [s]) => {
+                let t = self.t();
+                self.line(&format!(
+                    "{t} = call ptr @agl_rt_part_in(ptr {}, ptr {})",
+                    recv.op, s.op
+                ));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Io,
+                })
+            }
+            // A compiled program has one world, so the first part's scope
+            // is every part's.
+            ("Io", "scope", _) => {
+                let t = self.t();
+                self.line(&format!("{t} = call ptr @agl_rt_scope_of(ptr {})", recv.op));
+                Ok(V {
+                    op: t,
+                    ty: ValTy::Io,
+                })
             }
             ("Io", "elapsed", []) => {
                 let t = self.t();

@@ -1,5 +1,7 @@
 //! When the narrowed capabilities `Fs.dir`, `Fs.add_only`, `Net.only` and
-//! `Proc.only` make are freed (`agl-rt` `view`; design 926, Part E).
+//! `Proc.only` make are freed (`agl-rt` `view`; design 926, Part E), and
+//! those a narrowed part of a capability type makes in another scope
+//! (design 1095).
 //!
 //! The running task lists its views, newest first. A capability cannot be
 //! stored, assigned, captured or sent, so none made inside a function
@@ -8,7 +10,8 @@
 //! task has, and frees back to that many:
 //!
 //! - as a function returns, after its deferred calls, unless its result is
-//!   a capability, which leaves its views to the caller;
+//!   a capability or a record of them, which leaves its views to the
+//!   caller;
 //! - as a loop's next pass starts, so `break` and `continue` need nothing;
 //! - where `Io.isolate` catches a trap, and where a serve's handler does
 //!   (`agl_rt_handler_trapped`, back to none). A trap that goes on is some
@@ -26,7 +29,7 @@ use agl_ir::{Expr, ValTy};
 fn narrows(owner: &str, name: &str) -> bool {
     matches!(
         (owner, name),
-        ("Fs", "dir" | "add_only") | ("Net" | "Proc", "only")
+        ("Fs", "dir" | "add_only") | ("Net" | "Proc", "only") | ("Io", "in")
     )
 }
 
@@ -35,6 +38,20 @@ impl Module<'_> {
     /// not is left as it was.
     fn any_views(&self) -> bool {
         self.prog.std.iter().any(|r| narrows(&r.owner, &r.name))
+    }
+
+    /// Whether a value of type `t` may be a view or hold one: a capability,
+    /// or a value of a capability type, the one record that holds any.
+    pub(super) fn is_capability(&self, t: &ValTy) -> bool {
+        match t {
+            ValTy::Io => true,
+            ValTy::Named { ty, .. } => self
+                .prog
+                .types
+                .get(*ty as usize)
+                .is_some_and(agl_ir::TypeInfo::is_capability),
+            _ => false,
+        }
     }
 }
 
@@ -61,7 +78,7 @@ impl Fn<'_, '_> {
                     .funcs
                     .get(*func as usize)
                     .and_then(|f| f.types.as_ref())
-                    .is_none_or(|t| t.ret == ValTy::Io),
+                    .is_none_or(|t| self.m.is_capability(&t.ret)),
                 Expr::CallValue { .. } => true,
                 _ => false,
             };

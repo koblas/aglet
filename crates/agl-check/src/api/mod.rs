@@ -66,6 +66,7 @@ pub(crate) fn render(
         }
     }
     let resources = package_resources(pkg, units);
+    let capabilities = package_capabilities(pkg, units);
     let mut out = Vec::new();
     for (m, module) in pkg.modules.iter().enumerate() {
         let Some(dir) = module
@@ -105,6 +106,7 @@ pub(crate) fn render(
                 module: &module.path,
                 local_types: local_types(module.files.iter().filter_map(|&u| units.get(u))),
                 resources: &resources,
+                capabilities: &capabilities,
                 quals,
                 qual_tokens: qualifier_tokens(ast),
                 faults: RefCell::new(Vec::new()),
@@ -161,6 +163,8 @@ struct Renderer<'a, 'g> {
     local_types: HashMap<String, bool>,
     /// Every resource type the package declares, by module path and name.
     resources: &'g HashSet<(String, String)>,
+    /// The capability types the program declares.
+    capabilities: &'g Capabilities,
     /// Each qualifier the file binds: the module path and the canonical
     /// qualifier for it.
     quals: HashMap<String, (String, String)>,
@@ -214,6 +218,33 @@ fn package_resources(pkg: &Package, units: &[Unit]) -> HashSet<(String, String)>
                 {
                     out.insert((module.path.clone(), ast.text(u).to_string()));
                 }
+            }
+        }
+    }
+    out
+}
+
+/// The capability types of a program (DOC-SPEC 8), by module path and name,
+/// each with the types of its parts in byte order with no repeats.
+type Capabilities = HashMap<(String, String), Vec<String>>;
+
+fn package_capabilities(pkg: &Package, units: &[Unit]) -> Capabilities {
+    let mut out = HashMap::new();
+    for module in &pkg.modules {
+        for ast in module.files.iter().filter_map(|&f| units.get(f)?.ast()) {
+            let root = ast.tree().root();
+            for d in root.into_iter().flat_map(|r| ast.nodes(r)) {
+                let Some(u) = ast.upper(d).filter(|_| ast.capability_type(d)) else {
+                    continue;
+                };
+                let mut parts: Vec<String> = (ast.parts(d).into_iter())
+                    .filter_map(|f| ast.node_of(f, SyntaxKind::PathType))
+                    .filter_map(|t| ast.upper(t))
+                    .map(|t| ast.text(t).to_string())
+                    .collect();
+                parts.sort_unstable();
+                parts.dedup();
+                out.insert((module.path.clone(), ast.text(u).to_string()), parts);
             }
         }
     }
@@ -502,6 +533,45 @@ impl Renderer<'_, '_> {
         found.then(|| format!("{canon}.{name}"))
     }
 
+    /// What a parameter of type `t` reaches as a capability: the prelude
+    /// capability `t` names, the one a std type holds (`rand.Secure` reaches
+    /// `Rand`, decision RN-9), or a capability type with its parts, as in
+    /// `ImportIo(FsAdd, FsRead, Log)`. A group reaches what it was opened
+    /// on, which `g.io` gives.
+    fn capability(&self, t: u32) -> Option<String> {
+        let ast = self.ast;
+        let name = ast.text(ast.upper(t)?);
+        let qual = ast.qualifier(t).map(|q| ast.text(q));
+        if let Some(c) = self.capability_type(qual, name) {
+            return Some(c);
+        }
+        if let Some(q) = qual {
+            return self.held(q, name).map(str::to_string);
+        }
+        if name == "Group" {
+            return self.capability(*ast.type_args(t).first()?);
+        }
+        let found = CAPABILITIES.iter().find(|c| **c == name);
+        found.map(|c| (*c).to_string())
+    }
+
+    /// The capability type `name`, qualified by `qual` as the file writes
+    /// it, in its interface-file form.
+    fn capability_type(&self, qual: Option<&str>, name: &str) -> Option<String> {
+        let (module, shown) = match qual {
+            None => (self.module.to_string(), name.to_string()),
+            Some(q) => {
+                let (path, canon) = self
+                    .quals
+                    .get(q)
+                    .or_else(|| self.quals.values().find(|(_, c)| c == q))?;
+                (path.clone(), format!("{canon}.{name}"))
+            }
+        };
+        let parts = self.capabilities.get(&(module, name.to_string()))?;
+        Some(format!("{shown}({})", parts.join(", ")))
+    }
+
     /// Pushes the head of every resource type written in type `t`: through
     /// type arguments and tuples, not into function types (decision SL-30).
     fn resources_in(&self, t: u32, out: &mut Vec<String>) {
@@ -535,26 +605,12 @@ impl Renderer<'_, '_> {
                     && let Some(owner) = ast.owner_name(n)
                 {
                     caps.extend(self.resource(None, owner));
+                    caps.extend(self.capability_type(None, owner));
                 }
                 let ty = ast
                     .nodes(p)
                     .find(|&t| ast.kind(t) == Some(SyntaxKind::PathType));
-                let name = ty
-                    .filter(|&t| ast.qualifier(t).is_none())
-                    .and_then(|t| ast.upper(t))
-                    .map(|t| ast.text(t));
-                if let Some(c) = name.and_then(|x| CAPABILITIES.iter().find(|c| **c == x)) {
-                    caps.push(c.to_string());
-                }
-                // A std type that holds a capability reaches it: a
-                // `rand.Secure` parameter reaches `Rand` (decision RN-9).
-                if let Some(t) = ty
-                    && let Some(q) = ast.qualifier(t)
-                    && let Some(u) = ast.upper(t)
-                    && let Some(c) = self.held(ast.text(q), ast.text(u))
-                {
-                    caps.push(c.to_string());
-                }
+                caps.extend(ty.and_then(|t| self.capability(t)));
                 if let Some(t) = ast
                     .nodes(p)
                     .find(|&t| ast.kind(t).is_some_and(SyntaxKind::is_type))

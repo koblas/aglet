@@ -7,7 +7,7 @@ import std.task
 // last use. `feed`'s own `tx` ends with `feed`; the producer's captured
 // `tx` is last used by `ping`, early, and the producer then prints past
 // switch points. The body sees `closed` only after `producer ends`.
-fn feed(g: Group, n: Int) -> Receiver<Int> {
+fn feed(g: Group<Io>, n: Int) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let producer = g.spawn(fn(t) -> Result<(), Cancelled> {
     let ping = fn(io: Io, k: Int) -> Bool {

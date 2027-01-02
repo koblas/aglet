@@ -1,0 +1,4 @@
+module app
+
+// Outside a test file, `Test` itself is the one report.
+capability type Held = { test: Test, log: Log }

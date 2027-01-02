@@ -1,0 +1,246 @@
+module app
+
+import std.fs
+import std.http
+import std.net
+import std.stream
+import std.task
+import std.testing
+import std.time
+
+capability type Work = {
+  input: FsRead,
+  output: FsAdd,
+  net: NetConnect,
+  run: Proc,
+  clock: Clock,
+  log: Log,
+}
+
+fn work(io: Io) -> Work {
+  Work(
+    input: io.fs.dir("in").read_only(),
+    output: io.fs.dir("out").add_only(),
+    net: io.net.only(hosts: ["near.test"]).connect_only(),
+    run: io.proc.only(programs: ["git"]),
+    clock: io.clock,
+    log: io.log,
+  )
+}
+
+// What a `Work` can do, as text: every limit shows.
+fn limits(io: Work) -> String {
+  let read = match io.input.read_string("a.txt") {
+    Ok(s) => s,
+    Err(e) => f"{e}",
+  }
+  let up = match io.input.read_string("../out/b.txt") {
+    Ok(s) => s,
+    Err(e) => f"{e}",
+  }
+  let add = match io.output.write_string("b.txt", content: "lost") {
+    Ok(()) => "replaced",
+    Err(e) => f"{e}",
+  }
+  let far = match io.net.connect(host: "far.test", port: 80) {
+    Ok(_) => "connected",
+    Err(e) => f"{e}",
+  }
+  let run = match io.run.run("rm", args: [], stdin: Bytes.empty()) {
+    Ok(_) => "ran",
+    Err(e) => f"{e}",
+  }
+  return f"{read} {up} {add} {far} {run}"
+}
+
+fn setup(io: Io) {
+  testing.file(io, "in/a.txt", content: "text")
+  testing.file(io, "out/b.txt", content: "kept")
+}
+
+// Each part keeps its limits in every scope and task (rule 5).
+fn test_limits_travel(t: Test) {
+  setup(t.io)
+  let io = work(t.io)
+  let want = limits(io)
+  t.equal(want.contains("text") && want.contains("Exists"), want: true)
+  t.equal(io.group(fn(g) { limits(g.io) }), want: want)
+  t.equal(io.group(fn(g) { g.spawn(limits).join() }), want: want)
+  t.equal(io.within(time.seconds(1), limits), want: Finished(want))
+  t.equal(io.shielded(time.seconds(1), limits), want: Finished(want))
+  t.equal(io.isolate(limits).is_ok(), want: true)
+  t.equal(
+    task.each(io, [1, 2, 3], fn(inner, _n) { limits(inner) }, limit: 2),
+    want: [want, want, want],
+  )
+  let deep = io.group(fn(g) {
+    g.spawn(fn(a) {
+        a.within(time.seconds(1), fn(b) {
+          b.group(fn(h) { h.spawn(limits).join() })
+        })
+      })
+      .join()
+  })
+  t.equal(deep, want: Finished(want))
+}
+
+fn nap(io: Work) -> Result<(), Cancelled> {
+  io.clock.sleep(time.seconds(5))
+}
+
+// The parts of a body belong to its own scope: its deadline and its
+// cancellation reach them.
+fn test_parts_follow_the_scope(t: Test) {
+  let io = work(t.io)
+  t.equal(io.within(time.seconds(1), nap), want: TimedOut)
+  let late = io.within(time.seconds(1), fn(w) {
+    match w.net.connect(host: "near.test", port: 80) {
+      _ => {},
+    }
+    let slept = nap(w)
+    let read = w.input.read_string("a.txt")
+    w.log
+      .info(if slept == Err(Cancelled) && read == Err(Cancelled) { "both cancelled" } else { "no" })
+  })
+  t.equal(late, want: TimedOut)
+  let said = testing.log_lines(t.io)
+    .filter(fn(l) { l.contains("both cancelled") })
+  t.equal(said.len(), want: 1)
+  let ended = io.group(fn(g) {
+    let a = g.spawn(nap)
+    a.cancel()
+    return 1
+  })
+  t.equal(ended, want: 1)
+}
+
+// The opener's own value is not cancelled by what it opened.
+fn test_the_opener_goes_on(t: Test) -> Result<(), fs.Error | Cancelled> {
+  setup(t.io)
+  let io = work(t.io)
+  t.equal(io.within(time.ns(0), nap), want: TimedOut)
+  t.equal(io.input.read_string("a.txt")?, want: "text")
+  return Ok(())
+}
+
+fn relay(io: TaskScope) -> Result<List<Int>, task.Closed | Cancelled> {
+  io.group(fn(g) -> Result<List<Int>, task.Closed | Cancelled> {
+    let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
+    let sent = g.spawn(fn(s) -> Result<(), task.Closed | Cancelled> {
+      for n in 0..<3 {
+        tx.send(s, n)?
+      }
+      tx.close(s)
+      return Ok(())
+    })
+    var got: List<Int> = []
+    while let Some(n) = rx.recv(g.io)? {
+      got.push(n)
+    }
+    sent.join()?
+    return Ok(got)
+  })
+}
+
+fn test_a_task_scope_waits(t: Test) {
+  t.equal(relay(t.io.scope), want: Ok([0, 1, 2]))
+  t.equal(relay(work(t.io).scope), want: Ok([0, 1, 2]))
+}
+
+capability type Page = { log: Log, clock: Clock }
+
+fn page(io: Page, req: http.Request) -> http.Response {
+  io.log.info(f"page {req.url}")
+  return match io.clock.sleep(time.ms(1)) {
+    _ => http.text(200, "page"),
+  }
+}
+
+// A handler gets the type the server was called with.
+fn test_a_server_hands_its_type_on(t: Test) {
+  let got = t.io
+    .group(fn(g) {
+      let server = g.spawn(fn(io) {
+        let net = io.net.listen_only()
+        return http.serve(
+          Page(log: io.log, clock: io.clock),
+          net,
+          host: "site.test",
+          port: 80,
+          handler: page,
+        )
+      })
+      match g.io.clock.sleep(time.ms(1)) {
+        _ => {},
+      }
+      let r = http.get(g.io.net.connect_only(), "http://site.test/")
+        .map(fn(r) { r.body.len() })
+      server.cancel()
+      return r
+    })
+  t.equal(got, want: Ok(4))
+}
+
+fn take_one(io: TaskScope, conn: take net.Conn) {
+  let (_, out) = conn.split()
+  match out.write_string("hi") {
+    _ => {},
+  }
+  match out.finish() {
+    _ => {},
+  }
+}
+
+fn test_a_connection_handler(t: Test) {
+  let got = t.io
+    .group(fn(g) -> Result<String, net.Error | stream.Error | Cancelled> {
+      let server = g.spawn(fn(io) -> Result<(), net.Error | Cancelled> {
+        let l = io.net.listen(host: "svc.test", port: 7000)?
+        return net.serve(io.scope, take l, take_one)
+      })
+      g.io.clock.sleep(time.ms(1))?
+      let text = g.io.net.connect(host: "svc.test", port: 7000)?.reader().read_all(max: 10)?
+      server.cancel()
+      return Ok(text.to_string().or("not text"))
+    })
+  t.equal(got, want: Ok("hi"))
+}
+
+fn tell_limits(io: Work, conn: take net.Conn) {
+  let (_, out) = conn.split()
+  match out.write_string(limits(io)) {
+    _ => {},
+  }
+  match out.finish() {
+    _ => {},
+  }
+}
+
+// A handler named in the call gets the connection, and parts with the
+// limits of the value the server was given.
+fn test_a_connection_handler_keeps_limits(t: Test) {
+  setup(t.io)
+  let want = limits(work(t.io))
+  let got = t.io
+    .group(fn(g) -> Result<String, net.Error | stream.Error | Cancelled> {
+      let l = g.io.net.listen(host: "svc.test", port: 7000)?
+      let server = g.spawn(fn(io) -> Result<(), net.Error | Cancelled> {
+        net.serve(
+          Work(
+            input: io.fs.dir("in").read_only(),
+            output: io.fs.dir("out").add_only(),
+            net: io.net.only(hosts: ["near.test"]).connect_only(),
+            run: io.proc.only(programs: ["git"]),
+            clock: io.clock,
+            log: io.log,
+          ),
+          take l,
+          tell_limits,
+        )
+      })
+      let text = g.io.net.connect(host: "svc.test", port: 7000)?.reader().read_all(max: 500)?
+      server.cancel()
+      return Ok(text.to_string().or("not text"))
+    })
+  t.equal(got, want: Ok(want))
+}

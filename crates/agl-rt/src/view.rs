@@ -1,7 +1,8 @@
 //! The narrowed capabilities `Fs.dir`, `Fs.add_only`, `Net.only` and
 //! `Proc.only` make (designs 782, 791 and 1094; design 926, Part E). A
 //! call whose result its type alone narrows, as `Fs.read_only`, makes
-//! none.
+//! none. A narrowed part of a capability type is made again under each
+//! scope its value is handed to ([`agl_rt_part_in`], design 1095).
 //!
 //! A view is a scope of its own, a plain child of the receiver's with no
 //! deadline, so cancellation walks through it to the receiver and never
@@ -164,6 +165,17 @@ fn only(scope: *mut Scope, kind: Narrow, list: *mut u8, esize: i64) -> *mut Scop
         crate::list::len(list)
     };
     let name = |i| sys::bytes(crate::list::at(list, esize, i).cast::<Str>());
+    names(scope, kind, total, name)
+}
+
+/// The view of `scope` limited to those of the `total` names `name` gives
+/// that `scope` allows, without repeats.
+fn names<'a>(
+    scope: *mut Scope,
+    kind: Narrow,
+    total: usize,
+    name: impl Fn(usize) -> &'a [u8] + Copy,
+) -> *mut Scope {
     let strings = total * size_of::<Str>();
     let text: usize = (0..total).map(|i| name(i).len()).sum();
     add(scope, kind, strings + text, |room| {
@@ -189,6 +201,35 @@ fn only(scope: *mut Scope, kind: Narrow, list: *mut u8, esize: i64) -> *mut Scop
         }
         Sees::Only { names: keep, n }
     })
+}
+
+/// `part` with its limits, in scope `s`, which is no view: `s` itself when
+/// it has none but its type's, else a view of its own. Not a switch point.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_part_in(part: *mut Scope, s: *mut Scope) -> *mut Scope {
+    if let Some((root, add_only)) = fs_at(part) {
+        return fs(s, root, add_only);
+    }
+    for kind in [Narrow::Net, Narrow::Proc] {
+        if let Some(&Sees::Only { names: all, n }) = view(part, kind) {
+            // SAFETY: the view's `n` written strings, and it is live.
+            let all = unsafe { core::slice::from_raw_parts(all, n) };
+            return names(s, kind, n, |i| all.get(i).map_or(&[], |x| sys::bytes(x)));
+        }
+    }
+    s
+}
+
+/// The scope that `part` is in, its limits left out.
+#[unsafe(no_mangle)]
+pub extern "C" fn agl_rt_scope_of(part: *mut Scope) -> *mut Scope {
+    let mut s = part;
+    // SAFETY: the emitted code passes a live capability, and what it is a
+    // view of lives longer.
+    while let Some(scope) = unsafe { s.as_ref() }.filter(|x| x.narrowed() != Narrow::No) {
+        s = scope.parent();
+    }
+    s
 }
 
 /// How many views the running task has.

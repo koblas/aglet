@@ -1,0 +1,7 @@
+module m
+
+pub   capability  type ImportIo={input:FsRead,
+  output:FsAdd,log:Log,}
+/// Doc.
+capability type Long = { first: FsRead, second: FsAdd, third: NetConnect, fourth: NetListen, fifth: ConsolePrint }
+fn f(capability:Int)->Int{capability}

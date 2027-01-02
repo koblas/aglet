@@ -119,7 +119,7 @@
     "code": "capability-storage-forbidden",
     "docs": "agl explain capability-storage-forbidden",
     "fixes": [],
-    "message": "`Group` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
+    "message": "`Group<Io>` is a capability, a second-class value: it cannot be held in a `var`; bind it with `let`",
     "related": [],
     "severity": "error",
     "span": {

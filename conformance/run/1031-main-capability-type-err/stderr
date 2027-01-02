@@ -1,0 +1,4 @@
+error: NotFound("none.txt")
+  return trace:
+    src/main.agl:8:11  read_string
+    src/main.agl:8:43  ?

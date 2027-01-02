@@ -1,0 +1,435 @@
+[
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Io` holds every capability: name the ones this type needs",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 11
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 7,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Group<Io>` belongs to one `group` call: pass the group itself",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 12
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 13,
+        "line": 12
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `TaskScope` is in every capability type already, as `scope`: leave it out",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 13
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 13
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Small` is a capability type: name its parts here, or pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 15,
+        "line": 14
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 14
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Int` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 15
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `List<Fs>` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 18,
+        "line": 16
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 16
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `stream.Reader<fs.File>` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 33,
+        "line": 17
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 17
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `rand.Secure` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 18
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 11,
+        "line": 18
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Task<Int>` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 17,
+        "line": 19
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 8,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `Option<Log>` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 21,
+        "line": 20
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 20
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Wrong` is one capability, such as `FsRead` or `Log`, and `fn(Fs) -> Int` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 21
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "name-type-unknown",
+    "docs": "agl explain name-type-unknown",
+    "fixes": [],
+    "message": "unknown name `Missing`: not a type, variant or interface of this module, a type parameter, or a prelude name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 22
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 9,
+        "line": 22
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `scope`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 33
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 33
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `group`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 8,
+        "line": 34
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 34
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `within`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 9,
+        "line": 35
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 35
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `shielded`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 36
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 36
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `isolate`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 37
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 37
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Names` already has `checkpoint`, as every capability type does: give this part another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 13,
+        "line": 38
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 3,
+        "line": 38
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Shown` is one capability, such as `FsRead` or `Log`, and `Small` is a capability type: name its parts here, or pass it on its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 43,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 38,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Shown` is one capability, such as `FsRead` or `Log`, and `List<Pair<Int>>` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 67,
+        "line": 43
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 52,
+        "line": 43
+      }
+    }
+  },
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `Pair` is private to this module, but type `Half` is `pub` and shows it to modules that cannot name it: mark `Pair` `pub`, or make type `Half` private",
+    "related": [
+      {
+        "message": "`Pair` is declared here",
+        "span": {
+          "end": {
+            "col": 10,
+            "line": 48
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 6,
+            "line": 48
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 40,
+        "line": 46
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 36,
+        "line": 46
+      }
+    }
+  },
+  {
+    "code": "type-method-duplicate",
+    "docs": "agl explain type-method-duplicate",
+    "fixes": [],
+    "message": "`Small` already has `within`, as every capability type does: give this another name",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 16,
+        "line": 50
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 10,
+        "line": 50
+      }
+    }
+  }
+]

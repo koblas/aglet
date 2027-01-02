@@ -1,0 +1,8 @@
+a.txt: text
+../b.txt: denied ../b.txt
+1
+picked
+text
+denied ../b.txt
+text
+timed out

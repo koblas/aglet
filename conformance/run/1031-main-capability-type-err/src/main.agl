@@ -1,0 +1,10 @@
+module app
+
+import std.fs
+
+pub capability type AppIo = { files: FsRead }
+
+pub fn main(io: AppIo, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  let _ = io.files.read_string("none.txt")?
+  return Ok(())
+}

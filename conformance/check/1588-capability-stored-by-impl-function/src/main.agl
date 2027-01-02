@@ -133,7 +133,7 @@ fn results(io: Io) -> Int {
 }
 
 // Any capability, a `Task`, and a std type that holds a capability.
-fn kinds(io: Io, g: Group) -> Int {
+fn kinds(io: Io, g: Group<Io>) -> Int {
   let a = Box.of(io.console)
   let b = Box.of(rand.Secure.from(io.rand))
   let t = g.spawn(fn(task) { 1 })

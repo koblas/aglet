@@ -1,0 +1,40 @@
+[
+  {
+    "code": "test-type-forbidden",
+    "docs": "agl explain test-type-forbidden",
+    "fixes": [],
+    "message": "`Test` exists only in test files: a test, or a helper that checks something, belongs in a `_test.agl` file beside this one",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 36,
+        "line": 4
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 32,
+        "line": 4
+      }
+    }
+  },
+  {
+    "code": "capability-part-invalid",
+    "docs": "agl explain capability-part-invalid",
+    "fixes": [],
+    "message": "a part of `Bench` is one capability, such as `FsRead` or `Log`, and `Test` is not a capability: pass the value as a parameter of its own",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 37,
+        "line": 4
+      },
+      "file": "src/main_test.agl",
+      "start": {
+        "col": 33,
+        "line": 4
+      }
+    }
+  }
+]

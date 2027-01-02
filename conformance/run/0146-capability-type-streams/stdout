@@ -1,0 +1,4 @@
+["one", "two", "three"]
+[4, 4, 4, 2]
+[5, 60, 1000]
+text, denied ../out/kept.txt, kept.txt exists

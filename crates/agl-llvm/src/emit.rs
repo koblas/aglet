@@ -1176,6 +1176,8 @@ declare void @agl_rt_task_release(ptr)
 declare ptr @agl_rt_enter(ptr)
 declare i64 @agl_rt_views()
 declare void @agl_rt_views_free(i64)
+declare ptr @agl_rt_part_in(ptr, ptr)
+declare ptr @agl_rt_scope_of(ptr)
 declare void @agl_rt_leave(ptr)
 declare void @agl_rt_scope_child(ptr, ptr, i64, i1 zeroext)
 declare void @agl_rt_scope_shielded(ptr, ptr, i64)
@@ -1805,7 +1807,7 @@ impl<'m, 'p> Fn<'m, 'p> {
                 self.owned.insert(p.slot);
             }
         }
-        if self.ret != ValTy::Io && self.frame_makes_views() {
+        if !self.m.is_capability(&self.ret) && self.frame_makes_views() {
             self.views = Some(self.mark_views());
         }
         let f = self.f;
@@ -2005,7 +2007,7 @@ impl<'m, 'p> Fn<'m, 'p> {
         // `for` it leaves holds (design 714).
         self.release_scopes(0)?;
         self.release_loops(0)?;
-        if want != ValTy::Io {
+        if !self.m.is_capability(&want) {
             let mark = self.views.clone();
             self.free_views(mark.as_deref());
         }
@@ -2632,6 +2634,9 @@ impl<'m, 'p> Fn<'m, 'p> {
                 }
                 let info = self.m.type_info(*decl)?;
                 match &info.shape {
+                    _ if info.is_capability() => {
+                        Ok(self.lit(format!("<{}>", info.name).as_bytes()))
+                    }
                     Shape::Record(_) | Shape::Newtype => {
                         let Some(names) = record_names(info) else {
                             return no(format!("the fields of `{}`", info.name), None);
@@ -2928,6 +2933,17 @@ impl<'m, 'p> Fn<'m, 'p> {
         self.raise()?;
         self.start(&go);
         Ok(depth)
+    }
+
+    /// Closes the frame the running function was called in, which its caller
+    /// opened. Gives the depth that [`Fn::pop`] opens it again at: the
+    /// call between the two is made at the same site.
+    fn yield_frame(&mut self) -> String {
+        let (depth, below) = (self.t(), self.t());
+        self.line(&format!("{depth} = call i64 @agl_depth()"));
+        self.line(&format!("{below} = sub i64 {depth}, 1"));
+        self.pop(&below);
+        depth
     }
 
     /// Closes the frame [`Fn::push`] opened at `depth`, where the call has
@@ -3459,7 +3475,12 @@ impl<'m, 'p> Fn<'m, 'p> {
                 };
                 self.value_thunk(kind, fn_ty, *loc)
             }
-            Expr::CallValue { callee, args, loc } => self.call_value(callee, args, *loc),
+            Expr::CallValue {
+                callee,
+                args,
+                loc,
+                forward,
+            } => self.call_value(callee, args, *loc, *forward),
             Expr::Local(s) => {
                 let t = self.slot_ty(*s);
                 if let Some(m) = self.narrow.get(s).cloned() {
@@ -5629,6 +5650,11 @@ impl<'m, 'p> Fn<'m, 'p> {
                 None => no(format!("`{owner}.{name}` with these arguments"), Some(loc)),
             }
         };
+        // Their sites are laid out with the program, and the one of a
+        // value is known only as it is called.
+        if loc == Loc::DYNAMIC && matches!((owner, name), ("task", "each") | (_, "serve")) {
+            return no(format!("`{owner}.{name}` as a value"), None);
+        }
         match (owner, name) {
             ("Console", "print") => {
                 // A switch point; a cancelled scope prints nothing.

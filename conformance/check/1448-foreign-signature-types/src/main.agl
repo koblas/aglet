@@ -37,7 +37,7 @@ pub foreign fn caps(
   procs: Proc,
   console: Console,
   log: Log,
-  group: Group,
+  group: Group<Io>,
 ) = "caps"
 
 // A dependency's type is not judged here (decision SI-15).

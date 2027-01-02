@@ -1,0 +1,20 @@
+module app
+
+import std.fs
+
+pub capability type AppIo = { out: ConsolePrint, files: FsAdd, read: FsRead, clock: Clock }
+
+// The runtime passes the parts, with no limit beyond their types.
+pub fn main(io: AppIo, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.files.write_string("a.txt", content: "made")?
+  let text = io.group(fn(g) {
+    g.spawn(fn(t) { t.read.read_string("a.txt") })
+      .join()
+  })?
+  io.out.print(text)?
+  match io.files.write_string("a.txt", content: "again") {
+    Err(fs.Exists(p)) => io.out.print(f"{p} exists")?,
+    _ => io.out.print("unexpected")?,
+  }
+  return Ok(())
+}

@@ -31,7 +31,12 @@ pub(crate) fn check_file(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) 
     let mut error_slots: HashSet<u32> = HashSet::new();
     // The types `impl` headers give an interface to.
     let mut targets: HashSet<u32> = HashSet::new();
+    // A capability type's wrong part has that report alone.
+    let bad_parts = env.bad_parts(unit);
     while let Some((n, left)) = stack.pop() {
+        if bad_parts.contains(&n) {
+            continue;
+        }
         let Some(kind) = ast.kind(n) else { continue };
         let owns = matches!(
             kind,
@@ -226,6 +231,13 @@ fn main_shape(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
     }
 }
 
+/// Whether `t` is a capability type that this package declares.
+fn own_capability(env: &Env<'_>, t: &Ty) -> bool {
+    env.capability_type(t)
+        && matches!(t, Ty::Named(Def::Pkg { module, .. }, _)
+            if env.pkg.modules.get(*module).is_some_and(|m| m.package == 0))
+}
+
 /// Where `main` declaration `f` first differs from the entry point's
 /// shape, and how.
 fn main_misfit(env: &Env<'_>, ast: &Ast<'_>, sc: &Scope, f: u32) -> Option<(Span, String)> {
@@ -299,10 +311,18 @@ fn main_misfit(env: &Env<'_>, ast: &Ast<'_>, sc: &Scope, f: u32) -> Option<(Span
             let Some(tn) = tn else {
                 continue;
             };
-            if !has_unknown(&t, 0) && t != *want_ty {
+            // `main` may take a capability type of the package in place of
+            // `Io` (spec section 3); a private one has its own report.
+            let granted = taken == 1 && own_capability(env, &t);
+            if !has_unknown(&t, 0) && t != *want_ty && !granted {
+                let or = if taken == 1 {
+                    " or a `pub capability type` of this package"
+                } else {
+                    ""
+                };
                 return Some((
                     ast.span(tn),
-                    format!("`{pname}` is `{}`, not `{}`", show(&t), show(want_ty)),
+                    format!("`{pname}` is `{}`, not `{}`{or}", show(&t), show(want_ty)),
                 ));
             }
         }
@@ -352,9 +372,11 @@ fn main_show(env: &Env<'_>, unit: usize, out: &mut Vec<Diagnostic>) {
         let show = Bound::bare(Def::Prelude("Show"));
         // A member that is or holds a capability or `Task` has its E0440
         // at the type argument: that is the root cause.
-        let Some(bad) = et.members().into_iter().find(|m| {
-            !super::infer::holds_second_class(m, 0) && env.implements(m, &show) == Tri::No
-        }) else {
+        let Some(bad) = et
+            .members()
+            .into_iter()
+            .find(|m| !env.holds_second_class(m) && env.implements(m, &show) == Tri::No)
+        else {
             continue;
         };
         let bn = env.show_ty(unit, &bad);
@@ -531,7 +553,30 @@ fn written(env: &Env<'_>, sc: &Scope, n: u32, out: &mut Vec<Diagnostic>) {
     {
         return;
     }
+    if let Def::Prelude("Group") = d {
+        group_arg(env, sc, &ast.type_args(n), &args, out);
+        return;
+    }
     args_meet_bounds(env, sc, &d, &args, &ast.type_args(n), out);
+}
+
+/// `type-bound-not-satisfied` when `Group`'s argument is no capability that
+/// opens a group (spec section 11). One not known has its own report.
+fn group_arg(env: &Env<'_>, sc: &Scope, nodes: &[u32], args: &[Ty], out: &mut Vec<Diagnostic>) {
+    let Some(ast) = env.ast(sc.unit) else { return };
+    for (&n, t) in nodes.iter().zip(args) {
+        if has_unknown(t, 0) || env.caller_type(t) {
+            continue;
+        }
+        let tn = env.show_ty(sc.unit, t);
+        out.push(Diagnostic::error(
+            "type-bound-not-satisfied",
+            ast.span(n),
+            format!(
+                "`Group<C>` names the capability that opened the group: `Io`, `TaskScope` or a capability type, and `{tn}` is none of them"
+            ),
+        ));
+    }
 }
 
 /// The prelude types whose parameters have a bound, though the prelude
@@ -621,7 +666,7 @@ pub(super) fn args_meet_bounds(
     );
     for ((arg, node), (pname, bounds)) in args.iter().zip(arg_nodes).zip(&params) {
         if env.lost_param(arg)
-            || super::infer::second_class(arg)
+            || env.second_class(arg)
             || (container && env.holds_resource(arg) == Tri::Yes)
         {
             continue;

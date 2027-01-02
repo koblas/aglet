@@ -1,0 +1,140 @@
+module app
+
+import std.fs
+import std.http
+import std.net
+import std.task
+import std.time
+
+// Names the few capabilities a function needs (DOC-SPEC 8).
+pub capability type ImportIo = { input: FsRead, output: FsAdd, log: Log }
+
+capability type Waiting = { clock: Clock }
+
+// Built by someone who holds the parts, and passed on.
+fn start(io: Io) -> Int {
+  let limited = ImportIo(
+    input: io.fs.dir("in").read_only(),
+    output: io.fs.dir("out").add_only(),
+    log: io.log,
+  )
+  return import_all(limited, names: ["a", "b"]).len()
+}
+
+fn import_all(io: ImportIo; names: List<String>) -> List<Result<(), fs.Error | Cancelled>> {
+  task.each(io, names, fn(inner, name) { import_one(inner, name) }, limit: 4)
+}
+
+fn import_one(io: ImportIo, name: String) -> Result<(), fs.Error | Cancelled> {
+  let text = io.input.read_string(name)?
+  io.log.info(f"read {name}")
+  return io.output.write_string(name, content: text)
+}
+
+// The body of each has the type of the value it was called on.
+fn scopes(io: Waiting) -> Result<Int, Cancelled> {
+  io.checkpoint()?
+  let sum = io.group(fn(g) {
+    let a = g.spawn(fn(t) { nap(t) })
+    let b = g.spawn(nap)
+    return a.join() + b.join() + nap(g.io)
+  })
+  let w = match io.within(time.seconds(1), fn(t) { nap(t) }) {
+    Finished(n) => n,
+    TimedOut => 0,
+  }
+  let s = match io.shielded(time.seconds(1), nap) {
+    Finished(n) => n,
+    TimedOut => 0,
+  }
+  let i = match io.isolate(fn(t) { nap(t) }) {
+    Ok(n) => n,
+    Err(_) => 0,
+  }
+  return Ok(sum + w + s + i)
+}
+
+fn nap(io: Waiting) -> Int {
+  match io.clock.sleep(time.ms(1)) {
+    Ok(()) => 1,
+    Err(Cancelled) => 0,
+  }
+}
+
+// A group names its type.
+fn two(g: Group<Waiting>) -> Int {
+  let a = g.spawn(nap)
+  return a.join() + nap(g.io)
+}
+
+fn groups(io: Waiting) -> Int {
+  io.group(two)
+}
+
+fn whole(g: Group<Io>) -> Int {
+  g.spawn(fn(io) { nap(Waiting(clock: io.clock)) })
+    .join()
+}
+
+// Channels and locks take any of them, and `TaskScope` is the smallest.
+fn relay(io: TaskScope) -> Result<Int, task.Closed | Cancelled> {
+  let (tx, rx) = task.channel<Int>(io, capacity: 1)
+  tx.send(io, 1)?
+  tx.close(io)
+  let cell = task.locked(io, 0)
+  while let Some(n) = rx.recv(io)? {
+    cell.with(io, fn(mut v) { v = v + n })?
+  }
+  return cell.read(io)
+    .map_err(fn(e) { e })
+}
+
+fn relays(io: Io, w: Waiting) -> Result<Int, task.Closed | Cancelled> {
+  let inner = io.group(fn(g) {
+    g.spawn(fn(t) { relay(t.scope) })
+      .join()
+  })?
+  return Ok(relay(io.scope)? + relay(w.scope)? + relay(w.scope.scope)? + inner)
+}
+
+fn echo(io: Waiting, req: http.Request) -> http.Response {
+  match io.clock.sleep(time.ms(1)) {
+    _ => http.text(200, req.url),
+  }
+}
+
+fn serve(io: Waiting, port: NetListen) -> Result<(), http.Error | Cancelled> {
+  http.serve(io, port, host: "127.0.0.1", port: 8080, handler: echo)
+}
+
+fn close(io: TaskScope, conn: take net.Conn) {
+  let (_, out) = conn.split()
+  match out.finish() {
+    _ => {},
+  }
+}
+
+fn listen(io: TaskScope, port: NetListen) -> Result<(), net.Error | Cancelled> {
+  let l = port.listen(host: "127.0.0.1", port: 0)?
+  return net.serve(io, take l, close)
+}
+
+// A record in every other way: patterns, update, and methods.
+fn parts(io: ImportIo, other: Log) -> Int {
+  let ImportIo(log, ..) = io
+  log.info("taken apart")
+  let quiet = ImportIo(log: other, ..io)
+  return quiet.count()
+}
+
+fn ImportIo.count(self) -> Int {
+  match self.input.list(".") {
+    Ok(entries) => entries.len(),
+    Err(_) => 0,
+  }
+}
+
+// `capability` is a name everywhere else.
+fn plain(capability: Int) -> Int {
+  capability + 1
+}

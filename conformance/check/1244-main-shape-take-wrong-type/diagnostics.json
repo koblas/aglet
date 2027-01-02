@@ -43,7 +43,7 @@
     "code": "type-main-signature-invalid",
     "docs": "agl explain type-main-signature-invalid",
     "fixes": [],
-    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `io` is `Int`, not `Io`",
+    "message": "`main` must be `pub fn main(io: Io, args: List<String>) -> Result<(), E>`; `io` is `Int`, not `Io` or a `pub capability type` of this package",
     "related": [],
     "severity": "error",
     "span": {

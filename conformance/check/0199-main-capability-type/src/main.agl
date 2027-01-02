@@ -1,0 +1,9 @@
+module app
+
+import app.limits
+
+// The program's permission list, from any module of the package
+// (DOC-SPEC 3 and 8).
+pub fn main(io: limits.AppIo, args: List<String>) -> Result<(), Cancelled> {
+  io.out.print(io.env.get("HOME").or("none"))
+}

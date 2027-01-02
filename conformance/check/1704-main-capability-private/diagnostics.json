@@ -1,0 +1,36 @@
+[
+  {
+    "code": "name-private-type-exposed",
+    "docs": "agl explain name-private-type-exposed",
+    "fixes": [],
+    "message": "type `AppIo` is private to this module, but function `main` is `pub` and shows it to modules that cannot name it: mark `AppIo` `pub`, or make function `main` private",
+    "related": [
+      {
+        "message": "`AppIo` is declared here",
+        "span": {
+          "end": {
+            "col": 22,
+            "line": 3
+          },
+          "file": "src/main.agl",
+          "start": {
+            "col": 17,
+            "line": 3
+          }
+        }
+      }
+    ],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 5
+      },
+      "file": "src/main.agl",
+      "start": {
+        "col": 17,
+        "line": 5
+      }
+    }
+  }
+]

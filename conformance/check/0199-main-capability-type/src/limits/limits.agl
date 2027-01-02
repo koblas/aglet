@@ -1,0 +1,3 @@
+module app.limits
+
+pub capability type AppIo = { out: ConsolePrint, files: FsRead, run: Proc, env: Env }

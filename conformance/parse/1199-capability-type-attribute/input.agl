@@ -1,0 +1,14 @@
+module m
+
+// A capability type takes the one attribute of a type.
+@deprecated
+capability type A = { log: Log }
+
+@noalloc
+capability type B = { log: Log }
+
+@notrap
+capability type C = { log: Log }
+
+@budget(allocs: 0)
+pub capability type D = { log: Log }

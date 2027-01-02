@@ -9,7 +9,7 @@ import std.task
 // returns one whose type shows no `Io` and no handle (a closure cannot
 // capture a capability, so it cannot send; it holds `tx` all the same):
 // the channel closes only when `hold` goes at the end of `holder`.
-fn arm(g: Group, n: Int) -> fn(Io, Int) -> Bool {
+fn arm(g: Group<Io>, n: Int) -> fn(Io, Int) -> Bool {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 4)
   let reader = g.spawn(fn(t) -> Result<(), Cancelled> {
     while let Some(n) = rx.recv(t)? {
@@ -29,7 +29,7 @@ fn arm(g: Group, n: Int) -> fn(Io, Int) -> Bool {
   }
 }
 
-fn pinger(g: Group, n: Int) -> Result<(), Cancelled> {
+fn pinger(g: Group<Io>, n: Int) -> Result<(), Cancelled> {
   let ping = arm(g, n)
   g.io.console.print(f"sent {ping(g.io, 1)}")?
   g.io.checkpoint()?
@@ -40,7 +40,7 @@ fn pinger(g: Group, n: Int) -> Result<(), Cancelled> {
   return Ok(())
 }
 
-fn watch(g: Group, n: Int) -> fn(Int) -> Bool {
+fn watch(g: Group<Io>, n: Int) -> fn(Int) -> Bool {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 4)
   let watcher = g.spawn(fn(t) -> Result<(), Cancelled> {
     while let Some(n) = rx.recv(t)? {
@@ -58,7 +58,7 @@ fn watch(g: Group, n: Int) -> fn(Int) -> Bool {
   }
 }
 
-fn holder(g: Group, n: Int) -> Result<(), Cancelled> {
+fn holder(g: Group<Io>, n: Int) -> Result<(), Cancelled> {
   let hold = watch(g, n)
   g.io.console.print(f"held {hold(2)}")?
   g.io.checkpoint()?

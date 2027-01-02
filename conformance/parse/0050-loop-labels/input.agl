@@ -8,7 +8,7 @@ fn forever() {
 }
 
 // A jump that leaves through a `select` names its loop (DOC-SPEC 11).
-fn listen(g: Group, rx: Receiver<Int>) -> Result<(), Cancelled> {
+fn listen(g: Group<Io>, rx: Receiver<Int>) -> Result<(), Cancelled> {
   var seen: List<Int> = []
   listen: for {
     select {

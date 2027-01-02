@@ -1,0 +1,9 @@
+module app
+
+// `Test` is no capability of the table, in a test file as well.
+capability type Bench = { test: Test, log: Log }
+
+fn test_a_part(t: Test) {
+  let b = Bench(test: t, log: t.io.log)
+  b.log.info("built")
+}

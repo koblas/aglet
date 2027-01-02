@@ -28,7 +28,7 @@ fn wrapped(w: Wrap<Io>) -> Int {
   w.size()
 }
 
-fn groups(gs: List<Group>) -> Int {
+fn groups(gs: List<Group<Io>>) -> Int {
   gs.len()
 }
 

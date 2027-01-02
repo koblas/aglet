@@ -7,14 +7,14 @@ module app
 import std.task
 import std.time
 
-fn sends(g: Group, tx: Sender<Int>) -> Task<Sender<Int>> {
+fn sends(g: Group<Io>, tx: Sender<Int>) -> Task<Sender<Int>> {
   g.spawn(fn(s) { tx })
 }
 
 fn look(t: Task<Sender<Int>>) {}
 
 // The handle's block ends while the task has yet to run.
-pub fn abandoned(g: Group) -> Receiver<Int> {
+pub fn abandoned(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = g.spawn(fn(s) { tx })
   look(t)
@@ -22,7 +22,7 @@ pub fn abandoned(g: Group) -> Receiver<Int> {
 }
 
 // The task ended before its handle's block does.
-pub fn abandoned_ended(g: Group) -> Receiver<Int> {
+pub fn abandoned_ended(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   match g.io.clock.sleep(time.ms(1)) {
@@ -32,7 +32,7 @@ pub fn abandoned_ended(g: Group) -> Receiver<Int> {
   return rx
 }
 
-pub fn cancelled(g: Group) -> Receiver<Int> {
+pub fn cancelled(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   t.cancel()
@@ -40,7 +40,7 @@ pub fn cancelled(g: Group) -> Receiver<Int> {
 }
 
 // Cancelled once it ended, and read while its handle is in scope.
-pub fn cancelled_ended(g: Group) -> Result<Option<Int>, Cancelled> {
+pub fn cancelled_ended(g: Group<Io>) -> Result<Option<Int>, Cancelled> {
   let (hand, taken) = task.channel<Sender<Int>>(g.io, capacity: 1)
   let t = g.spawn(fn(s) { taken.recv(s) })
   let rx = handed(g, hand)
@@ -49,7 +49,7 @@ pub fn cancelled_ended(g: Group) -> Result<Option<Int>, Cancelled> {
   return rx.recv(g.io)
 }
 
-fn handed(g: Group, hand: Sender<Sender<Int>>) -> Receiver<Int> {
+fn handed(g: Group<Io>, hand: Sender<Sender<Int>>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   match hand.send(g.io, tx) {
     _ => {},
@@ -62,7 +62,7 @@ fn ignore(t: take Task<Sender<Int>>) {
 }
 
 // A function took the handle and only looked at it.
-pub fn given_away(g: Group) -> Receiver<Int> {
+pub fn given_away(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   ignore(take t)
@@ -71,7 +71,7 @@ pub fn given_away(g: Group) -> Receiver<Int> {
 
 // Joined on one path only: `join` gives the `Sender` back, which goes at
 // once.
-pub fn joined_if(g: Group; now: Bool) -> Receiver<Int> {
+pub fn joined_if(g: Group<Io>; now: Bool) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   if now {
@@ -81,7 +81,7 @@ pub fn joined_if(g: Group; now: Bool) -> Receiver<Int> {
 }
 
 // A `within` literal took the handle, and joins it on one path only.
-pub fn captured(g: Group; now: Bool) -> Receiver<Int> {
+pub fn captured(g: Group<Io>; now: Bool) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = sends(g, tx)
   let _ = g.io
@@ -103,7 +103,7 @@ fn failing(e: Exit) -> Result<(), String> {
   }
 }
 
-fn pass(g: Group, tx: Sender<Int>, e: Exit) -> Result<(), String> {
+fn pass(g: Group<Io>, tx: Sender<Int>, e: Exit) -> Result<(), String> {
   run: for _ in 0..<2 {
     let t = sends(g, tx)
     look(t)
@@ -119,7 +119,7 @@ fn pass(g: Group, tx: Sender<Int>, e: Exit) -> Result<(), String> {
 }
 
 // The handle's block is left by `continue`, `break`, `return` or `?`.
-pub fn left(g: Group, e: Exit) -> Receiver<Int> {
+pub fn left(g: Group<Io>, e: Exit) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   match pass(g, tx, e) {
     _ => {},
@@ -131,7 +131,7 @@ fn peek(t: Task<Bool>) {}
 
 // Still running when its handle goes: it is not cancelled, so what it
 // sends arrives.
-pub fn runs_on(g: Group) -> Receiver<Int> {
+pub fn runs_on(g: Group<Io>) -> Receiver<Int> {
   let (tx, rx) = task.channel<Int>(g.io, capacity: 1)
   let t = g.spawn(fn(s) {
     match s.clock.sleep(time.ms(5)) {

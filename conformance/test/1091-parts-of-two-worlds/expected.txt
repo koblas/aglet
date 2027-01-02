@@ -1,0 +1,7 @@
+FAIL  app.test_two_worlds
+      src/main_test.agl:8:12: a capability type's parts belong to one world: these come from two simulated worlds
+ok    app.test_the_second_world_alone
+FAIL  app.test_an_update_from_another_world
+      src/main_test.agl:21:15: a capability type's parts belong to one world: these come from two simulated worlds
+
+3 tests: 1 passed, 2 failed

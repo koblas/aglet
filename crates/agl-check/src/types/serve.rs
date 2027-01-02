@@ -70,7 +70,10 @@ impl Env<'_> {
         if self.stray(t, name) {
             return Some(Served::Stray);
         }
-        if let Some(sig) = self.std.member(t, name).filter(|s| s.receiver.is_some()) {
+        if let Some((_, sig)) = self
+            .std_member(t, name)
+            .filter(|(_, s)| s.receiver.is_some())
+        {
             return Some(Served::Std(Rc::clone(sig), t.clone()));
         }
         PRELUDE_IFACE_METHODS

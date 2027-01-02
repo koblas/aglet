@@ -5,6 +5,7 @@
 
 use super::Walk;
 use crate::types::env::Sig;
+use crate::types::std_sigs::is_caller;
 use crate::types::ty::{ParamId, Ty, any_sub, join_names};
 use agl_syntax::Span;
 use std::collections::HashSet;
@@ -58,7 +59,7 @@ impl Walk<'_, '_> {
         let written = sig
             .tparams
             .iter()
-            .filter(|p| call && Some((p.unit, p.owner)) == last)
+            .filter(|p| call && !is_caller(p) && Some((p.unit, p.owner)) == last)
             .cloned()
             .collect();
         self.targ_site(n, name, written, unmentioned(sig, last));
@@ -105,6 +106,7 @@ impl Walk<'_, '_> {
             .chain(&self.err_fed)
             .map(|&q| self.tab.resolve(&Ty::Var(q)))
             .collect();
+        self.late_callers(&sites);
         for bare in [true, false] {
             for &(_, n) in &sites {
                 self.undecided_site(n, bare, &quiet);
@@ -160,9 +162,11 @@ impl Walk<'_, '_> {
             if free.is_empty() {
                 continue;
             }
-            if !free
-                .iter()
-                .all(|&v| quiet.contains(&self.tab.resolve(&Ty::Var(v))))
+            // No call writes `C`: the argument it is read from has the report.
+            if !is_caller(p)
+                && !free
+                    .iter()
+                    .all(|&v| quiet.contains(&self.tab.resolve(&Ty::Var(v))))
             {
                 named.push(p);
             }

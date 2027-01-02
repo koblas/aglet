@@ -1,0 +1,154 @@
+[
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected `=` (a capability type has no type parameters), found `<`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 19,
+        "line": 3
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 18,
+        "line": 3
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected `{` (a capability type is a record of its parts), found `|`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 22,
+        "line": 7
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 7
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected `{` (a capability type is a record of its parts), found `new`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 24,
+        "line": 11
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 21,
+        "line": 11
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected a field, found `}`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 23,
+        "line": 15
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 22,
+        "line": 15
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected an item, found `capability`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 19
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 19
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected `capability type` (a capability type shows its parts, so it is never `opaque`), found `opaque`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 21
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 5,
+        "line": 21
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "a capability type has no invariant",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 10,
+        "line": 26
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 3,
+        "line": 26
+      }
+    }
+  },
+  {
+    "code": "syntax-token-unexpected",
+    "docs": "agl explain syntax-token-unexpected",
+    "fixes": [],
+    "message": "expected an item, found `capability`",
+    "related": [],
+    "severity": "error",
+    "span": {
+      "end": {
+        "col": 11,
+        "line": 30
+      },
+      "file": "input.agl",
+      "start": {
+        "col": 1,
+        "line": 30
+      }
+    }
+  }
+]

@@ -55,8 +55,9 @@ holds the whole `Io`.
 
 ## `main` receives `Io`
 
-The entry point is always
-`pub fn main(io: Io, args: List<String>) -> Result<(), E>`. The runtime makes
+The entry point is
+`pub fn main(io: Io, args: List<String>) -> Result<(), E>`, or the same with a
+[capability type](#capability-types) in place of `Io`. The runtime makes
 the `Io`, and no program can make another. Each part of `Io` is a field, and
 each field is a capability of its own.
 
@@ -71,7 +72,8 @@ each field is a capability of its own.
 | `Env` | `io.env` | Environment variables and the platform |
 | `Rand` | `io.rand` | Secure random bytes |
 | `Proc` | `io.proc` | Running other programs |
-| `Group` | `io.group` | Spawning tasks into one group |
+| `Group<Io>` | `io.group` | Spawning tasks into one group |
+| `TaskScope` | `io.scope` | Waiting for the program's own tasks: groups, deadlines, channels and locks |
 
 An operation that can block returns a `Result` whose error includes
 `Cancelled`, printing included, so `console.print(text)` is followed by `?` or
@@ -223,13 +225,113 @@ pub fn main(io: Io, args: List<String>) -> Result<(), http.Error | Cancelled> {
 
 <!-- agl: run check -->
 
+## Capability types
+
+A function that reads files, logs and starts tasks needs three capabilities,
+and `Io` would hand it every other one too. A `capability type` declares the
+few it needs as one parameter:
+
+<!-- agl: new -->
+```rust title="AGL"
+module app
+
+import std.fs
+
+pub capability type AppIo = { files: Fs, out: ConsolePrint }
+
+capability type ImportIo = { input: FsRead, output: FsAdd }
+
+fn import_one(io: ImportIo, name: String) -> Result<String, fs.Error | Cancelled> {
+  let text = io.input.read_string(name)?
+  io.output.write_string(name, content: text.upper())?
+  return Ok(f"{name}: {text.len()}")
+}
+
+pub fn main(io: AppIo, args: List<String>) -> Result<(), fs.Error | Cancelled> {
+  io.files.make_dir("in")?
+  io.files.make_dir("out")?
+  io.files.write_string("in/a.txt", content: "hello")?
+  let work = ImportIo(input: io.files.dir("in").read_only(), output: io.files.dir("out").add_only())
+  let done = work.group(fn(g) {
+    g.spawn(fn(t) { import_one(t, "a.txt") })
+      .join()
+  })?
+  io.out.print(done)?
+  io.out.print(io.files.read_string("out/a.txt")?)?
+  return Ok(())
+}
+```
+
+```text title="agl run"
+a.txt: 5
+HELLO
+```
+
+`import_one` can read from `in/` and add files to `out/`, and nothing else.
+Each part has the type of one capability, and the constructor takes the
+parts by label from capabilities that the caller already holds, so a value
+never grants more than its maker had. The cost is the declaration, and a
+value built at each place that changes what may be reached.
+
+Every capability type also has `group`, `within`, `shielded`, `isolate`,
+`checkpoint` and `scope`, and is accepted wherever a channel or a lock takes
+an `Io`: waiting for the program's own tasks is not access to the world.
+Sleeping needs a `Clock` part. A body receives the type it was called with.
+In `work.group(fn(g) { … })` above, `t` is an `ImportIo` whose parts keep
+their limits and follow the task's cancellation.
+
+`main` may take a capability type that its own package declares `pub`, in
+place of `Io`. The runtime passes the parts, and the declaration is then the
+list of what the whole program may reach. `agl api` writes that list into the
+interface file:
+
+```text title="agl api"
+wrote src/api.agli
+```
+
+```text title="src/api.agli"
+module app
+
+pub capability type AppIo = { files: Fs, out: ConsolePrint }
+
+pub fn main(io: AppIo, args: List<String>) -> Result<(), Cancelled | fs.Error>
+  reaches AppIo(ConsolePrint, Fs)
+```
+
+`TaskScope` is the smallest of these types and has no parts. A function that
+only waits on tasks, channels or locks takes one, and its caller passes
+`io.scope`.
+
+A part is one capability. `Io`, a `Group`, a `TaskScope`, another capability
+type and plain data are not parts:
+
+<!-- agl: new -->
+```rust title="AGL, rejected"
+module app
+
+capability type Output = { out: ConsolePrint, text: String }
+
+pub fn main(io: Io, args: List<String>) -> Result<(), Cancelled> {
+  io.console.print("hello")
+}
+```
+
+<!-- agl: exit 1 -->
+```text title="agl check"
+src/main.agl:3:53-3:59: error[capability-part-invalid] a part of `Output` is one capability, such as `FsRead` or `Log`, and `String` is not a capability: pass the value as a parameter of its own
+  docs: agl explain capability-part-invalid
+```
+
+A value of a capability type is a capability itself, and the next section
+holds for it.
+
 ## A capability cannot be stored
 
 Capability values are second-class. Tasks are too.
 
 | A capability may be | A capability must not be |
 | --- | --- |
-| A parameter | A field of a record or a variant |
+| A parameter | A field of a record or a variant, except a part of a capability type |
 | A `let` binding | The type a newtype wraps, as in `type Key = new Net` |
 | An argument | A `var` |
 | The direct result of a named function | An element of a tuple or a collection |
@@ -279,7 +381,8 @@ hello, Grace
 Contracts, refinements, constants and operator methods must be pure as well:
 see [Contracts and refinements](contracts.md). A channel `Sender` or
 `Receiver` is an ordinary value that can be stored, and each operation on one
-takes an `Io`, so a pure function can hold a channel and cannot use it.
+takes an `Io`, a `TaskScope` or a capability type, so a pure function can hold
+a channel and cannot use it.
 
 ## Foreign functions
 
@@ -452,7 +555,7 @@ of plain data and functions that take the capability beside it.
 
 ## Look it up
 
-- `agl explain capability-storage-forbidden` and
+- `agl explain capability-storage-forbidden`, `capability-part-invalid` and
   `closure-capability-capture-forbidden` print each rule with an example and
   its fix. [`capability` diagnostics](../toolchain/diagnostics/capability.md)
   lists the area.

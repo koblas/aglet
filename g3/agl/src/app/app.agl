@@ -66,24 +66,25 @@ pub fn run(io: Io, args: List<String>) -> Result<(), Failure | Cancelled> {
     options.History(period, account: id) => history_of(input, id, period, asked.format)?,
     options.Remind(period) => reminders(ledger_of(input, period)),
   }
-  print(io.console, lines)?
+  print(io.console.print_only(), lines)?
   return Ok(())
 }
 
 // Loads the input. Its problems are printed before the failure.
 fn read_input(io: Io, asked: options.Options) -> Result<load.Input, Failure | Cancelled> {
-  match load.load(io, asked.dir, jobs: asked.jobs, verbose: asked.verbose) {
+  let reading = source.ReadIo(files: io.fs.read_only(), log: io.log)
+  return match load.load(reading, asked.dir, jobs: asked.jobs, verbose: asked.verbose) {
     Ok(input) => Ok(input),
     Err(e is source.Unreadable) => Err(CannotRead(e.file)),
     Err(e is load.Invalid) => {
-      print(io.console, e.problems.map(fn(problem) { problem.show() }))?
+      print(io.console.print_only(), e.problems.map(fn(problem) { problem.show() }))?
       return Err(BadInput(e.problems.len()))
     },
     Err(e is Cancelled) => Err(e),
   }
 }
 
-fn print(console: Console, lines: List<String>) -> Result<(), Cancelled> {
+fn print(console: ConsolePrint, lines: List<String>) -> Result<(), Cancelled> {
   console.print(string.join(lines, separator: "\n"))
 }
 

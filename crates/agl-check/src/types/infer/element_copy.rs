@@ -9,7 +9,7 @@
 //! review fix.
 
 use super::Walk;
-use super::capture::{holds_second_class, root_node, second_class};
+use super::capture::root_node;
 use super::linear::path_names;
 use super::place::{Place, Root};
 use super::unread::{bare, discarded, is_type};
@@ -685,8 +685,8 @@ impl<'a> Walk<'_, 'a> {
             .or_else(|| self.type_at(n));
         t.is_some_and(|t| {
             !has_unknown(&t, 0)
-                && !second_class(&t)
-                && !holds_second_class(&t, 0)
+                && !self.env.second_class(&t)
+                && !self.env.holds_second_class(&t)
                 && !self.holds_or_may(&t, true)
         })
     }

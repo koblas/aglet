@@ -16,7 +16,7 @@ pub type Error =
   | Reset
   | Denied(host: String)
   | Failed(reason: String)
-pub fn serve(io: Io, listener: take Listener, handler: fn(Io, take Conn) -> ()) -> Result<(), Error | Cancelled>
+pub fn serve(io: C, listener: take Listener, handler: fn(C, take Conn) -> ()) -> Result<(), Error | Cancelled>
 
 fn Net.connect(self; host: String, port: Port) -> Result<Conn, Error | Cancelled>
 fn Net.listen(self; host: String, port: Port) -> Result<Listener, Error | Cancelled>

@@ -71,8 +71,9 @@ The cost is the parameter. Every function that waits carries an `Io` or a
 narrower capability, and so does each of its callers up to `main`. Making a
 pure function wait changes its signature and every call on the path to it,
 as adding `async` does in Rust: what AGL saves is the second kind of
-function, not the edit. A channel operation takes the whole `Io`, so a
-function that only receives is handed more than it uses.
+function, not the edit. A function that only uses channels, locks or groups
+takes a `TaskScope`, and its caller passes `io.scope`: it can wait, and it
+reaches nothing outside the program.
 [Capabilities](capabilities.md) covers how a capability is passed and
 narrowed.
 
@@ -165,6 +166,9 @@ ok    app.test_both_pauses_overlap
    value.
 2. `g.spawn(f)` starts a task that runs `f(t)`, where `t` is an `Io` inside
    the group's scope. `g.io` is the group's own `Io`, for the body to use.
+   A function that takes the group names its type `Group<Io>`. A group
+   opened through a [capability type](capabilities.md#capability-types) hands
+   on that type instead, as in `Group<ImportIo>`.
 3. `task.join()` waits and returns the function's result. It never fails
    itself: a cancellation arrives inside the result, from the operation that
    was interrupted.
@@ -319,8 +323,8 @@ pub fn main(io: Io, args: List<String>) -> Result<(), task.Closed | Cancelled> {
 ```
 
 - `send` waits while the buffer is full, and `recv` waits while it is empty.
-  Each takes the `Io` of the scope it runs in, so each wait follows that
-  scope's deadline and cancellation.
+  Each takes the `Io` of the scope it runs in, or its `TaskScope`, so each
+  wait follows that scope's deadline and cancellation.
 - A channel closes when `close` is called or its last `Sender` is released.
   `recv` then drains the buffer and after that returns `Ok(None)`, which ends
   a `while let` loop.

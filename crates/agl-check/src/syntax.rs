@@ -267,6 +267,21 @@ impl<'a> Ast<'a> {
         })
     }
 
+    /// Whether `TypeDecl` `n` declares a capability type (spec section 8):
+    /// its one lower-case token is the word `capability`.
+    pub(crate) fn capability_type(&self, n: u32) -> bool {
+        self.kind(n) == Some(SyntaxKind::TypeDecl)
+            && self.lower(n).is_some_and(|t| self.text(t) == "capability")
+    }
+
+    /// The `Field`s of record declaration `decl`, in order.
+    pub(crate) fn parts(&self, decl: u32) -> Vec<u32> {
+        (self.node_of(decl, SyntaxKind::RecordDef).into_iter())
+            .flat_map(|r| self.nodes(r))
+            .filter(|&f| self.kind(f) == Some(SyntaxKind::Field))
+            .collect()
+    }
+
     /// The bounds of a `TypeParam`, in order: `T: m.Show + Ord` gives
     /// `m.Show` then `Ord`. The name is an `Upper` token, or the `Self`
     /// keyword (decision GN-29). A `Bound` with no name (a parse error)

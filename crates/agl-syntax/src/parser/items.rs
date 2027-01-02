@@ -121,8 +121,10 @@ fn item(p: &mut Parser<'_>) {
     let k = match p.current() {
         TokenKind::Keyword(Keyword::Pub) => match p.nth(1) {
             TokenKind::Keyword(Keyword::Opaque) => TokenKind::Keyword(Keyword::Type),
+            _ if p.capability_type(1) => TokenKind::Keyword(Keyword::Type),
             other => other,
         },
+        _ if p.capability_type(0) => TokenKind::Keyword(Keyword::Type),
         other => other,
     };
     match k {
@@ -157,6 +159,16 @@ fn item(p: &mut Parser<'_>) {
 /// `= TypeDef`, as `agl api` writes an opaque type: `pub opaque type Secret`.
 fn type_decl(p: &mut Parser<'_>, m: Marker) {
     p.eat_kw(Keyword::Pub);
+    if p.capability_type(0) {
+        capability_decl(p, m);
+        return;
+    }
+    if p.at_kw(Keyword::Opaque) && p.capability_type(1) {
+        p.error("expected `capability type` (a capability type shows its parts, so it is never `opaque`)");
+        p.bump();
+        capability_decl(p, m);
+        return;
+    }
     let opaque = p.eat_kw(Keyword::Opaque);
     let resource = p.eat_kw(Keyword::Resource);
     p.expect_kw(Keyword::Type);
@@ -172,17 +184,56 @@ fn type_decl(p: &mut Parser<'_>, m: Marker) {
         return;
     }
     p.expect_p(Punct::Eq);
-    let record = p.at_p(Punct::LBrace);
+    let body = if p.at_p(Punct::LBrace) {
+        Body::Record
+    } else {
+        Body::Other
+    };
     type_def(p);
-    invariants(p, record);
+    invariants(p, body);
     m.complete(p, SyntaxKind::TypeDecl);
+}
+
+/// `CapabilityDecl = [ "pub" ] "capability" "type" Upper "=" RecordDef`, from
+/// its `capability`: a `TypeDecl` whose `capability` is a token of its own.
+/// What another type declaration may have and this one may not is read and
+/// reported, so that the next item is read as one.
+fn capability_decl(p: &mut Parser<'_>, m: Marker) {
+    p.bump();
+    p.expect_kw(Keyword::Type);
+    p.expect(TokenKind::Upper, "a type name");
+    if p.at_p(Punct::Lt) {
+        p.error("expected `=` (a capability type has no type parameters)");
+        types::type_params(p);
+    }
+    p.expect_p(Punct::Eq);
+    if !p.at_p(Punct::LBrace) {
+        let at = p.cur.current_index();
+        let why = format!(
+            "expected `{{` (a capability type is a record of its parts), found {}",
+            p.found_text(at)
+        );
+        let d = Diagnostic::error("syntax-token-unexpected", p.span_at(at), why);
+        p.report(d);
+    }
+    type_def(p);
+    invariants(p, Body::Capability);
+    m.complete(p, SyntaxKind::TypeDecl);
+}
+
+/// What the body before a clause is, for [`invariants`].
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Body {
+    Record,
+    Capability,
+    Other,
 }
 
 /// `Invariant = "ensures" Expr` (section 2) after a type's body, on the same
 /// line or below it past newlines and comments: no item starts with a
 /// clause's keyword. Only a record has one, and only one; any other clause
 /// is reported and kept in an `Error` node, which no later stage checks.
-fn invariants(p: &mut Parser<'_>, record: bool) {
+fn invariants(p: &mut Parser<'_>, body: Body) {
     let mut taken = false;
     loop {
         let next = p.cur.index_from(p.cur.current_index(), true);
@@ -194,7 +245,8 @@ fn invariants(p: &mut Parser<'_>, record: bool) {
             p.bump();
         }
         let wrong = match kw {
-            _ if !record => Some("only a record type may have an invariant"),
+            _ if body == Body::Other => Some("only a record type may have an invariant"),
+            _ if body == Body::Capability => Some("a capability type has no invariant"),
             Keyword::Requires => Some("a fact about a record's fields is written `ensures`"),
             _ if taken => Some("a type has one `ensures`: join two facts with `&&`"),
             _ => None,

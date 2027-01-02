@@ -13,9 +13,9 @@ fn run(io: Io, clock: Clock) -> Int {
 // A task and a group are second-class too.
 fn wait(t: Task<Int>) -> Int { 0 }
 
-fn members(g: Group) -> Int { 0 }
+fn members(g: Group<Io>) -> Int { 0 }
 
-fn held(job: Task<Int>, g: Group) -> Int {
+fn held(job: Task<Int>, g: Group<Io>) -> Int {
   var j = job
   var h = g
   return wait(j) + members(h)

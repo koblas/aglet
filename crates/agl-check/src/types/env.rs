@@ -7,7 +7,7 @@
 //! recurse; it also stops at [`MAX_WRITTEN_DEPTH`].
 
 use super::serve::Served;
-use super::std_sigs::StdShape;
+use super::std_sigs::{Owner, StdShape};
 use super::ty::{Bound, Def, MAX_DEPTH, Mode, ParamId, Prim, Tri, Ty};
 use crate::Unit;
 use crate::imports::{FileImports, Target};
@@ -403,6 +403,7 @@ const PRELUDE_ARITY: &[(&str, usize)] = &[
     ("Receiver", 1),
     ("Seq", 1),
     ("Timed", 1),
+    ("Group", 1),
 ];
 
 impl<'a> Env<'a> {
@@ -891,7 +892,7 @@ impl<'a> Env<'a> {
                 Some((Mode::Take, _)) => "takes `take self`",
                 Some(_) if holds(&sig.result) => "returns `Self`",
                 Some(_) if sig.params.iter().any(|p| holds(&p.ty)) => "takes another `Self`",
-                Some(_) if super::infer::second_class(&sig.result) => {
+                Some(_) if self.second_class(&sig.result) => {
                     "returns a second-class value, which no function value may return"
                 }
                 Some(_) => continue,
@@ -1292,6 +1293,12 @@ impl<'a> Env<'a> {
                     .map(&kids)
                     .unwrap_or_default();
                 match self.path_type(sc, &ast, n, args) {
+                    // A group of what opens none has its report there.
+                    Ty::Named(Def::Prelude("Group"), a)
+                        if !a.iter().all(|x| self.caller_type(x)) =>
+                    {
+                        Ty::Unknown
+                    }
                     Ty::Named(d, _) if self.is_iface(&d) && self.iface_value(&d).is_err() => {
                         Ty::Unknown
                     }
@@ -1638,6 +1645,7 @@ impl<'a> Env<'a> {
         let ast = self.ast(it.unit)?;
         let (owner, tparams) = self.decl_type(module, it.unit, it.owner);
         let sc = self.decl_scope(it.unit, it.owner);
+        let parts = self.capability_type(&owner);
         let fields_of = |n: u32| -> Vec<(String, Ty)> {
             ast.nodes(n)
                 .filter(|&f| ast.kind(f) == Some(SyntaxKind::Field))
@@ -1647,6 +1655,8 @@ impl<'a> Env<'a> {
                         .nodes(f)
                         .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
                         .map(|c| self.lower(&sc, c))
+                        // A wrong part has its report where it is written.
+                        .filter(|t| !parts || Env::is_part(t))
                         .unwrap_or(Ty::Unknown);
                     (label.to_string(), ty)
                 })
@@ -1935,6 +1945,14 @@ impl<'a> Env<'a> {
             }
             acc
         };
+        // The one place to say it: a capability type's fields are
+        // capabilities, and none is known when each is wrong.
+        if self.capability_type(t) {
+            return match leaf {
+                Leaf::NotData | Leaf::NotJson { .. } => Tri::Yes,
+                _ => Tri::No,
+            };
+        }
         // An id holds a slot number and a generation, and nothing of the
         // type it names (spec section 13, "Linked structures").
         if let Ty::Named(Def::Std("collections", "Id"), _) = t
@@ -2732,10 +2750,7 @@ impl<'a> Env<'a> {
         let mut out: Vec<String> = Vec::new();
         for l in &levels {
             if wanted == Wanted::Fields {
-                if let Ty::Named(Def::Prelude(c), _) = l {
-                    let own = ACCESSORS.iter().filter(|(o, _, _)| o == c);
-                    out.extend(own.map(|(_, n, _)| (*n).to_string()));
-                }
+                out.extend(self.accessors(l).into_iter().map(|(n, _)| n.to_string()));
                 let hidden = matches!(l, Ty::Named(Def::Pkg { module, .. }, _) if *module != here)
                     && self.opaque(l);
                 if !hidden {
@@ -2771,7 +2786,9 @@ impl<'a> Env<'a> {
                     }
                 }
             }
-            let listed = self.std.members_of(l);
+            let shared = (self.caller_type(l)).then(|| Owner::CALLER.ty());
+            let listed =
+                (self.std.members_of(l)).chain(shared.iter().flat_map(|c| self.std.members_of(c)));
             out.extend(
                 listed
                     .filter(|(_, s)| wanted.fits(MemberKind::of_fn(s.receiver.is_some())))
@@ -2819,10 +2836,21 @@ impl<'a> Env<'a> {
         if let Some(it) = self.method(t, name) {
             return Found::Own(it);
         }
-        match self.std.member(t, name) {
-            Some(sig) => Found::Std(Rc::clone(sig)),
+        match self.std_member(t, name) {
+            Some((_, sig)) => Found::Std(Rc::clone(sig)),
             None => Found::Nothing,
         }
+    }
+
+    /// The std member `name` of `t`, with the owner that lists it: `t`'s
+    /// own, or `C` for a type it stands for ([`Env::caller_type`]).
+    pub(crate) fn std_member(&self, t: &Ty, name: &str) -> Option<(Owner, &Rc<Sig>)> {
+        let own = Owner::of(t).and_then(|o| Some((o, self.std.member(&o.ty(), name)?)));
+        own.or_else(|| {
+            let c = Owner::CALLER;
+            let sig = (self.caller_type(t)).then(|| self.std.member(&c.ty(), name))??;
+            Some((c, sig))
+        })
     }
 
     /// Method `name` of type parameter `p`, the type `me` (design 018):
@@ -3030,8 +3058,69 @@ impl<'a> Env<'a> {
             .find(|l| matches!(l, Ty::Named(e, _) if e == head))
     }
 
+    /// Whether `t` is a capability type of a package (spec section 8).
+    pub(crate) fn capability_type(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Named(Def::Pkg { module, name }, _)
+            if self.table(*module).is_some_and(|tb| tb.capabilities.contains(&**name)))
+    }
+
+    /// Whether `t` is what a std listing's `C` may stand for: `Io`,
+    /// `TaskScope` or a capability type (spec section 11).
+    pub(crate) fn caller_type(&self, t: &Ty) -> bool {
+        matches!(t, Ty::Named(Def::Prelude("Io" | "TaskScope"), _)) || self.capability_type(t)
+    }
+
+    /// Whether a value of `t` is itself second-class (spec section 8): a
+    /// capability, `Task`, or a std type that holds a capability
+    /// (`rand.Secure`).
+    pub(crate) fn second_class(&self, t: &Ty) -> bool {
+        match t {
+            Ty::Named(Def::Prelude(n), _) => super::infer::second_class_prelude(n),
+            Ty::Named(Def::Std(m, n), _) => std_lib::holds_capability(m, n).is_some(),
+            _ => self.capability_type(t),
+        }
+    }
+
+    /// Whether `t` is or holds a second-class type anywhere.
+    pub(crate) fn holds_second_class(&self, t: &Ty) -> bool {
+        self.second_class_inside(t, 0)
+    }
+
+    fn second_class_inside(&self, t: &Ty, depth: usize) -> bool {
+        if depth > MAX_DEPTH {
+            return false;
+        }
+        if self.second_class(t) {
+            return true;
+        }
+        match t {
+            Ty::Named(_, a) | Ty::Tuple(a) | Ty::Union(a) => {
+                a.iter().any(|x| self.second_class_inside(x, depth + 1))
+            }
+            _ => false,
+        }
+    }
+
+    /// The fields a capability `t` has besides a capability type's parts,
+    /// by name and type: `Io`'s [`ACCESSORS`], `Group<C>`'s `io`, and
+    /// `scope`.
+    fn accessors(&self, t: &Ty) -> Vec<(&'static str, Ty)> {
+        let mut out = Vec::new();
+        if let Ty::Named(Def::Prelude(c), args) = t {
+            let own = ACCESSORS.iter().filter(|(o, _, _)| o == c);
+            out.extend(own.map(|(_, n, ft)| (*n, Ty::prelude(ft, Vec::new()))));
+            if *c == "Group" {
+                out.push(("io", args.first().cloned().unwrap_or(Ty::Unknown)));
+            }
+        }
+        if self.caller_type(t) {
+            out.push(("scope", Ty::prelude("TaskScope", Vec::new())));
+        }
+        out
+    }
+
     fn field(&self, t: &Ty, name: &str) -> Option<Ty> {
-        if let Some(ft) = accessor(t, name) {
+        if let Some((_, ft)) = self.accessors(t).into_iter().find(|(n, _)| *n == name) {
             return Some(ft);
         }
         self.fields(t)?
@@ -3309,8 +3398,8 @@ fn prelude_iface_sig(iface: &str, member: &str) -> Option<Sig> {
 }
 
 /// The capability accessors of DOC-SPEC 8's table, fields of `Io`
-/// (`io.fs`, `io.clock`, …), and `Group`'s `io` (decision SL-15). `io.group`
-/// is a method (DOC-SPEC 11).
+/// (`io.fs`, `io.clock`, …; decision SL-15). `io.group` is a method
+/// (DOC-SPEC 11). [`Env::accessors`] adds `Group`'s `io` and `scope`.
 pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
     ("Io", "clock", "Clock"),
     ("Io", "net", "Net"),
@@ -3320,24 +3409,12 @@ pub(crate) const ACCESSORS: &[(&str, &str, &str)] = &[
     ("Io", "proc", "Proc"),
     ("Io", "console", "Console"),
     ("Io", "log", "Log"),
-    ("Group", "io", "Io"),
 ];
 
 /// Whether `name` is `Io` or a capability got from one (`Console`,
 /// `FsRead`, …): the compiled backend's `Io` token (BK-50).
 pub(crate) fn is_io_member(name: &str) -> bool {
     name != "Group" && std_lib::CAPABILITIES.contains(&name)
-}
-
-/// The type of accessor `name` of capability `t`.
-fn accessor(t: &Ty, name: &str) -> Option<Ty> {
-    let Ty::Named(Def::Prelude(c), _) = t else {
-        return None;
-    };
-    ACCESSORS
-        .iter()
-        .find(|(o, n, _)| o == c && *n == name)
-        .map(|(_, _, ft)| Ty::prelude(ft, Vec::new()))
 }
 
 /// The prelude capability of test files (DOC-SPEC 12).

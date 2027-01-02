@@ -616,7 +616,8 @@ fn count(a: UInt8, b: Int32) -> Int {
 `http.serve`), `console.print_only()` a `ConsolePrint`. `fs.dir(path)`, `net.only(hosts:)` and
 `proc.only(programs:)` keep the type; outside their limit is `Denied`. Calls
 that can block, printing included, return `Result<_, … | Cancelled>`; `io.log.info(text)` and
-`io.clock.now()` do not.
+`io.clock.now()` do not. For a few at once, declare a `capability type`, as `CopyIo` below: it also has
+`group`, `within` and `scope`, as `Io` does, and `main` may take a `pub` one in place of `Io`.
 
 ```agl
 module app
@@ -644,6 +645,13 @@ fn describe(files: FsRead, path: String) -> Result<String, fs.Error | Cancelled>
     Err(fs.NotFound(_)) => Ok(f"{path}: none"),
     Err(e) => Err(e),
   }
+}
+
+capability type CopyIo = { input: FsRead, output: FsAdd }
+
+fn copy(io: CopyIo, name: String) -> Result<(), fs.Error | Cancelled> {
+  let text = io.input.read_string(name)?
+  return io.output.write_string(name, content: text)
 }
 
 // `list` gives `fs.Entry` records: `name`, `size`, `is_dir`, `modified`.
@@ -677,6 +685,10 @@ fn test_files(t: Test) -> Result<(), fs.Error | stream.Error | Cancelled> {
   t.equal(describe(t.io.fs.read_only(), "docs/a.txt")?, want: "a.txt: 5 bytes")
   t.equal(describe(t.io.fs.read_only(), "docs/b.txt")?, want: "docs/b.txt: none")
   t.equal(subdirs(t.io.fs, "docs")?, want: ["new"])
+  let files = t.io.fs
+  let io = CopyIo(input: files.dir("docs").read_only(), output: files.add_only())
+  t.equal(copy(io, "a.txt"), want: Ok(()))
+  t.equal(copy(io, "a.txt"), want: Err(fs.Exists("a.txt")))
   return Ok(())
 }
 ```
@@ -799,6 +811,8 @@ fn test_tasks(t: Test) -> Result<(), Cancelled> {
 }
 ```
 
+- A function that takes a group names its type `Group<Io>`. One that only uses channels, locks or groups
+  takes a `TaskScope`: pass `io.scope`.
 - `io.group`, `join` and `task.each` return their function's result as it is.
 - A spawned task must be bound: `g.spawn(…)` as a statement is `call-value-unused`, and
   `let _ = g.spawn(…)` is `call-discard-forbidden`.

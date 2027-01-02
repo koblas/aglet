@@ -1,0 +1,39 @@
+module app
+
+import std.task
+
+fn dup<T>() -> (T, T) {
+  dup()
+}
+
+fn eat(x: Int) {}
+
+// An argument whose type a later line decides is underlined as one whose
+// type is known is.
+fn known(x: Int) {
+  let _ = task.locked(x, 0)
+}
+
+fn late() {
+  match dup() {
+    (a, b) => {
+      let c = task.locked(a, 0)
+      eat(b)
+      let _ = c
+    },
+  }
+}
+
+fn late_method(tx: Sender<Int>) {
+  match dup() {
+    (a, b) => {
+      tx.close(a)
+      eat(b)
+    },
+  }
+}
+
+// A function as a value has no argument: its name is underlined.
+fn value() -> fn(Int, Int) -> task.Locked<Int> {
+  task.locked
+}
