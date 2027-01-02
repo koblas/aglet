@@ -1,0 +1,12 @@
+module app
+
+fn test_pages(t: Test) {
+  alike(t, page_count(11), want: 2)
+  t.equal(Crate(true).size(), want: 1)
+  t.equal(total(Crate(true)), want: 1)
+  t.forall<Crate>(fn(each, b) { each.check(that: b.size() >= 0, reason: "size") })
+}
+
+fn alike(t: Test, a: Int; want: Int) {
+  t.equal(a, want: want)
+}

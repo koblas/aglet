@@ -1,0 +1,3 @@
+src/main.agl:24:3 app.half: requires added
+  after:  requires n < 1000
+1 to approve: 1 loosened safeguard

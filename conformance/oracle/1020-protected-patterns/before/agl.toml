@@ -1,0 +1,5 @@
+[package]
+name = "app"
+
+[protect]
+paths = ["ci/**", "**/api.agli", "docs/*.md", "v?.txt"]

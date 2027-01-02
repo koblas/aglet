@@ -1639,4 +1639,30 @@ mod tests {
         let listed: BTreeSet<(&str, &str)> = ORDERS.iter().map(|(o, n, _)| (*o, *n)).collect();
         assert_eq!(tagged, listed);
     }
+
+    /// `agl_interp::makes_unordered` knows each std member that returns a
+    /// `Map`, a `Set` or a `json.Value`, which holds one (design 1092): a
+    /// contract that a walk of one backs is never `every input`.
+    #[test]
+    fn what_returns_a_map_or_a_set_is_known() {
+        let sigs = StdSigs::load();
+        let members = (sigs.members.iter())
+            .flat_map(|(o, m)| m.iter().map(move |(n, sig)| (o.name(), n, sig)));
+        let functions =
+            (sigs.functions.iter()).flat_map(|(o, m)| m.iter().map(move |(n, sig)| (*o, n, sig)));
+        let mut found = 0;
+        for (owner, name, sig) in members.chain(functions) {
+            let shown = crate::types::plain(&sig.result);
+            let holds = (shown.split(|c: char| !(c.is_alphanumeric() || c == '.')))
+                .any(|w| matches!(w, "Map" | "Set" | "json.Value"));
+            if holds {
+                found += 1;
+                assert!(
+                    agl_interp::makes_unordered(owner, name),
+                    "{owner}.{name} returns {shown}"
+                );
+            }
+        }
+        assert!(found > 5, "{found} members");
+    }
 }

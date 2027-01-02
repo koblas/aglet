@@ -1,0 +1,15 @@
+module app.shape
+
+pub interface Sized {
+  fn size(self) -> Int
+}
+
+pub type Box = { side: Side }
+
+pub type Side = Int in 0..=50
+
+pub fn Box.size(self) -> Int {
+  self.side * self.side
+}
+
+impl Sized for Box

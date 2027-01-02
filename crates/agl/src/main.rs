@@ -39,6 +39,9 @@ macro_rules! errln {
     ($($a:tt)*) => {{ let _ = writeln!(std::io::stderr().lock(), $($a)*); }};
 }
 
+mod contracts;
+mod git;
+mod oracle;
 mod query;
 
 #[derive(Parser)]
@@ -124,6 +127,13 @@ enum Command {
         #[arg(long, value_name = "REV")]
         diff: Option<String>,
     },
+    /// List the protected paths changed and the safeguards loosened since a
+    /// git revision, for a person to approve.
+    OracleDiff {
+        /// The revision to compare with.
+        #[arg(value_name = "REV")]
+        rev: String,
+    },
     /// Print the core of the language, and the topics `agl explain` prints.
     Guide,
     /// Answer a question about the package in the current directory.
@@ -145,6 +155,12 @@ enum QueryKind {
     /// reaches them, with what else holds it.
     Copies {
         /// A function, to list each copy it may make: not built yet.
+        func: Option<String>,
+    },
+    /// List each contract clause and how it is backed: proved, tried on
+    /// every input, sampled or unchecked.
+    Contracts {
+        /// The function: its qualified name, or the end of one after a `.`.
         func: Option<String>,
     },
     /// Say what the checker knows about an integer expression, and why.
@@ -241,6 +257,9 @@ fn run(cli: Cli) -> u8 {
             kind: QueryKind::Copies { func },
         } => query::run_copies(Path::new("."), func.as_deref(), cli.json),
         Command::Query {
+            kind: QueryKind::Contracts { func },
+        } => contracts::run(Path::new("."), func.as_deref(), cli.json),
+        Command::Query {
             kind: QueryKind::Interval { place },
         } => query_interval(Path::new("."), &place, cli.json),
         Command::Query {
@@ -263,6 +282,7 @@ fn run(cli: Cli) -> u8 {
         } => query::run_find(Path::new("."), &shape, within.as_deref(), cli.json),
         Command::Run { args } => run_cmd(Path::new("."), &args, cli.json),
         Command::Guide => guide_cmd(cli.json),
+        Command::OracleDiff { rev } => oracle::run(Path::new("."), &rev, cli.json),
         Command::Build { release, output } => {
             build_cmd(Path::new("."), release, output.as_deref(), cli.json)
         }
@@ -1016,59 +1036,22 @@ fn committed_api(root: &Path) -> Result<Vec<agl_check::api::ApiFile>, u8> {
 /// `agl api --diff <rev>`: the interface files committed at `rev`, read
 /// with git, against `files`; prints the label, then each change.
 fn api_diff(root: &Path, rev: &str, files: &[agl_check::api::ApiFile], json: bool) -> u8 {
-    let git = |args: &[&str]| -> Result<String, u8> {
-        let out = std::process::Command::new("git")
-            .arg("-C")
-            .arg(root)
-            .args(args)
-            .output()
-            .map_err(|e| {
-                errln!("agl: git: {e}");
-                USAGE
-            })?;
-        if !out.status.success() {
-            let why = String::from_utf8_lossy(&out.stderr);
-            if args.first() == Some(&"rev-parse") && why.trim().is_empty() {
-                errln!("agl: unknown revision `{rev}`");
-            } else {
-                errln!("agl: git {}: {}", args.join(" "), why.trim());
-            }
-            return Err(USAGE);
+    let interfaces = |p: &str| p.starts_with("src/") && p.ends_with("/api.agli");
+    let read = git::Commit::open(root, rev).and_then(|c| {
+        // The package may sit below the repository root.
+        c.read(&c.inside(".").unwrap_or_default(), &interfaces)
+    });
+    let old: Vec<_> = match read {
+        Ok(files) => (files.into_iter())
+            .map(|(path, bytes)| agl_check::api::ApiFile {
+                path,
+                text: String::from_utf8_lossy(&bytes).into_owned(),
+            })
+            .collect(),
+        Err(m) => {
+            errln!("agl: {m}");
+            return USAGE;
         }
-        Ok(String::from_utf8_lossy(&out.stdout).into_owned())
-    };
-    let run = || -> Result<Vec<agl_check::api::ApiFile>, u8> {
-        let commit = format!("{rev}^{{commit}}");
-        git(&["rev-parse", "--verify", "--quiet", &commit])?;
-        // `-z`: names unquoted, so a non-ASCII path is not dropped.
-        let listed = git(&[
-            "ls-tree",
-            "-r",
-            "-z",
-            "--name-only",
-            "--full-name",
-            rev,
-            "--",
-            "src",
-        ])?;
-        // Paths relative to the package, which may sit below the repository root.
-        let prefix = git(&["rev-parse", "--show-prefix"])?.trim().to_string();
-        let mut old = Vec::new();
-        for full in listed.split('\0').filter(|p| p.ends_with("/api.agli")) {
-            let Some(path) = full.strip_prefix(&prefix) else {
-                continue;
-            };
-            let text = git(&["show", &format!("{rev}:{full}")])?;
-            old.push(agl_check::api::ApiFile {
-                path: path.to_string(),
-                text,
-            });
-        }
-        Ok(old)
-    };
-    let old = match run() {
-        Ok(o) => o,
-        Err(status) => return status,
     };
     // With nothing to compare, every item would read as added, and a
     // removal as minor.

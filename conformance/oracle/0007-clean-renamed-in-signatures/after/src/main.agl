@@ -1,0 +1,10 @@
+module app
+
+pub type Percent = Int in 0..=100
+
+pub type Kept<T> = { item: T }
+
+pub fn put(c: Kept<Percent>, p: Percent) -> Kept<Percent> {
+  let _ = c
+  return Kept(p)
+}

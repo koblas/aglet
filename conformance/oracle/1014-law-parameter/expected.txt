@@ -1,0 +1,4 @@
+src/shape/shape.agl:6:7 app.shape.Sized.never_negative: law check changed
+  before: law never_negative(a: Self, n: Int) { a.size() >= 0 || n > n }
+  after:  law never_negative(a: Self, n: Side) { a.size() >= 0 || n > n }
+1 to approve: 1 loosened safeguard

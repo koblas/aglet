@@ -1,0 +1,1 @@
+With no `[protect]`: the manifest and `spec/` are protected, a new file there too, and `README.md` is not.

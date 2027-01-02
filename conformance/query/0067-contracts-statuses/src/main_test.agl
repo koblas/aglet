@@ -1,0 +1,11 @@
+module app
+
+// A test file's calls are not counted, and its helpers are not listed.
+fn test_thrice(t: Test) {
+  t.equal(thrice(2), want: 6)
+  t.equal(helper(1), want: 1)
+}
+
+fn helper(n: Int) -> Int
+  ensures result == n
+{ n }

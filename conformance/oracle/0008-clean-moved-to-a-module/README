@@ -1,0 +1,1 @@
+Section 3 rule 2: two functions that call each other and a constant move to another module, where a type of the old one is written with its import.

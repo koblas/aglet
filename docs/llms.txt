@@ -193,7 +193,8 @@ For entries in key order, the smallest or largest key, or a range of keys, use `
 - [`agl run`](https://koblas.github.io/aglet/toolchain/run/): `-- args`, exit statuses 0, 1, 2 and 101
 - [`agl build`](https://koblas.github.io/aglet/toolchain/build/): compiles integer, record, sum and console programs to an executable; refuses the rest
 - [`agl api`](https://koblas.github.io/aglet/toolchain/api/): interface files, `--check`, `--diff <rev>`
-- [`agl query`](https://koblas.github.io/aglet/toolchain/query/): `members`, `find`, `def`, `refs`, `callers`, `impls`, `copies`, `overflow`, `interval`
+- [`agl query`](https://koblas.github.io/aglet/toolchain/query/): `members`, `find`, `def`, `refs`, `callers`, `impls`, `contracts`, `copies`, `overflow`, `interval`
+- [`agl oracle-diff`](https://koblas.github.io/aglet/toolchain/oracle-diff/): contracts, refinements and tests made weaker since a git revision, for a person to approve
 - [`agl explain`](https://koblas.github.io/aglet/toolchain/explain/): the rule behind a diagnostic name, or one topic of the language
 - [`agl guide`](https://koblas.github.io/aglet/toolchain/guide/): the core of the language, its list of topics, and its sections as JSON
 - [`agl lex` and `agl parse`](https://koblas.github.io/aglet/toolchain/lex-parse/): tokens and the syntax tree of one file

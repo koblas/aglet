@@ -1,0 +1,1 @@
+`**` crosses directories, `*` and `?` do not: `docs/in/a.md` and `v10.txt` are not protected.

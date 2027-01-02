@@ -9,8 +9,9 @@
 //! the types it is given, or, on a type parameter or an undecided type,
 //! every package impl of it (design 069). A function that owns a foreign
 //! resource may abandon it, which runs its C symbol. The std adds no trap of its
-//! own but where its signature has a contract. Every `ensures` is taken
-//! to trap; a function's `requires` traps in it, and in a caller whose
+//! own but where its signature has a contract. Every `ensures`
+//! is taken to trap but one the interval rules prove (design 1092); a
+//! function's `requires` traps in it, and in a caller whose
 //! call does not prove every clause (designs 436, 458). A dependency is
 //! not checked here, so using one, or dispatching on a value that may be of
 //! a dependency's type (a type parameter or an untyped value), can raise
@@ -42,7 +43,7 @@ const VALUE_HUB: FnId = (usize::MAX, 1);
 const DECODE_HUB: FnId = (usize::MAX, 2);
 
 /// The trap kinds a function can raise (spec section 9), as listed.
-/// `contract` is an `ensures`, a std contract, or what callees pass on;
+/// `contract` is an `ensures` not proved, a std contract, or what callees pass on;
 /// `requires`, that the function's own signature has a `requires`
 /// clause, which a caller gets only where its call does not prove it
 /// ([`solve`]).
@@ -206,7 +207,9 @@ pub(crate) fn build(
                     facts.requires = true;
                 }
                 Some(SyntaxKind::Clause)
-                    if ast.has_keyword(n, Keyword::Ensures) && clauses.last() != Some(&id) =>
+                    if ast.has_keyword(n, Keyword::Ensures)
+                        && clauses.last() != Some(&id)
+                        && !types.get(u).is_some_and(|f| f.ensures_proved.contains(&n)) =>
                 {
                     facts.contract = true;
                 }

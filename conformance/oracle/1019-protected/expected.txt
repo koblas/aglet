@@ -1,0 +1,4 @@
+protected agl.toml: changed
+protected spec/fresh/fresh.spec.agl: added
+protected spec/pages.spec.agl: changed
+3 to approve: 3 protected paths

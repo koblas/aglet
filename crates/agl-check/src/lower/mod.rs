@@ -787,7 +787,7 @@ fn fn_name(ast: &Ast<'_>, n: u32) -> String {
 }
 
 /// The interface's name token in `impl I for T` node `n`: its first type.
-fn impl_iface(ast: &Ast<'_>, n: u32) -> Option<u32> {
+pub(crate) fn impl_iface(ast: &Ast<'_>, n: u32) -> Option<u32> {
     ast.nodes(n)
         .find(|&c| ast.kind(c).is_some_and(SyntaxKind::is_type))
         .and_then(|t| ast.upper(t))

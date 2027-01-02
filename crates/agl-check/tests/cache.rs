@@ -561,13 +561,14 @@ fn an_edit_of_an_invariant_judges_its_sites_again() {
 }
 
 /// A release takes the same kept results as a plain build, and leaves its
-/// checks out all the same (design 956).
+/// checks out all the same (design 956). Neither checks the `ensures` that
+/// is proved, fresh or kept (design 1092).
 #[test]
 fn a_release_lowered_from_the_cache_leaves_checks_out() {
     deep(|| {
         let files = small(&[(
             "src/main.agl",
-            "module app\n\ntype Span = { low: Int, high: Int }\n  ensures low <= high\n\nfn half(n: Int) -> Int\n  requires n > 10\n{\n  n / 2\n}\n\npub fn width(n: Int) -> Int\n  requires n > 0\n  ensures result > 0\n{\n  let s = Span(low: n, high: half(n))\n  return s.high - s.low\n}\n",
+            "module app\n\ntype Span = { low: Int, high: Int }\n  ensures low <= high\n\nfn half(n: Int) -> Int\n  requires n > 10\n{\n  n / 2\n}\n\npub fn width(n: Int) -> Int\n  requires n > 0\n  ensures result > 0\n  ensures n <= 9223372036854775807\n{\n  let s = Span(low: n, high: half(n))\n  return s.high - s.low\n}\n",
         )]);
         let mut saved = Vec::new();
         same("the start", &|| build(&files), &mut saved);

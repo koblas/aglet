@@ -1,0 +1,8 @@
+module app
+
+fn test_sum(t: Test) {
+  let most = most_of()
+  t.forall(fn(each, n: Int8) { each.check(that: n <= most, reason: "the range") })
+}
+
+fn most_of() -> Int8 { 127 }

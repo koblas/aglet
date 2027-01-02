@@ -856,20 +856,23 @@ reach! {
     19 Proved(item);
 }
 
-/// Codes [`Facts`]. `interval` and `item_changes` are `agl query`'s, which
-/// keeps nothing.
+/// Codes [`Facts`]. `interval`, `item_changes` and `req_calls` are for the
+/// commands that keep nothing: a file that has one is not kept.
 macro_rules! facts {
     ($($f:ident),* $(,)?) => {
         impl Code for Facts {
             fn put(&self, w: &mut Writer<'_>) {
-                let Facts { interval, item_changes, $($f),* } = self;
-                w.failed |= interval.is_some() || !item_changes.is_empty();
+                let Facts { interval, item_changes, req_calls, $($f),* } = self;
+                w.failed |= interval.is_some()
+                    || !item_changes.is_empty()
+                    || !req_calls.is_empty();
                 $($f.put(w);)*
             }
             fn get(r: &mut Reader<'_>) -> Option<Self> {
                 Some(Facts {
                     interval: None,
                     item_changes: Vec::new(),
+                    req_calls: Vec::new(),
                     $($f: Code::get(r)?),*
                 })
             }
@@ -891,6 +894,7 @@ facts!(
     lits,
     std,
     proved,
+    ensures_proved,
     invariants,
     old_calls,
     clause_results,

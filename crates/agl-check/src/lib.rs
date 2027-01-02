@@ -22,6 +22,7 @@ mod lower;
 mod manifest;
 mod modules;
 mod old_impl;
+pub mod oracle;
 pub mod query;
 mod release;
 mod relied;
@@ -180,6 +181,8 @@ pub(crate) struct Ran {
     pub(crate) interval: Option<query::interval::Answer>,
     /// With [`Ask::copies`], one for each file of the program.
     pub(crate) copies: Vec<query::copies::FileCopies>,
+    /// With [`Ask::safeguards`], when the names pass ran.
+    pub(crate) safeguards: Option<oracle::Summary>,
 }
 
 /// What a run is asked about beyond `want` (#644): each checker-backed
@@ -193,6 +196,9 @@ pub(crate) struct Ask<'a> {
     /// Whether `agl query copies` asks (design 1000): it leaves out what
     /// `format-element-copy-redundant` reports.
     pub(crate) copies: bool,
+    /// Whether [`oracle::summarise`] asks for the root package's summary
+    /// (design 1092).
+    pub(crate) safeguards: bool,
 }
 
 /// Checks one package. Total: every input gives a report.
@@ -478,6 +484,7 @@ pub(crate) fn run_program(
         index: named.index,
         interval: named.interval,
         copies: named.copies,
+        safeguards: named.safeguards,
     }
 }
 
@@ -490,6 +497,7 @@ struct Named {
     index: Option<query::Index>,
     interval: Option<query::interval::Answer>,
     copies: Vec<query::copies::FileCopies>,
+    safeguards: Option<oracle::Summary>,
     foreign: Vec<Diagnostic>,
 }
 
@@ -499,6 +507,14 @@ struct How<'a> {
     ask: Ask<'a>,
     /// What earlier runs kept, and the text of the manifest.
     cache: Option<(&'a mut cache::Cache, &'a str)>,
+}
+
+/// The `[protect] paths` of a manifest, as written; none when it does not
+/// read as one, which a check reports.
+pub fn protected_paths(manifest: &[u8]) -> Vec<String> {
+    let text = std::str::from_utf8(manifest).unwrap_or_default();
+    let (manifest, _) = manifest::read(&SourceFile::new("agl.toml", text));
+    manifest.map(|m| m.protect).unwrap_or_default()
 }
 
 /// The `[package] name` of a dependency's manifest; empty when it has
@@ -608,6 +624,7 @@ fn names(
         bound_members: Default::default(),
         interval_at,
         copies: ask.copies,
+        safeguards: ask.safeguards,
     };
     env.index_impls();
     let refined = types::refine_decl::check(&env, &mut extra);
@@ -662,6 +679,15 @@ fn names(
     } else {
         Vec::new()
     };
+    let safeguards = ask.safeguards.then(|| {
+        oracle::summary(&oracle::Input {
+            pkg: &pkg,
+            units,
+            resolved: &resolved,
+            facts: &facts,
+            env: &env,
+        })
+    });
     #[cfg(test)]
     tests::API_ONLY.with(|c| {
         let mut kinds: Vec<String> = reach
@@ -781,6 +807,7 @@ fn names(
         index,
         interval,
         copies,
+        safeguards,
         foreign: manifest_diags,
     }
 }

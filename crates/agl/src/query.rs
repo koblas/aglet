@@ -132,7 +132,7 @@ pub(crate) fn run_copies(root: &Path, func: Option<&str>, json: bool) -> u8 {
 
 /// The package at `root` with its dependencies, or the exit status of
 /// why it does not load.
-fn load(root: &Path) -> Result<Build, u8> {
+pub(crate) fn load(root: &Path) -> Result<Build, u8> {
     let manifest = root.join("agl.toml");
     if !manifest.is_file() {
         errln!("agl: {}: not a package (no agl.toml)", root.display());

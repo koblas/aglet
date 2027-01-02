@@ -1,0 +1,6 @@
+protected ci/a/run.sh: changed
+protected ci/gone.sh: removed
+protected docs/a.md: changed
+protected src/api.agli: changed
+protected v1.txt: changed
+5 to approve: 5 protected paths

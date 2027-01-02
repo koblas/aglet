@@ -1,0 +1,5 @@
+module app.x.util
+
+pub fn pages(n: Int) -> Int {
+  (n + 9) / 10
+}

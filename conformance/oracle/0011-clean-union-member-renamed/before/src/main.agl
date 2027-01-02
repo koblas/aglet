@@ -1,0 +1,18 @@
+module app
+
+pub type Pct = Int in 0..=100
+
+pub type A =
+  | A1(v: Pct)
+  | A2
+
+pub type B<T> = { v: T, w: T }
+
+pub type C<T> = { v: T, x: T, w: T }
+
+pub fn f(n: Int) -> Result<Int, B<Pct> | C<Pct>> {
+  if n > 5 {
+    return Err(B(v: 1, w: 2))
+  }
+  return Ok(n)
+}

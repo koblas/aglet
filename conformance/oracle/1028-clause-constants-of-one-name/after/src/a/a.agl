@@ -1,0 +1,3 @@
+module app.a
+
+pub let limit: Int = 1000

@@ -1,0 +1,5 @@
+module app
+
+fn test_pair(t: Test) {
+  t.equal(Pair(a: 1, b: 2).size(), want: 2)
+}

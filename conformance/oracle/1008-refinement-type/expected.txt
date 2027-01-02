@@ -1,0 +1,13 @@
+src/main.agl:3:10 app.Pct: refinement accepts more
+  before: Int in 0..=100
+  after:  Int in 0..=101
+src/main.agl:5:10 app.Code: refinement accepts more
+  before: String matching "[a-z]+"
+  after:  String matching "[a-z]*"
+src/main.agl:7:10 app.Few: refinement accepts more
+  before: List<Int> len 1..=5
+  after:  List<Int> len 0..=5
+src/main.agl:9:10 app.Share: refinement accepts more
+  before: Float in 0.0..<1.0
+  after:  Float in 0.0..=1.0
+4 to approve: 4 loosened safeguards

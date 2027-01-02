@@ -1,0 +1,8 @@
+src/main.agl:27:3 app.constant: ensures result >= n - n: sampled
+src/main.agl:34:3 app.literal: ensures result >= n - n: sampled
+src/main.agl:42:3 app.value: ensures result >= n - n: sampled
+src/main.agl:49:3 app.clause: ensures result >= n - n: sampled
+src/main.agl:55:3 app.checked: ensures Set.from([n]).len() == 1: sampled
+src/main.agl:60:3 app.both: ensures result >= n - n: every input
+src/main.agl:61:3 app.both: ensures Set.from([n, 1]).len() >= 1: sampled
+src/main.agl:66:3 app.plain: ensures result >= n - n: every input

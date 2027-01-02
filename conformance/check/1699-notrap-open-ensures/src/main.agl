@@ -1,0 +1,9 @@
+module app
+
+// DOC-SPEC 5, "No-trap contract": a clause the interval rules do not
+// prove is checked, so it can trap; the proved one beside it is no site.
+@notrap
+pub fn same(n: Int) -> Int
+  ensures result >= -9223372036854775808
+  ensures result == n
+{ n }

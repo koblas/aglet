@@ -1,0 +1,64 @@
+module app
+
+// DOC-SPEC 12, "How a contract is backed": what the interval rules do not
+// prove keeps its run-time check.
+pub type Pct = Int in 0..=100
+
+// One exit breaks it.
+pub fn one_exit(n: Int) -> Int
+  ensures result >= 1
+{
+  if n == 77 {
+    return 0
+  }
+  return 1
+}
+
+// `old` is not read.
+pub fn before(n: mut Int) -> Int
+  ensures old(n) == n || result >= 0
+{
+  n = 1
+  return n
+}
+
+// A `mut` parameter holds any value of its type on the way out.
+pub fn changed(n: mut Int) -> Int
+  ensures n >= 0
+{
+  if n < 0 {
+    return 0
+  }
+  n = 0 - n
+  return 1
+}
+
+// The clause itself can overflow.
+pub fn overflows(n: Int) -> Int
+  ensures result + 1 > result
+{ n }
+
+// It never returns, so nothing is shown.
+pub fn later(p: Pct) -> Int
+  ensures result == 5
+  ensures p >= 0
+{
+  let _ = p
+  todo("later")
+}
+
+// The program's own `result` is a parameter, not the value returned.
+pub fn own(result: Int) -> Int
+  ensures result >= 0
+{
+  if result < 0 {
+    0
+  } else {
+    1
+  }
+}
+
+// Two names are not related.
+pub fn bounded(n: Pct) -> Int
+  ensures result <= n
+{ n }

@@ -1,0 +1,13 @@
+module app
+
+let top: Int = 1000
+
+let shortest: Int = 1
+
+pub type Pct = Int in 0..=top
+
+pub type Name = String len shortest..=9
+
+pub fn z(n: Pct; name: Name) -> Int {
+  n + name.len()
+}

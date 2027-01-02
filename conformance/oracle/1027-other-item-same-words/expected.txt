@@ -1,0 +1,7 @@
+src/main.agl:6:3 app.shown: ensures changed
+  before: ensures result == util.pages(n), where util = app.x.util
+  after:  ensures result == util.pages(n), where util = app.y.util
+src/main_test.agl:6:3 app.test_pages: test check changed
+  before: t.equal(util.pages(11), want: 2), where util = app.x.util
+  after:  t.equal(util.pages(11), want: 2), where util = app.y.util
+2 to approve: 2 loosened safeguards

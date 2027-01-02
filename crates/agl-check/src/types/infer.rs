@@ -1093,6 +1093,9 @@ pub(crate) struct Facts {
     /// its callee: one entry per `requires` clause, in declaration order,
     /// whether the call proves it, so its check is dropped (design 436).
     pub(crate) proved: HashMap<u32, Box<[bool]>>,
+    /// Each `ensures` clause that holds wherever its function returns, so
+    /// nothing checks it (design 1092).
+    pub(crate) ensures_proved: HashSet<u32>,
     /// Each constructor call, record update, assignment and call with a
     /// `mut` place that makes or changes a record with an invariant: what
     /// it checks (design 937).
@@ -1184,6 +1187,10 @@ pub(crate) struct Facts {
     /// With [`Env::copies`], each change of a get, change, put back that
     /// `format-element-copy-redundant` reports (design 1000).
     pub(crate) item_changes: Vec<Span>,
+    /// With [`Env::safeguards`], each direct call of a package function
+    /// with a `requires` clause: the call, and the callee's unit and node
+    /// (design 1092). `proved` has the clauses it proves.
+    pub(crate) req_calls: Vec<(u32, (usize, u32))>,
 }
 
 impl Facts {
@@ -8012,12 +8019,22 @@ impl Walk<'_, '_> {
             .env
             .interval_at
             .and_then(|(u, at)| (u == self.unit).then_some(at));
+        if self.env.safeguards {
+            self.facts.req_calls = (self.req_sites.iter())
+                .filter_map(|s| match s.callee {
+                    interval::Callee::Fn(it) => Some((s.call, (it.unit, it.node))),
+                    interval::Callee::Std(_) | interval::Callee::Record(..) => None,
+                })
+                .collect();
+        }
         let sites = self.invariant_sites();
+        let ensuring = self.ensuring_fns();
         // A file with nothing to prove builds no prover.
         if !proofs.is_empty()
             || !sites.is_empty()
             || !self.div_sites.is_empty()
             || !self.req_sites.is_empty()
+            || !ensuring.is_empty()
             || !self.arith_sites.is_empty()
             || !abs_callees.is_empty()
             || !shift_callees.is_empty()
@@ -8031,9 +8048,11 @@ impl Walk<'_, '_> {
             let fits = prover.fits(&self.arith_sites, &abs_callees);
             let operands = prover.guarded(&self.div_sites, &shift_callees);
             let known = prover.known(&operands);
+            let ensures_proved = prover.ensures(&ensuring);
             let answer = query.map(|at| prover.query(at));
             self.facts.interval = answer;
             self.facts.proved.extend(proved);
+            self.facts.ensures_proved = ensures_proved;
             self.facts.invariants = invariants;
             self.facts.fits.extend(fits);
             self.facts.known.extend(known);

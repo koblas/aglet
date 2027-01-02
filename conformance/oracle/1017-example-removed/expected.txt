@@ -1,0 +1,2 @@
+main:src/main.agl:13:5 app.pages.example_1: example removed
+1 to approve: 1 loosened safeguard

@@ -1,0 +1,4 @@
+src/main.agl:10:3 app.f: ensures changed
+  before: ensures result == plain(n)
+  after:  ensures result == plain2(n)
+1 to approve: 1 loosened safeguard

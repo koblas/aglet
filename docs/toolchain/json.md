@@ -260,6 +260,25 @@ Printed by `agl api --diff <REV>`: one object.
 | `changes[].item` | The item |
 | `changes[].change` | `added`, `removed`, `changed` or `deprecated` |
 
+## Loosened safeguard
+
+Printed by [`agl oracle-diff <REV>`](oracle-diff.md): one object per change, and no
+count at the end.
+
+```json
+{"change":"changed","path":"agl.toml","row":"protected"}
+{"after":"ensures result >= 0","before":"ensures (result - 1) * 10 < items","change":"ensures changed","col":3,"item":"app.pages","line":7,"path":"src/main.agl","revision":null,"row":"ensures"}
+```
+
+| Field | Holds |
+| --- | --- |
+| `row` | `protected`, `ensures`, `requires`, `status`, `refinement` or `tests` |
+| `change` | For a protected file `added`, `changed` or `removed`; otherwise what happened, such as `ensures removed` |
+| `path`, `line`, `col` | The place. A protected file has only `path` |
+| `revision` | `null` for a place in the package as it is, or the revision when the item is gone |
+| `item` | The qualified name of the function, type or test |
+| `before`, `after` | The text on each side, or `null` |
+
 ## Query answers
 
 `agl query` prints one object per answer. Real runs are on
@@ -273,6 +292,7 @@ Printed by `agl api --diff <REV>`: one object.
 | `impls` | `kind`, `name`, `module`, and the place of the `impl` as `path`, `line`, `col` |
 | `refs` | A place: `path`, `line`, `col` |
 | `callers` | A place, with `from`: the function that holds the call, or `null` at top level |
+| `contracts` | A place, with `function`, `clause`: its text, and `kind`. For `ensures`, `status`: `proved`, `every input`, `sampled` or `unchecked`. For `requires`, `proved` and `checked`: how many calls do each |
 | `overflow` | A place, with `op`: the operator |
 | `copies` | A place, with `op`: the method that writes, `place`: the collection it writes, `loop`: the `line` and `col` where the loop starts, and `held_by`: the other owners, each with `name`, `param` (whether it is a parameter), the `line` and `col` where it is bound, and `when`: `key` or `item` when it is an owner only if that is present, else `null` |
 | `interval` | One object: `span`, `expr`, `known` and `because`, as in a diagnostic about an interval |

@@ -1,0 +1,5 @@
+main:src/main.agl:10:7 app.Sized.small: law removed
+main:src/main.agl:35:6 app.Box.Sized.positive.law: law test removed
+main:src/main.agl:39:6 app.Level.Ord.antisymmetric.law: law test removed
+main:src/main.agl:39:6 app.Level.Ord.transitive.law: law test removed
+4 to approve: 4 loosened safeguards

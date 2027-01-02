@@ -8,6 +8,7 @@
 //! evaluates every constant for `agl check`. Every fault a program can hit
 //! ends its own test or constant; nothing here panics on a program.
 
+mod backed;
 mod constants;
 mod consts;
 mod counted;
@@ -40,6 +41,7 @@ mod trace;
 mod value;
 mod world;
 
+pub use backed::{Unordered, few_sets, makes_unordered};
 pub use consts::{ConstFault, FaultKind, eval_constants};
 pub use limits::{COMPILE_TIME_STEPS, Limits, STACK_SIZE, heap_now};
 pub use natives::members as native_members;

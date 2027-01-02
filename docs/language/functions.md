@@ -489,8 +489,9 @@ src/main.agl:17:28-17:32: error[contract-trap-forbidden] this calls `next`, whic
 A refined parameter or an `if` takes the place of the `assert`, and `next` is
 marked once its own addition is proved.
 
-A marked function has no `requires` or `ensures` clause: a caller can break
-the first, and the second is checked as the function returns. A record made or
+A marked function has no `requires` clause, which a caller can break, and no
+`ensures` clause but one that the interval rules prove: any other is checked as
+the function returns. A record made or
 changed in it needs its [`ensures`](contracts.md#a-records-ensures) proved
 there. A call through a function value, an interface or a bound counts as able
 to trap, as does a `for` over a `Seq`. An operator or an f-string placeholder

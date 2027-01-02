@@ -1,0 +1,8 @@
+{"clause":"ensures result == n + n","col":3,"function":"app.twice","kind":"ensures","line":9,"path":"src/main.agl","status":"every input"}
+{"checked":1,"clause":"requires n < 1000 && n > -1000","col":3,"function":"app.thrice","kind":"requires","line":16,"path":"src/main.agl","proved":2}
+{"clause":"ensures result == n + n + n","col":3,"function":"app.thrice","kind":"ensures","line":17,"path":"src/main.agl","status":"sampled"}
+{"clause":"ensures result >= n","col":3,"function":"app.walked","kind":"ensures","line":24,"path":"src/main.agl","status":"sampled"}
+{"clause":"ensures result >= 0 - n","col":3,"function":"app.walked_below","kind":"ensures","line":36,"path":"src/main.agl","status":"sampled"}
+{"clause":"ensures result == n","col":3,"function":"app.told","kind":"ensures","line":47,"path":"src/main.agl","status":"unchecked"}
+{"clause":"ensures result == f(n)","col":3,"function":"app.applied","kind":"ensures","line":54,"path":"src/main.agl","status":"unchecked"}
+{"clause":"ensures result == a","col":3,"function":"app.first","kind":"ensures","line":60,"path":"src/main.agl","status":"unchecked"}

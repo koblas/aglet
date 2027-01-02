@@ -1,0 +1,10 @@
+module app
+
+pub type Pct = Int in 0..=100
+
+pub type Held<T> = { item: T }
+
+pub fn put(c: Held<Pct>, p: Pct) -> Held<Pct> {
+  let _ = c
+  return Held(p)
+}

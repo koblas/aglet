@@ -1,0 +1,32 @@
+module app
+
+import app.wide
+
+pub type Pct = Int in 0..=100
+
+pub type Order = { share: Pct, tax: Int }
+
+pub type Step =
+  | Off
+  | On(level: Int)
+
+pub fn param(p: Int, s: String) -> Int {
+  let _ = s
+  return p
+}
+
+pub fn result(n: Int) -> Int {
+  let _ = n
+  return 7
+}
+
+pub fn inside(ps: List<Int>) -> Int {
+  ps.len()
+}
+
+pub fn optional(p: Int) -> Int {
+  let _ = p
+  return 1
+}
+
+pub fn same_name(p: wide.Pct) -> wide.Pct { p }

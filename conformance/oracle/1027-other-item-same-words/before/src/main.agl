@@ -1,0 +1,9 @@
+module app
+
+import app.x.util
+
+pub fn shown(n: Int) -> Int
+  ensures result == util.pages(n)
+{
+  util.pages(n)
+}

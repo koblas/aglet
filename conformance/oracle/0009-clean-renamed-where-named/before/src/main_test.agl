@@ -1,0 +1,12 @@
+module app
+
+fn test_pages(t: Test) {
+  same(t, pages(11), want: 2)
+  t.equal(Box(true).size(), want: 1)
+  t.equal(total(Box(true)), want: 1)
+  t.forall<Box>(fn(each, b) { each.check(that: b.size() >= 0, reason: "size") })
+}
+
+fn same(t: Test, a: Int; want: Int) {
+  t.equal(a, want: want)
+}

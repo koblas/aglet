@@ -1,0 +1,7 @@
+module app
+
+fn test_floor_keeps(t: Test) {
+  t.forall<(Int, Bool)>(fn(each, (n, _)) {
+    each.check(that: floor(n) >= n, reason: "floor lowers")
+  })
+}

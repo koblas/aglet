@@ -6,8 +6,8 @@
 //! its own body is checked where it is declared. It proves nothing itself:
 //! an integer operation is accepted only where [`Facts::overflow`] says
 //! that lowering drops its check. The sites, each reported once:
-//! - an `assert`, a `todo`, and each `requires` and `ensures` clause of the
-//!   function (NT-3), none of them walked;
+//! - an `assert`, a `todo`, each `requires` clause of the function and each
+//!   `ensures` clause not proved (NT-3), none of them walked;
 //! - integer `+ - * /` and negation not proved to fit;
 //! - a call of anything but a function or method marked `@notrap`: every
 //!   library function (NT-2), a foreign one, a function value, a call
@@ -275,7 +275,10 @@ impl Walk<'_, '_> {
             SyntaxKind::Clause if ast.has_keyword(n, Keyword::Requires) => {
                 can("`requires` clause", "Contract")
             }
-            SyntaxKind::Clause if ast.has_keyword(n, Keyword::Ensures) => {
+            SyntaxKind::Clause
+                if ast.has_keyword(n, Keyword::Ensures)
+                    && !self.facts.ensures_proved.contains(&n) =>
+            {
                 can("`ensures` clause", "Contract")
             }
             SyntaxKind::BinExpr | SyntaxKind::PrefixExpr => self.operator_trap(n),

@@ -176,6 +176,8 @@ pub(crate) struct Env<'a> {
     pub(crate) interval_at: Option<(usize, u32)>,
     /// Whether `agl query copies` asks for [`super::Facts::item_changes`].
     pub(crate) copies: bool,
+    /// Whether the summary asks for [`super::Facts::req_calls`].
+    pub(crate) safeguards: bool,
 }
 
 /// Why an interface is not the type of a value (decision IF-1).

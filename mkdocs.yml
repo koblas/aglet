@@ -199,6 +199,7 @@ nav:
           - "agl build": toolchain/build.md
           - "agl api": toolchain/api.md
           - "agl query": toolchain/query.md
+          - "agl oracle-diff": toolchain/oracle-diff.md
           - "agl explain": toolchain/explain.md
           - "agl guide": toolchain/guide.md
           - "agl lex and agl parse": toolchain/lex-parse.md

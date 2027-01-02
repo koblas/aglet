@@ -3,7 +3,7 @@
 `agl query` answers a question about the package in the current directory from
 the checked code, not from its text: a comment, a string or a shadowed name
 does not mislead it. It covers the package, the prelude, the standard library
-and the public interface of each dependency. It writes nothing. Nine
+and the public interface of each dependency. It writes nothing. Ten
 questions are built.
 
 A writer who knows what it has and what it wants, and not what AGL calls the
@@ -25,6 +25,7 @@ agl query [--json] <QUESTION> [ARGUMENT]
 | [`agl query refs <name>`](#agl-query-refs) | Every use of a function, method or constant |
 | [`agl query callers <fn>`](#agl-query-callers) | Every call of a function or method |
 | [`agl query impls <name>`](#agl-query-impls) | The types that implement an interface, or the interfaces a type implements |
+| [`agl query contracts [fn]`](#agl-query-contracts) | Each contract clause, and whether it is proved, tried on every input, sampled or unchecked |
 | [`agl query copies`](#agl-query-copies) | Each write found to copy a whole collection when a loop reaches it |
 | [`agl query overflow <fn>`](#agl-query-overflow) | Each integer operation of a function that keeps its overflow check |
 | [`agl query interval <place>`](#agl-query-interval) | What the checker knows about an integer expression, and why |
@@ -225,6 +226,78 @@ Json  src/pricing/price.agl:5:1
 `Show` is the `impl` line, line 9. `Data` and `Json` are derived from the
 record on line 5.
 
+## `agl query contracts`
+
+Lists each `requires` and `ensures` clause of the functions under `src/`, and how
+it is backed. With a function, lists the clauses of that one. With this file added
+to the package as `src/stock.agl`:
+
+<!-- agl: file src/stock.agl -->
+```rust title="AGL" linenums="1"
+module app
+
+pub type Shelf = Int in 0..=99
+
+pub fn floor(count: Int) -> Int
+  ensures result >= 0
+{
+  if count < 0 {
+    0
+  } else {
+    count
+  }
+}
+
+pub fn aisle(shelf: Shelf) -> Int
+  ensures result * 10 <= shelf
+{
+  shelf / 10
+}
+
+pub fn taken(count: Int; by: Int) -> Int
+  requires by >= 0
+  ensures result + by == count
+{
+  count - by
+}
+
+pub fn logged(log: Log; count: Int) -> Int
+  ensures result == count
+{
+  log.info("counted")
+  return count
+}
+
+pub fn after_two(count: Int) -> Int {
+  taken(count, by: 2)
+}
+```
+
+<!-- agl: exit 0 -->
+```text title="agl query contracts"
+src/stock.agl:6:3 app.floor: ensures result >= 0: proved
+src/stock.agl:16:3 app.aisle: ensures result * 10 <= shelf: every input
+src/stock.agl:22:3 app.taken: requires by >= 0: 1 call proved, 0 checked
+src/stock.agl:23:3 app.taken: ensures result + by == count: sampled
+src/stock.agl:29:3 app.logged: ensures result == count: unchecked
+```
+
+| Status | Meaning |
+| --- | --- |
+| `proved` | The interval rules show the clause true wherever the function returns. It is not checked at run time |
+| `every input` | The contract test calls the function with every argument set that `requires` accepts |
+| `sampled` | The contract test tries generated argument sets, so a wrong result can go unseen |
+| `unchecked` | There is no contract test: the function takes a capability, a function or a value that cannot be generated, or has type parameters. The clause is checked when a call reaches it in a test or a debug build |
+
+A `requires` clause has no status. Its line counts the direct calls under `src/`
+that prove it, and those that check it as the program runs.
+
+The status follows from the code and the types. It does not say that the test
+passes, which [`agl test`](test.md) answers. An edit to a body can change it, and
+[`agl oracle-diff`](oracle-diff.md) lists a clause whose status went down.
+
+<!-- agl: restore shop -->
+
 ## `agl query copies`
 
 Lists each write to a collection that has a second owner every time a loop
@@ -363,7 +436,7 @@ src/main.agl:7:31-7:52: error[call-arguments-mismatch] this call does not match 
 | --- | --- |
 | 0 | The question was answered, with any number of lines, none included |
 | 1 | The package has diagnostics that stop the question, or `find` has no match and nothing close |
-| 2 | The current directory is not a package; the name is unknown, ambiguous or of the wrong kind; the shape, place or module is not valid; the question is not one of the nine |
+| 2 | The current directory is not a package; the name is unknown, ambiguous or of the wrong kind; the shape, place or module is not valid; the question is not one of the ten |
 
 ## With `--json`
 
@@ -392,7 +465,9 @@ answer. `refs` and `callers` print places:
 {"col":37,"from":"main","line":7,"path":"src/main.agl"}
 ```
 
-`overflow` prints a place and its `op`. `copies` prints a place, its `op`, the
+`contracts` prints a place, the `function`, the `clause` and its `kind`, and then
+the `status` of an `ensures` clause or the calls of a `requires` clause, `proved`
+and `checked`. `overflow` prints a place and its `op`. `copies` prints a place, its `op`, the
 `place` written, the `loop` and what it is `held_by`. `interval` prints one object with the
 `span`, the `expr`, what is `known` and `because`, in the shape a diagnostic
 uses for an interval:

@@ -1,0 +1,73 @@
+module app
+
+// DOC-SPEC 12, "How a contract is backed": the statuses a clause that is
+// not proved can have, and the calls of a `requires` clause.
+pub type Small = Int in 0..=9
+
+// Ten argument sets: each is tried.
+pub fn twice(n: Small) -> Int
+  ensures result == n + n
+{
+  n * 2
+}
+
+// Too many for that.
+pub fn thrice(n: Int) -> Int
+  requires n < 1000 && n > -1000
+  ensures result == n + n + n
+{
+  n * 3
+}
+
+// The order of a `Set` may change a result, so ten sets are a sample.
+pub fn walked(n: Small) -> Int
+  ensures result >= n
+{
+  let s = Set.from([n, 1])
+  var sum = 0
+  for x in s {
+    sum = sum + x
+  }
+  return sum
+}
+
+// So it is when a function called here builds the collection.
+pub fn walked_below(n: Small) -> Int
+  ensures result >= 0 - n
+{
+  built(n)
+}
+
+fn built(n: Int) -> Int {
+  Set.from([n, n]).len()
+}
+
+// No contract test: an effect, a function value, a type parameter.
+pub fn told(c: Clock, n: Int) -> Int
+  ensures result == n
+{
+  let _ = c
+  return n
+}
+
+pub fn applied(f: fn(Int) -> Int, n: Int) -> Int
+  ensures result == f(n)
+{
+  f(n)
+}
+
+pub fn first<T: Data>(a: T; b: T) -> T
+  ensures result == a
+{
+  let _ = b
+  return a
+}
+
+pub fn calls(n: Int) -> Int {
+  let a = thrice(3)
+  let b = thrice(4)
+  if n > 5000 {
+    return a
+  }
+  return a + b + thrice(n)
+}

@@ -1,0 +1,7 @@
+src/main.agl:9:3 app.floor: ensures result >= 0: proved
+src/main.agl:19:3 app.grade: ensures result >= 1 && result <= 3: proved
+src/main.agl:30:3 app.early: ensures result >= 1: proved
+src/main.agl:40:3 app.same: ensures result <= 100: proved
+src/main.agl:45:3 app.shown: ensures p >= 0: proved
+src/main.agl:50:3 app.closed: ensures result == 7: proved
+src/main.agl:58:3 app.count: ensures result == 1: proved

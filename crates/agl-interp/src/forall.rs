@@ -1052,7 +1052,7 @@ fn refine_chain(
 /// invariant refuses among them (GI-5), and every one in order: the last
 /// field of a value changes fastest, a sum's variants go in declaration
 /// order, integers up.
-struct Few<'p> {
+pub(crate) struct Few<'p> {
     count: u64,
     values: Values<'p>,
 }
@@ -1080,7 +1080,7 @@ enum Values<'p> {
 }
 
 impl<'p> Few<'p> {
-    fn new(prog: &'p Program, codec: CodecId) -> Option<Few<'p>> {
+    pub(crate) fn new(prog: &'p Program, codec: CodecId) -> Option<Few<'p>> {
         Few::within(prog, codec, Bounds::default(), 0)
     }
 

@@ -18,7 +18,8 @@ JSON output.
 | [`agl run`](run.md) | Checks a package, then runs `main` in the interpreter with the real `Io` | Yes, for the console and the clock |
 | [`agl build`](build.md) | Compiles a package to native code | Integers, records, sums, `match`, loops and the console; the rest is not built yet |
 | [`agl api`](api.md) | Writes the `api.agli` interface files, verifies them, or labels the change since a git revision | Yes |
-| [`agl query`](query.md) | Answers a question about a package from the checked code | Yes, for nine questions |
+| [`agl query`](query.md) | Answers a question about a package from the checked code | Yes, for ten questions |
+| [`agl oracle-diff`](oracle-diff.md) | Lists the protected files changed and the safeguards loosened since a git revision | Yes, without the changes of access |
 | [`agl explain`](explain.md) | Prints the rule, an example and the fix for one diagnostic, or one topic of the language | Yes |
 | [`agl guide`](guide.md) | Prints the core of the language, sized for a model's context, and lists the topics | Yes |
 | [`agl lex`, `agl parse`](lex-parse.md) | Print the token stream and the syntax tree of one file. Aids of the bootstrap compiler, not in the specification | Yes |
@@ -28,7 +29,7 @@ command print one JSON object per line. [JSON output](json.md) lists every
 object. `agl --help` and `agl <command> --help` print the usage, and
 `agl --version` the version.
 
-The specification also defines `agl lock`, `agl oracle-diff`, `agl refactor`,
+The specification also defines `agl lock`, `agl refactor`,
 `agl mutate` and `agl bench`. They are not built yet, and not in the binary:
 `agl` reports an unrecognised subcommand and exits with status 2.
 
@@ -125,9 +126,9 @@ Every command uses the same three statuses
 
 `agl run` exits with the program's status: 0 when `main` returns `Ok`, 1 when
 it returns `Err`, and 101 on a trap. Each command's page says when it gives
-each status. Two cases to know: `agl query find` exits with status 1 when
-nothing matches, and `agl api --diff` exits with status 0 whatever label it
-prints.
+each status. Three cases to know: `agl query find` exits with status 1 when
+nothing matches, `agl oracle-diff` exits with status 1 when it lists anything,
+and `agl api --diff` exits with status 0 whatever label it prints.
 
 ## Limits
 

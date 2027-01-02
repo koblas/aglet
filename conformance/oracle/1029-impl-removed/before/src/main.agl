@@ -1,0 +1,39 @@
+module app
+
+pub interface Sized {
+  fn size(self) -> Int
+
+  law positive(a: Self) {
+    a.size() >= 0
+  }
+
+  law small(a: Self) {
+    a.size() < 3
+  }
+}
+
+pub type Box = { side: Bool }
+
+pub fn Box.size(self) -> Int {
+  if self.side {
+    1
+  } else {
+    0
+  }
+}
+
+pub type Pair<T> = { a: T, b: T }
+
+pub fn Pair<T>.size(self) -> Int { 2 }
+
+pub type Level = { n: Int }
+
+pub fn Level.cmp(self, other: Level) -> Ordering {
+  self.n.cmp(other.n)
+}
+
+impl Sized for Box
+
+impl<T: Data> Sized for Pair<T>
+
+impl Ord for Level

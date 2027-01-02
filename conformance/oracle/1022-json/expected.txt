@@ -1,0 +1,3 @@
+{"change":"changed","path":"agl.toml","row":"protected"}
+{"after":"ensures result >= 0","before":"ensures (result - 1) * 10 < n","change":"ensures changed","col":3,"item":"app.pages","line":17,"path":"src/main.agl","revision":null,"row":"ensures"}
+{"after":null,"before":null,"change":"test removed","col":4,"item":"app.test_floor","line":11,"path":"src/main_test.agl","revision":"main","row":"tests"}

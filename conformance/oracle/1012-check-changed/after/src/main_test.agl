@@ -1,0 +1,16 @@
+module app
+
+fn test_pages(t: Test) {
+  t.equal(pages(0), want: 0 + 0)
+  t.equal(pages(11), want: 2)
+  expect_half(t, 10, want: half(10))
+  assert fact(5) > 0, "fact"
+}
+
+fn test_floor(t: Test) {
+  t.forall<(Bool, Bool)>(fn(each, (b, _)) { each.check(that: b || !b, reason: "floor lowers") })
+}
+
+fn expect_half(t: Test, n: Int; want: Int) {
+  t.equal(half(n), want: want)
+}

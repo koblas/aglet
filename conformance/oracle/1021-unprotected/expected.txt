@@ -1,0 +1,3 @@
+protected agl.toml: changed
+protected docs/a.md: changed
+2 to approve: 2 protected paths

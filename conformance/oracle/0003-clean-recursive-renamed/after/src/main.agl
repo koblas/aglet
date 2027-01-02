@@ -1,0 +1,44 @@
+module app
+
+pub type Items = Int in 0..=1000
+
+pub let limit: Int = 100
+
+pub type Span = { low: Int, high: Int }
+  ensures low <= high
+
+/// The pages that hold `n` items, ten to a page.
+///
+/// ```
+/// t.equal(pages(20), want: 2)
+/// ```
+pub fn pages(n: Items) -> Int
+  ensures result * 10 >= n
+  ensures (result - 1) * 10 < n
+{
+  (n + 9) / 10
+}
+
+pub fn half(n: Int) -> Int
+  requires n >= 0
+  ensures result * 2 <= n
+  ensures result <= limit || n > 200
+{
+  n / 2
+}
+
+pub fn Span.width(self) -> Int
+  ensures result == self.high - self.low
+{
+  self.high - self.low
+}
+
+pub fn floor(n: Int) -> Int
+  ensures result >= 0
+{
+  if n < 0 {
+    0
+  } else {
+    n
+  }
+}

@@ -793,7 +793,8 @@ impl<'c, 'a> Body<'c, 'a> {
 
     /// The `requires` and `ensures` clauses of function `f`, whose
     /// parameters are `params`, that the program checks; `None` when there are
-    /// none (DOC-SPEC 12).
+    /// none (DOC-SPEC 12). An `ensures` the interval rules prove is not one
+    /// (design 1092).
     fn contract(&mut self, f: u32, params: Vec<(String, u32)>) -> Option<Box<ir::Contract>> {
         let checks = self.cx.checks;
         let requires = checks.keeps(self.ast(), f);
@@ -806,6 +807,7 @@ impl<'c, 'a> Body<'c, 'a> {
             .filter(|&c| {
                 if self.ast().has_keyword(c, Keyword::Ensures) {
                     checks == Checks::All
+                        && !(self.facts()).is_some_and(|f| f.ensures_proved.contains(&c))
                 } else {
                     requires
                 }

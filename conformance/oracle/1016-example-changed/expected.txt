@@ -1,0 +1,4 @@
+src/main.agl:13:5 app.pages.example_1: example check changed
+  before: t.equal(pages(20), want: 2)
+  after:  t.equal(pages(20) > 0, want: true)
+1 to approve: 1 loosened safeguard

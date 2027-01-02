@@ -1,0 +1,5 @@
+main:src/main.agl:31:3 app.fact: ensures removed
+  before: ensures result >= n || n > 20
+src/main_test.agl:3:4 app.test_pages: test check removed
+  before: assert fact(5) == 120, "fact"
+2 to approve: 2 loosened safeguards

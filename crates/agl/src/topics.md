@@ -1000,7 +1000,8 @@ fn take_out(balance: Natural; amount: Natural) -> Int
   two. The contract test fails when `requires` refuses nearly every set it generates.
 - When a contract test fails, the body or the clause is wrong: work out which from the values it
   prints. Do not drop or loosen a clause to make a test pass. If the promise itself has to change,
-  say so to the person you work for.
+  say so to the person you work for: `agl oracle-diff <rev>` lists every such change for them.
+- `agl query contracts` says how each clause is backed: proved, every input tried, sampled or unchecked.
 
 <!--
 ```agl
@@ -1631,12 +1632,13 @@ fn f() -> Int {
 | `agl explain <name>` | Prints a diagnostic's rule, example and fix, or a topic |
 | `agl guide` | Prints the core of the language |
 | `agl query <kind> ...` | Answers from the checked code, not its text |
+| `agl oracle-diff <rev>` | Lists contracts, refinements and tests made weaker since a git revision, for a person to approve |
 
 Kinds of `agl query`: `members <type>` lists fields, methods and interfaces; `find <shape>` lists
 functions by signature (order and labels ignored, `T` stands for any type, `...` for any result,
 `--in <module>` narrows) and the closest ones when none fits; `def <name>`, `refs <name>`,
 `callers <fn>` and `impls <name>` locate declarations and uses; `copies` lists lines that copy a whole
-collection when a loop reaches them.
+collection when a loop reaches them; `contracts` lists how each contract clause is backed.
 
 Exit status: 0 clean, 1 when diagnostics or test failures were reported, 2 for a usage or internal
 error. `agl run` exits 0 when `main` returns `Ok`, 1 when it returns `Err` (printed on stderr) or the

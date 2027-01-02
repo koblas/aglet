@@ -1,0 +1,9 @@
+module app
+
+// The clause is proved and not checked, and the contract test still calls
+// the function, whose own overflow fails it (DOC-SPEC 12).
+pub fn square(n: Int) -> Int
+  ensures result >= -9223372036854775808
+{
+  n * n
+}
